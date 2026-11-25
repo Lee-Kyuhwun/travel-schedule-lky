@@ -15,6 +15,7 @@ const row: TripRow = {
   flights: [{ id: 'f1', position: 0, flight_no: 'KE723', from_code: 'ICN', dep_date: '2026-12-11', dep_time: '09:35:00', to_code: 'KIX', arr_date: '2026-12-11', arr_time: '11:20:00' }],
   stays: [{ id: 's1', position: 0, alias: null, check_in: '2026-12-11', check_out: '2026-12-13', places: { provider_place_id: 'H1' } }],
   checklist_items: [{ id: 'c2', position: 1, text: '환전', done: false }, { id: 'c1', position: 0, text: '여권', done: true }],
+  shopping_items: [{ id: 's2', position: 1, text: '치약', done: true, qty: null, image: null }, { id: 's1', position: 0, text: '립밤', done: false, qty: 2, image: 'data:image/jpeg;base64,AAAA' }],
   expenses: [{ id: 'e1', position: 0, spent_on: '2026-12-11', title: '패스', amount: 5600, currency: 'JPY' }],
 }
 
@@ -30,6 +31,10 @@ test('행을 일차·순서대로 조립하고 시각은 HH:MM 으로 바꾼다'
   assert.equal(t.country, '일본')
   assert.equal(t.flights[0].depTime, '09:35')
   assert.deepEqual(t.checklist.map(c => c.text), ['여권', '환전'])
+  assert.deepEqual(t.shopping, [
+    { id: 's1', text: '립밤', done: false, qty: 2, image: 'data:image/jpeg;base64,AAAA' },
+    { id: 's2', text: '치약', done: true }, // null qty/image 는 키를 만들지 않는다
+  ])
   assert.deepEqual(t.stays[0], { id: 's1', placeId: 'H1', checkIn: '2026-12-11', checkOut: '2026-12-13' })
 })
 

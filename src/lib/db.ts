@@ -11,6 +11,7 @@ export type TripRow = {
   flights: { id: string; position: number; flight_no: string; from_code: string; dep_date: string; dep_time: string; to_code: string; arr_date: string; arr_time: string }[]
   stays: { id: string; position: number; alias: string | null; check_in: string; check_out: string; places: PlaceJoin }[]
   checklist_items: { id: string; position: number; text: string; done: boolean }[]
+  shopping_items: { id: string; position: number; text: string; done: boolean; qty: number | null; image: string | null }[]
   expenses: { id: string; position: number; spent_on: string; title: string; amount: number; currency: string }[]
 }
 export type SavedRow = { alias: string | null; note: string | null; position: number; places: PlaceJoin; collection_places: { collection_id: string }[] }
@@ -22,6 +23,7 @@ const TRIP_SELECT = `id, name, city, country, start_date, end_date,
   flights(id, position, flight_no, from_code, dep_date, dep_time, to_code, arr_date, arr_time),
   stays(id, position, alias, check_in, check_out, places(provider_place_id)),
   checklist_items(id, position, text, done),
+  shopping_items(id, position, text, done, qty, image),
   expenses(id, position, spent_on, title, amount, currency)`
 
 // position 오름차순 정렬용 비교자 (Comparator.comparingInt)
@@ -58,6 +60,7 @@ export function toTrip(r: TripRow): Trip {
     stays: [...r.stays].sort(byPos).flatMap(s => (s.places?.provider_place_id
       ? [{ id: s.id, placeId: s.places.provider_place_id, ...(s.alias ? { alias: s.alias } : {}), checkIn: s.check_in, checkOut: s.check_out }] : [])),
     checklist: [...r.checklist_items].sort(byPos).map(c => ({ id: c.id, text: c.text, done: c.done })),
+    shopping: [...r.shopping_items].sort(byPos).map(s => ({ id: s.id, text: s.text, done: s.done, ...(s.qty ? { qty: s.qty } : {}), ...(s.image ? { image: s.image } : {}) })),
     expenses: [...r.expenses].sort(byPos).map(e => ({ id: e.id, date: e.spent_on, title: e.title, amount: Number(e.amount), currency: e.currency })),
   }
 }

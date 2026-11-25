@@ -27,6 +27,7 @@ const trip = (over: Record<string, unknown> = {}) => ({
   ],
   flights: [{ id: crypto.randomUUID(), no: 'KE723', from: 'ICN', depDate: '2026-12-11', depTime: '09:35', to: 'KIX', arrDate: '2026-12-11', arrTime: '11:20' }],
   stays: [], checklist: [{ id: crypto.randomUUID(), text: '여권', done: true }],
+  shopping: [{ id: crypto.randomUUID(), text: '치약', done: false, qty: 2 }],
   expenses: [{ id: crypto.randomUUID(), date: '2026-12-11', title: '패스', amount: 5600, currency: 'JPY' }],
   ...over,
 })
@@ -51,14 +52,15 @@ test('가입하면 프로필이 자동으로 만들어지고 본인 것만 보�
   assert.deepEqual(others.data, [])
 })
 
-test('A 가 여행을 저장하면 일정·항공·준비물·가계부가 함께 저장된다', async () => {
+test('A 가 여행을 저장하면 일정·항공·준비물·사올 것·가계부가 함께 저장된다', async () => {
   const r = await a.rpc('save_trip', { p: trip() })
   assert.equal(r.error, null, r.error?.message)
-  const t = await a.from('trips').select('user_id, name, itinerary_items(id, day_index, position, visit_time, stay_minutes), flights(id), checklist_items(id), expenses(amount)').eq('id', tripId).single()
+  const t = await a.from('trips').select('user_id, name, itinerary_items(id, day_index, position, visit_time, stay_minutes), flights(id), checklist_items(id), shopping_items(id, text, qty), expenses(amount)').eq('id', tripId).single()
   assert.equal(t.data?.user_id, aId)
   assert.equal(t.data?.itinerary_items.length, 3)
   assert.equal(t.data?.flights.length, 1)
   assert.equal(t.data?.checklist_items.length, 1)
+  assert.deepEqual(t.data?.shopping_items.map(s => [s.text, s.qty]), [['치약', 2]])
   assert.equal(Number(t.data?.expenses[0].amount), 5600)
   const first = t.data!.itinerary_items.find(i => i.id === itemIds[0])!
   assert.deepEqual([first.day_index, first.position, first.visit_time, first.stay_minutes], [0, 0, '12:30:00', 60])
@@ -78,6 +80,7 @@ test('B 는 A 의 여행과 일정을 조회할 수 없다', async () => {
   assert.deepEqual((await b.from('itinerary_items').select('id').eq('trip_id', tripId)).data, [])
   assert.deepEqual((await b.from('flights').select('id').eq('trip_id', tripId)).data, [])
   assert.deepEqual((await b.from('expenses').select('id').eq('trip_id', tripId)).data, [])
+  assert.deepEqual((await b.from('shopping_items').select('id').eq('trip_id', tripId)).data, [])
 })
 
 test('B 는 A 의 여행을 수정·삭제·덮어쓸 수 없다', async () => {

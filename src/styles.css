@@ -237,6 +237,22 @@ input[type='checkbox'] { width: 18px; min-height: 18px; height: 18px; padding: 0
 .amount { font-size: var(--fs-sm); font-weight: 600; white-space: nowrap; }
 .preview { width: 100%; border-radius: var(--r-sm); border: 1px solid var(--line); }
 
+/* ---------- shopping: 사진과 함께 사올 것 ---------- */
+.shop-photo { display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap; }
+.shop-photo input[type='file'] { font-size: var(--fs-xs); min-width: 0; }
+.shop-preview { width: 52px; height: 52px; object-fit: cover; border-radius: var(--r-sm); border: 1px solid var(--line); }
+.shop-row { display: flex; align-items: center; gap: var(--s-2); padding: var(--s-2) 0; border-bottom: 1px solid var(--line); }
+.shop-thumb { flex: none; display: grid; place-items: center; width: 48px; height: 48px; overflow: hidden; border-radius: var(--r-sm); background: var(--inset); color: var(--muted); }
+.shop-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.shop-row .check { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.shop-row.done .check { color: var(--muted); text-decoration: line-through; }
+.shop-qty { flex: none; display: flex; align-items: center; gap: 1px; }
+.shop-qty button { display: grid; place-items: center; width: 24px; height: 28px; border-radius: var(--r-sm); background: var(--surface-2); font-size: var(--fs-sm); }
+.shop-qty b { min-width: 18px; text-align: center; font-size: var(--fs-xs); }
+.lightbox { position: fixed; z-index: 1300; inset: 0; display: grid; place-items: center; padding: var(--s-4); background: rgba(0, 0, 0, 0.8); }
+.lightbox img { max-width: min(92vw, 720px); max-height: 86dvh; border-radius: var(--r-md); }
+.lightbox-close { position: absolute; top: var(--s-3); right: var(--s-3); background: var(--surface); }
+
 @media (min-width: 680px) {
   .editor { display: grid; grid-template-columns: var(--list-w) 1fr; grid-template-rows: auto auto 1fr; grid-template-areas: 'head map' 'tabs map' 'list map'; height: 100dvh; }
   .editor.with-sheet { grid-template-columns: var(--list-w) var(--sheet-w) 1fr; grid-template-areas: 'head sheet map' 'tabs sheet map' 'list sheet map'; }

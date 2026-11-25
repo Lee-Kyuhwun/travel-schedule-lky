@@ -346,6 +346,8 @@ export function Editor({ trip, state, update, onBack, onEditTrip }: Props) {
           <button type="button" onClick={() => openSheet({ type: 'add', tab: 'stay' })}><Icon d={I.bed} size={16} />숙소<b>{trip.stays.length || ''}</b></button>
           {/* 준비물 (완료/전체 개수) */}
           <button type="button" onClick={() => openSheet({ type: 'checklist' })}><Icon d={I.check} size={16} />준비물<b>{trip.checklist.length ? `${trip.checklist.filter(c => c.done).length}/${trip.checklist.length}` : ''}</b></button>
+          {/* 사올 것 (개수) */}
+          <button type="button" onClick={() => openSheet({ type: 'shopping' })}><Icon d={I.shopping} size={16} />사올 것<b>{trip.shopping.length ? `${trip.shopping.filter(s => s.done).length}/${trip.shopping.length}` : ''}</b></button>
           {/* 가계부 */}
           <button type="button" onClick={() => openSheet({ type: 'budget' })}><Icon d={I.wallet} size={16} />가계부</button>
           {/* 이미지 내보내기 */}
@@ -674,6 +676,7 @@ export function Editor({ trip, state, update, onBack, onEditTrip }: Props) {
           [I.plane, '항공권', `${trip.flights.length}건`, () => openSheet({ type: 'add', tab: 'flight' })],
           [I.bed, '숙소', `${trip.stays.length}곳`, () => openSheet({ type: 'add', tab: 'stay' })],
           [I.check, '준비물 체크리스트', `${trip.checklist.filter(c => c.done).length}/${trip.checklist.length}`, () => openSheet({ type: 'checklist' })],
+          [I.shopping, '사올 것 리스트', `${trip.shopping.filter(s => s.done).length}/${trip.shopping.length}`, () => openSheet({ type: 'shopping' })],
           [I.wallet, '여행 가계부', `${trip.expenses.length}건`, () => openSheet({ type: 'budget' })],
           [I.image, '일정 이미지 저장', '', () => openSheet({ type: 'export' })],
           [I.edit, '여행 정보 수정', '', onEditTrip],

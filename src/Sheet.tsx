@@ -17,6 +17,8 @@ import { Hold } from './Hold'
 import { useKoText } from './translate'
 // import: 고른 사진을 목록용 썸네일(data URL)로 줄이는 함수
 import { toThumbnail } from './image'
+// import: 편명으로 항공사 이름을 찾고 공항 시간대로 비행 시간을 계산하는 함수
+import { airlineName, flightDuration } from './flight'
 
 // type: 문자열 리터럴 유니온 (Java enum과 유사) - 추가 화면의 탭 종류
 export type AddTab = 'place' | 'memo' | 'flight' | 'stay'
@@ -521,6 +523,8 @@ function FlightForm({ c, editId }: { c: Ctx; editId?: string }) {
   const [err, setErr] = useState('')
   // 필드 설정 함수: 불변 객체 복사({...o})로 갱신, 출발일이 도착일보다 늦으면 도착일도 맞춤
   const set = (k: keyof typeof f, v: string) => setF(o => ({ ...o, [k]: v, ...(k === 'depDate' && o.arrDate < v ? { arrDate: v } : {}) }))
+  // 입력 중인 값으로 계산한 비행 시간 (공항·시각을 모두 알 때만)
+  const dur = flightDuration({ ...f, id: '' })
 
   // 제출 핸들러
   const submit = (e: FormEvent) => {
@@ -563,6 +567,8 @@ function FlightForm({ c, editId }: { c: Ctx; editId?: string }) {
           {/* 도착 시각 입력 */}
           <Field label="도착 시각"><input type="time" value={f.arrTime} onChange={e => set('arrTime', e.target.value)} required /></Field>
         </div>
+        {/* 공항 시간대를 반영한 예상 비행 시간 */}
+        {dur && <p className="hint">비행 시간 약 {dur}</p>}
         {/* 에러가 있을 때만 출력 */}
         {err && <p className="error" role="alert">{err}</p>}
         {/* 폼 버튼 영역 */}
@@ -576,17 +582,21 @@ function FlightForm({ c, editId }: { c: Ctx; editId?: string }) {
       {/* 등록된 항공편 목록 */}
       <ul className="list">
         {/* 항공편마다 행 생성 (map) */}
-        {c.trip.flights.map(x => (
-          // 수정 중인 항목이면 'sel' 클래스
-          <li key={x.id} className={'place-row' + (x.id === edit ? ' sel' : '')}>
-            {/* 편명과 출발·도착 요약 */}
-            <div><b>{x.no}</b><small>{x.from} {fmtDay(x.depDate)} {x.depTime} → {x.to} {fmtDay(x.arrDate)} {x.arrTime}</small></div>
-            {/* 수정 버튼: 해당 항공편을 폼에 채움 */}
-            <button type="button" className="btn" onClick={() => { setEdit(x.id); setF(x) }}>수정</button>
-            {/* 삭제 버튼: 목록에서 제거(filter)하고 수정 중이었다면 폼 초기화 */}
-            <Del onDelete={() => { c.up(t => { t.flights = t.flights.filter(y => y.id !== x.id) }); if (edit === x.id) { setEdit(null); setF(blank) } }} />
-          </li>
-        ))}
+        {c.trip.flights.map(x => {
+          // 항공사 이름과 비행 시간 (모르는 편명·공항이면 편명과 시각만 표시)
+          const air = airlineName(x.no), d = flightDuration(x)
+          return (
+            // 수정 중인 항목이면 'sel' 클래스
+            <li key={x.id} className={'place-row' + (x.id === edit ? ' sel' : '')}>
+              {/* 항공사·편명과 출발·도착 요약 */}
+              <div><b>{air ? `${air} ${x.no}` : x.no}</b><small>{x.from} {fmtDay(x.depDate)} {x.depTime} → {x.to} {fmtDay(x.arrDate)} {x.arrTime}{d ? ` · 비행 ${d}` : ''}</small></div>
+              {/* 수정 버튼: 해당 항공편을 폼에 채움 */}
+              <button type="button" className="btn" onClick={() => { setEdit(x.id); setF(x) }}>수정</button>
+              {/* 삭제 버튼: 목록에서 제거(filter)하고 수정 중이었다면 폼 초기화 */}
+              <Del onDelete={() => { c.up(t => { t.flights = t.flights.filter(y => y.id !== x.id) }); if (edit === x.id) { setEdit(null); setF(blank) } }} />
+            </li>
+          )
+        })}
       </ul>
     </>
   )

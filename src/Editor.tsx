@@ -19,6 +19,8 @@ import { CAT_ICON, I, Icon } from './Cover'
 import { Hold } from './Hold'
 // 영어로 내려오는 가게 설명을 한국어로 바꿔주는 훅
 import { useKoText } from './translate'
+// 편명으로 항공사 이름을 찾고 공항 시간대로 비행 시간을 계산하는 함수
+import { airlineName, flightDuration } from './flight'
 
 // Editor 컴포넌트의 props 타입 (생성자 인자 DTO)
 type Props = {
@@ -175,14 +177,16 @@ export function Editor({ trip, state, update, onBack, onEditTrip }: Props) {
       const open: SheetMode = { type: 'add', tab: 'flight', editId: f.id }
       // 도착이 출발보다 며칠 뒤인지 (당일이면 0)
       const plus = dayCount(f.depDate, f.arrDate) - 1
-      // 출발 행 목록 생성
+      // 항공사 이름과 비행 시간 (모르는 편명·공항이면 표시하지 않음)
+      const air = airlineName(f.no), dur = flightDuration(f)
+      // 출발 행 목록 생성 (항공사 이름이 있으면 편명 앞에 붙임)
       const list: Booking[] = [{
         // 출발 행의 키/날짜/태그/본문, 날짜가 다르면 부가 설명 추가
-        key: f.id + 'd', date: f.depDate, tag: '항공', open, text: `${f.no} · ${f.from} ${f.depTime} → ${f.to} ${f.arrTime}`,
-        sub: plus ? `${plus > 0 ? '+' : ''}${plus}일 도착 (${fmtDay(f.arrDate)})` : undefined,
+        key: f.id + 'd', date: f.depDate, tag: '항공', open, text: `${air ? air + ' ' : ''}${f.no} · ${f.from} ${f.depTime} → ${f.to} ${f.arrTime}`,
+        sub: [plus ? `${plus > 0 ? '+' : ''}${plus}일 도착 (${fmtDay(f.arrDate)})` : '', dur ? `비행 ${dur}` : ''].filter(Boolean).join(' · ') || undefined,
       }]
       // 도착일이 다르면 도착일에도 행 추가
-      if (plus) list.push({ key: f.id + 'a', date: f.arrDate, tag: '도착', open, text: `${f.no} · ${f.to} ${f.arrTime} 도착`, sub: `${fmtDay(f.depDate)} ${f.depTime} ${f.from} 출발` })
+      if (plus) list.push({ key: f.id + 'a', date: f.arrDate, tag: '도착', open, text: `${air ? air + ' ' : ''}${f.no} · ${f.to} ${f.arrTime} 도착`, sub: `${fmtDay(f.depDate)} ${f.depTime} ${f.from} 출발` })
       // 생성한 행들 반환
       return list
     }),

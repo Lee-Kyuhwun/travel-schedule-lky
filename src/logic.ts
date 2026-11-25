@@ -8,6 +8,16 @@ export type Bounds = { north: number; south: number; east: number; west: number 
 // View: 현재 지도 상태(중심 + 반경 + 범위) DTO
 export type View = { center: LatLng; radius: number; bounds: Bounds }
 
+
+// 사올 것 (쇼핑) 항목: 나중에 수량을 붙일 수 잇게 분리 
+// 타입선언 (컴파일 후 사라짐)
+export type ShopItem = {
+  // id: 행 식별자, text: 품목 이름, done: 담았는지(샀는지) 여부
+  id: string; text: string; done: boolean; qty?: number
+  // image: 목록용으로 줄인 사진(data:image/... URL). 없으면 아이콘으로 표시
+  image?: string
+}
+
 // Cat: 문자열 유니온 타입 = Java enum (이 8개 값만 허용)
 export type Cat = 'restaurant' | 'cafe' | 'bar' | 'bakery' | 'shopping' | 'supermarket' | 'sight' | 'lodging' | 'airport'
 /**
@@ -80,7 +90,7 @@ export type Expense = { id: string; date: string; title: string; amount: number;
 export type Trip = {
   id: string; name: string; city: string; country?: string; start: string; end: string
   // days/flights/stays 등 하위 컬렉션 (T[] = List<T>)
-  days: Item[][]; flights: Flight[]; stays: Stay[]; checklist: Check[]; expenses: Expense[]
+  days: Item[][]; flights: Flight[]; stays: Stay[]; checklist: Check[]; expenses: Expense[]; shopping: ShopItem[]
 }
 // AppState: 앱 전체 저장 상태 (루트 DTO), version은 리터럴 2 고정
 export type AppState = { version: 2; trips: Trip[]; vault: PlaceRef[]; collections: Collection[]; lastTripId?: string }
@@ -388,6 +398,19 @@ export function validateState(x: unknown): AppState {
         // 가계부 필드 검증해 Expense 생성
         return { id: str(p.id, '가계부 id 누락'), date: date(p.date, '가계부 날짜 오류'), title: str(p.title, '가계부 내용 누락'), amount: p.amount as number, currency: str(p.currency, '통화 누락') }
       }),
+      // 사올 것(쇼핑) 목록 검증
+      shopping: arr(o.shopping ?? [], '쇼핑 목록 오류').map(s => {
+        // 쇼핑 항목 객체 검증
+        const p = obj(s, '쇼핑 항목 형식 오류')
+        // 사진은 압축된 data URL 또는 https URL 만, 400KB 이하만 허용 (그 외는 버린다)
+        const image = typeof p.image === 'string' && p.image.length <= 400_000 &&
+          /^(data:image\/(png|jpeg|webp);base64,|https:\/\/)/.test(p.image) ? p.image : undefined
+        return {
+          id: str(p.id, '쇼핑 항목 id 누락'), text: str(p.text, '쇼핑 항목 내용 누락'), done: !!p.done,
+          ...(typeof p.qty === 'number' && p.qty >= 1 && p.qty <= 999 ? { qty: Math.round(p.qty) } : {}),
+          ...(image ? { image } : {}),
+        }
+      }),
     }
   }
   // 최상위 객체 검증
@@ -420,7 +443,7 @@ export function freshIds(s: AppState): AppState {
     map.set(t.id, id)
     t.id = id
     // 여행에 딸린 모든 하위 항목에도 새 id 부여
-    for (const x of [...t.days.flat(), ...t.flights, ...t.stays, ...t.checklist, ...t.expenses]) x.id = uid()
+    for (const x of [...t.days.flat(), ...t.flights, ...t.stays, ...t.checklist, ...t.expenses, ...t.shopping]) x.id = uid()
   }
   for (const c of d.collections) c.id = uid()
   const last = d.lastTripId && map.get(d.lastTripId)

@@ -159,7 +159,7 @@ test('저장·백업에는 place ID와 사용자 입력만 남는다', () => {
     // 여행 기본 정보
     id: 't1', name: '테스트', city: '오사카', start: '2026-12-11', end: '2026-12-12',
     // 일정/항공/숙소 등
-    days: [[{ id: 'a', kind: 'place', placeId: 'p1', time: '10:00', memo: 'm' }], []], flights: [], stays: [], checklist: [], expenses: [],
+    days: [[{ id: 'a', kind: 'place', placeId: 'p1', time: '10:00', memo: 'm' }], []], flights: [], stays: [], checklist: [], expenses: [], shopping: [],
   // 샘플 종료
   }] }
   // JSON 직렬화 → 파싱 → 검증 후에도 원본과 동일해야 함 (ObjectMapper 왕복)
@@ -192,17 +192,30 @@ test('저장·백업에는 place ID와 사용자 입력만 남는다', () => {
 test('가져오기 시 모든 id 를 새 UUID 로 바꾸고 lastTripId 를 따라 바꾼다', () => {
   const s: AppState = { version: 2, vault: [{ placeId: 'p1' }], collections: [{ id: 'c1', name: '맛집', placeIds: ['p1'] }], lastTripId: 't1', trips: [{
     id: 't1', name: 'a', city: '', start: '2026-12-11', end: '2026-12-11',
-    days: [[{ id: 'a', kind: 'place', placeId: 'p1' }]], flights: [], stays: [], checklist: [{ id: 'k', text: '여권', done: false }], expenses: [],
+    days: [[{ id: 'a', kind: 'place', placeId: 'p1' }]], flights: [], stays: [], checklist: [{ id: 'k', text: '여권', done: false }], expenses: [], shopping: [{ id: 's', text: '립밤', done: false, qty: 2 }],
   }] }
   const f = freshIds(s)
   const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-/
   assert.match(f.trips[0].id, uuid)
   assert.match(f.trips[0].days[0][0].id, uuid)
   assert.match(f.trips[0].checklist[0].id, uuid)
+  assert.match(f.trips[0].shopping[0].id, uuid)
   assert.match(f.collections[0].id, uuid)
   assert.equal(f.lastTripId, f.trips[0].id)
   assert.equal(s.trips[0].id, 't1') // 원본은 그대로
   assert.deepEqual(f.collections[0].placeIds, ['p1']) // 장소 ID 는 바뀌지 않는다
+})
+
+// validateState: 사올 것의 수량·사진을 보존하고 잘못된 사진은 버리는지 검증
+test('사올 것의 수량과 압축 사진은 유지되고 허용되지 않는 사진은 버린다', () => {
+  const png = 'data:image/jpeg;base64,AAAA'
+  const v = validateState({ version: 2, trips: [{ id: 't', name: 'a', city: '', start: '2026-12-11', end: '2026-12-11',
+    days: [[]], shopping: [
+      { id: 's1', text: '립밤', done: false, qty: 3, image: png },
+      { id: 's2', text: '치약', done: true, qty: 0, image: 'javascript:alert(1)' },
+    ] }] })
+  assert.deepEqual(v.trips[0].shopping[0], { id: 's1', text: '립밤', done: false, qty: 3, image: png })
+  assert.deepEqual(v.trips[0].shopping[1], { id: 's2', text: '치약', done: true })
 })
 
 // validateState: 새 필드(체류 시간·국가·메모·컬렉션)를 보존하고 잘못된 값은 버리는지 검증

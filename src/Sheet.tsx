@@ -1,9 +1,9 @@
 // import: React 훅(useState=상태 필드+setter, useEffect=라이프사이클 콜백, useRef=렌더 간 유지되는 변수)과 타입을 가져옴
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react'
 // import: ./logic 모듈에서 유틸 함수와 타입(=DTO/interface)을 가져옴 (Java의 import static + 클래스)
 import {
   addDays, CATS, catOf, fmtDay, placeUrl, ratingLabel, saveToVault, tabelogLink, uid,
-  type AppState, type Cat, type Collection, type Flight, type Item, type PlaceInfo, type PlaceRef, type Stay, type Trip,
+  type AppState, type Cat, type Collection, type Flight, type Item, type PlaceInfo, type PlaceRef, type ShopItem, type Stay, type Trip,
 } from './logic'
 // import: 장소 캐시 모듈의 조회 함수와 Entry 타입
 import { infoOf, nativeOf, retry, type Entry } from './places'
@@ -15,6 +15,8 @@ import { CAT_ICON, I, Icon } from './Cover'
 import { Hold } from './Hold'
 // import: 영어로 내려오는 가게 설명을 한국어로 바꿔주는 훅
 import { useKoText } from './translate'
+// import: 고른 사진을 목록용 썸네일(data URL)로 줄이는 함수
+import { toThumbnail } from './image'
 
 // type: 문자열 리터럴 유니온 (Java enum과 유사) - 추가 화면의 탭 종류
 export type AddTab = 'place' | 'memo' | 'flight' | 'stay'
@@ -25,6 +27,7 @@ export type SheetMode =
   // item 모드: 수정할 일차(day)와 항목 id
   | { type: 'item'; day: number; id: string }
   | { type: 'checklist' }
+  | { type: 'shopping' }
   | { type: 'budget' }
   | { type: 'export' }
 // 탐색 결과 상태 DTO: status는 enum처럼 5가지 값 중 하나, items는 List<PlaceInfo>
@@ -87,7 +90,7 @@ type Ctx = Pick<Props, 'trip' | 'vault' | 'collections' | 'up' | 'get' | 'day' |
 }
 
 // 모드별 시트 제목 (Map<String,String>과 유사한 객체 상수)
-const TITLES = { add: '장소 탐색 · 일정에 추가', item: '일정 수정', checklist: '준비물 체크리스트', budget: '여행 가계부', export: '일정 이미지 저장' }
+const TITLES = { add: '장소 탐색 · 일정에 추가', item: '일정 수정', checklist: '준비물 체크리스트', shopping: '사올 것 리스트', budget: '여행 가계부', export: '일정 이미지 저장' }
 // 추가 탭 목록: [키, 화면 라벨] 튜플 배열
 const ADD_TABS: [AddTab, string][] = [['place', '장소'], ['memo', '메모'], ['flight', '항공편'], ['stay', '숙소']]
 // 상수 (static final String)
@@ -182,6 +185,8 @@ export function Sheet(p: Props) {
         {mode.type === 'item' && <ItemEdit key={mode.id} c={c} day={mode.day} id={mode.id} close={close} />}
         {/* 체크리스트 화면 */}
         {mode.type === 'checklist' && <Checklist c={c} />}
+        {/* 사올 것(쇼핑) 화면 */}
+        {mode.type === 'shopping' && <Shopping c={c} />}
         {/* 가계부 화면 */}
         {mode.type === 'budget' && <Budget c={c} />}
         {/* 이미지 저장 화면 */}
@@ -892,6 +897,119 @@ function Checklist({ c }: { c: Ctx }) {
         <button type="button" className="btn" onClick={() => { const items = DEFAULT_CHECKS.map(text => ({ id: uid(), text, done: false })); c.up(t => { t.checklist.push(...items) }) }}>
           기본 준비물 넣기
         </button>
+      )}
+    </>
+  )
+}
+
+// ---------- 사올 것 (쇼핑) ----------
+// Shopping: 사진과 함께 사올 것을 적어두고 담았는지 체크하는 목록
+function Shopping({ c }: { c: Ctx }) {
+  // 새 품목 이름 / 수량 / 사진(data URL) 상태
+  const [text, setText] = useState('')
+  const [qty, setQty] = useState('1')
+  const [image, setImage] = useState<string | undefined>(undefined)
+  // 사진을 줄이는 동안 중복 입력을 막는다
+  const [busy, setBusy] = useState(false)
+  // 사진 변환 실패 메시지
+  const [err, setErr] = useState('')
+  // 목록에서 이름으로 찾기 위한 검색어
+  const [q, setQ] = useState('')
+  // 크게 볼 사진 (null 이면 닫힘)
+  const [zoom, setZoom] = useState<string | null>(null)
+  // 현재 여행의 쇼핑 목록
+  const list = c.trip.shopping
+  // 검색어가 있으면 이름에 포함된 것만 보여준다 (대소문자 무시)
+  const found = q.trim() ? list.filter(x => x.text.toLowerCase().includes(q.trim().toLowerCase())) : list
+  // 수량 문자열 → 1~999 정수 (비었거나 잘못되면 1)
+  const amount = Number(qty)
+  const n = Number.isFinite(amount) ? Math.min(Math.max(Math.round(amount), 1), 999) : 1
+
+  // 사진 선택: 고른 즉시 줄여서 미리보기에 넣는다
+  const pick = async (ev: ChangeEvent<HTMLInputElement>) => {
+    const file = ev.target.files?.[0]
+    // 같은 파일을 다시 골라도 change 가 나도록 입력값을 비운다
+    ev.target.value = ''
+    if (!file) return
+    setBusy(true); setErr('')
+    try { setImage(await toThumbnail(file)) }
+    catch (e) { setErr((e as Error).message) }
+    finally { setBusy(false) }
+  }
+  // 추가: 수량 1 은 저장하지 않는다 (기본값)
+  const add = (ev: FormEvent) => {
+    ev.preventDefault()
+    const name = text.trim()
+    if (!name) return
+    const v: ShopItem = { id: uid(), text: name, done: false, ...(n > 1 ? { qty: n } : {}), ...(image ? { image } : {}) }
+    c.up(t => { t.shopping.push(v) })
+    setText(''); setQty('1'); setImage(undefined); setErr('')
+    c.say(`‘${name}’ 사올 것에 추가했어요`)
+  }
+  // 수량 변경: 1 이면 키를 지워 모델을 깔끔하게 유지한다
+  const setQtyOf = (id: string, v: number) => c.up(t => {
+    const y = t.shopping.find(y => y.id === id)
+    if (!y) return
+    const next = Math.min(Math.max(v, 1), 999)
+    if (next > 1) y.qty = next; else delete y.qty
+  })
+  return (
+    <>
+      {/* 담은 개수 / 전체 개수 */}
+      <p className="hint">{list.filter(x => x.done).length} / {list.length} 담음 · 사진을 눌러 크게 볼 수 있어요</p>
+      {/* 품목 추가 폼 */}
+      <form className="form" onSubmit={add}>
+        <Field label="품목"><input value={text} onChange={e => setText(e.target.value)} maxLength={200} placeholder="예: 도톤보리 기념품, 약국 립밤" required /></Field>
+        <div className="grid2">
+          <Field label="수량"><input type="number" min="1" max="999" inputMode="numeric" value={qty} onChange={e => setQty(e.target.value)} /></Field>
+          <Field label="사진 (선택)">
+            <div className="shop-photo">
+              {/* accept=image/* 로 사진만 고르게 하고, 고르면 바로 압축한다 */}
+              <input type="file" accept="image/*" onChange={ev => void pick(ev)} aria-label="사진 선택" disabled={busy} />
+              {image && <img className="shop-preview" src={image} alt="선택한 사진 미리보기" />}
+              {image && <button type="button" className="btn" onClick={() => setImage(undefined)}>사진 빼기</button>}
+            </div>
+          </Field>
+        </div>
+        {/* 사진 처리 상태/오류 */}
+        {busy && <p className="hint" role="status">사진 줄이는 중…</p>}
+        {err && <p className="error" role="alert">{err}</p>}
+        <div className="form-actions"><button className="btn primary" disabled={busy}>{busy ? '사진 처리 중…' : '추가'}</button></div>
+      </form>
+      {/* 항목이 많을 때만 찾기 입력을 보여준다 */}
+      {list.length > 3 && (
+        <input type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="목록에서 찾기" aria-label="사올 것 찾기" />
+      )}
+      {/* 쇼핑 목록 */}
+      <ul className="list">
+        {found.map(x => (
+          <li key={x.id} className={'shop-row' + (x.done ? ' done' : '')}>
+            {/* 사진이 있으면 썸네일 버튼, 없으면 아이콘 */}
+            {x.image
+              ? <button type="button" className="shop-thumb" onClick={() => setZoom(x.image!)} aria-label={`${x.text} 사진 크게 보기`}><img src={x.image} alt="" /></button>
+              : <span className="shop-thumb" aria-hidden="true"><Icon d={I.shopping} /></span>}
+            {/* 담았는지 체크 */}
+            <label className="check"><input type="checkbox" checked={x.done} onChange={() => c.up(t => { const y = t.shopping.find(y => y.id === x.id); if (y) y.done = !y.done })} />{x.text}</label>
+            {/* 수량 조절 */}
+            <span className="shop-qty" aria-label="수량">
+              <button type="button" aria-label="수량 줄이기" onClick={() => setQtyOf(x.id, (x.qty ?? 1) - 1)}>−</button>
+              <b>{x.qty ?? 1}</b>
+              <button type="button" aria-label="수량 늘리기" onClick={() => setQtyOf(x.id, (x.qty ?? 1) + 1)}>+</button>
+            </span>
+            {/* 삭제 */}
+            <Del onDelete={() => c.up(t => { t.shopping = t.shopping.filter(y => y.id !== x.id) })} />
+          </li>
+        ))}
+      </ul>
+      {/* 빈 목록/검색 결과 없음 안내 */}
+      {!list.length && <p className="empty">사진과 함께 적어두면 매장에서 바로 찾기 쉬워요.</p>}
+      {list.length > 0 && !found.length && <p className="empty">‘{q}’와 맞는 품목이 없어요.</p>}
+      {/* 사진 크게 보기 */}
+      {zoom && (
+        <div className="lightbox" role="dialog" aria-modal="true" aria-label="사진 크게 보기" onClick={() => setZoom(null)}>
+          <img src={zoom} alt="" />
+          <button type="button" className="icon lightbox-close" aria-label="닫기" onClick={() => setZoom(null)}><Icon d={I.close} /></button>
+        </div>
       )}
     </>
   )

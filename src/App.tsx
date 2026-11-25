@@ -63,7 +63,7 @@ export default function App() {
       // 새 id 생성
       const id = uid()
       // 빈 여행 객체를 목록에 추가
-      update(s => { s.trips.push({ id, name: f.name, city: f.city, ...(f.country ? { country: f.country } : {}), start: f.start, end: f.end, days: resizeDays([], n), flights: [], stays: [], checklist: [], expenses: [] }) })
+      update(s => { s.trips.push({ id, name: f.name, city: f.city, ...(f.country ? { country: f.country } : {}), start: f.start, end: f.end, days: resizeDays([], n), flights: [], stays: [], checklist: [], expenses: [], shopping: [] }) })
       // 만든 여행을 바로 열기
       open(id)
     }

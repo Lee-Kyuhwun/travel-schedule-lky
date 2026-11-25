@@ -203,6 +203,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"shopping_items": {
+                  Row: {
+                    "created_at": string,"done": boolean,"id": string,"image": string | null,"position": number,"qty": number | null,"text": string,"trip_id": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"done"?: boolean,"id"?: string,"image"?: string | null,"position": number,"qty"?: number | null,"text": string,"trip_id": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"done"?: boolean,"id"?: string,"image"?: string | null,"position"?: number,"qty"?: number | null,"text"?: string,"trip_id"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "shopping_items_trip_id_fkey"
+      columns: ["trip_id"]
+isOneToOne: false
+      referencedRelation: "trips"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"stays": {
                   Row: {
                     "alias": string | null,"check_in": string,"check_out": string,"created_at": string,"id": string,"place_id": string,"position": number,"trip_id": string,"updated_at": string

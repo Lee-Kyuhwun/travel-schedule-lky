@@ -14,13 +14,16 @@ sources: [README.md, docs/database.md, src/]
 - [ ] **docs/database.md**: ERD·"11개 테이블"에 `shopping_items` 가 없다 (마이그레이션 `20261125120000_shopping.sql`).
 - [ ] 항공사·사올 것 등 최근 기능이 README `주요 기능` 에 없다.
 
+## 최근 확인 (2026-11-27)
+- 장소 3곳이 첫 진입에서 실패하던 것은 GetPlace 일일 100회 소진 때문이다. 빨간 오류 배너/‘정보를 불러오지 못한 장소’ 문구는 중립 라벨과 회색 안내로 바꿨다(`src/places.ts`, `src/Editor.tsx`, `src/Sheet.tsx`). 할당량이 회복되기 전에는 이름 자체를 가져올 수 없다.
+
 ## 코드와 스키마 불일치 가능성
 - [ ] `itinerary_items.visit_time`, `stay_minutes` 컬럼은 남아 있으나 화면 입력·표시는 6173ae3 에서 제거됨. 컬럼 정리 여부 미결정.
 - [ ] 꾹 눌러 선택 삭제가 사올 것 항목에도 적용되는지 미확인.
 
 ## 환경 설정
 - [ ] **Google Maps Demo Key**: 지도·검색은 되지만 사용자 사진·후기는 API 응답에서 제외된다(2026-11-27 확인: 에펠탑 `photos:0`, `reviews:0`). 사진·후기까지 보려면 결제 계정을 연결한 표준 키가 필요하다. 상세 카드는 사진 대신 "Google 지도에서 사진 보기" 링크를 보여준다 → [Google 장소 데이터 규칙](concepts/google-places-policy.md).
-- [ ] **GetPlace 100회/일**: Demo Key 프로젝트의 `GetPlaceRequestPerDayPerProject` 한도가 100회라, 저장 장소 조회·상세 열기·새로고침이 반복되면 하루 안에 소진된다(2026-11-27 확인). 429 회로 차단으로 반복 오류는 막았지만, 근본적으로는 표준(결제) 키나 서버 측 캐시가 필요하다. 상세 조회를 줄이는 구조는 미구현.
+- [ ] **GetPlace 100회/일**: Demo Key 프로젝트의 `GetPlaceRequestPerDayPerProject` 한도가 100회라, 저장 장소 조회·상세 열기·새로고침이 반복되면 하루 안에 소진된다(2026-11-27 확인). 429 회로 차단으로 반복 오류는 막았고, 첫 진입 오류 UI는 중립 라벨/힌트로 완화했지만, 근본적으로는 표준(결제) 키나 서버 측 캐시가 필요하다. 상세 조회를 줄이는 구조는 미구현.
 
 ## 위험
 - [ ] 번역 라우트가 비공식 gtx 엔드포인트에 의존한다. 막히면 MyMemory 로 폴백하고, 둘 다 실패하면 설명이 숨겨진다 → [한국어화](features/korean-translation.md).

@@ -22,7 +22,7 @@
 ## 개념·설계 (concepts)
 - [데이터 모델과 RLS](concepts/data-model-and-rls.md) — 12개 테이블, UUID·position 규칙, RPC 2개, 소유자 기준 RLS
 - [낙관적 동기화와 인증](concepts/optimistic-sync.md) — 0.4초 변경분 저장, 실패 시 롤백, proxy 인증 차단
-- [Google 장소 데이터 규칙](concepts/google-places-policy.md) — Place ID 만 저장, 정렬, 타베로그 점수 미표시, Demo Key 는 사진·후기 제외(Commons 폴백), GetPlace 100회/일·400/429 처리
+- [Google 장소 데이터 규칙](concepts/google-places-policy.md) — Place ID 만 저장, 정렬, 타베로그 점수 미표시, Demo Key 는 사진·후기 제외(Commons 폴백), GetPlace 100회/일·400/429 처리·초기 오류 UI 중립화
 - [장소명 한국어 표시](concepts/place-names-ko.md) — 한국어 우선 + 현지 원문, 번역 캐시, 실패 시 원문
 - [여행 지도 초기 위치](concepts/map-initial-view.md) — 내 위치(여행지 안)→첫 장소→숙소→도시 검색, 한 번만
 - [학습용 주석과 docs 7문서](concepts/learning-comments-and-docs.md) — `@file` 헤더 규칙, 문서 목록, 사실 관계 원칙

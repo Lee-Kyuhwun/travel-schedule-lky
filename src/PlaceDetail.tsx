@@ -101,7 +101,7 @@ export function PlaceDetail({ place: p, alias, saved, onToggleSave, onClose, add
             <Icon d={iconOf(p)} size={34} />
             {/* 사진이 없는 것이 아니라 API 가 사진을 주지 못한 경우도 있다(데모 키).
                 장소가 정말 사진이 없으면 구글 지도에도 사진이 없으므로 같은 안내가 맞다. */}
-            <span>{photosLoading ? '사진 불러오는 중…' : rich === 'error' ? '사진을 불러오지 못했어요' : '사진을 불러올 수 없어요'}</span>
+            <span>{photosLoading ? '사진 불러오는 중…' : rich === 'error' && !placeQuotaDead() ? '사진을 불러오지 못했어요' : '사진을 불러올 수 없어요'}</span>
             {rd && !photosLoading && (
               <a className="link" href={photosHref} target="_blank" rel="noreferrer">Google 지도에서 사진 보기</a>
             )}

@@ -156,7 +156,7 @@ function VaultRow({ placeId, alias, note, entry, selected, onPick, onRemove }: {
           {p && <small className={'rating' + (p.rating == null ? ' none' : '')}>{ratingLabel(p)}</small>}
           {note && <small className="note">{note}</small>}
           {entry === 'error' && (placeQuotaDead()
-            ? <small className="error">{PLACE_QUOTA_MESSAGE}</small>
+            ? <small className="hint">{PLACE_QUOTA_MESSAGE}</small>
             : <small className="error">정보를 불러오지 못했어요. <button type="button" className="link" onClick={() => retry(placeId)}>다시 시도</button></small>)}
         </div>
       </button>

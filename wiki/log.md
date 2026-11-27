@@ -52,3 +52,10 @@ append-only. 항상 맨 아래에 추가한다. 형식은 [SCHEMA](SCHEMA.md#log
 - 바뀐 파일: `src/places.ts`, `src/PlaceDetail.tsx`, `src/Editor.tsx`, `src/Explore.tsx`, `src/Vault.tsx`, `src/Sheet.tsx`, `docs/FEATURE_GUIDE.md`. 갱신: concepts/google-places-policy, features/map-place-card-and-search, issues, index.
 - 검증: `npx tsc --noEmit` 0, `npm test` 22/22, `npm run build` 성공, `npm run wiki:check`. REST 재현: world-rect 400 / valid-city-rect 200 / empty-query 400 / GetPlace 429(`quota_limit_value: 100`). 브라우저 로그인 후 화면은 미확인.
 - 한계: 회로 차단은 반복 429만 막는다. 표준 키 또는 서버 캐시 없이는 내일 다시 100회를 소진할 수 있다.
+
+## [2026-11-27] fix | 장소 초기 로드 오류 UI 중립화 (GetPlace 할당량)
+- 일정 첫 진입에서 장소 3곳이 실패하며 "장소 3곳의 정보를 불러오지 못했어요" 배너와 "정보를 불러오지 못한 장소" 문구가 보이던 문제. 원인은 GetPlace 일일 100회 소진.
+- `src/Editor.tsx`: 빨간 `load-fail`/`role=alert` 배너 제거. 할당량 소진 시에만 회색 `hint` 표시, 항목 부제는 실패 시 `장소`.
+- `src/Sheet.tsx`: `placeName()` 에 중립 fallback 인자 추가. 실패 시 `장소`, 숙소는 `숙소`; 할당량 안내는 `hint` 로. `src/Vault.tsx`, `src/Explore.tsx`, `src/PlaceDetail.tsx` 도 같은 원칙.
+- `src/places.ts`: `isQuotaError` 가 문자열/중첩 error/code 429 를 모두 인식. `ensure()` 에서 2곳 이상이 동시에 실패하면 SDK 오류 형태와 무관하게 일일 소진으로 간주하는 안전장치 추가.
+- 검증: `npx tsc --noEmit` 0, `npm test` 22/22, `npm run build` 성공, `npm run wiki:check`. 브라우저 로그인 후 첫 진입 화면은 미확인(할당량이 이미 소진되어 이름은 내일까지 복구 불가).

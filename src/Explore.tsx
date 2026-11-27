@@ -460,7 +460,7 @@ function CityPlace({ place: p, trips, saved, onSave, onAdd, onOpen, entry }: {
         <small className={'rating' + (p.rating == null ? ' none' : '')}>{ratingLabel(p)}</small>
       </button>
       {entry === 'error' && (placeQuotaDead()
-        ? <p className="error">{PLACE_QUOTA_MESSAGE}</p>
+        ? <p className="hint">{PLACE_QUOTA_MESSAGE}</p>
         : <p className="error">장소 정보를 불러오지 못했어요. <button type="button" className="link" onClick={() => retry(p.id)}>다시 시도</button></p>)}
       <div className="pcard-acts">
         <button type="button" className={'btn' + (saved ? ' on' : '')} aria-pressed={saved} onClick={onSave}>{saved ? '저장됨' : '보관함에 저장'}</button>

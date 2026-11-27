@@ -16,7 +16,7 @@ import {
   type AppState, type Cat, type Item, type LatLng, type Stop, type Trip, type View,
 } from './logic'
 // 장소 정보 조회/캐시/검색 관련 함수들 (서비스 계층과 유사)
-import { ensure, infoOf, placeQuotaDead, remember, retry, searchNearby, searchText, usePlaces, PLACE_QUOTA_MESSAGE } from './places'
+import { ensure, infoOf, placeQuotaDead, remember, searchNearby, searchText, usePlaces, PLACE_QUOTA_MESSAGE } from './places'
 // 지도 props 타입과 핀 타입
 import type { MapProps, Pin } from './MapView'
 // 구글 지도 컴포넌트
@@ -247,7 +247,7 @@ export function Editor({ trip, state, update, onBack, onEditTrip }: Props) {
       // 숙소 장소 정보 조회
       const e = get(s.placeId)
       // 표시할 숙소 이름
-      const text = placeName(e, s.alias)
+      const text = placeName(e, s.alias, '숙소')
       return [
         // 체크인 행 (주소가 있으면 부가 설명으로, || 로 빈 문자열은 undefined 처리)
         { key: s.id + 'i', date: s.checkIn, tag: '체크인', text, sub: infoOf(e)?.address || undefined, open },
@@ -507,14 +507,9 @@ export function Editor({ trip, state, update, onBack, onEditTrip }: Props) {
 
       {/* 일정 목록 (key 가 바뀌면 통째로 새로 마운트) */}
       <main className="e-list" key={tab}>
-        {/* 장소 조회 실패가 있으면 경고와 재시도 버튼 표시 */}
-        {failed.length > 0 && (
-          <p className="load-fail" role="alert">
-            {placeQuotaDead()
-              ? PLACE_QUOTA_MESSAGE
-              : <>장소 {failed.length}곳의 정보를 불러오지 못했어요. 일정과 메모는 그대로 있어요.
-                  <button type="button" className="btn" onClick={() => failed.forEach(retry)}>다시 불러오기</button></>}
-          </p>
+        {/* 첫 진입에 빨간 오류를 띄우지 않는다. 할당량 소진일 때만 중립 안내를 보여준다. */}
+        {failed.length > 0 && placeQuotaDead() && (
+          <p className="hint">{PLACE_QUOTA_MESSAGE}</p>
         )}
         {/* 보여줄 일차마다 섹션 렌더링 */}
         {shown.map(d => {
@@ -572,7 +567,7 @@ export function Editor({ trip, state, update, onBack, onEditTrip }: Props) {
                 <button key={'stay-' + s.id} type="button" className="day-stay"
                   onClick={() => openSheet({ type: 'add', tab: 'stay', editId: s.id })}>
                   <Icon d={I.bed} size={14} />
-                  <b>{placeName(get(s.placeId), s.alias)}</b>
+                  <b>{placeName(get(s.placeId), s.alias, '숙소')}</b>
                   <small>{s.checkIn === dates[d] ? '체크인' : s.checkOut === dates[d] ? '체크아웃' : '숙박'}</small>
                 </button>
               ))}
@@ -625,7 +620,7 @@ export function Editor({ trip, state, update, onBack, onEditTrip }: Props) {
                               <b>{placeName(e, it.alias)}</b>
                               {/* 카테고리/원래 이름, 실패 또는 로딩 상태 문구 */}
                               <small>
-                                {p ? `${catOf(p.cat)?.label ?? '장소'}${it.alias ? ` · ${p.name}` : ''}` : e === 'error' ? '장소 정보를 불러오지 못함 · 수정에서 다시 시도' : '불러오는 중…'}
+                                {p ? `${catOf(p.cat)?.label ?? '장소'}${it.alias ? ` · ${p.name}` : ''}` : e === 'error' ? '장소' : '불러오는 중…'}
                               </small>
                               {/* 메모가 있으면 표시 */}
                               {it.memo && <span className="note">{it.memo}</span>}

@@ -236,9 +236,10 @@ export function Del({ onDelete, label = '삭제' }: { onDelete: () => void; labe
 }
 /** 저장된 장소의 표시 이름: 사용자 별칭 우선, 다음 실시간 데이터, 마지막은 상태 문구. */
 // placeName 함수: 별칭 > 실시간 정보 이름 > 상태 문구 순으로 표시할 이름 결정
-export function placeName(e: Entry | undefined, alias?: string) {
+export function placeName(e: Entry | undefined, alias?: string, fallback = '장소') {
   // ?? 는 null/undefined일 때만 다음 값 사용 (Optional.orElse), ?.는 null-safe 접근
-  return alias ?? infoOf(e)?.name ?? (e === 'error' ? '정보를 불러오지 못한 장소' : '장소 정보 불러오는 중…')
+  // 정보를 못 받아도 오류 문구 대신 중립 라벨(장소/숙소)을 쓴다
+  return alias ?? infoOf(e)?.name ?? (e === 'error' ? fallback : '장소 정보 불러오는 중…')
 }
 
 // ---------- 장소: 탐색 결과 / 보관함 ----------
@@ -294,7 +295,7 @@ function PlaceCard({ c, id, selected, onSelect, inVault, picking, picked, onPick
       </button>
       {/* 로딩 실패 시 에러 문구와 재시도 버튼 */}
       {e === 'error' && (placeQuotaDead()
-        ? <p className="error">{PLACE_QUOTA_MESSAGE}</p>
+        ? <p className="hint">{PLACE_QUOTA_MESSAGE}</p>
         : <p className="error">장소 정보를 불러오지 못했어요. <button type="button" className="link" onClick={() => retry(id)}>다시 시도</button></p>)}
       {/* 카드 하단 액션 영역 (선택 모드에서는 체크박스만) */}
       <div className="pcard-acts">
@@ -738,7 +739,7 @@ function StayForm({ c, editId }: { c: Ctx; editId?: string }) {
           </ul>
         ) : <p className="hint">검색 결과가 없어요. 다른 이름이나 지역명을 넣어보세요.</p>)}
         {/* 선택한 숙소 이름 표시 (없으면 안내 문구) */}
-        <div className="item-info"><small>선택한 숙소</small><b>{placeId ? placeName(c.get(placeId), init?.placeId === placeId ? init.alias : undefined) : '아직 선택하지 않았어요'}</b></div>
+        <div className="item-info"><small>선택한 숙소</small><b>{placeId ? placeName(c.get(placeId), init?.placeId === placeId ? init.alias : undefined, '숙소') : '아직 선택하지 않았어요'}</b></div>
         {/* 2열 그리드 */}
         <div className="grid2">
           {/* 체크인 날짜 입력 (늦추면 체크아웃도 따라간다) */}
@@ -777,7 +778,7 @@ function StayForm({ c, editId }: { c: Ctx; editId?: string }) {
         {/* 숙소마다 행 생성 (중괄호 블록이라 return 필요) */}
         {c.trip.stays.map(s => {
           // 표시할 숙소 이름 계산
-          const name = placeName(c.get(s.placeId), s.alias)
+          const name = placeName(c.get(s.placeId), s.alias, '숙소')
           // 행 반환
           return (
             // 수정 중인 항목이면 'sel' 클래스
@@ -875,7 +876,7 @@ function ItemEdit({ c, day, id, close }: { c: Ctx; day: number; id: string; clos
             )}
             {/* 로딩 실패 시 에러와 재시도 버튼 */}
             {e === 'error' && (placeQuotaDead()
-              ? <p className="error">{PLACE_QUOTA_MESSAGE}</p>
+              ? <p className="hint">{PLACE_QUOTA_MESSAGE}</p>
               : <p className="error">장소 정보를 불러오지 못했어요. 메모와 시간은 그대로 있어요. <button type="button" className="link" onClick={() => retry(item.placeId)}>다시 시도</button></p>)}
           </div>
           {/* 별칭 입력 */}

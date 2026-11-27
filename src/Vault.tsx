@@ -13,7 +13,7 @@
 // 마커 클릭 시 상세 카드. 저장/삭제는 상태를 바꾸면 즉시 반영된다(낙관적 저장 경로 그대로).
 import { useEffect, useMemo, useState } from 'react'
 import { CATS, catOf, ratingLabel, type AppState, type Cat, type Collection, type PlaceInfo, type PlaceRef } from './logic'
-import { ensure, infoOf, retry, usePlaces, type Entry } from './places'
+import { ensure, infoOf, placeQuotaDead, retry, usePlaces, type Entry, PLACE_QUOTA_MESSAGE } from './places'
 import { GoogleMap } from './GoogleMap'
 import type { MapProps } from './MapView'
 import { CAT_ICON, I, Icon, iconOf } from './Cover'
@@ -155,7 +155,9 @@ function VaultRow({ placeId, alias, note, entry, selected, onPick, onRemove }: {
           {p && <small>{catOf(p.cat)?.label ?? '장소'} · {p.address}</small>}
           {p && <small className={'rating' + (p.rating == null ? ' none' : '')}>{ratingLabel(p)}</small>}
           {note && <small className="note">{note}</small>}
-          {entry === 'error' && <small className="error">정보를 불러오지 못했어요. <button type="button" className="link" onClick={() => retry(placeId)}>다시 시도</button></small>}
+          {entry === 'error' && (placeQuotaDead()
+            ? <small className="error">{PLACE_QUOTA_MESSAGE}</small>
+            : <small className="error">정보를 불러오지 못했어요. <button type="button" className="link" onClick={() => retry(placeId)}>다시 시도</button></small>)}
         </div>
       </button>
       <button type="button" className="btn" aria-label={`${name} 보관함에서 빼기`} onClick={onRemove}>빼기</button>

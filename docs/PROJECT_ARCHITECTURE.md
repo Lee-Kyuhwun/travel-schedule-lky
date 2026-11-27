@@ -47,6 +47,7 @@ src/
     api/v1/health/route.ts   DB ping 헬스체크
     api/v1/translate/route.ts 문장 번역(gtx → MyMemory)
     api/v1/place-image/route.ts Wikimedia Commons 장소 사진(Google 사진 없을 때)
+    api/v1/city-image/route.ts Wikipedia/Commons 도시 대표 사진(홈 카드·히어로)
   proxy.ts                   세션 갱신 + 비로그인 차단 (옛 middleware)
   lib/
     db.ts                    Repository: 행 ↔ AppState, 변경분 저장

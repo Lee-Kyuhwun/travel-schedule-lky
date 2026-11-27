@@ -135,7 +135,7 @@ export default function App() {
         ? <CityPage key={city.id} city={city} state={state} update={update} onBack={() => { location.hash = '#/explore' }} />
         : inExplore
         // 여행 탐색 홈
-        ? <ExploreHome state={state} onOpenCity={id => { location.hash = '#/city/' + id }} onOpenTrip={open}
+        ? <ExploreHome state={state} update={update} onOpenCity={id => { location.hash = '#/city/' + id }} onOpenTrip={open}
             onOpenVault={() => { location.hash = '#/vault' }} onBack={() => { location.hash = '' }} />
         : trip
         ? <Editor key={trip.id} trip={trip} state={state} update={update} onBack={() => { location.hash = '' }} onEditTrip={() => setDialog({ trip })} />

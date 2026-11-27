@@ -22,4 +22,9 @@ sources: [1fed483, 6173ae3, src/Editor.tsx, src/places.ts, README.md]
 ## 그 외 지도 기능 (README 기준)
 검색창, `내 위치`, 카테고리 칩, `이 지역 ○○ 찾기`, 번호 핀·일차별 색상·점선 동선, 구간 거리 `직선 750m` 버튼(Google Maps 길찾기로 연결), 거리순 재정렬 미리보기(시간 지정 항목 고정).
 
-구현 위치: `src/Editor.tsx`(카드·편집), `src/places.ts`(제공자·캐시), `src/GoogleMap.tsx`(지도).
+## 할당량·검색 오류 처리 (2026-11-27)
+- `GetPlace` 는 하루 100회(프로젝트 기준)라서, 저장된 장소를 한꺼번에 조회하거나 상세를 여러 번 열면 429 가 난다. 지금은 요청을 300ms 간격으로 직렬화하고, 429 후에는 그날 요청을 멈춘 뒤 안내 문구를 보여준다.
+- 지도 첫 위치를 도시 이름으로 잡을 때 전 세계 범위를 `locationBias` 로 보내 400 이 났다. 폭 180° 초과 시 bias 를 생략하고 빈 검색어는 요청하지 않는다.
+- 원인·한계는 [Google 장소 데이터 규칙](../concepts/google-places-policy.md).
+
+구현 위치: `src/Editor.tsx`(카드·편집), `src/places.ts`(제공자·캐시·할당량 차단), `src/GoogleMap.tsx`(지도).

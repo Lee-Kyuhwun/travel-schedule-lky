@@ -16,7 +16,7 @@ import {
   type AppState, type Cat, type Collection, type Flight, type Item, type PlaceInfo, type PlaceRef, type ShopItem, type Stay, type Trip,
 } from './logic'
 // import: 장소 캐시 모듈의 조회 함수와 Entry 타입
-import { infoOf, nativeOf, retry, type Entry } from './places'
+import { infoOf, nativeOf, placeQuotaDead, retry, type Entry, PLACE_QUOTA_MESSAGE } from './places'
 // import: 일정을 PNG 이미지로 그려주는 함수
 import { renderTripImage } from './exportImage'
 // import: 아이콘 상수와 Icon 컴포넌트(=재사용 뷰 조각)
@@ -293,7 +293,9 @@ function PlaceCard({ c, id, selected, onSelect, inVault, picking, picked, onPick
         {gist && <small className="pcard-gist">{gist}</small>}
       </button>
       {/* 로딩 실패 시 에러 문구와 재시도 버튼 */}
-      {e === 'error' && <p className="error">장소 정보를 불러오지 못했어요. <button type="button" className="link" onClick={() => retry(id)}>다시 시도</button></p>}
+      {e === 'error' && (placeQuotaDead()
+        ? <p className="error">{PLACE_QUOTA_MESSAGE}</p>
+        : <p className="error">장소 정보를 불러오지 못했어요. <button type="button" className="link" onClick={() => retry(id)}>다시 시도</button></p>)}
       {/* 카드 하단 액션 영역 (선택 모드에서는 체크박스만) */}
       <div className="pcard-acts">
         {picking ? <input type="checkbox" checked={!!picked} onChange={onPick} aria-label={`${name} 선택`} /> : <>
@@ -872,7 +874,9 @@ function ItemEdit({ c, day, id, close }: { c: Ctx; day: number; id: string; clos
               </span>
             )}
             {/* 로딩 실패 시 에러와 재시도 버튼 */}
-            {e === 'error' && <p className="error">장소 정보를 불러오지 못했어요. 메모와 시간은 그대로 있어요. <button type="button" className="link" onClick={() => retry(item.placeId)}>다시 시도</button></p>}
+            {e === 'error' && (placeQuotaDead()
+              ? <p className="error">{PLACE_QUOTA_MESSAGE}</p>
+              : <p className="error">장소 정보를 불러오지 못했어요. 메모와 시간은 그대로 있어요. <button type="button" className="link" onClick={() => retry(item.placeId)}>다시 시도</button></p>)}
           </div>
           {/* 별칭 입력 */}
           <Field label="별칭 (선택 · 내가 부르는 이름)"><input value={alias} onChange={ev => setAlias(ev.target.value)} placeholder="예: 첫날 저녁 라멘집" /></Field>

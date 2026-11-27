@@ -13,7 +13,7 @@
 // 사진은 Google Places 사진 URL 을 그대로 쓰고(저장하지 않음), 출처(작성자)를 사진마다 표기한다.
 import { catOf, placeUrl, ratingLabel, type PlaceInfo } from './logic'
 import { I, Icon, iconOf } from './Cover'
-import { nativeOf, retryDetail, useDetail } from './places'
+import { nativeOf, placeQuotaDead, retryDetail, useDetail, PLACE_QUOTA_MESSAGE } from './places'
 import { useCommonsPhotos } from './photos'
 import { useKoText } from './translate'
 import { useKoName } from './placeName'
@@ -137,7 +137,9 @@ export function PlaceDetail({ place: p, alias, saved, onToggleSave, onClose, add
       {/* 불러오는 중/실패 상태 */}
       {rich === 'loading' && <p className="hint">장소 정보 불러오는 중…</p>}
       {rich === 'error' && (
-        <p className="hint">장소 정보를 불러오지 못했어요. <button type="button" className="link" onClick={() => retryDetail(p.id, p.country)}>다시 시도</button></p>
+        placeQuotaDead()
+          ? <p className="hint">{PLACE_QUOTA_MESSAGE}</p>
+          : <p className="hint">장소 정보를 불러오지 못했어요. <button type="button" className="link" onClick={() => retryDetail(p.id, p.country)}>다시 시도</button></p>
       )}
 
       {/* 세부 업종 (예: 게 요리 전문점) */}

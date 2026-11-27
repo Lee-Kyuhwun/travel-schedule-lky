@@ -17,7 +17,8 @@ import {
   CATS, addDays, catOf, ratingLabel, sortResults, uid,
   type AppState, type Cat, type PlaceInfo,
 } from './logic'
-import { remember, searchNearby, searchText, usePlaces, infoOf, retry, type Entry } from './places'
+import { remember, searchNearby, searchPopular, searchText, usePlaces, infoOf, placeQuotaDead, retry, type Entry, PLACE_QUOTA_MESSAGE } from './places'
+import { useCityPhoto } from './photos'
 import { CITIES, SEASONS, cityOf, cityView, goodNow, inSeason, seasonOf, type City } from './cities'
 import { CAT_ICON, Cover, I, Icon, Logo, iconOf } from './Cover'
 import { PlaceDetail } from './PlaceDetail'
@@ -42,12 +43,33 @@ export function recordRecentCity(id: string) {
   } catch { /* 저장소를 못 쓰면 최근 목록만 생략한다 */ }
 }
 
+// 저장/일정 추가는 홈과 도시 상세가 같은 규칙을 쓰도록 한 곳에 모은다.
+type Update = (fn: (d: AppState) => void) => void
+
+function toggleSave(update: Update, id: string) {
+  update(s => {
+    if (s.vault.some(v => v.placeId === id)) {
+      s.vault = s.vault.filter(v => v.placeId !== id)
+      s.collections.forEach(k => { k.placeIds = k.placeIds.filter(x => x !== id) })
+      return
+    }
+    s.vault.push({ placeId: id })
+  })
+}
+
+function addPlace(update: Update, tripId: string, day: number, id: string) {
+  update(s => {
+    const t = s.trips.find(t => t.id === tripId)
+    if (t?.days[day]) t.days[day].push({ id: uid(), kind: 'place', placeId: id })
+  })
+}
+
 // ───────────────────────── 도시 카드 ─────────────────────────
 function CityCard({ city, onOpen }: { city: City; onOpen: () => void }) {
   return (
     <button type="button" className="city-card" onClick={onOpen} aria-label={`${city.name} 탐색`}>
-      {/* 외부 이미지 없이 만든 표지 그림 (도시 이름으로 같은 그림이 나온다) */}
-      <Cover seed={city.name + city.id} />
+      {/* 도시 실사진 (없으면 이름 시드 SVG 표지로 폴백) */}
+      <CityCover city={city} />
       <span className="city-info">
         <small>{city.country}</small>
         <b>{city.name}</b>
@@ -61,13 +83,14 @@ function CityCard({ city, onOpen }: { city: City; onOpen: () => void }) {
 // ───────────────────────── 탐색 홈 ─────────────────────────
 type HomeProps = {
   state: AppState
+  update: Update
   onOpenCity: (id: string) => void
   onOpenTrip: (id: string) => void
   onOpenVault: () => void
   onBack: () => void
 }
 
-export function ExploreHome({ state, onOpenCity, onOpenTrip, onOpenVault, onBack }: HomeProps) {
+export function ExploreHome({ state, update, onOpenCity, onOpenTrip, onOpenVault, onBack }: HomeProps) {
   // 도시 검색어
   const [q, setQ] = useState('')
   // 선택한 계절 칩 (기본: 지금 계절)
@@ -133,6 +156,9 @@ export function ExploreHome({ state, onOpenCity, onOpenTrip, onOpenVault, onBack
             </div>
           </section>
 
+          {/* 인기 관광 명소·맛집 (선택한 도시의 실제 Google 데이터) */}
+          <PopularPlaces state={state} update={update} onOpenCity={onOpenCity} />
+
           {/* 최근 검색한 여행지 */}
           {recent.length > 0 && (
             <CitySection title="최근 검색한 여행지" list={recent.map(cityOf).filter((c): c is City => !!c)} onOpenCity={onOpenCity} />
@@ -160,7 +186,7 @@ export function ExploreHome({ state, onOpenCity, onOpenTrip, onOpenVault, onBack
             </div>
           </section>
           {/* 데이터 출처 */}
-          <p className="hint ex-foot">장소 정보·사진·평점은 Google Places 실시간 데이터이며, 저장하지 않고 열 때마다 불러와요.</p>
+          <p className="hint ex-foot">도시 사진은 Wikipedia·Wikimedia Commons, 장소 정보·평점은 Google Places 실시간 데이터이며, 저장하지 않고 열 때마다 불러와요.</p>
         </>
       )}
     </div>
@@ -174,6 +200,105 @@ function CitySection({ title, list, onOpenCity }: { title: string; list: City[];
     <section className="ex-section">
       <div className="ex-section-head"><h2>{title}</h2></div>
       <div className="city-grid">{list.map(c => <CityCard key={c.id} city={c} onOpen={() => onOpenCity(c.id)} />)}</div>
+    </section>
+  )
+}
+
+// ───────────────────────── 도시 사진 ─────────────────────────
+// Wikipedia 대표 이미지(없으면 좌표 주변 Commons 사진)를 쓰고, 실패하면 기존 SVG 표지로 폴백한다.
+function CityCover({ city, hero = false }: { city: City; hero?: boolean }) {
+  const photo = useCityPhoto(city.name, city.lat, city.lng)
+  if (!photo) return <Cover seed={city.name + city.id} />
+  // 작성자명이 길면 카드에서 잘리므로 줄임표 처리 (전체 이름은 링크 페이지에서 확인)
+  const credit = photo.credit ?? photo.license ?? 'Wikimedia Commons'
+  const label = credit.length > 22 ? credit.slice(0, 22) + '…' : credit
+  return (
+    <span className={'city-photo-box' + (hero ? ' hero' : '')}>
+      <img src={photo.url} alt={`${city.name} 풍경`} loading={hero ? 'eager' : 'lazy'} decoding="async" />
+      {/* 카드 전체가 <button> 이라 그 안에는 링크를 넣지 않는다(중첩 인터랙션 금지).
+          히어로에서만 파일 페이지로 연결하고, 카드에서는 작성자명만 표시한다. */}
+      <small className="city-photo-credit" title={credit}>
+        사진: {hero ? <a href={photo.page} target="_blank" rel="noreferrer">{label}</a> : label}
+      </small>
+    </span>
+  )
+}
+
+// ───────────────────────── 홈: 인기 명소·맛집 ─────────────────────────
+// 도시별 인기순 결과를 세션 동안 캐시해 Google 호출을 줄인다 (탭을 오가도 재호출 없음).
+const HOME_CACHE = new Map<string, PlaceInfo[]>()
+const HOME_CATS: Cat[] = ['sight', 'restaurant']
+
+function PopularPlaces({ state, update, onOpenCity }: { state: AppState; update: Update; onOpenCity: (id: string) => void }) {
+  // 기본 도시: 지금 계절에 좋은 첫 도시 (없으면 카탈로그 첫 도시)
+  const [pick, setPick] = useState<City>(() => goodNow(new Date().getMonth() + 1)[0] ?? CITIES[0])
+  const [data, setData] = useState<Record<string, PlaceInfo[] | 'loading' | 'error'>>({})
+  const [tick, setTick] = useState(0)
+  const get = usePlaces()
+
+  useEffect(() => {
+    let dead = false
+    const view = cityView(pick)
+    // 카테고리별 인기순 1회 조회 (searchNearby 의 2회 호출보다 저렴)
+    const load = async (cat: Cat) => {
+      const key = `${pick.id}:${cat}`
+      const hit = HOME_CACHE.get(key)
+      if (hit) {
+        setData(d => ({ ...d, [key]: hit }))
+        return
+      }
+      setData(d => ({ ...d, [key]: 'loading' }))
+      try {
+        const list = sortResults(await searchPopular(cat, view), cat)
+        remember(list)
+        HOME_CACHE.set(key, list)
+        if (!dead) setData(d => ({ ...d, [key]: list }))
+      } catch {
+        if (!dead) setData(d => ({ ...d, [key]: 'error' }))
+      }
+    }
+    void load('sight')
+    void load('restaurant')
+    return () => { dead = true }
+  }, [pick, tick])
+
+  return (
+    <section className="ex-section">
+      <div className="ex-section-head">
+        <h2>인기 관광 명소·맛집</h2>
+        <select className="ex-city-pick" aria-label="도시 선택" value={pick.id} onChange={e => setPick(cityOf(e.target.value) ?? CITIES[0])}>
+          {CITIES.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+        </select>
+      </div>
+      {HOME_CATS.map(cat => {
+        const key = `${pick.id}:${cat}`
+        const v = data[key]
+        return (
+          <div key={cat} className="ex-pop">
+            <div className="ex-pop-head">
+              <h3><Icon d={CAT_ICON[cat]} size={14} />{catOf(cat)?.label}</h3>
+              <button type="button" className="link" onClick={() => onOpenCity(pick.id)}>{pick.name} 전체 보기</button>
+            </div>
+            {!v || v === 'loading' ? (
+              <p className="empty" role="status">불러오는 중…</p>
+            ) : v === 'error' ? (
+              <p className="error">불러오지 못했어요. <button type="button" className="link" onClick={() => { HOME_CACHE.delete(key); setTick(t => t + 1) }}>다시 시도</button></p>
+            ) : !v.length ? (
+              <p className="empty">결과가 없어요. 다른 도시를 골라보세요.</p>
+            ) : (
+              <ul className="list city-list">
+                {v.map(p => (
+                  <CityPlace key={p.id} place={p} trips={state.trips}
+                    saved={state.vault.some(x => x.placeId === p.id)}
+                    onSave={() => toggleSave(update, p.id)}
+                    onAdd={(tripId, day) => addPlace(update, tripId, day, p.id)}
+                    onOpen={() => onOpenCity(pick.id)} entry={get(p.id)} />
+                ))}
+              </ul>
+            )}
+          </div>
+        )
+      })}
     </section>
   )
 }
@@ -243,7 +368,7 @@ export function CityPage({ city, state, update, onBack }: CityProps) {
   return (
     <div className="city-page">
       <header className="city-hero">
-        <Cover seed={city.name + city.id} />
+        <CityCover city={city} hero />
         <button type="button" className="icon city-back" aria-label="뒤로" onClick={onBack}><Icon d={I.back} size={22} /></button>
         <div className="city-hero-body">
           <p className="eyebrow">{city.country}</p>
@@ -283,18 +408,8 @@ export function CityPage({ city, state, update, onBack }: CityProps) {
           {items.map(p => (
             <CityPlace key={p.id} place={p} trips={state.trips}
               saved={state.vault.some(v => v.placeId === p.id)}
-              onSave={() => update(s => {
-                if (s.vault.some(v => v.placeId === p.id)) {
-                  s.vault = s.vault.filter(v => v.placeId !== p.id)
-                  s.collections.forEach(k => { k.placeIds = k.placeIds.filter(x => x !== p.id) })
-                  return
-                }
-                s.vault.push({ placeId: p.id })
-              })}
-              onAdd={(tripId, day) => update(s => {
-                const t = s.trips.find(t => t.id === tripId)
-                if (t?.days[day]) t.days[day].push({ id: uid(), kind: 'place', placeId: p.id })
-              })}
+              onSave={() => toggleSave(update, p.id)}
+              onAdd={(tripId, day) => addPlace(update, tripId, day, p.id)}
               onOpen={() => setSel(p.id)} entry={get(p.id)} />
           ))}
         </ul>
@@ -305,14 +420,7 @@ export function CityPage({ city, state, update, onBack }: CityProps) {
         <div className="city-detail" role="dialog" aria-modal="true" aria-label="장소 상세">
           <PlaceDetail place={infoOf(get(sel))!} onClose={() => setSel(null)}
             saved={state.vault.some(v => v.placeId === sel)}
-            onToggleSave={() => update(s => {
-              if (s.vault.some(v => v.placeId === sel)) {
-                s.vault = s.vault.filter(v => v.placeId !== sel)
-                s.collections.forEach(k => { k.placeIds = k.placeIds.filter(x => x !== sel) })
-                return
-              }
-              s.vault.push({ placeId: sel })
-            })} />
+            onToggleSave={() => { if (sel) toggleSave(update, sel) }} />
         </div>
       )}
     </div>
@@ -351,7 +459,9 @@ function CityPlace({ place: p, trips, saved, onSave, onAdd, onOpen, entry }: {
         <small>{catOf(p.cat)?.label ?? '장소'} · {p.address}</small>
         <small className={'rating' + (p.rating == null ? ' none' : '')}>{ratingLabel(p)}</small>
       </button>
-      {entry === 'error' && <p className="error">장소 정보를 불러오지 못했어요. <button type="button" className="link" onClick={() => retry(p.id)}>다시 시도</button></p>}
+      {entry === 'error' && (placeQuotaDead()
+        ? <p className="error">{PLACE_QUOTA_MESSAGE}</p>
+        : <p className="error">장소 정보를 불러오지 못했어요. <button type="button" className="link" onClick={() => retry(p.id)}>다시 시도</button></p>)}
       <div className="pcard-acts">
         <button type="button" className={'btn' + (saved ? ' on' : '')} aria-pressed={saved} onClick={onSave}>{saved ? '저장됨' : '보관함에 저장'}</button>
         {trips.length > 0 && (

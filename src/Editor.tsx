@@ -16,7 +16,7 @@ import {
   type AppState, type Cat, type Item, type LatLng, type Stop, type Trip, type View,
 } from './logic'
 // 장소 정보 조회/캐시/검색 관련 함수들 (서비스 계층과 유사)
-import { ensure, infoOf, remember, retry, searchNearby, searchText, usePlaces } from './places'
+import { ensure, infoOf, placeQuotaDead, remember, retry, searchNearby, searchText, usePlaces, PLACE_QUOTA_MESSAGE } from './places'
 // 지도 props 타입과 핀 타입
 import type { MapProps, Pin } from './MapView'
 // 구글 지도 컴포넌트
@@ -510,8 +510,10 @@ export function Editor({ trip, state, update, onBack, onEditTrip }: Props) {
         {/* 장소 조회 실패가 있으면 경고와 재시도 버튼 표시 */}
         {failed.length > 0 && (
           <p className="load-fail" role="alert">
-            장소 {failed.length}곳의 정보를 불러오지 못했어요. 일정과 메모는 그대로 있어요.
-            <button type="button" className="btn" onClick={() => failed.forEach(retry)}>다시 불러오기</button>
+            {placeQuotaDead()
+              ? PLACE_QUOTA_MESSAGE
+              : <>장소 {failed.length}곳의 정보를 불러오지 못했어요. 일정과 메모는 그대로 있어요.
+                  <button type="button" className="btn" onClick={() => failed.forEach(retry)}>다시 불러오기</button></>}
           </p>
         )}
         {/* 보여줄 일차마다 섹션 렌더링 */}

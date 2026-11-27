@@ -20,6 +20,7 @@ sources: [README.md, docs/database.md, src/]
 
 ## 환경 설정
 - [ ] **Google Maps Demo Key**: 지도·검색은 되지만 사용자 사진·후기는 API 응답에서 제외된다(2026-11-27 확인: 에펠탑 `photos:0`, `reviews:0`). 사진·후기까지 보려면 결제 계정을 연결한 표준 키가 필요하다. 상세 카드는 사진 대신 "Google 지도에서 사진 보기" 링크를 보여준다 → [Google 장소 데이터 규칙](concepts/google-places-policy.md).
+- [ ] **GetPlace 100회/일**: Demo Key 프로젝트의 `GetPlaceRequestPerDayPerProject` 한도가 100회라, 저장 장소 조회·상세 열기·새로고침이 반복되면 하루 안에 소진된다(2026-11-27 확인). 429 회로 차단으로 반복 오류는 막았지만, 근본적으로는 표준(결제) 키나 서버 측 캐시가 필요하다. 상세 조회를 줄이는 구조는 미구현.
 
 ## 위험
 - [ ] 번역 라우트가 비공식 gtx 엔드포인트에 의존한다. 막히면 MyMemory 로 폴백하고, 둘 다 실패하면 설명이 숨겨진다 → [한국어화](features/korean-translation.md).

@@ -38,3 +38,17 @@ append-only. 항상 맨 아래에 추가한다. 형식은 [SCHEMA](SCHEMA.md#log
 - 새 파일: `src/photos.ts`, `src/app/api/v1/place-image/route.ts`. 바뀐 파일: `logic.ts`, `places.ts`, `Cover.tsx`, `MapView.tsx`, `PlaceDetail.tsx`, `Sheet.tsx`, `Editor.tsx`, `Vault.tsx`, `Explore.tsx`, `logic.test.ts`, `styles.css`.
 - 검증: `npx tsc --noEmit`, `npm test` 22/22, `npm run build`(`/api/v1/place-image` 생성), Commons 매칭 수동 확인(카니도라쿠 1장 CC BY 3.0 / 없는 이름 0장). 브라우저 화면 확인은 하지 않음.
 - 새 페이지: features/cuisine-icons-and-photos. 갱신: features/place-detail-and-gallery, concepts/google-places-policy, index.
+
+## [2026-11-27] feat | 여행 탐색 홈 — 실사진 도시 카드·인기 명소/맛집
+- 홈: "인기 관광 명소·맛집" 섹션 추가. 선택한 도시의 실제 Google Places 인기순 결과를 `searchPopular`(카테고리당 1회)로 받아 관광지·맛집 2줄로 보여주고, 카드에서 보관함 저장·일정 추가(공유 `toggleSave`/`addPlace`), "도시 전체 보기"로 CityPage 이동.
+- 도시 카드·히어로: `Cover` SVG → Wikipedia 대표 이미지(Commons 작가·라이선스 표기). 국기·로고·SVG는 좌표 주변 Commons 사진으로 대체, 없으면 SVG 폴백. `/api/v1/city-image` 7일 캐시, `useCityPhoto` 동시 2개 제한·중복 요청 공유.
+- 새 파일: `src/app/api/v1/city-image/route.ts`. 바뀐 파일: `Explore.tsx`, `App.tsx`, `places.ts`(`searchPopular`), `photos.ts`(`useCityPhoto`), `styles.css`, docs(FEATURE_GUIDE/PROJECT_ARCHITECTURE/PORTFOLIO_GUIDE).
+- 검증: `npx tsc --noEmit`, `npm test` 22/22, `npm run build`(`/api/v1/city-image`), `npm run wiki:check`. 도시 사진 수동 확인(오사카·홍콩→주변·다낭·서울). 브라우저 로그인 후 렌더는 미확인.
+- DB 변경 없음, 추가 환경변수 없음(Google 키는 기존 값, Wikipedia/Commons 키 불필요).
+
+## [2026-11-27] fix | Google Places 400(SearchText)·429(GetPlace) 오류 처리
+- `SearchText` 400: 도시 첫 위치 탐색이 전 세계 범위(east 180/west -180, 폭 360°)를 `locationBias` 로 보내 `Invalid rectangle viewport` 가 났다. `searchText()` 가 폭 180° 초과 bias 를 생략하고 빈 검색어를 요청하지 않게 수정.
+- `GetPlace` 429: Demo Key 프로젝트의 `GetPlaceRequestPerDayPerProject` **하루 100회** 소진을 실제 응답으로 확인. `enqueuePlace()` 300ms 직렬화, 429 시 다음 태평양 자정까지 `pinlog.placeQuotaUntil` 로 차단, `PLACE_QUOTA_MESSAGE` UI, 현지어 조회 skip.
+- 바뀐 파일: `src/places.ts`, `src/PlaceDetail.tsx`, `src/Editor.tsx`, `src/Explore.tsx`, `src/Vault.tsx`, `src/Sheet.tsx`, `docs/FEATURE_GUIDE.md`. 갱신: concepts/google-places-policy, features/map-place-card-and-search, issues, index.
+- 검증: `npx tsc --noEmit` 0, `npm test` 22/22, `npm run build` 성공, `npm run wiki:check`. REST 재현: world-rect 400 / valid-city-rect 200 / empty-query 400 / GetPlace 429(`quota_limit_value: 100`). 브라우저 로그인 후 화면은 미확인.
+- 한계: 회로 차단은 반복 429만 막는다. 표준 키 또는 서버 캐시 없이는 내일 다시 100회를 소진할 수 있다.

@@ -22,6 +22,82 @@ export const GOOGLE_KEY: string | undefined = process.env.NEXT_PUBLIC_GOOGLE_MAP
 // GOOGLE_MAP_ID: 지도 ID (없으면 데모 ID 기본값, application.yml 기본값 같은 역할)
 export const GOOGLE_MAP_ID: string = process.env.NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID || 'DEMO_MAP_ID'
 
+// ---- GetPlace(상세) 요청 보호 ----
+// Places API (New) 의 GetPlace 는 검색과 별도 일일 할당량을 쓴다. Demo Key 는 특히 작다.
+// 429(일일 소진)를 만나면 그날(태평양시 자정까지)은 요청을 보내지 않고 바로 실패시켜
+// 콘솔에 429 가 반복되지 않게 한다. 다음 방문에도 유지되도록 localStorage 에 기록한다.
+const QUOTA_KEY = 'pinlog.placeQuotaUntil'
+export const PLACE_QUOTA_MESSAGE = '오늘 Google 장소 조회 한도를 모두 사용했어요. 내일 다시 불러와 주세요.'
+
+let quotaUntil: number | null = null
+
+function readQuotaUntil(): number {
+  try { return Number(localStorage.getItem(QUOTA_KEY)) || 0 } catch { return 0 }
+}
+function writeQuotaUntil(until: number) {
+  quotaUntil = until
+  try { localStorage.setItem(QUOTA_KEY, String(until)) } catch { /* 저장소를 못 쓰면 이번 탭에서만 차단 */ }
+}
+/** GetPlace 일일 할당량이 소진되어 오늘은 상세를 요청할 수 없는지. */
+export function placeQuotaDead(): boolean {
+  // 다른 탭에서 기록한 값도 반영한다
+  const stored = readQuotaUntil()
+  if (quotaUntil === null || stored > quotaUntil) quotaUntil = stored
+  if (quotaUntil && Date.now() >= quotaUntil) {
+    quotaUntil = 0
+    try { localStorage.removeItem(QUOTA_KEY) } catch { /* 무시 */ }
+  }
+  return Date.now() < (quotaUntil ?? 0)
+}
+
+// 다음 태평양시 자정(Google 일일 할당량 초기화 시각)의 epoch ms
+function nextPacificMidnight(): number {
+  const now = new Date()
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/Los_Angeles', year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false,
+  }).formatToParts(now)
+  const p: Record<string, number> = {}
+  for (const x of parts) if (x.type !== 'literal') p[x.type] = Number(x.value)
+  // 태평양 벽시계를 UTC 로 착각해 만든 값과 실제 UTC 의 차이 = 그 시점의 UTC 오프셋
+  const asUTC = Date.UTC(p.year, p.month - 1, p.day, p.hour % 24, p.minute, p.second)
+  const offset = asUTC - now.getTime()
+  return Date.UTC(p.year, p.month - 1, p.day) - offset + 24 * 3600_000
+}
+
+function isQuotaError(e: unknown): boolean {
+  const x = e as { code?: number; status?: string; message?: string } | null
+  return !!x && (x.code === 429 || x.status === 'RESOURCE_EXHAUSTED' || /quota|too many requests|429/i.test(x.message ?? ''))
+}
+
+function markQuota(e: unknown) {
+  const msg = (e as { message?: string } | null)?.message ?? ''
+  // 분당 제한이면 1분만, 일일 제한(per day)이면 다음 태평양 자정까지 차단
+  const perMinute = /per minute|per second|rate limit/i.test(msg) && !/per day|daily/i.test(msg)
+  writeQuotaUntil(perMinute ? Date.now() + 60_000 : nextPacificMidnight())
+}
+
+// GetPlace 요청은 한 번에 하나씩, 300ms 간격으로 보낸다 (연속 호출로 인한 429 예방).
+let placeChain: Promise<unknown> = Promise.resolve()
+let lastPlaceCall = 0
+function enqueuePlace<T>(task: () => Promise<T>): Promise<T> {
+  const run = placeChain.then(async () => {
+    if (placeQuotaDead()) throw new Error(PLACE_QUOTA_MESSAGE)
+    const wait = 300 - (Date.now() - lastPlaceCall)
+    if (wait > 0) await new Promise(r => setTimeout(r, wait))
+    try {
+      return await task()
+    } catch (e) {
+      if (isQuotaError(e)) markQuota(e)
+      throw e
+    } finally {
+      lastPlaceCall = Date.now()
+    }
+  })
+  placeChain = run.then(() => undefined, () => undefined)
+  return run
+}
+
 // ---- Google Maps JS API 로더 (script 태그 하나, 추가 의존성 없음) ----
 // loading: 스크립트 로딩 Promise 캐시 (Promise = CompletableFuture, 싱글톤처럼 한 번만 생성)
 let loading: Promise<void> | null = null
@@ -95,10 +171,21 @@ const infos = (places: google.maps.places.Place[]) => places.map(toInfo).filter(
 /** 이름/주소/키워드 검색. 보이는 지도에 가중치만 주고 제한하지 않아 오사카에서도 "교토 니시키시장" 검색 가능. */
 // searchText: 키워드 검색 (async = CompletableFuture 반환, 지도 범위에 가중치)
 export async function searchText(q: string, view: View): Promise<PlaceInfo[]> {
+  // 빈 검색어는 Google 이 400 을 주므로 요청하지 않는다
+  const text = q.trim()
+  if (!text) return []
   // places 라이브러리에서 Place 클래스 꺼냄 (구조분해 = 필드 추출)
   const { Place } = await lib()
+  // locationBias 사각형은 폭이 180°를 넘을 수 없다 (Google 400: "cannot be wider than 180").
+  // 도시 이름으로 처음 위치를 잡을 때 쓰는 전 세계 범위는 bias 없이 검색한다.
+  const b = view.bounds
+  const bias = !!b && b.north > b.south && b.east > b.west && b.east - b.west <= 180
   // 텍스트 검색 호출 (옵션 객체 = 요청 DTO), 결과의 places 추출
-  const { places } = await Place.searchByText({ textQuery: q, fields: FIELDS, locationBias: view.bounds, language: 'ko', maxResultCount: 20 })
+  const { places } = await Place.searchByText({
+    textQuery: text, fields: FIELDS,
+    ...(bias ? { locationBias: b } : {}),
+    language: 'ko', maxResultCount: 20,
+  })
   // 결과를 PlaceInfo 목록으로 변환해 반환
   return infos(places)
 }
@@ -137,6 +224,25 @@ export async function searchNearby(cat: Cat, view: View): Promise<PlaceInfo[]> {
   // 필터 적용 후 변환하고 각 항목에 cat을 덮어씀 ({...p, cat} = 객체 복사 후 필드 교체)
   return infos(places.filter(fits)).map(p => ({ ...p, cat }))
 }
+/**
+ * 홈의 "인기 명소·맛집"처럼 소수만 필요할 때 쓰는 인기순 1회 조회.
+ * searchNearby 는 인기순+거리순 2회를 호출하므로, 비용을 줄이려고 따로 둔다.
+ */
+export async function searchPopular(cat: Cat, view: View, max = 4): Promise<PlaceInfo[]> {
+  const { Place, SearchNearbyRankPreference } = await lib()
+  const { places } = await Place.searchNearby({
+    fields: FIELDS,
+    locationRestriction: { center: view.center, radius: view.radius },
+    includedTypes: catOf(cat)!.types,
+    maxResultCount: max,
+    language: 'ko',
+    rankPreference: SearchNearbyRankPreference.POPULARITY,
+  })
+  // 음식 카테고리는 주 타입이 일치하는 장소만 남긴다 (호텔·백화점 안 식당 제외)
+  const fits = (p: google.maps.places.Place) => !catOf(cat)!.food || !p.primaryType || catOfTypes([p.primaryType]) === cat
+  // 결과를 PlaceInfo 로 변환하고 카테고리를 덮어쓴다
+  return infos((places ?? []).filter(fits)).map(p => ({ ...p, cat }))
+}
 // details: place ID로 상세정보를 가져오는 비동기 함수 (내부 전용 = private)
 async function details(id: string): Promise<PlaceInfo> {
   // API 키 없으면 예외 (throw = throw new Exception)
@@ -145,8 +251,8 @@ async function details(id: string): Promise<PlaceInfo> {
   const { Place } = await lib()
   // ID로 Place 객체 생성 (new 는 Java와 동일)
   const place = new Place({ id, requestedLanguage: 'ko' })
-  // 필요한 필드 서버에서 가져옴 (await로 완료 대기)
-  await place.fetchFields({ fields: FIELDS })
+  // 필요한 필드 서버에서 가져옴 (await로 완료 대기, GetPlace 큐로 직렬화)
+  await enqueuePlace(() => place.fetchFields({ fields: FIELDS }))
   // PlaceInfo로 변환
   const info = toInfo(place)
   // 좌표가 없으면 예외
@@ -177,15 +283,20 @@ export function ensure(ids: string[]) {
   const missing = [...new Set(ids)].filter(id => !cache.has(id))
   // 가져올 게 없으면 종료
   if (!missing.length) return
+  // 오늘 GetPlace 할당량이 없으면 네트워크 없이 실패 상태로 둔다 (429 반복 방지)
+  if (placeQuotaDead()) {
+    missing.forEach(id => cache.set(id, 'error'))
+    bump()
+    return
+  }
+  // 모두 로딩으로 표시한 뒤 큐에 넣는다
+  missing.forEach(id => cache.set(id, 'loading'))
+  bump()
   // 각 ID마다 반복 (for-each)
   for (const id of missing) {
-    // 우선 "loading" 상태로 표시
-    cache.set(id, 'loading')
     // 비동기 조회: 성공 시 캐시 저장, 실패 시 "error", 끝나면 알림 (thenAccept/exceptionally/whenComplete)
     details(id).then(p => cache.set(id, p), () => cache.set(id, 'error')).finally(bump)
   }
-  // loading 상태 변경을 알림
-  bump()
 }
 // retry: 캐시를 지우고 다시 조회
 export function retry(id: string) { cache.delete(id); ensure([id]) }
@@ -255,6 +366,12 @@ const detailBump = () => { detailVersion++; detailSubs.forEach(f => f()) }
 export function ensureDetail(id: string, country?: string) {
   // 이미 조회 중이거나 결과가 있으면 종료
   if (detailsCache.has(id)) return
+  // 오늘 GetPlace 할당량이 없으면 네트워크 없이 실패 (사진은 Commons 로 계속 시도)
+  if (placeQuotaDead()) {
+    detailsCache.set(id, 'error')
+    detailBump()
+    return
+  }
   // 우선 로딩 상태로 표시
   detailsCache.set(id, 'loading')
   detailBump()
@@ -262,9 +379,9 @@ export function ensureDetail(id: string, country?: string) {
   ;(async () => {
     // places 라이브러리와 Place 클래스
     const { Place } = await lib()
-    // 한국어로 상세 필드 조회
+    // 한국어로 상세 필드 조회 (GetPlace 큐로 직렬화)
     const place = new Place({ id, requestedLanguage: 'ko' })
-    await place.fetchFields({ fields: DETAIL_FIELDS })
+    await enqueuePlace(() => place.fetchFields({ fields: DETAIL_FIELDS }))
     // 사진: 최대 6장, 480px URL 로 변환 (getURI 가 키를 포함한 URL 을 준다)
     const photos = (place.photos ?? []).slice(0, 6).map(p => {
       const credit = p.authorAttributions?.[0]?.displayName
@@ -291,11 +408,11 @@ export function ensureDetail(id: string, country?: string) {
     let nativeArea: string | undefined
     // 국가별 현지 언어 (모르는 나라는 원문 조회를 생략한다)
     const nativeLang = country ? NATIVE_LANG[country] : undefined
-    if (nativeLang) {
+    if (nativeLang && !placeQuotaDead()) {
       try {
         // 같은 장소를 현지 언어로 한 번 더 조회 (이름·주소만)
         const native = new Place({ id, requestedLanguage: nativeLang })
-        await native.fetchFields({ fields: ['id', 'displayName', 'addressComponents'] })
+        await enqueuePlace(() => native.fetchFields({ fields: ['id', 'displayName', 'addressComponents'] }))
         // comp: 주소 구성요소 longText (예: 大阪府, 大阪市)
         const comp = (type: string) => native.addressComponents?.find(c => c.types.includes(type))?.longText
         // 타베로그 지역명은 '大阪' 처럼 짧은 형태: 都/道/府/県 접미사를 떼어낸다

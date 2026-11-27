@@ -17,12 +17,12 @@
 - [장소 상세 카드와 사진 갤러리](features/place-detail-and-gallery.md) — 스와이프 갤러리·출처 표기·기본 이미지·저장/일정/길찾기 (src/PlaceDetail.tsx)
 - [음식 종류별 아이콘과 대체 사진](features/cuisine-icons-and-photos.md) — 세부 타입→12종 아이콘, Google 사진 없으면 Wikimedia Commons
 - [보관함과 지도 연동](features/vault-map.md) — 카테고리 마커·필터·클러스터·선택 동기화 (#/vault)
-- [여행 탐색 홈과 도시 상세](features/explore-home.md) — 도시 카탈로그·계절 추천·도시별 장소 탐색 (#/explore)
+- [여행 탐색 홈과 도시 상세](features/explore-home.md) — 실사진 도시 카드·계절 추천·홈 인기 명소/맛집·도시별 탐색 (#/explore)
 
 ## 개념·설계 (concepts)
 - [데이터 모델과 RLS](concepts/data-model-and-rls.md) — 12개 테이블, UUID·position 규칙, RPC 2개, 소유자 기준 RLS
 - [낙관적 동기화와 인증](concepts/optimistic-sync.md) — 0.4초 변경분 저장, 실패 시 롤백, proxy 인증 차단
-- [Google 장소 데이터 규칙](concepts/google-places-policy.md) — Place ID 만 저장, 정렬, 타베로그 점수 미표시, Demo Key 는 사진·후기 제외(Commons 폴백)
+- [Google 장소 데이터 규칙](concepts/google-places-policy.md) — Place ID 만 저장, 정렬, 타베로그 점수 미표시, Demo Key 는 사진·후기 제외(Commons 폴백), GetPlace 100회/일·400/429 처리
 - [장소명 한국어 표시](concepts/place-names-ko.md) — 한국어 우선 + 현지 원문, 번역 캐시, 실패 시 원문
 - [여행 지도 초기 위치](concepts/map-initial-view.md) — 내 위치(여행지 안)→첫 장소→숙소→도시 검색, 한 번만
 - [학습용 주석과 docs 7문서](concepts/learning-comments-and-docs.md) — `@file` 헤더 규칙, 문서 목록, 사실 관계 원칙

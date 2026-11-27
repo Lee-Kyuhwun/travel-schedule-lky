@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 // 테스트 대상 함수/타입 import (Java의 static import, type = 타입 전용 import)
 import {
   addDays, catOfTypes, dayCount, placeUrl, dirUrl, distance, fmtDist, legs, ratingLabel, resizeDays, saveToVault, sortResults,
-  freshIds, suggestOrder, tabelogLink, validateState, viewOf, type AppState, type Item, type LatLng, type PlaceInfo,
+  freshIds, stayDayIndexes, suggestOrder, tabelogLink, validateState, viewOf, type AppState, type Item, type LatLng, type PlaceInfo,
 } from './logic.ts'
 
 // at: 장소 id → 좌표 테스트용 고정 데이터 (Map<String, LatLng>)
@@ -228,4 +228,32 @@ test('체류 시간·국가·보관함 메모·컬렉션은 검증 후 유지된
   assert.deepEqual(v.trips[0].days[0].map(i => (i.kind === 'place' ? i.stay : null)), [90, undefined])
   assert.equal(v.vault[0].note, '예약 필수')
   assert.deepEqual(v.collections, [{ id: 'c1', name: '맛집', placeIds: ['p1'] }]) // 중복·보관함에 없는 ID 제거
+})
+
+// 숙소 일차: 사용자가 고른 일차(연속·비연속)를 그대로 쓰고, 범위 밖·중복은 걸러낸다
+test('숙소는 고른 일차에 표시되고, 고른 값이 없으면 체크인~체크아웃 밤으로 계산한다', () => {
+  // 3일 여행 (12.11 ~ 12.13)
+  const start = '2026-12-11'
+  // 비연속 선택 (1일차, 3일차) + 중복 + 범위 밖
+  const picked = stayDayIndexes(3, start, { id: 's', placeId: 'p', checkIn: start, checkOut: '2026-12-13', days: [2, 0, 2, 9, -1] })
+  assert.deepEqual(picked, [0, 2])
+  // 선택이 없으면 체크아웃일(3일차)은 제외한 밤 기준 → 1·2일차
+  assert.deepEqual(stayDayIndexes(3, start, { id: 's', placeId: 'p', checkIn: start, checkOut: '2026-12-13' }), [0, 1])
+  // 같은 날 체크인·체크아웃(당일)이면 그날만
+  assert.deepEqual(stayDayIndexes(3, start, { id: 's', placeId: 'p', checkIn: '2026-12-12', checkOut: '2026-12-12' }), [1])
+  // 여행 기간을 벗어난 체크인은 마지막 일차로 잘린다
+  assert.deepEqual(stayDayIndexes(3, start, { id: 's', placeId: 'p', checkIn: '2026-12-20', checkOut: '2026-12-21' }), [2])
+})
+
+// 숙소 일차 저장/복원: JSON 가져오기에서도 유지되고 잘못된 값은 버린다
+test('숙소 일차는 가져오기 검증에서 유지된다', () => {
+  const v = validateState({ version: 2, trips: [{ id: 't', name: 'a', city: 'b', start: '2026-12-11', end: '2026-12-13',
+    days: [[], [], []],
+    stays: [
+      { id: 's1', placeId: 'p1', checkIn: '2026-12-11', checkOut: '2026-12-13', days: [2, 0, 2] },
+      { id: 's2', placeId: 'p2', checkIn: '2026-12-11', checkOut: '2026-12-12', days: ['x', -3] },
+    ] }] })
+  assert.deepEqual(v.trips[0].stays[0].days, [0, 2])
+  // 쓸 수 있는 일차가 없으면 키 자체를 만들지 않는다 (날짜로 계산)
+  assert.equal(v.trips[0].stays[1].days, undefined)
 })

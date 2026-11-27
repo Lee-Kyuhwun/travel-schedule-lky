@@ -1,3 +1,13 @@
+/**
+ * @file proxy.ts — Next.js 16 의 프록시(예전 middleware). 모든 요청 앞에서 세션 갱신·접근 차단
+ *
+ * 역할: ① 만료된 Supabase 세션 토큰을 쿠키에 갱신 ② 비로그인 사용자를 /login 으로 리다이렉트.
+ * 의존성: `@supabase/ssr`(쿠키 기반 서버 클라이언트), `lib/supabase/env.ts`.
+ * 데이터 흐름: 요청 → getUser() 로 토큰 검증(인증 서버 왕복) → 통과/리다이렉트 → 라우트/페이지.
+ * Java 대응: Spring Security 의 OncePerRequestFilter + SecurityFilterChain. `config.matcher` 는 필터 제외 패턴이다.
+ * 학습 문법: NextRequest/NextResponse, async 함수, 옵셔널 체이닝, `some`, 정규식 matcher.
+ */
+
 // Next.js 16 의 proxy (예전 middleware.ts). 모든 요청 앞에서 실행된다 (Spring 의 OncePerRequestFilter).
 // 역할: ① 만료된 세션 토큰 갱신 ② 비로그인 사용자를 /login 으로 보냄.
 import { createServerClient } from '@supabase/ssr'

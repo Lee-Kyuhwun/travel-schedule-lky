@@ -1,3 +1,13 @@
+/**
+ * @file translate.ts — 영어 문장을 한국어로 바꾸는 클라이언트 훅과 요청 대기열
+ *
+ * 역할: 같은 문장은 한 번만 번역하고(캐시), 동시 요청을 2개로 제한해 카드가 수십 개 떠도 몰리지 않게 한다.
+ * 의존성: 서버 라우트 `/api/v1/translate` (src/app/api/v1/translate/route.ts).
+ * 데이터 흐름: useKoText(raw) → 캐시 확인 → 없으면 큐에 넣고 fetch → 결과를 캐시에 저장 → state 갱신.
+ * Java 대응: `CompletableFuture` 캐시 + 크기가 제한된 실행 큐(ThreadPoolExecutor 의 큐)와 유사하다.
+ * 학습 문법: Map 캐시, Promise 공유(inflight), Custom Hook, useEffect 의존성, 클로저.
+ */
+
 // 구글 Gemini 후기 요약·편집 요약은 영어(en-US)로만 내려온다.
 // 화면에는 한국어만 보여주기 위해 서버 번역 라우트를 거쳐 한국어로 바꾸고, 실패하면 아무것도 표시하지 않는다.
 import { useEffect, useState } from 'react'
@@ -23,8 +33,8 @@ function pump() {
 // 한글이 들어 있는지 (이미 한국어면 번역하지 않는다)
 const hasKo = (s: string) => /[가-힣]/.test(s)
 
-// translateKo: 서버 라우트로 번역 요청 (실패하면 빈 문자열)
-function translateKo(text: string): Promise<string> {
+// translateKo: 서버 라우트로 번역 요청 (실패하면 빈 문자열). 장소명 번역(placeName.ts)도 같은 캐시·대기열을 쓴다
+export function translateKo(text: string): Promise<string> {
   const hit = cache.get(text)
   if (hit !== undefined) return Promise.resolve(hit)
   const running = inflight.get(text)

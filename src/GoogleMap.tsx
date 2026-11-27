@@ -6,7 +6,7 @@ import { viewOf, type LatLng } from './logic'
 // 구글 지도 ID 상수와 SDK 로더 함수
 import { GOOGLE_MAP_ID, loadGoogle } from './places'
 // 핀 HTML 생성 함수들과 props/핀 타입
-import { ME_HTML, pinHtml, rpinHtml, type MapProps, type Pin } from './MapView'
+import { ME_HTML, clusterHtml, pinHtml, rpinHtml, type MapProps, type Pin, type RPin } from './MapView'
 
 // 그려진 객체: 마커 또는 폴리라인 중 하나 (유니온 타입 = sealed interface 와 유사)
 type Drawn = { marker: google.maps.marker.AdvancedMarkerElement } | { line: google.maps.Polyline }
@@ -25,6 +25,8 @@ export function GoogleMap(props: MapProps) {
   latest.current = props
   // 지도 로딩 완료 여부 상태 (setReady 가 setter)
   const [ready, setReady] = useState(false)
+  // 현재 확대 수준 (마커 클러스터링 계산에 쓴다)
+  const [zoom, setZoom] = useState(11)
   // 에러 메시지 상태
   const [error, setError] = useState('')
 
@@ -54,6 +56,8 @@ export function GoogleMap(props: MapProps) {
           // 둘 다 있으면 최신 onView 콜백에 보이는 영역 전달
           if (b && c) latest.current.onView(viewOf(b, c))
         })
+        // 확대 수준이 바뀌면 클러스터를 다시 계산한다 (저장할 때만 재렌더링)
+        m.addListener('zoom_changed', () => setZoom(m.getZoom() ?? 11))
         // 만든 지도를 ref 에 저장
         map.current = m
         // 준비 완료 상태로 변경 → 재렌더링 발생
@@ -66,7 +70,7 @@ export function GoogleMap(props: MapProps) {
   }, [])
 
   // props 를 구조분해해 지역 변수로 꺼냄 (getter 여러 개 호출과 유사)
-  const { pins, results, selectedId, selectedResultId, fitKey, focus, me } = props
+  const { pins, results, selectedId, selectedResultId, fitKey, focus, me, cluster } = props
   // 마커 다시 그리기: 아래 배열의 값이 바뀔 때마다 실행
   useEffect(() => {
     // 현재 지도 객체 꺼내기
@@ -104,14 +108,37 @@ export function GoogleMap(props: MapProps) {
         icons: [{ icon: { path: google.maps.SymbolPath.CIRCLE, fillColor: list[0].color, fillOpacity: 1, strokeOpacity: 0, scale: 2.5 }, offset: '0', repeat: '10px' }],
       }),
     }))
-    // 검색 결과 마커 추가 (선택되면 zIndex 높임, 클릭 시 onResult 호출)
-    results.forEach(r => marker(r, rpinHtml(r, r.id === selectedResultId), r.name, r.id === selectedResultId ? 900 : 1, () => latest.current.onResult(r.id)))
+    // 결과 마커: 보관함처럼 결과가 많으면 확대 수준에 따라 가까운 것끼리 묶는다
+    if (cluster && results.length > 1) {
+      // 한 칸(약 80px)에 해당하는 경도 크기. 확대할수록 작아진다
+      const cell = 112.5 / 2 ** Math.max(zoom, 1)
+      // 같은 칸에 들어온 결과를 묶는다
+      const groups = new Map<string, RPin[]>()
+      results.forEach(r => {
+        const key = `${Math.floor(r.lat / cell)}:${Math.floor(r.lng / cell)}`
+        groups.set(key, [...(groups.get(key) ?? []), r])
+      })
+      groups.forEach(list => {
+        // 혼자면 일반 결과 핀
+        if (list.length === 1) {
+          const r = list[0]
+          marker(r, rpinHtml(r, r.id === selectedResultId), r.name, r.id === selectedResultId ? 900 : 1, () => latest.current.onResult(r.id))
+          return
+        }
+        // 여러 개면 중심에 개수 마커. 누르면 그 중심으로 확대한다
+        const c = { lat: list.reduce((s, p) => s + p.lat, 0) / list.length, lng: list.reduce((s, p) => s + p.lng, 0) / list.length }
+        marker(c, clusterHtml(list.length), `${list.length}곳`, 700, () => { m.panTo(c); m.setZoom(Math.min((m.getZoom() ?? 11) + 2, 18)) })
+      })
+    } else {
+      // 검색 결과 마커 추가 (선택되면 zIndex 높임, 클릭 시 onResult 호출)
+      results.forEach(r => marker(r, rpinHtml(r, r.id === selectedResultId), r.name, r.id === selectedResultId ? 900 : 1, () => latest.current.onResult(r.id)))
+    }
     // 일정 핀 마커 추가 (제목은 "N일차 번호. 이름", 클릭 시 onPin 호출)
     pins.forEach(p => marker(p, pinHtml(p, p.id === selectedId), `${p.day + 1}일차 ${p.n}. ${p.name}`, p.id === selectedId ? 1000 : 100, () => latest.current.onPin(p.id)))
     // 내 위치가 있으면 점 마커 추가
     if (me) marker(me, ME_HTML, '내 위치', 50)
   // 의존 배열: 이 값들이 바뀔 때만 위 콜백 재실행
-  }, [ready, pins, results, selectedId, selectedResultId, me])
+  }, [ready, pins, results, selectedId, selectedResultId, me, cluster, zoom])
 
   // 주어진 좌표들이 다 보이도록 지도 범위를 맞추는 함수
   const fit = (points: LatLng[]) => {

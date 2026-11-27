@@ -1,3 +1,14 @@
+/**
+ * @file db.ts — 데이터 접근 계층(Repository). DB 행 ↔ 앱 상태 변환과 변경분 저장
+ *
+ * 역할: 화면은 Supabase 를 직접 부르지 않고 이 모듈만 쓴다. 조회는 중첩 select 1번, 저장은 RPC 1번(트랜잭션).
+ * 의존성: `logic.ts`(모델), `supabase/client.ts`(Db 타입).
+ * 데이터 흐름: loadState() → trips/saved_places/collections/profiles 조회 → toTrip()/toLibrary() → AppState.
+ *           pushDiff(prev,next) → 바뀐 여행만 save_trip RPC → 사라진 여행 delete → 프로필 갱신.
+ * Java 대응: JPA Repository + DTO 매퍼. `TRIP_SELECT` 는 fetch join, `toTrip` 은 Entity→DTO 매퍼에 해당한다.
+ * 학습 문법: 구조 분해, 제네릭이 입혀진 SupabaseClient 타입, unknown 캐스팅, Promise.all, for...of, Map, JSON.stringify 비교.
+ */
+
 // 데이터 접근 계층 (Java 의 Repository). 화면 코드는 Supabase 를 직접 부르지 않고 이 모듈만 쓴다.
 // 읽기: 정규화된 테이블 → 앱 상태(AppState) 로 조립.  쓰기: 바뀐 부분만 RPC(트랜잭션)로 저장.
 import type { AppState, Collection, Item, PlaceRef, Trip } from '../logic.ts'
@@ -9,7 +20,7 @@ export type TripRow = {
   id: string; name: string; city: string; country: string | null; start_date: string; end_date: string
   itinerary_items: { id: string; day_index: number; position: number; kind: string; alias: string | null; visit_time: string | null; stay_minutes: number | null; memo: string | null; places: PlaceJoin }[]
   flights: { id: string; position: number; flight_no: string; from_code: string; dep_date: string; dep_time: string; to_code: string; arr_date: string; arr_time: string }[]
-  stays: { id: string; position: number; alias: string | null; check_in: string; check_out: string; places: PlaceJoin }[]
+  stays: { id: string; position: number; alias: string | null; check_in: string; check_out: string; day_indexes: number[] | null; places: PlaceJoin }[]
   checklist_items: { id: string; position: number; text: string; done: boolean }[]
   shopping_items: { id: string; position: number; text: string; done: boolean; qty: number | null; image: string | null }[]
   expenses: { id: string; position: number; spent_on: string; title: string; amount: number; currency: string }[]
@@ -21,7 +32,7 @@ export type CollectionRow = { id: string; name: string; position: number }
 const TRIP_SELECT = `id, name, city, country, start_date, end_date,
   itinerary_items(id, day_index, position, kind, alias, visit_time, stay_minutes, memo, places(provider_place_id)),
   flights(id, position, flight_no, from_code, dep_date, dep_time, to_code, arr_date, arr_time),
-  stays(id, position, alias, check_in, check_out, places(provider_place_id)),
+  stays(id, position, alias, check_in, check_out, day_indexes, places(provider_place_id)),
   checklist_items(id, position, text, done),
   shopping_items(id, position, text, done, qty, image),
   expenses(id, position, spent_on, title, amount, currency)`
@@ -58,7 +69,7 @@ export function toTrip(r: TripRow): Trip {
     id: r.id, name: r.name, city: r.city, ...(r.country ? { country: r.country } : {}), start: r.start_date, end: r.end_date, days: list,
     flights: [...r.flights].sort(byPos).map(f => ({ id: f.id, no: f.flight_no, from: f.from_code, depDate: f.dep_date, depTime: hm(f.dep_time), to: f.to_code, arrDate: f.arr_date, arrTime: hm(f.arr_time) })),
     stays: [...r.stays].sort(byPos).flatMap(s => (s.places?.provider_place_id
-      ? [{ id: s.id, placeId: s.places.provider_place_id, ...(s.alias ? { alias: s.alias } : {}), checkIn: s.check_in, checkOut: s.check_out }] : [])),
+      ? [{ id: s.id, placeId: s.places.provider_place_id, ...(s.alias ? { alias: s.alias } : {}), checkIn: s.check_in, checkOut: s.check_out, ...(s.day_indexes?.length ? { days: s.day_indexes } : {}) }] : [])),
     checklist: [...r.checklist_items].sort(byPos).map(c => ({ id: c.id, text: c.text, done: c.done })),
     shopping: [...r.shopping_items].sort(byPos).map(s => ({ id: s.id, text: s.text, done: s.done, ...(s.qty ? { qty: s.qty } : {}), ...(s.image ? { image: s.image } : {}) })),
     expenses: [...r.expenses].sort(byPos).map(e => ({ id: e.id, date: e.spent_on, title: e.title, amount: Number(e.amount), currency: e.currency })),

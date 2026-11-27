@@ -1,3 +1,14 @@
+/**
+ * @file places.ts — Google Places 제공자와 런타임 장소 캐시
+ *
+ * 역할: Google Maps JS SDK 로딩, 검색(텍스트/주변), 상세(사진·후기·영업시간), 장소 캐시와 구독.
+ * 의존성: `logic.ts`(타입·카테고리 매핑), 구글 JS API(전역 `google`), React 훅 3종.
+ * 데이터 흐름: 검색 → PlaceInfo 로 변환 → cache 저장 + remember() → usePlaces() 를 구독한 화면이 다시 렌더.
+ *           저장되는 것은 Place ID 뿐이고, 이름·평점·사진은 열 때마다 API 로 다시 받는다(Google 약관).
+ * Java 대응: 외부 API 클라이언트 + 인메모리 캐시(ConcurrentHashMap) + 옵저버 패턴. SDK 로딩 Promise 는 CompletableFuture 캐시와 같다.
+ * 학습 문법: 모듈 스코프 변수(=싱글톤), Promise 캐시, async/await, 제네릭 `Promise<void>`, 옵셔널 체이닝, 유니온 타입 `Entry`, useSyncExternalStore.
+ */
+
 // 장소 제공자(Google Places 라이브러리) + 런타임 전용 장소 캐시.
 // 여기 데이터는 localStorage에 저장하지 않음: 저장된 여행은 place ID만 갖고 열 때 다시 조회.
 // React 훅 import (useMemo = 계산 캐싱, useEffect = 라이프사이클, useSyncExternalStore = 외부 저장소 구독)
@@ -215,6 +226,10 @@ export type PlaceDetail = {
 }
 // DETAIL_FIELDS: 상세 카드용 필드 (사진·후기·요약·업종·영업시간·링크)
 const DETAIL_FIELDS = ['id', 'photos', 'reviews', 'editorialSummary', 'reviewSummary', 'primaryTypeDisplayName', 'currentOpeningHours', 'websiteURI', 'googleMapsLinks', 'priceLevel']
+// NATIVE_LANG: 현지 원문 이름을 조회할 국가별 언어 코드. 여기 없는 나라는 원문 조회를 건너뛴다.
+const NATIVE_LANG: Record<string, string> = {
+  JP: 'ja', CN: 'zh-CN', TW: 'zh-TW', HK: 'zh-HK', MO: 'zh-TW', TH: 'th', VN: 'vi',
+}
 // PRICE: 구글 가격대 enum → 기호
 const PRICE: Record<string, string> = {
   PRICE_LEVEL_INEXPENSIVE: '\u20a9', PRICE_LEVEL_MODERATE: '\u20a9\u20a9', PRICE_LEVEL_EXPENSIVE: '\u20a9\u20a9\u20a9', PRICE_LEVEL_VERY_EXPENSIVE: '\u20a9\u20a9\u20a9\u20a9',
@@ -262,23 +277,26 @@ export function ensureDetail(id: string, country?: string) {
       : undefined
     // 가격대 기호 (없으면 undefined)
     const price = place.priceLevel ? PRICE[place.priceLevel] : undefined
-    // 일본 장소는 타베로그 검색용 일본어 이름·지역도 확인한다
-    // (구글의 한국어 응답은 이름·지역이 로마자라 타베로그 검색이 걸리지 않는다)
+    // 현지 원문 이름·지역도 확인한다.
+    // 구글의 한국어 응답은 이름이 로마자/한국어로 바뀌어 오므로, 상세 화면에 원문을 함께 보여주고
+    // 일본 음식점은 타베로그 검색에 일본어 이름을 쓴다 (한국어·로마자로는 매장이 걸리지 않는다).
     let nativeName: string | undefined
     let nativeArea: string | undefined
-    if (country === 'JP') {
+    // 국가별 현지 언어 (모르는 나라는 원문 조회를 생략한다)
+    const nativeLang = country ? NATIVE_LANG[country] : undefined
+    if (nativeLang) {
       try {
-        // 같은 장소를 일본어로 한 번 더 조회 (이름·주소만)
-        const jp = new Place({ id, requestedLanguage: 'ja' })
-        await jp.fetchFields({ fields: ['id', 'displayName', 'addressComponents'] })
+        // 같은 장소를 현지 언어로 한 번 더 조회 (이름·주소만)
+        const native = new Place({ id, requestedLanguage: nativeLang })
+        await native.fetchFields({ fields: ['id', 'displayName', 'addressComponents'] })
         // comp: 주소 구성요소 longText (예: 大阪府, 大阪市)
-        const comp = (type: string) => jp.addressComponents?.find(c => c.types.includes(type))?.longText
-        // 타베로그 지역명은 '大阪' 처럼 짧은 형태: 都/道/府/県 르 접미사를 때어낸다
+        const comp = (type: string) => native.addressComponents?.find(c => c.types.includes(type))?.longText
+        // 타베로그 지역명은 '大阪' 처럼 짧은 형태: 都/道/府/県 접미사를 떼어낸다
         const pref = comp('administrative_area_level_1')?.replace(/[都道府県]$/, '')
-        nativeName = jp.displayName ?? undefined
+        nativeName = native.displayName || undefined
         nativeArea = pref ?? undefined
       } catch {
-        // 일본어 이름을 못 가져와도 카드는 그대로 보여준다
+        // 현지 이름을 못 가져와도 카드는 그대로 보여준다
       }
     }
     // 구글 지도 사진·후기 탭 링크

@@ -13,7 +13,7 @@ const row: TripRow = {
     { id: 'i9', day_index: 7, position: 0, kind: 'place', alias: null, visit_time: null, stay_minutes: null, memo: null, places: { provider_place_id: 'G9' } },
   ],
   flights: [{ id: 'f1', position: 0, flight_no: 'KE723', from_code: 'ICN', dep_date: '2026-12-11', dep_time: '09:35:00', to_code: 'KIX', arr_date: '2026-12-11', arr_time: '11:20:00' }],
-  stays: [{ id: 's1', position: 0, alias: null, check_in: '2026-12-11', check_out: '2026-12-13', places: { provider_place_id: 'H1' } }],
+  stays: [{ id: 's1', position: 0, alias: null, check_in: '2026-12-11', check_out: '2026-12-13', day_indexes: [], places: { provider_place_id: 'H1' } }],
   checklist_items: [{ id: 'c2', position: 1, text: '환전', done: false }, { id: 'c1', position: 0, text: '여권', done: true }],
   shopping_items: [{ id: 's2', position: 1, text: '치약', done: true, qty: null, image: null }, { id: 's1', position: 0, text: '립밤', done: false, qty: 2, image: 'data:image/jpeg;base64,AAAA' }],
   expenses: [{ id: 'e1', position: 0, spent_on: '2026-12-11', title: '패스', amount: 5600, currency: 'JPY' }],

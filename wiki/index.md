@@ -1,0 +1,32 @@
+# PINLOG LLM Wiki — 인덱스
+
+질문에 답할 때는 이 파일을 먼저 읽고 관련 페이지로 들어간다. 규칙은 [SCHEMA](SCHEMA.md), 시간순 기록은 [log](log.md).
+새 페이지를 만들거나 요약이 바뀌면 이 파일을 갱신한다. (마지막 갱신: 2026-11-27, 이 파일 제외 페이지 19개)
+
+## 개요
+- [개요](overview.md) — 스택, 실행·검증 명령, 코드 지도, 기능 페이지 링크
+- [issues](issues.md) — 낡은 문서, 스키마·코드 불일치, 위험, 확인하지 못한 것
+
+## 기능 (features)
+- [지도 장소 카드·검색](features/map-place-card-and-search.md) — 장소 상세 카드, 일차 선택해 바로 추가, 인기·거리순 검색, 타베로그 링크 (1fed483, 6173ae3)
+- [꾹 눌러 선택 삭제](features/long-press-select-delete.md) — 450ms 길게 누르기, 드래그와 충돌 방지, 확인 단계 제거 (6139aba)
+- [사올 것 리스트](features/shopping-list.md) — 사진(640px JPEG)·수량·검색, `shopping_items` 테이블 (7e4b4d9)
+- [항공사 이름·비행 시간](features/flight-info.md) — 편명 접두어로 항공사, 공항 시간대(DST)로 비행 시간 (84db17d)
+- [가게 설명 한국어화](features/korean-translation.md) — 번역 라우트(gtx → MyMemory), 실패 시 숨김 (6139aba)
+- [숙소 여러 일차 표시](features/stay-multi-day.md) — `day_indexes` 다중 선택, 체크인~체크아웃 자동 선택, 일차별 숙소 줄 (20261127120000)
+- [장소 상세 카드와 사진 갤러리](features/place-detail-and-gallery.md) — 스와이프 갤러리·출처 표기·기본 이미지·저장/일정/길찾기 (src/PlaceDetail.tsx)
+- [보관함과 지도 연동](features/vault-map.md) — 카테고리 마커·필터·클러스터·선택 동기화 (#/vault)
+- [여행 탐색 홈과 도시 상세](features/explore-home.md) — 도시 카탈로그·계절 추천·도시별 장소 탐색 (#/explore)
+
+## 개념·설계 (concepts)
+- [데이터 모델과 RLS](concepts/data-model-and-rls.md) — 12개 테이블, UUID·position 규칙, RPC 2개, 소유자 기준 RLS
+- [낙관적 동기화와 인증](concepts/optimistic-sync.md) — 0.4초 변경분 저장, 실패 시 롤백, proxy 인증 차단
+- [Google 장소 데이터 규칙](concepts/google-places-policy.md) — Place ID 만 저장, 정렬, 타베로그 점수 미표시
+- [장소명 한국어 표시](concepts/place-names-ko.md) — 한국어 우선 + 현지 원문, 번역 캐시, 실패 시 원문
+- [여행 지도 초기 위치](concepts/map-initial-view.md) — 내 위치(여행지 안)→첫 장소→숙소→도시 검색, 한 번만
+
+## 소스 요약 (sources)
+- [git 이력 요약](sources/git-history.md) — 2026-11-16~25 커밋 7건과 관련 위키 페이지
+
+## Raw 소스 (위키가 수정하지 않음)
+`docs/database.md`(ERD·RLS 원본), `docs/adr-0001-nextjs-supabase.md`(결정 배경), `README.md`, `supabase/migrations/`, git 이력.

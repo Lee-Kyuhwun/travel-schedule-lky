@@ -94,6 +94,7 @@ export const I = {
   search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4', locate: 'M12 3v3M12 18v3M3 12h3M18 12h3M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10z',
   image: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4', sort: 'M4 7h12M4 12h8M4 17h4M18 8v10m0 0l-3-3m3 3l3-3',
   shopping: 'M6 8h12l1 12H5zM9 8V6a3 3 0 0 1 6 0v2',
+  bookmark: 'M7 4h10v16l-5-4-5 4z',
 }
 /** 탐색 결과 핀 아이콘: 카테고리별 하나씩(분류 없는 결과는 기본 핀). */
 // 기본 핀 아이콘 path 상수

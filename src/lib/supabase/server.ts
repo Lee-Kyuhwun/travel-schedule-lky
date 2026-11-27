@@ -1,3 +1,13 @@
+/**
+ * @file server.ts — 서버(Route Handler/Server Component)용 Supabase 클라이언트
+ *
+ * 역할: 요청 쿠키의 세션으로 동작하는 클라이언트를 요청마다 새로 만든다. 사용자 권한(RLS)이 그대로 적용된다.
+ * 의존성: `next/headers` 의 cookies(), `@supabase/ssr`.
+ * 데이터 흐름: 요청 → cookies() → createServerClient → 인증/DB 호출. 토큰 갱신은 proxy.ts 가 담당.
+ * Java 대응: 요청 스코프 빈(@RequestScope) + HttpServletRequest 쿠키 접근.
+ * 학습 문법: async 함수의 Promise 반환, try/catch 로 무시 가능한 예외 구분, 구조 분해.
+ */
+
 // 서버(Route Handler / Server Component)용 Supabase 클라이언트. 요청마다 새로 만든다 (요청 스코프 빈).
 import { createServerClient } from '@supabase/ssr'
 import { cookies } from 'next/headers'

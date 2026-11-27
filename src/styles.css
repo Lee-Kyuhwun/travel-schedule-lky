@@ -578,6 +578,9 @@ input, select, textarea { background: #fff; border-color: var(--line-strong); }
 .pd-fallback[data-cat='sight'] { background: linear-gradient(135deg, #0f766e, #26cec2); }
 .pd-fallback[data-cat='shopping'], .pd-fallback[data-cat='supermarket'] { background: linear-gradient(135deg, #4c1d95, #8b5cf6); }
 .pd-fallback[data-cat='lodging'] { background: linear-gradient(135deg, #1e3a8a, #3b82f6); }
+.pd-fallback .link { color: #fff; font-size: var(--fs-xs); }
+/* 사진 출처(작성자·파일 페이지) 링크: 캡션 색을 유지하고 밑줄만 준다 */
+.pd-photo figcaption a, .pd-credit a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 .pd-credit { margin: 0 var(--s-3); color: var(--muted); font-size: 10px; }
 .pd-head { display: flex; align-items: center; gap: var(--s-2); min-width: 0; padding-right: 28px; }
 .pd-head > div { display: grid; min-width: 0; }

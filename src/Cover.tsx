@@ -1,4 +1,15 @@
+/**
+ * @file Cover.tsx — 외부 이미지 없는 표지 그림(SVG)과 아이콘 세트
+ *
+ * 역할: 도시/여행 이름을 해시해 항상 같은 일러스트를 만든다. 아이콘은 24px stroke SVG path 문자열로 관리한다.
+ * 의존성: 없음. `I`, `CAT_ICON`, `Icon` 은 여러 화면이 함께 쓴다.
+ * 데이터 흐름: seed 문자열 → hash() → 색/모티프 결정 → <svg> 렌더. 네트워크 요청 없음.
+ * Java 대응: 서버에서 Chart/이미지를 생성하던 코드를 브라우저 SVG 로 옮긴 형태. 리소스 파일 대신 코드로 그린다.
+ * 학습 문법: 해시 함수(reduce), JSX 속성 camelCase, 조건부 렌더링, `Array.from({length})`, Record<string,string>.
+ */
+
 // 직접 만든 여행지 일러스트 + 브랜드 마크. 외부 이미지 없음.
+import type { Cat, Cuisine } from './logic'
 
 // 문자열 → 숫자 해시 (Java의 hashCode 와 유사). 같은 입력이면 항상 같은 값
 const hash = (s: string) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7)
@@ -112,6 +123,38 @@ export const CAT_ICON: Record<string, string> = {
   lodging: 'M3 18v-8m0 5h18m0 3v-6a3 3 0 0 0-3-3h-7v6',
   other: PIN,
 }
+
+/** 음식 종류별 아이콘: 같은 음식점이라도 파는 음식에 맞는 그림을 쓴다. */
+export const CUISINE_ICON: Record<Cuisine, string> = {
+  // 라멘·국수: 그릇 + 김
+  ramen: 'M3 12h18a9 9 0 0 1-18 0zM8 8c0-1.5 1-2 1-4M12 8c0-1.5 1-2 1-4M16 8c0-1.5 1-2 1-4',
+  // 초밥: 밥 + 생선 토핑 + 김띠
+  sushi: 'M4 13h16v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM3 13c1.5-4 5-6 9-6s7.5 2 9 6M12 7v12',
+  // 밥그릇(한식·중식·일식·동남아): 그릇 + 밥 + 젓가락
+  rice: 'M4 12h16a8 8 0 0 1-16 0zM7 12c0-3 2-5 5-5s5 2 5 5M17 4l3 6',
+  // 버거: 빵 + 패티 + 아래 빵
+  burger: 'M4 10c0-3.5 3.6-6 8-6s8 2.5 8 6zM3 13h18M4 16h16v2a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z',
+  // 피자: 조각 + 토핑 점
+  pizza: 'M4 4h16L12 21zM8.5 9h.01M14.5 9h.01M11.5 14h.01',
+  // 해산물: 물고기
+  fish: 'M3 12c4-5 10-6 15-2l3-2v8l-3-2c-5 4-11 3-15-2zM17 10h.01',
+  // 고기구이: 불꽃 + 그릴
+  bbq: 'M12 3c3 4 5 6.5 5 9a5 5 0 0 1-10 0c0-2.5 2-5 5-9zM4 21h16',
+  // 디저트: 아이스크림 콘
+  dessert: 'M8 10h8l-4 11zM7 10a5 5 0 0 1 10 0M12 5V2',
+  // 커피: 컵 + 손잡이 + 김
+  coffee: 'M5 8h11v6a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4zM16 10h2a2 2 0 0 1 0 4h-2M8 3v2M12 3v2',
+  // 맥주: 잔 + 손잡이 + 거품
+  beer: 'M6 7h9v13H6zM15 10h2a2 2 0 0 1 0 4h-2M6 7c0-2 2-2 2-2h5c0 0 2 0 2 2',
+  // 빵: 식빵
+  bread: 'M4 14a4 4 0 0 1 4-6h8a4 4 0 0 1 4 6v4H4zM9 8v4M15 8v4',
+  // 그 외 음식점: 포크 + 나이프
+  other: 'M7 3v8a2 2 0 0 0 4 0V3M9 11v10M17 3c-2 2-2 6 0 9v9',
+}
+
+/** 장소 아이콘: 음식 종류가 있으면 그 아이콘, 없으면 카테고리 아이콘. */
+export const iconOf = (p: { cat?: Cat; cuisine?: Cuisine }) =>
+  p.cuisine ? CUISINE_ICON[p.cuisine] : CAT_ICON[p.cat ?? 'other']
 
 // 아이콘 컴포넌트: path(d)와 크기(size, 기본 18)를 받아 SVG 렌더링
 export function Icon({ d, size = 18 }: { d: string; size?: number }) {

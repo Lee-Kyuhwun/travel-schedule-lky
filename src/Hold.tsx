@@ -1,3 +1,13 @@
+/**
+ * @file Hold.tsx — 꾹 누르기(450ms) 감지 훅과 목록 행 컴포넌트
+ *
+ * 역할: 터치/마우스 모두에서 길게 누르면 선택 모드로 들어간다. 10px 이상 움직이면 취소해 드래그와 충돌하지 않는다.
+ * 의존성: React 포인터 이벤트 타입.
+ * 데이터 흐름: onPointerDown → 타이머 시작 → 450ms 유지 시 onHold() → 이어지는 click 1회 무시.
+ * Java 대응: 없음(브라우저 이벤트 처리). 굳이 비교하면 AWT 의 MouseListener + Timer 에 가깝다.
+ * 학습 문법: useRef(타이머 id·좌표), Custom Hook 반환 객체, 이벤트 타입, rest props(`...rest`).
+ */
+
 // 꾹 누르기(길게 누르기) 감지. 터치·마우스 모두 지원하고, 길게 누른 직후의 클릭은 한 번 무시한다.
 import { useRef, type LiHTMLAttributes, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react'
 

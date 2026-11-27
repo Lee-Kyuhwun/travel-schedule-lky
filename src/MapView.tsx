@@ -1,15 +1,25 @@
+/**
+ * @file MapView.tsx — 지도 컴포넌트가 공유하는 props 타입과 마커 HTML
+ *
+ * 역할: `MapProps`(핀·결과·선택·카메라 요청)와 핀 HTML 문자열을 정의해 GoogleMap 과 다른 화면이 함께 쓴다.
+ * 의존성: `logic.ts`(Cat/LatLng/View), `Cover.tsx`(CAT_ICON).
+ * 데이터 흐름: 화면 → MapProps 구성 → GoogleMap. 클릭 콜백은 반대로 올라온다(단방향 데이터 + 이벤트).
+ * Java 대응: DTO(요청/응답 모델) + 뷰 프래그먼트. 타입만 있는 파일이라 런타임 코드는 상수 몇 개뿐이다.
+ * 학습 문법: 교차 타입(`&`), 옵셔널 프로퍼티, 함수 타입 프로퍼티(콜백), 템플릿 리터럴.
+ */
+
 // GoogleMap 이 공유해서 쓰는 지도 props / 핀 마크업.
 // 타입만 import (Java의 import 와 비슷하지만 컴파일 후 사라짐)
-import { type Cat, type LatLng, type View } from './logic'
+import { type Cat, type Cuisine, type LatLng, type View } from './logic'
 // 카테고리별 아이콘 SVG 경로 맵 (Map<String,String> 상수)
-import { CAT_ICON } from './Cover'
+import { iconOf } from './Cover'
 
 /** 일정 장소: 번호가 있고 일차별 색상으로 표시. */
 // Pin = LatLng 필드 + 추가 필드 (& 는 상속/합성, DTO 정의와 유사)
 export type Pin = LatLng & { id: string; n: number; day: number; color: string; name: string }
 /** 탐색 결과: 카테고리 아이콘으로 표시. */
 // 검색 결과 핀 DTO. cat? 는 있을 수도 없을 수도 있는 필드(nullable)
-export type RPin = LatLng & { id: string; cat?: Cat; name: string }
+export type RPin = LatLng & { id: string; cat?: Cat; cuisine?: Cuisine; name: string }
 
 // GoogleMap 컴포넌트가 받는 props (생성자 인자 DTO / interface)
 export type MapProps = {
@@ -44,7 +54,7 @@ export type MapProps = {
 export const pinHtml = (p: Pin, sel: boolean) => `<span class="pin${sel ? ' sel' : ''}" style="--c:${p.color}">${p.n}</span>`
 // 검색 결과 핀의 HTML 문자열 생성 (카테고리 SVG 아이콘 포함)
 export const rpinHtml = (r: RPin, sel: boolean) =>
-  `<span class="rpin${sel ? ' sel' : ''}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${CAT_ICON[r.cat ?? 'other']}"/></svg></span>`
+  `<span class="rpin${sel ? ' sel' : ''}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${iconOf(r)}"/></svg></span>`
 // 내 위치를 나타내는 점 HTML 상수
 export const ME_HTML = '<span class="me-dot"></span>'
 // 클러스터 마커: 묶인 장소 수를 보여준다 (누르면 확대)

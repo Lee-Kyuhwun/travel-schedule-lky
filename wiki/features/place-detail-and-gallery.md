@@ -13,7 +13,8 @@ sources: [src/PlaceDetail.tsx, src/places.ts, src/styles.css, src/Editor.tsx, sr
 - `PlaceDetail` 은 `place.photos`(최대 6장, 480px URL)를 **가로 스크롤 스냅 갤러리**로 보여준다. 사진이 여러 장이면 옆 사진이 살짝 보여 스와이프할 수 있음을 알린다.
 - `loading="lazy" decoding="async"` 로 지연 로딩. 사진 URL 은 `places.ts` 상세 캐시에만 있고 저장하지 않는다.
 - 사진마다 제공자(`authorAttributions[0].displayName`)를 캡션으로, 카드 아래에 "사진: Google 지도 사용자 제공" 고지를 넣어 **Google 사진 출처 표시 정책**을 지킨다.
-- 사진이 없으면 카테고리별 그라디언트 + 아이콘(`.pd-fallback[data-cat]`)을 보여준다. 외부 기본 이미지 파일을 추가하지 않았다.
+- Google 사진이 없으면(데모 키 포함) `/api/v1/place-image` 로 **Wikimedia Commons** 사진을 찾아 작성자·라이선스와 함께 보여준다 → [음식 종류별 아이콘과 대체 사진](cuisine-icons-and-photos.md).
+- 그마저 없으면 음식 종류 아이콘 + 카테고리별 그라디언트(`.pd-fallback[data-cat]`)를 보여준다. 외부 기본 이미지 파일을 추가하지 않았다.
 - "사진 더 보기 / 후기 더 보기"는 Google 지도 탭 링크(`googleMapsLinks`)로 연결한다.
 
 ## 정보

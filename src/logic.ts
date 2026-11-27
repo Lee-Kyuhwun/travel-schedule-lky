@@ -31,6 +31,11 @@ export type ShopItem = {
 // Cat: 문자열 유니온 타입 = Java enum (이 8개 값만 허용)
 export type Cat = 'restaurant' | 'cafe' | 'bar' | 'bakery' | 'shopping' | 'supermarket' | 'sight' | 'lodging' | 'airport'
 /**
+ * 음식 종류(아이콘 분류). Cat 과 별개로, restaurant 안에서 라멘·초밥·버거를 나눈다.
+ * Google 이 주는 세부 타입(ramen_restaurant, sushi_restaurant …)에서 판정한다.
+ */
+export type Cuisine = 'ramen' | 'sushi' | 'rice' | 'burger' | 'pizza' | 'fish' | 'bbq' | 'dessert' | 'coffee' | 'beer' | 'bread' | 'other'
+/**
  * `types`는 Google Places(New) 장소 유형; `food` 카테고리는 평점순 정렬 + 일본에서는 타베로그 링크 제공.
  * `hidden` 카테고리는 지도에 칩이 없음: 숙소는 전용 탭에서, 공항은 이름 검색으로 추가.
  */
@@ -68,6 +73,8 @@ export type PlaceInfo = {
   id: string; name: string; address: string; lat: number; lng: number
   // cat/rating/ratingCount는 "?" 선택 필드 = null 가능
   cat?: Cat; rating?: number; ratingCount?: number
+  // cuisine: 음식점·카페·술집·빵집일 때만 채우는 세부 음식 종류 (아이콘 선택에 쓴다)
+  cuisine?: Cuisine
   // source는 문자열 리터럴 타입 (항상 "google"만 가능)
   source: 'google'; country?: string; area?: string
   // gist: 구글 Gemini 후기 요약 (지도 카드와 목록 카드에서 함께 보여준다)
@@ -277,6 +284,27 @@ export const placeUrl = (p: PlaceInfo) =>
   'https://www.google.com/maps/search/?api=1&query=' +
   // 이름과 place ID를 URL 인코딩해 쿼리에 추가
   `${encodeURIComponent(p.name)}&query_place_id=${encodeURIComponent(p.id)}`
+/**
+ * Google 장소 타입에서 음식 종류를 판정한다. 음식점이 아니면 undefined.
+ * 예: ['ramen_restaurant','japanese_restaurant'] → 'ramen'
+ */
+export function cuisineOf(types: string[]): Cuisine | undefined {
+  const has = (re: RegExp) => types.some(t => re.test(t))
+  if (has(/ramen|noodle/)) return 'ramen'
+  if (has(/sushi/)) return 'sushi'
+  if (has(/dessert|ice_cream|candy|confectionery/)) return 'dessert'
+  if (has(/bakery|bagel|donut|pastry|cake/)) return 'bread'
+  if (has(/^(cafe|coffee_shop|tea_house)$/)) return 'coffee'
+  if (has(/izakaya|^(bar|pub|wine_bar|brewery)$/)) return 'beer'
+  if (has(/burger|fast_food/)) return 'burger'
+  if (has(/pizza|italian/)) return 'pizza'
+  if (has(/seafood|fish/)) return 'fish'
+  if (has(/barbecue|steak|grill|yakiniku/)) return 'bbq'
+  if (has(/japanese|korean|chinese|thai|vietnamese|indian|asian|dim_sum/)) return 'rice'
+  if (has(/restaurant|^food/)) return 'other'
+  return undefined
+}
+
 /** Google 장소 유형을 우리 카테고리로 매핑. */
 // catOfTypes: 구글 장소 타입 배열을 우리 카테고리로 매핑 (없으면 undefined)
 export function catOfTypes(types: string[]): Cat | undefined {

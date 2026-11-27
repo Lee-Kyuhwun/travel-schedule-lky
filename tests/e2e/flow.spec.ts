@@ -1,3 +1,12 @@
+/**
+ * @file flow.spec.ts — Playwright 브라우저 흐름 테스트
+ *
+ * 역할: 로그인 → 여행 생성 → 장소 검색/추가 → 새로고침 후 유지까지 실제 브라우저로 확인한다.
+ * 실행: `npm run test:e2e` (개발 서버가 필요할 수 있음).
+ * Java 대응: Selenium/Serenity e2e. 페이지 객체 없이 locator 로 직접 조작한다.
+ * 학습 문법: async 테스트, Playwright locator, await 순차 실행, expect 단언.
+ */
+
 // 핵심 사용자 흐름 E2E: 가입 → 여행 생성 → 장소 검색·저장 → 일정 추가·수정 → 새로고침/재로그인 복원 → 다른 계정 차단 → 삭제.
 // Google Places 는 실제 API 를 호출한다(소량). 키가 이 주소를 허용하지 않으면 검색 단계에서 실패한다.
 import { expect, test, type Page } from '@playwright/test'

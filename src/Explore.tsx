@@ -1,3 +1,13 @@
+/**
+ * @file Explore.tsx — 여행 탐색 홈과 도시 상세(Google Places 실시간 데이터)
+ *
+ * 역할: 도시 추천 섹션(인기/지금/계절/최근/내 것)과, 도시별 관광지·맛집·카페·쇼핑 탐색 + 보관함/일정 추가.
+ * 의존성: `cities.ts`(카탈로그), `places.ts`(searchNearby/searchText/remember), `PlaceDetail`, `placeName`, `logic.ts`.
+ * 데이터 흐름: CityPage 진입 → searchNearby(cat, cityView) → remember() → 카드 렌더 → 저장/일정 추가는 update() → store → DB.
+ * Java 대응: 검색 컨트롤러 + 결과 DTO 목록. 외부 API 결과를 그대로 화면 모델로 쓰고, DB 에는 Place ID 만 남긴다.
+ * 학습 문법: useCallback(의존성 있는 함수 캐시), useRef(요청 번호로 오래된 응답 무시), async/await, 조건부 렌더링, 중첩 컴포넌트.
+ */
+
 // 여행 탐색 화면 (트리플 참고).
 // ① 인기 도시·지금 여행하기 좋은 곳·계절 추천·최근 검색·내 여행/보관함을 모은 홈
 // ② 도시를 고르면 그 도시의 관광지·맛집·카페·쇼핑을 Google Places 실시간 데이터로 보여주는 상세
@@ -9,7 +19,7 @@ import {
 } from './logic'
 import { remember, searchNearby, searchText, usePlaces, infoOf, retry, type Entry } from './places'
 import { CITIES, SEASONS, cityOf, cityView, goodNow, inSeason, seasonOf, type City } from './cities'
-import { CAT_ICON, Cover, I, Icon, Logo } from './Cover'
+import { CAT_ICON, Cover, I, Icon, Logo, iconOf } from './Cover'
 import { PlaceDetail } from './PlaceDetail'
 import { useKoName } from './placeName'
 
@@ -334,7 +344,7 @@ function CityPlace({ place: p, trips, saved, onSave, onAdd, onOpen, entry }: {
   return (
     <li className={'pcard city-place' + (done ? ' done' : '')}>
       <button type="button" className="pcard-main" onClick={onOpen} aria-label={`${ko} 상세 보기`}>
-        <span className="tile"><Icon d={CAT_ICON[p.cat ?? 'other']} /></span>
+        <span className="tile"><Icon d={iconOf(p)} /></span>
         <b>{ko}</b>
         {/* 원문이 한국어와 다르면 함께 보여준다 */}
         {p.name !== ko && <small className="pd-native">{p.name}</small>}

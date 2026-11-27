@@ -47,6 +47,8 @@ service role / secret 키는 이 앱에서 쓰지 않습니다. 넣지 마세요
 
 `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` 필수 (Maps JavaScript API + Places API (New)). HTTP 리퍼러·API 제한을 반드시 설정하세요. 장소 정보(이름·주소·평점)는 저장하지 않고 Place ID 만 저장합니다.
 
+**Maps Demo Key 주의**: Demo Key 는 지도·검색은 되지만 Google 정책상 **사용자 사진·후기를 API 응답에서 제외**합니다. 사진·후기까지 보려면 결제 계정을 연결한 표준 키가 필요합니다(같은 키에 결제를 연결해도 됩니다). 이 경우 상세 카드는 **Wikimedia Commons** 에서 좌표 주변·이름이 맞는 사진을 찾아 작성자·라이선스와 함께 보여주고, 없으면 `Google 지도에서 사진 보기` 링크를 둡니다(`/api/v1/place-image`).
+
 ## 주요 기능
 
 - 내 여행 홈: 최근 여행 + `이어서 편집`, 여행 카드, 생성·수정·삭제, JSON 내보내기·가져오기

@@ -1,3 +1,13 @@
+/**
+ * @file login/page.tsx — 이메일·비밀번호 로그인/회원가입 화면
+ *
+ * 역할: Supabase Auth 로 signInWithPassword / signUp 을 호출하고, 오류 메시지를 한국어로 바꿔 보여준다.
+ * 의존성: `lib/supabase/client.ts`(브라우저 클라이언트), `Cover.tsx`(로고).
+ * 데이터 흐름: 폼 제출 → auth.signIn → 세션 쿠키 저장 → location.assign('/') → proxy 가 쿠키 확인 후 통과.
+ * Java 대응: 로그인 폼 + AuthenticationManager. 세션 저장을 Supabase(쿠키)가 담당한다는 점이 다르다.
+ * 학습 문법: 'use client', useState 여러 개, FormEvent, async submit, 조건부 렌더링, 정규식.
+ */
+
 'use client'
 // 로그인 / 회원가입 화면. Supabase Auth(이메일 + 비밀번호)를 쓴다.
 import { useState, type FormEvent } from 'react'

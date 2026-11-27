@@ -1,3 +1,12 @@
+/**
+ * @file flight.test.ts — 편명→항공사, 공항 시간대 기반 비행 시간 테스트
+ *
+ * 역할: 서머타임이 있는 공항(예: 뉴욕·런던)에서도 도착-출발 시간차가 맞는지 확인한다.
+ * 의존성: `flight.ts` 의 `airlineName`, `flightDuration`.
+ * Java 대응: JUnit + java.time 을 쓰는 시간 계산 테스트. 여기서는 Intl/Date 로 같은 개념을 검증한다.
+ * 학습 문법: test() 여러 개, assert.equal, 타입이 있는 픽스처 객체, 시간대 문자열.
+ */
+
 // node 내장 테스트 러너 (JUnit 대용)
 import test from 'node:test'
 // strict 단언 (assertEquals 등)

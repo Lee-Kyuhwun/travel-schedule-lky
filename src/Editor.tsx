@@ -1,3 +1,13 @@
+/**
+ * @file Editor.tsx — 여행 편집 화면(일정 타임라인 + 지도 + 하단 시트)
+ *
+ * 역할: 일차 탭, 드래그/버튼 순서 변경, 거리 계산, 숙소·항공 예약 줄, 지도 마커, 장소 검색, 상세 카드, 첫 진입 위치 결정.
+ * 의존성: `logic.ts`(계산), `places.ts`(장소 캐시·검색), `GoogleMap`(`MapView` props), `Sheet`(하단 시트), `PlaceDetail`(상세 카드).
+ * 데이터 흐름: props.trip(상태) → 파생값(pins·bookings·dates) → 렌더. 편집은 up() → store.update() → 0.4초 뒤 DB 저장.
+ * Java 대응: 화면 컨트롤러 + 뷰 템플릿. 다만 상태가 바뀌면 함수 전체가 다시 실행된다(React 렌더)는 점이 JSP/Thymeleaf 와 다르다.
+ * 학습 문법: useState/useRef/useMemo/useCallback/useEffect, 구조 분해, 옵셔널 체이닝, 조건부 렌더링, 리스트 key, 이벤트 핸들러.
+ */
+
 // React 훅/타입 import: useState(상태 필드+setter), useEffect(라이프사이클 콜백), useRef(변경 가능한 멤버 필드), useMemo/useCallback(캐시된 계산/함수)
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from 'react'
 // 도메인 로직 유틸 함수/상수와 타입들 (Java의 static 유틸 + DTO import)
@@ -14,7 +24,7 @@ import { GoogleMap } from './GoogleMap'
 // 바텀시트 컴포넌트와 관련 타입/함수
 import { Del, Sheet, placeName, type Explore, type SheetMode } from './Sheet'
 // 카테고리 아이콘/아이콘 상수와 아이콘 컴포넌트
-import { CAT_ICON, I, Icon } from './Cover'
+import { CAT_ICON, I, Icon, iconOf } from './Cover'
 // 꾹 누르면 선택 모드로 들어가는 목록 행 컴포넌트
 import { Hold } from './Hold'
 // 장소 상세 카드 (사진 갤러리·저장·일정 추가·길찾기)
@@ -192,7 +202,7 @@ export function Editor({ trip, state, update, onBack, onEditTrip }: Props) {
     // 의존 배열: 이 값들이 바뀔 때만 재계산
     }), [trip.days, tab, coord])
   // 탐색 결과를 지도용 핀 형태로 변환 (캐시)
-  const results = useMemo(() => explore.items.map(p => ({ lat: p.lat, lng: p.lng, id: p.id, cat: p.cat, name: p.name })), [explore.items])
+  const results = useMemo(() => explore.items.map(p => ({ lat: p.lat, lng: p.lng, id: p.id, cat: p.cat, cuisine: p.cuisine, name: p.name })), [explore.items])
   // 조회에 실패한 장소 id 목록 (Set 으로 중복 제거 후 필터)
   const failed = [...new Set(ids)].filter(id => get(id) === 'error')
   // 지도에서 누른 장소의 상세 카드: 방금 고른 탐색 결과를 먼저, 없으면 선택한 일정 항목을 보여준다.
@@ -608,7 +618,7 @@ export function Editor({ trip, state, update, onBack, onEditTrip }: Props) {
                           {it.kind === 'place' ? (
                             <>
                               {/* 카테고리 아이콘 */}
-                              <span className="tile"><Icon d={CAT_ICON[p?.cat ?? 'other']} /></span>
+                              <span className="tile"><Icon d={iconOf(p ?? {})} /></span>
                               {/* 장소 이름 */}
                               <b>{placeName(e, it.alias)}</b>
                               {/* 카테고리/원래 이름, 실패 또는 로딩 상태 문구 */}

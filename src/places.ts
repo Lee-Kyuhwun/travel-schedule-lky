@@ -66,8 +66,14 @@ function nextPacificMidnight(): number {
 }
 
 function isQuotaError(e: unknown): boolean {
-  const x = e as { code?: number; status?: string; message?: string } | null
-  return !!x && (x.code === 429 || x.status === 'RESOURCE_EXHAUSTED' || /quota|too many requests|429/i.test(x.message ?? ''))
+  // SDK 버전에 따라 Error, 문자열, {code,status,message}, {error:{...}} 로 던져질 수 있어 모두 확인한다
+  if (typeof e === 'string') return /quota|too many requests|\b429\b/i.test(e)
+  const x = e as {
+    code?: number; status?: string; message?: string; name?: string
+    error?: { code?: number; status?: string; message?: string }
+  } | null
+  const text = [x?.message, x?.name, x?.status, x?.error?.message, x?.error?.status].filter(Boolean).join(' ')
+  return x?.code === 429 || x?.error?.code === 429 || /quota|too many requests|resource_exhausted|\b429\b/i.test(text)
 }
 
 function markQuota(e: unknown) {
@@ -292,11 +298,21 @@ export function ensure(ids: string[]) {
   // 모두 로딩으로 표시한 뒤 큐에 넣는다
   missing.forEach(id => cache.set(id, 'loading'))
   bump()
-  // 각 ID마다 반복 (for-each)
-  for (const id of missing) {
-    // 비동기 조회: 성공 시 캐시 저장, 실패 시 "error", 끝나면 알림 (thenAccept/exceptionally/whenComplete)
-    details(id).then(p => cache.set(id, p), () => cache.set(id, 'error')).finally(bump)
-  }
+  // 각 ID마다 반복 (for-each). 성공/실패 즉시 알림
+  const jobs = missing.map(id =>
+    details(id).then(
+      p => { cache.set(id, p); bump(); return true },
+      () => { cache.set(id, 'error'); bump(); return false },
+    )
+  )
+  // 2곳 이상이 한꺼번에 실패하면 일일 GetPlace 할당량 소진으로 본다.
+  // SDK 가 429 를 어떤 형태로 던지든, 다음 새로고침에서 같은 요청을 반복하지 않게 하는 안전장치.
+  void Promise.all(jobs).then(done => {
+    const online = typeof navigator === 'undefined' || navigator.onLine !== false
+    if (done.length >= 2 && done.every(ok => !ok) && online) {
+      markQuota(new Error('every GetPlace request failed (assumed per day quota)'))
+    }
+  })
 }
 // retry: 캐시를 지우고 다시 조회
 export function retry(id: string) { cache.delete(id); ensure([id]) }

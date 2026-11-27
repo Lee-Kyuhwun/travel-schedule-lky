@@ -1,3 +1,12 @@
+/**
+ * @file db.test.ts — DB 행 → 앱 모델 매퍼 테스트 (DB 연결 없음)
+ *
+ * 역할: 중첩 select 응답(여행+자식들, 보관함+컬렉션)이 일차·순서대로 조립되는지 검증한다.
+ * 의존성: `db.ts` 의 `toTrip`, `toLibrary`, `TripRow`.
+ * Java 대응: Entity→DTO 매퍼 단위 테스트. DB 없이 행 객체만 넣어 보는 방식이 같다.
+ * 학습 문법: 구조 분해, 배열 map, 타입 별칭 픽스처, assert.deepEqual.
+ */
+
 // DB 행 → 앱 상태 변환(toTrip / toLibrary) 단위 테스트. DB 없이 순수 함수만 검증한다 (JUnit 의 매퍼 테스트).
 import test from 'node:test'
 import assert from 'node:assert/strict'

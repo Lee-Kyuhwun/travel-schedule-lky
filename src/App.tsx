@@ -1,3 +1,13 @@
+/**
+ * @file App.tsx — 앱 최상위 컴포넌트: 해시 라우팅 + 내 여행 홈 + 여행 생성/수정 다이얼로그
+ *
+ * 역할: `#/trip/<id>`, `#/explore`, `#/city/<id>`, `#/vault`, 그 외(홈) 를 골라 화면을 스위칭한다.
+ * 의존성: `store.ts`(상태), `Editor`, `Explore`, `Vault`, `cities`, `Cover`.
+ * 데이터 흐름: location.hash → hashchange 이벤트 → useState(hash) → 화면 선택. 여행 생성/수정은 update() 로 상태 변경.
+ * Java 대응: @Controller + 뷰 리졸버. Next.js 의 파일 라우팅과 별개로, 이 앱은 해시로 화면을 나눈다(SPA 내부 라우팅).
+ * 학습 문법: useState/useEffect, 이벤트 리스너 등록·해제, 구조 분해, 조건(삼항) 렌더링, `key`, ref.
+ */
+
 // React 훅 import: useEffect(라이프사이클 콜백), useRef(변경 가능한 멤버 필드), useState(상태 필드+setter)
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 // 도메인 로직 함수들과 타입 (Java의 유틸 클래스 + DTO import)

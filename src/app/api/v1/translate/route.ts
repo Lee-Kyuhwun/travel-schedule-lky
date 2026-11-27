@@ -1,3 +1,13 @@
+/**
+ * @file api/v1/translate/route.ts — 문장 번역 API(서버 전용)
+ *
+ * 역할: 1순위 Google gtx(키 없음) → 2순위 MyMemory. 한글이 없으면 실패로 보고 200 + 빈 문자열을 돌려준다.
+ * 의존성: 외부 HTTP(fetch). 서버에서만 호출해 CORS·키 노출을 피한다.
+ * 데이터 흐름: POST {text} → 길이 검증(≤1200) → 번역 시도 → {text} + Cache-Control private, max-age=3600.
+ * Java 대응: RestTemplate/WebClient 를 쓰는 @RestController. 예외를 200+빈값으로 바꿔 화면이 깨지지 않게 한다.
+ * 학습 문법: Route Handler POST, fetch, `as` 캐스팅으로 JSON 타입 지정, 제네릭 배열 타입, for...of, 정규식.
+ */
+
 import { NextResponse } from 'next/server'
 
 // 구글 번역(gtx) 응답 형식: [[["번역문", "원문", ...], ...], null, "en", ...]

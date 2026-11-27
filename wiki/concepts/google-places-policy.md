@@ -14,5 +14,6 @@ sources: [docs/database.md, README.md, src/places.ts, 1fed483, 6173ae3]
 - 일본의 음식 카테고리는 `타베로그에서 확인` 링크만 제공한다. 확인된 URL 이 없으면 일본어 상점명 + 지역으로 검색하는 링크이고, **타베로그 점수는 표시하지 않는다**.
 - 검색 확장(1fed483): 빵집·마트 카테고리 추가, 쇼핑 매장 유형 확대, 인기순·거리순 결과를 합쳐 동네 상점이 빠지지 않게 함.
 - `이 지역 ○○ 찾기`는 사용자가 누를 때만 조회한다(지도 이동만으로는 조회하지 않음). 늦게 도착한 이전 응답은 무시한다.
+- **Maps Demo Key 는 사진·후기를 주지 않는다**(2026-11-27 확인). 사진이 없을 때는 Wikimedia Commons 에서 이름이 맞는 주변 사진을 찾아 출처와 함께 보여준다 → [음식 종류별 아이콘과 대체 사진](../features/cuisine-icons-and-photos.md). Google 문서: "User-generated content, such as user-submitted photos and reviews, is not available through the Maps Demo Key." 실제로 에펠탑 Place Details 가 평점 4.7·리뷰 501,749개인데도 `photos: 0`, `reviews: 0` 으로 왔다. 같은 키에 결제 계정을 연결하면 코드 변경 없이 채워진다. 앱은 사진이 없을 때 "사진을 불러올 수 없어요" + Google 지도 사진 링크를 보여준다(`src/PlaceDetail.tsx`).
 
 화면 동작은 [지도 장소 카드·검색](../features/map-place-card-and-search.md).

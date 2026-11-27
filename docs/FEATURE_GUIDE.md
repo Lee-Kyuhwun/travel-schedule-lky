@@ -1,0 +1,249 @@
+# 기능 가이드 — 사용자 동작 → 상태 → 화면 → DB
+
+각 기능은 **① 사용자 동작 ② 실행되는 함수 ③ 상태 변화 ④ 화면 반영 ⑤ DB** 순서로 적었습니다.
+
+---
+
+## 1. 여행 생성·수정
+
+**동작**: 홈에서 "새 여행" → 이름/도시/국가/기간 입력 → 만들기. 카드의 "수정"으로 같은 폼 재사용.
+
+**코드**
+- `src/App.tsx` — `TripDialog` 폼, `save()` 에서 `update(t => ...)`
+- `src/logic.ts` — `uid()`, `dayCount(start, end)`, `resizeDays(days, n)`
+- `src/store.ts` — `update()` → `structuredClone` → `setState` → 400ms 뒤 `pushDiff`
+- `src/lib/db.ts` — `pushDiff` → `rpc('save_trip', { p: tripJson })`
+- `supabase/migrations/*` — `save_trip(p jsonb)` 가 여행 1건 + 자식 행을 한 트랜잭션으로 교체
+
+**흐름**
+```
+입력 → update(t => { t.trips.push({...}) })
+     → 화면 즉시 갱신(낙관적) → "저장 중" 표시
+     → save_trip RPC 성공 → status='saved'
+     → 실패 시 loadState() 로 서버 상태 복원 + 오류 문구
+```
+
+**포인트**: 기간을 줄이면 `resizeDays` 가 남는 일차의 항목을 마지막 날로 합칩니다(데이터 유실 방지). 기간을 늘리면 빈 배열을 추가합니다.
+
+---
+
+## 2. 여행 일정 관리
+
+**동작**: 일차 탭 선택 → 장소 검색/보관함에서 추가 → 위/아래 버튼 또는 드래그로 순서 변경 → 방문 시각·체류 시간·메모 입력. "거리순 정렬"로 최단 순서 제안.
+
+**코드**
+- `src/Editor.tsx` — `DayTabs`, `setDay`, `move(from,to)`, `drag` ref, `addPlace(day, id)`, `suggest`
+- `src/logic.ts` — `legs(items, coord)`(직선 거리), `routeLength`, `suggestOrder`(가장 가까운 곳 우선), `resizeDays`
+- `src/Sheet.tsx` — `mode='place'` 검색, `mode='item'` 상세 편집
+
+**흐름**
+```
+탭 클릭 → setDay(i) → trip.days[i] 렌더
+검색 결과 클릭 → addPlace → days[i].push({kind:'place', placeId})
+드래그 → move(from,to) → splice 두 번으로 순서 교체
+"거리순 정렬" → suggestOrder → 미리보기 → "이 순서로 적용"
+```
+
+**포인트**
+- `Item` 은 `place` | `memo` 판별 유니온입니다. 메모는 좌표가 없어 거리 계산에서 건너뜁니다(`legs` 는 `Leg | null` 반환).
+- 거리는 **직선 거리**(haversine, `distance()`)입니다. 실제 도보 경로가 아니므로 화면에도 "직선"으로 표기합니다.
+
+---
+
+## 3. 숙소 등록·다중 일차 선택
+
+**동작**: 숙소 시트에서 장소 검색 → 체크인/체크아웃 입력 → 사용할 일차를 체크(기본: 체크인~체크아웃 자동 선택).
+
+**코드**
+- `src/Sheet.tsx` — 숙소 폼, `.day-pick` 체크박스, "체크인~체크아웃으로 자동 선택"
+- `src/logic.ts` — `stayDayIndexes(tripDays, start, s)`, `validateState` 의 `days` 검증
+- `src/Editor.tsx` — 일차 헤더 아래 `.day-stay` 줄에 그 날의 숙소 표시
+- `src/lib/db.ts` — `stays.day_indexes int[]` 매핑
+- `supabase/migrations/20261127120000_stay_days.sql` — 컬럼 추가 + `save_trip` 재정의
+
+**흐름**
+```
+숙소 저장 → stay.days = [0,1,2]     (0-based 일차 인덱스)
+→ Editor: day d 렌더 시 days.includes(d) 인 숙소만 표시
+→ DB: stays.day_indexes = '{0,1,2}' (Postgres int[])
+```
+
+**포인트**: 한 숙소를 여러 날에 묶을 수 있어 "3일은 호텔 A, 4일은 호텔 B" 같은 이동 일정을 표현합니다. `days` 가 비어 있으면 체크인~체크아웃 범위로 계산합니다(`stayDayIndexes`).
+
+---
+
+## 4. 장소 검색 및 추천
+
+**동작**: 검색어 입력 또는 카테고리 칩(맛집/카페/술집/베이커리/쇼핑/마트/명소/숙소/공항) 선택 → 결과를 평점·리뷰순으로 정렬. 도시 탐색에서는 "지금 가기 좋은 도시", "계절 추천", "최근 본 도시" 를 제안.
+
+**코드**
+- `src/places.ts` — `searchText(q, view)`, `searchNearby(cat, view)`, `remember(list)`, `sortResults`
+- `src/cities.ts` — `CITIES`, `goodNow()`, `inSeason()`, `seasonOf()`, `cityView()`
+- `src/Explore.tsx` — `ExploreHome`(섹션), `CityPage`(카테고리별 결과), `EXPLORE_CATS`
+- `src/Sheet.tsx` — 편집 화면 검색 시트
+
+**흐름**
+```
+검색어 입력 → 350ms 디바운스 → searchText(한국어면 지역 힌트 추가)
+→ 결과 PlaceInfo[] → remember() (전역 캐시 + 구독자 알림)
+→ sortResults(list, cat) → 카드 렌더
+```
+
+**포인트**
+- `Cat` 은 `CATS` 표에서 `find` 문자열과 Google `types` 로 변환됩니다. Google 의 세부 타입(`japanese_restaurant` 등)은 `catOfTypes` 로 대분류에 매핑합니다.
+- 검색 결과는 **저장하지 않습니다**. Google 약관상 이름·좌표를 DB 에 보관할 수 없어 Place ID 만 남기고 열 때 다시 조회합니다.
+- 도시 추천은 평점·리뷰 수 같은 **없는 데이터를 만들지 않고**, 좌표·소개·여행 적기(월)만으로 계산합니다.
+
+---
+
+## 5. 해외 장소명 한국어 번역
+
+**동작**: 해외 장소 카드에서 이름이 로마자/한자면 한국어 음역을 함께 보여준다.
+
+**코드**
+- `src/placeName.tsx` — `needsKorean()`, `koNameOf()`, `useKoName()`, `PlaceName`
+- `src/translate.ts` — `translateKo()` (캐시 + 동시 2개 큐), `useKoText()`
+- `src/app/api/v1/translate/route.ts` — Google gtx → MyMemory 폴백
+
+**흐름**
+```
+PlaceInfo.name → needsKorean()? (한글 없음 && 라틴/한자)
+→ 캐시 확인 → 없으면 큐에 넣고 POST /api/v1/translate
+→ 응답에 한글이 있으면 캐시 저장 → useKoName 이 state 갱신 → "한국어 (원문)" 표시
+→ 실패/빈 응답이면 원문만 표시
+```
+
+**포인트**
+- 번역 결과를 DB 나 localStorage 에 저장하지 않습니다(Google 콘텐츠 파생물 저장 제한).
+- 요청이 몰리지 않도록 동시 실행을 2개로 제한하고, 같은 문장은 **진행 중 Promise 를 공유**합니다.
+- 서버 라우트를 두는 이유: 브라우저에서 외부 번역 API 를 직접 부르면 CORS 와 키 노출 문제가 생깁니다.
+
+---
+
+## 6. 지도 및 마커 관리
+
+**동작**: 일정 핀이 지도에 표시되고, 클릭하면 상세 카드가 열린다. 경로는 점선으로 이어지고, "전체 보기"로 핀에 맞춰 확대한다. 보관함에서는 줌에 따라 마커가 클러스터로 묶인다.
+
+**코드**
+- `src/GoogleMap.tsx` — `AdvancedMarkerElement`, `Polyline`, `fitBounds`, `zoom_changed` → 클러스터 재계산
+- `src/MapView.tsx` — `MapProps`(pins/results/selected/focus), `pinHtml`
+- `src/logic.ts` — `viewOf(bounds, center)`, `dirUrl(a, b)`
+- `src/Editor.tsx` / `src/Vault.tsx` — 핀 목록 구성과 `onPin`/`onResult` 콜백
+
+**흐름**
+```
+props.pins 변경 → useEffect → 기존 마커 제거 → 새 마커 생성
+→ 클릭 리스너가 부모의 onPin(id) 호출 → 부모 상태 selected 변경
+→ 다시 렌더 → 선택 핀만 강조
+```
+
+**포인트**
+- 마커를 React 엘리먼트로 그리지 않고 **명령형 DOM/지도 API** 로 그립니다. 지도 객체는 `useRef` 에 보관하고, `useEffect` 의존성 배열이 바뀔 때만 동기화합니다.
+- 보관함 클러스터는 줌 단계에 따라 격자 크기를 정해 같은 칸의 마커를 하나로 묶는 방식입니다(라이브러리 미사용).
+
+---
+
+## 7. 사용자 현재 위치 조회
+
+**동작**: 지도 위 "내 위치" 버튼 → 브라우저 위치 권한 요청 → 성공 시 그 지점으로 이동/주변 검색, 실패 시 안내 문구.
+
+**코드**
+- `src/Editor.tsx` — `locate()` (`navigator.geolocation.getCurrentPosition`), `geo` 상태(`busy`/`msg`), 첫 진입 위치 effect
+- `src/places.ts` — 위치 좌표를 `View` 로 만들어 `searchNearby`
+
+**흐름**
+```
+클릭 → geo.busy=true → 브라우저 권한 팝업
+성공: setFocus({points:[here]}) + 주변 장소 조회
+실패: geo.msg = "위치를 가져오지 못했어요…" (권한 거부/시간 초과 구분)
+```
+
+**포인트**
+- 첫 진입 시에는 **한 번만** 위치를 시도합니다(`focused`/`cityTried` ref). 매 렌더마다 권한 팝업이 뜨는 것을 막습니다.
+- 위치는 서버로 보내지 않고 지도 중심과 주변 검색에만 씁니다.
+
+---
+
+## 8. 장소 보관함
+
+**동작**: 상세 카드의 북마크 → 보관함 화면에서 카테고리 필터·지도·목록으로 확인, 컬렉션으로 분류, 삭제.
+
+**코드**
+- `src/logic.ts` — `saveToVault(vault, ref)`, `PlaceRef`
+- `src/store.ts` — `findPlace`, `toggleSave`
+- `src/Vault.tsx` — `VaultScreen`, `VaultRow`, `vaultPlace`, `detailOf`
+- `src/lib/db.ts` — `loadState` 의 `saved_places`/`collections` 조회, `pushDiff` 의 `save_library`
+- `supabase/migrations` — `save_library(p_vault, p_collections)` RPC
+
+**흐름**
+```
+북마크 → saveToVault → state.vault 에 {placeId, alias?, note?}
+→ Vault: ensure(ids) 로 상세 일괄 조회 → 필터 → 마커/목록
+→ 삭제/이름변경 → update() → save_library RPC
+```
+
+**포인트**
+- 보관함에는 **Place ID 만** 저장합니다. 이름·사진은 열 때 `ensure()` 로 조회합니다.
+- `save_library` 는 보관함과 컬렉션을 함께 저장하는 RPC 1회입니다(여러 요청으로 나누면 중간 상태가 남음).
+
+---
+
+## 9. 장소 상세 정보 및 이미지
+
+**동작**: 카드 클릭 → 큰 사진 갤러리, 평점/리뷰 수, 주소, 영업시간, 전화, 홈페이지, 후기, 출처 표기. "일정에 추가", "길찾기", "저장".
+
+**코드**
+- `src/PlaceDetail.tsx` — `PlaceDetail`(props: place, alias, saved, onToggleSave, onClose, add, inPlan)
+- `src/places.ts` — `ensureDetail(id, country)`, `useDetail(id, country)`, `nativeOf`, `PlaceDetail` 타입
+- `src/logic.ts` — `ratingLabel`, `placeUrl`, `tabelogLink`, `catOf`
+- `src/translate.ts` — 리뷰/주소 번역(`useKoText`)
+
+**흐름**
+```
+place.id → useDetail(id, country)
+→ GET Place Details (photos, reviews, opening_hours, formatted_address…)
+→ photos[] 를 authorAttributions 와 함께 표시 (출처 표기 의무)
+→ 사진이 없으면 카테고리 기본 이미지
+```
+
+**포인트**
+- **Maps Demo Key 는 사진·후기를 주지 않습니다.** Google 이 데모 키 응답에서 사용자 콘텐츠를 제외하므로 `photos` 가 비어 있습니다. 이때 **Wikimedia Commons** 에서 좌표 주변(250m)·이름이 맞는 사진을 최대 3장 찾아 작성자·라이선스와 함께 보여줍니다(`src/photos.ts` → `/api/v1/place-image`). 그마저 없으면 음식 종류 아이콘 + `Google 지도에서 사진 보기` 링크를 씁니다. 결제 계정을 연결한 표준 키에서는 같은 코드로 Google 사진이 표시됩니다.
+- 음식점 아이콘은 Google 세부 타입(`ramen_restaurant`, `sushi_restaurant`, `korean_restaurant`, `barbecue_restaurant` …)을 `cuisineOf()` 로 판정해 라멘·초밥·밥·버거·피자·해산물·BBQ·디저트 등으로 나눠 그립니다(`iconOf`).
+- 상세는 **세션 캐시**에만 보관합니다(`detailsCache`). 새로고침하면 다시 조회합니다.
+- 사진 URL 은 Google 이 주는 URI 를 그대로 쓰고, 작가 표기를 함께 노출합니다.
+- 상세 조회는 비용이 큰 호출이라 같은 ID 를 여러 번 열어도 한 번만 요청합니다(`ensureDetail` 의 중복 방지).
+
+---
+
+## 10. 데이터베이스 저장 및 조회
+
+**동작**: 로그인하면 내 여행·보관함이 뜨고, 모든 편집은 자동 저장된다. 다른 기기에서 로그인하면 같은 데이터가 보인다.
+
+**코드**
+- `src/lib/db.ts` — `TRIP_SELECT`(중첩 select), `loadState()`, `pushDiff(prev, next)`, `toTrip`, `toLibrary`
+- `src/store.ts` — `loadState` 호출, `latest`/`synced` ref, 저장 루프
+- `supabase/migrations/*` — 테이블, RLS 정책, `save_trip`/`save_library`
+- `tests/rls.test.ts` — 사용자 A/B 로 격리 검증
+
+**조회 흐름**
+```
+로그인 세션 → loadState()
+→ Promise.all([ trips+자식들, saved_places+places, collections+links, profile ])
+→ toTrip()/toLibrary() 로 행 → 앱 모델 변환
+→ setState
+```
+
+**저장 흐름**
+```
+update() → 400ms 디바운스 → pushDiff(synced, latest)
+→ 바뀐 여행만 save_trip (JSON 비교로 변경 감지)
+→ 삭제된 여행 delete (cascade)
+→ 보관함 save_library
+→ profile.last_trip_id
+→ 성공 시 synced = latest / 실패 시 재조회 + 오류
+```
+
+**포인트**
+- 조회는 여행 1번 + 자식 6종을 **중첩 select 한 번**으로 가져옵니다(N+1 방지).
+- `save_trip` 은 자식 행을 지우고 다시 넣습니다. 순서(`position`)·일차(`day_index`)를 한 번에 확정할 수 있고, 부분 저장이 남지 않습니다.
+- RLS 로 모든 쿼리가 `auth.uid()` 범위로 제한됩니다. 앱이 실수해도 남의 데이터는 보이지 않습니다.

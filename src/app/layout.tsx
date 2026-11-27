@@ -1,3 +1,13 @@
+/**
+ * @file layout.tsx — App Router 의 루트 레이아웃(모든 페이지 공통 껍데기)
+ *
+ * 역할: <html lang="ko">, 전역 CSS 로드, 메타데이터(title/themeColor) 정의.
+ * 의존성: `../styles.css`(부수효과 import), next 의 Metadata/Viewport 타입.
+ * 데이터 흐름: Next.js 가 이 컴포넌트로 모든 page.tsx 를 감싼다(children).
+ * Java 대응: 공통 레이아웃 템플릿(fragment/decorator). 서버에서 렌더되는 Server Component 다.
+ * 학습 문법: export const metadata(프레임워크가 읽는 설정), 구조 분해 props, children, JSX.
+ */
+
 // Next.js 메타데이터 타입 import (type = 타입 전용)
 import type { Metadata, Viewport } from 'next'
 // 전역 CSS 로드 (부수효과 import)

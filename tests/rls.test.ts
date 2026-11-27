@@ -1,3 +1,12 @@
+/**
+ * @file rls.test.ts — 실제 Postgres RLS 권한 통합 테스트
+ *
+ * 역할: 사용자 A·B 를 만들고 서로의 여행/보관함을 조회·수정·삭제할 수 없는지, RPC 저장이 본인 범위인지 확인한다.
+ * 실행: `npm run test:rls` — 로컬 Supabase(Docker) 또는 .env.local 의 프로젝트를 사용한다.
+ * Java 대응: Testcontainers + Spring Security 통합 테스트. 권한을 애플리케이션이 아니라 DB 에서 검증한다는 차이가 있다.
+ * 학습 문법: before() 훅, async/await, 구조 분해, 옵셔널 체이닝, try/catch 정리(cleanup).
+ */
+
 // RLS 보안 통합 테스트: 실제 Supabase(로컬 Docker 또는 지정한 프로젝트)에 사용자 A·B 를 만들어 서로의 데이터를 못 건드리는지 확인한다.
 // 실행: npm run test:rls  (.env.local 의 URL / publishable 키 사용. 이메일 인증이 꺼진 환경이어야 가입 즉시 로그인된다.)
 import test, { before } from 'node:test'

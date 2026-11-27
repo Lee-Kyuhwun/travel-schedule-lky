@@ -1,3 +1,13 @@
+/**
+ * @file GoogleMap.tsx — 실제 지도 구현(Google Maps JS API + AdvancedMarkerElement)
+ *
+ * 역할: 마커·점선 경로·내 위치 표시, 일정 핀에 맞춘 fit, 카메라 이동, 보관함용 클러스터링.
+ * 의존성: `places.ts`(SDK 로더·지도 ID), `MapView.tsx`(props/핀 HTML), `logic.ts`(viewOf).
+ * 데이터 흐름: props(pins/results/selected) → useEffect 로 마커 다시 그림 → 클릭 시 콜백(onPin/onResult) → 부모 상태 변경.
+ * Java 대응: 지도 SDK 를 감싼 뷰 컴포넌트. `useRef` 는 지도 객체를 담는 필드, `useEffect` 는 생명주기 콜백이다.
+ * 학습 문법: useRef(변경 가능 참조), useEffect 의존성 배열, 옵셔널 체이닝, 유니온 타입 `Drawn`, 클로저로 최신 props 참조.
+ */
+
 // 지도: Google Maps JavaScript API + Advanced Markers.
 // React 훅 import: useEffect(라이프사이클 콜백), useRef(변경 가능한 멤버 필드), useState(상태 필드+setter)
 import { useEffect, useRef, useState } from 'react'

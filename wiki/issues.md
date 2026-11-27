@@ -18,6 +18,9 @@ sources: [README.md, docs/database.md, src/]
 - [ ] `itinerary_items.visit_time`, `stay_minutes` 컬럼은 남아 있으나 화면 입력·표시는 6173ae3 에서 제거됨. 컬럼 정리 여부 미결정.
 - [ ] 꾹 눌러 선택 삭제가 사올 것 항목에도 적용되는지 미확인.
 
+## 환경 설정
+- [ ] **Google Maps Demo Key**: 지도·검색은 되지만 사용자 사진·후기는 API 응답에서 제외된다(2026-11-27 확인: 에펠탑 `photos:0`, `reviews:0`). 사진·후기까지 보려면 결제 계정을 연결한 표준 키가 필요하다. 상세 카드는 사진 대신 "Google 지도에서 사진 보기" 링크를 보여준다 → [Google 장소 데이터 규칙](concepts/google-places-policy.md).
+
 ## 위험
 - [ ] 번역 라우트가 비공식 gtx 엔드포인트에 의존한다. 막히면 MyMemory 로 폴백하고, 둘 다 실패하면 설명이 숨겨진다 → [한국어화](features/korean-translation.md).
 - [ ] 삭제 확인·undo 가 없다(6139aba 결정). 실수 삭제를 되돌릴 수 없다.

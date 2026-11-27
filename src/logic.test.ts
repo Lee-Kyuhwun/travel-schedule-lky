@@ -1,10 +1,19 @@
+/**
+ * @file logic.test.ts — 도메인 로직 단위 테스트 (브라우저·DB 없이 실행)
+ *
+ * 역할: 기간 계산, 거리/구간, 정렬 제안, 유효성 검사, 숙소 일차처럼 화면과 무관한 규칙을 고정한다.
+ * 실행: `npm test` (node --test). Jest 같은 설정·변환 없이 Node 가 TypeScript 를 직접 읽는다.
+ * Java 대응: JUnit 의 순수 단위 테스트. Mockito/DB 없이 정적 함수만 검증하는 점이 같다.
+ * 학습 문법: import(확장자 포함), test() 콜백, assert.equal/deepEqual, 구조 분해, 판별 유니온 픽스처.
+ */
+
 // node 내장 테스트 러너 가져오기 (JUnit 대용)
 import test from 'node:test'
 // assert: 단언 라이브러리 (JUnit Assertions 대용, strict = 엄격 비교)
 import assert from 'node:assert/strict'
 // 테스트 대상 함수/타입 import (Java의 static import, type = 타입 전용 import)
 import {
-  addDays, catOfTypes, dayCount, placeUrl, dirUrl, distance, fmtDist, legs, ratingLabel, resizeDays, saveToVault, sortResults,
+  addDays, catOfTypes, cuisineOf, dayCount, placeUrl, dirUrl, distance, fmtDist, legs, ratingLabel, resizeDays, saveToVault, sortResults,
   freshIds, stayDayIndexes, suggestOrder, tabelogLink, validateState, viewOf, type AppState, type Item, type LatLng, type PlaceInfo,
 } from './logic.ts'
 
@@ -18,6 +27,20 @@ const place = (placeId: string, time?: string): Item => ({ id: 'i-' + placeId, k
 const memo = (id: string): Item => ({ id, kind: 'memo', text: 'm' })
 // info: 기본값 + 일부 덮어쓰기로 PlaceInfo 생성 (Partial = 일부 필드만, 빌더 패턴 비슷)
 const info = (o: Partial<PlaceInfo>): PlaceInfo => ({ id: 'x', name: 'x', address: '', lat: 0, lng: 0, source: 'google', ...o })
+
+// 음식 종류 판정: Google 세부 타입 → 아이콘 분류
+// (ramen_restaurant 같은 타입은 실제 Places API 응답에서 온다)
+test('음식 종류는 Google 세부 타입에서 판정한다', () => {
+  assert.equal(cuisineOf(['ramen_restaurant']), 'ramen')
+  assert.equal(cuisineOf(['sushi_restaurant', 'japanese_restaurant']), 'sushi')
+  assert.equal(cuisineOf(['korean_restaurant', 'barbecue_restaurant']), 'bbq')
+  assert.equal(cuisineOf(['italian_restaurant']), 'pizza')
+  assert.equal(cuisineOf(['cafe']), 'coffee')
+  assert.equal(cuisineOf(['bakery']), 'bread')
+  assert.equal(cuisineOf(['seafood_restaurant']), 'fish')
+  // 음식점이 아니면 분류하지 않는다 (아이콘은 카테고리 아이콘을 쓴다)
+  assert.equal(cuisineOf(['shopping_mall']), undefined)
+})
 
 // test(이름, 람다) = JUnit @Test 메서드
 test('일차는 양 끝 날짜를 포함한다', () => {

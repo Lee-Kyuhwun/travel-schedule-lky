@@ -1,3 +1,13 @@
+/**
+ * @file Vault.tsx — 보관함 화면(카테고리 필터 + 지도 마커 + 목록 + 상세)
+ *
+ * 역할: 저장한 장소를 지도와 목록으로 함께 보여주고, 선택·삭제를 즉시 동기화한다.
+ * 의존성: `places.ts`(ensure·usePlaces), `GoogleMap`(cluster), `PlaceDetail`, `placeName`, `logic.ts`.
+ * 데이터 흐름: state.vault(Place ID 목록) → ensure() 로 상세 조회 → infoOf() 로 마커/목록 → 삭제는 update() → DB.
+ * Java 대응: 목록+지도 뷰 컨트롤러. `useMemo` 는 같은 입력이면 재계산하지 않는 캐시(계산 비용 절감)다.
+ * 학습 문법: useMemo 파생 상태, useEffect 트리거 키, 커스텀 훅, 옵셔널 체이닝, 리스트 렌더링과 key.
+ */
+
 // 보관함(저장한 장소) 화면 — 목록과 지도를 함께 본다.
 // 카테고리 필터, 지도 마커(확대 수준에 따라 클러스터), 목록 선택 시 지도 이동·강조,
 // 마커 클릭 시 상세 카드. 저장/삭제는 상태를 바꾸면 즉시 반영된다(낙관적 저장 경로 그대로).
@@ -6,7 +16,7 @@ import { CATS, catOf, ratingLabel, type AppState, type Cat, type Collection, typ
 import { ensure, infoOf, retry, usePlaces, type Entry } from './places'
 import { GoogleMap } from './GoogleMap'
 import type { MapProps } from './MapView'
-import { CAT_ICON, I, Icon } from './Cover'
+import { CAT_ICON, I, Icon, iconOf } from './Cover'
 import { PlaceDetail } from './PlaceDetail'
 import { useKoName } from './placeName'
 
@@ -42,7 +52,7 @@ export function VaultScreen({ vault, collections, update, onBack }: Props) {
   // 지도 마커: 조건에 맞는 장소만
   const results = useMemo(() => list.flatMap(v => {
     const p = infoOf(get(v.placeId))
-    return p ? [{ lat: p.lat, lng: p.lng, id: p.id, cat: p.cat, name: v.alias ?? p.name }] : []
+    return p ? [{ lat: p.lat, lng: p.lng, id: p.id, cat: p.cat, cuisine: p.cuisine, name: v.alias ?? p.name }] : []
   }), [list, get])
 
   // 상세로 보여줄 장소
@@ -139,7 +149,7 @@ function VaultRow({ placeId, alias, note, entry, selected, onPick, onRemove }: {
   return (
     <li className={'vault-row' + (selected ? ' sel' : '')}>
       <button type="button" className="vault-row-main" onClick={onPick} aria-pressed={selected}>
-        <span className="tile"><Icon d={CAT_ICON[p?.cat ?? 'other']} /></span>
+        <span className="tile"><Icon d={iconOf(p ?? {})} /></span>
         <div>
           <b>{name}</b>
           {p && <small>{catOf(p.cat)?.label ?? '장소'} · {p.address}</small>}

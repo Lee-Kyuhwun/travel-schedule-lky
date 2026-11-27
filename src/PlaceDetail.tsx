@@ -1,9 +1,20 @@
+/**
+ * @file PlaceDetail.tsx — 장소 상세 카드(사진 갤러리·정보·저장·일정 추가·길찾기)
+ *
+ * 역할: 지도 카드·도시 탐색·보관함이 같은 상세 UI 를 쓰도록 한 곳에 모은 재사용 컴포넌트.
+ * 의존성: `places.ts`(useDetail·nativeOf), `translate.ts`(useKoText), `placeName`(useKoName), `logic.ts`(카테고리·평점·URL).
+ * 데이터 흐름: place(PlaceInfo) → useDetail 로 사진/후기 조회 → 갤러리·정보 렌더 → 버튼은 부모 콜백 호출.
+ * Java 대응: 재사용 가능한 JSP tag file / Thymeleaf fragment. 상태는 부모가 갖고 이 컴포넌트는 표시+이벤트만 담당한다.
+ * 학습 문법: Props 타입 정의, 옵셔널 Props, 조건부 렌더링, 배열 map 과 key, 옵셔널 체이닝, 훅 규칙(최상위 호출).
+ */
+
 // 장소 상세 카드 (트리플 앱 참고).
 // 지도 카드·보관함·여행 탐색에서 같은 모양을 쓰도록 한 곳에 모았다.
 // 사진은 Google Places 사진 URL 을 그대로 쓰고(저장하지 않음), 출처(작성자)를 사진마다 표기한다.
 import { catOf, placeUrl, ratingLabel, type PlaceInfo } from './logic'
-import { CAT_ICON, I, Icon } from './Cover'
+import { I, Icon, iconOf } from './Cover'
 import { nativeOf, retryDetail, useDetail } from './places'
+import { useCommonsPhotos } from './photos'
 import { useKoText } from './translate'
 import { useKoName } from './placeName'
 
@@ -49,6 +60,20 @@ export function PlaceDetail({ place: p, alias, saved, onToggleSave, onClose, add
   const cat = catOf(p.cat)?.label ?? '장소'
   // 제목: 별칭 > 한국어 이름
   const title = alias ?? name
+  // 사진 링크: 상세에 사진 탭 URL이 있으면 그곳, 없으면 장소 페이지.
+  // Google Maps Demo Key 는 사용자 사진·후기를 제공하지 않으므로(표준 결제 키 필요) 대신 지도로 보낸다.
+  const photosHref = rd?.photosUrl ?? placeUrl(p)
+  // Google 사진이 없을 때(데모 키 포함) Wikimedia Commons 에서 장소 사진을 찾는다.
+  // 훅이므로 조건문 밖(컴포넌트 최상위)에서 호출한다.
+  const googlePhotos = rd?.photos ?? []
+  // Google 상세가 실패해도 좌표는 알고 있으므로 Commons 는 계속 시도한다
+  const commons = useCommonsPhotos(p, native, rd ? googlePhotos.length === 0 : rich === 'error')
+  // 갤러리 사진: Google 우선, 없으면 Commons. 두 소스를 같은 모양으로 맞춘다.
+  const shots: { url: string; credit?: string; page?: string; license?: string }[] = googlePhotos.length
+    ? googlePhotos.map(ph => ({ url: ph.url, credit: ph.credit }))
+    : (commons ?? []).map(ph => ({ url: ph.url, credit: ph.credit, page: ph.page, license: ph.license }))
+  // 아직 확인 중인지: Google 상세(오류 제외) 또는 Commons 응답 대기
+  const photosLoading = (rd === null && rich !== 'error') || (!googlePhotos.length && commons === null)
 
   return (
     <section className="place-detail" aria-label={`${title} 상세`}>
@@ -56,29 +81,45 @@ export function PlaceDetail({ place: p, alias, saved, onToggleSave, onClose, add
       {onClose && <button type="button" className="icon pd-x" aria-label="상세 닫기" onClick={onClose}><Icon d={I.close} size={16} /></button>}
 
       {/* 사진 갤러리: 가로 스와이프(스크롤 스냅). 사진이 없으면 카테고리 기본 이미지 */}
-      <div className={'pd-gallery' + (rd && rd.photos.length > 1 ? ' many' : '')} role="group" aria-label="장소 사진">
-        {rd?.photos.length ? (
-          rd.photos.map((ph, i) => (
+      <div className={'pd-gallery' + (shots.length > 1 ? ' many' : '')} role="group" aria-label="장소 사진">
+        {shots.length ? (
+          shots.map((ph, i) => (
             <figure key={i} className="pd-photo">
               {/* 지연 로딩: 화면 밖 사진은 스크롤할 때 받아온다 */}
               <img src={ph.url} alt={`${title} 사진 ${i + 1}`} loading="lazy" decoding="async" />
-              {/* Google 사진 정책: 제공자 표기 */}
-              {ph.credit && <figcaption>{ph.credit}</figcaption>}
+              {/* 사진 제공자 표기: Google 은 작성자, Commons 는 파일 페이지로 연결 */}
+              {ph.credit && (
+                <figcaption>
+                  {ph.page ? <a href={ph.page} target="_blank" rel="noreferrer">{ph.credit}</a> : ph.credit}
+                  {ph.license ? ` · ${ph.license}` : ''}
+                </figcaption>
+              )}
             </figure>
           ))
         ) : (
-          <div className="pd-photo pd-fallback" data-cat={p.cat ?? 'other'} aria-hidden={!!rd}>
-            <Icon d={CAT_ICON[p.cat ?? 'other']} size={34} />
-            <span>{rd === null ? '사진 불러오는 중…' : '사진이 없는 장소예요'}</span>
+          <div className="pd-photo pd-fallback" data-cat={p.cat ?? 'other'}>
+            <Icon d={iconOf(p)} size={34} />
+            {/* 사진이 없는 것이 아니라 API 가 사진을 주지 못한 경우도 있다(데모 키).
+                장소가 정말 사진이 없으면 구글 지도에도 사진이 없으므로 같은 안내가 맞다. */}
+            <span>{photosLoading ? '사진 불러오는 중…' : rich === 'error' ? '사진을 불러오지 못했어요' : '사진을 불러올 수 없어요'}</span>
+            {rd && !photosLoading && (
+              <a className="link" href={photosHref} target="_blank" rel="noreferrer">Google 지도에서 사진 보기</a>
+            )}
           </div>
         )}
       </div>
-      {/* 사진 출처 고지 (Google Places 사진 이용 정책) */}
-      {!!rd?.photos.length && <p className="pd-credit">사진: Google 지도 사용자 제공</p>}
+      {/* 사진 출처 고지 */}
+      {googlePhotos.length ? (
+        <p className="pd-credit">사진: Google 지도 사용자 제공</p>
+      ) : commons?.length ? (
+        <p className="pd-credit">
+          사진: <a href="https://commons.wikimedia.org" target="_blank" rel="noreferrer">Wikimedia Commons</a>
+        </p>
+      ) : null}
 
       {/* 이름·원문·카테고리·주소 */}
       <div className="pd-head">
-        <span className="tile"><Icon d={CAT_ICON[p.cat ?? 'other']} /></span>
+        <span className="tile"><Icon d={iconOf(p)} /></span>
         <div>
           <b>{title}</b>
           {/* 한국어 이름과 현지 원문을 함께 보여준다 */}

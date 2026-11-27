@@ -14,7 +14,7 @@
 // React 훅 import (useMemo = 계산 캐싱, useEffect = 라이프사이클, useSyncExternalStore = 외부 저장소 구독)
 import { useEffect, useMemo, useSyncExternalStore } from 'react'
 // logic.ts의 함수/타입 import (type = 타입 전용)
-import { catOf, catOfTypes, type Cat, type PlaceInfo, type View } from './logic'
+import { catOf, catOfTypes, cuisineOf, type Cat, type PlaceInfo, type View } from './logic'
 
 // GOOGLE_KEY: 환경변수의 구글 지도 API 키 (|| undefined = 빈 문자열이면 null 처리), export = public static final
 export const GOOGLE_KEY: string | undefined = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || undefined
@@ -62,14 +62,19 @@ function toInfo(p: google.maps.places.Place): PlaceInfo | null {
   if (!p.location) return null
   // comp: 주소 구성요소 중 특정 타입 찾기 (find = Stream.findFirst)
   const comp = (type: string) => p.addressComponents?.find(c => c.types.includes(type))
+  // types: 대표 타입 + 전체 타입 ([a, ...b] = 리스트 합치기)
+  const types = [p.primaryType ?? '', ...(p.types ?? [])]
+  // cat: 대분류, cuisine: 음식 종류 (음식점·카페·술집·빵집만)
+  const cat = catOfTypes(types)
+  const cuisine = cat === 'restaurant' || cat === 'cafe' || cat === 'bar' || cat === 'bakery' ? cuisineOf(types) : undefined
   // 변환 결과 객체 반환 시작
   return {
     // id/이름/주소 (?? = Optional.orElse 기본값)
     id: p.id, name: p.displayName ?? '(이름 없음)', address: p.formattedAddress ?? '',
     // 위도/경도 추출
     lat: p.location.lat(), lng: p.location.lng(),
-    // 타입 목록으로 카테고리 판정 ([a, ...b] = 리스트 합치기)
-    cat: catOfTypes([p.primaryType ?? '', ...(p.types ?? [])]),
+    // 카테고리 + 세부 음식 종류 (없으면 필드 자체를 넣지 않는다)
+    cat, ...(cuisine ? { cuisine } : {}),
     // 평점/평가수 (null은 undefined로 통일)
     rating: p.rating ?? undefined, ratingCount: p.userRatingCount ?? undefined,
     // 출처 고정 + 국가 코드 (?. = null-safe)
@@ -225,6 +230,8 @@ export type PlaceDetail = {
   nativeArea?: string
 }
 // DETAIL_FIELDS: 상세 카드용 필드 (사진·후기·요약·업종·영업시간·링크)
+// 주의: Google Maps "Demo Key" 는 사용자 사진·후기(googleMapsLinks 포함)를 응답에서 제외한다.
+//       필드는 정상 요청이라 오류가 아니라 빈 값으로 오고, 결제 계정을 연결한 표준 키에서만 채워진다.
 const DETAIL_FIELDS = ['id', 'photos', 'reviews', 'editorialSummary', 'reviewSummary', 'primaryTypeDisplayName', 'currentOpeningHours', 'websiteURI', 'googleMapsLinks', 'priceLevel']
 // NATIVE_LANG: 현지 원문 이름을 조회할 국가별 언어 코드. 여기 없는 나라는 원문 조회를 건너뛴다.
 const NATIVE_LANG: Record<string, string> = {

@@ -1,3 +1,13 @@
+/**
+ * @file Sheet.tsx — 하단 시트(장소 탐색·일정 수정·준비물·사올 것·가계부·항공·숙소·이미지)
+ *
+ * 역할: 편집 화면 위에 뜨는 패널 하나로 모든 입력 폼을 담는다. 모드(`SheetMode`)에 따라 다른 폼을 렌더한다.
+ * 의존성: `logic.ts`, `places.ts`(장소 표시·타베로그), `translate`, `placeName`(한국어 이름), `Hold`, `Cover`, `exportImage`.
+ * 데이터 흐름: 폼 입력 → c.up(t => ...) 로 Trip 수정 → 부모(Editor) 상태 → store → DB. 추가는 c.addItem() → onAdded 콜백.
+ * Java 대응: 모달 다이얼로그 + TabbedPane. `Ctx` 는 하위 컴포넌트에 넘기는 서비스 묶음(DI 컨테이너가 주는 빈 묶음)과 비슷하다.
+ * 학습 문법: 판별 유니온(`SheetMode`), Props drilling, 커스텀 이벤트 핸들러, 조건부 렌더링, 구조 분해 기본값.
+ */
+
 // import: React 훅(useState=상태 필드+setter, useEffect=라이프사이클 콜백, useRef=렌더 간 유지되는 변수)과 타입을 가져옴
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react'
 // import: ./logic 모듈에서 유틸 함수와 타입(=DTO/interface)을 가져옴 (Java의 import static + 클래스)
@@ -10,7 +20,7 @@ import { infoOf, nativeOf, retry, type Entry } from './places'
 // import: 일정을 PNG 이미지로 그려주는 함수
 import { renderTripImage } from './exportImage'
 // import: 아이콘 상수와 Icon 컴포넌트(=재사용 뷰 조각)
-import { CAT_ICON, I, Icon } from './Cover'
+import { I, Icon, iconOf } from './Cover'
 // import: 꾹 누르면 선택 모드로 들어가는 목록 행 컴포넌트
 import { Hold } from './Hold'
 // import: 영어로 내려오는 가게 설명을 한국어로 바꿔주는 훅
@@ -270,7 +280,7 @@ function PlaceCard({ c, id, selected, onSelect, inVault, picking, picked, onPick
     <Hold id={'rc-' + id} className={'pcard' + (selected ? ' sel' : '') + (picked ? ' picked' : '')} onHold={onHold}>
       <button type="button" className="pcard-main" onClick={picking ? onPick : onSelect} aria-pressed={picking ? !!picked : selected}>
         {/* 카테고리 아이콘 (없으면 'other') */}
-        <span className="tile"><Icon d={CAT_ICON[p?.cat ?? 'other']} /></span>
+        <span className="tile"><Icon d={iconOf(p ?? {})} /></span>
         {/* 장소 이름 (한국어) */}
         <b>{name}</b>
         {/* 현지 원문이 다르면 함께 보여준다 */}

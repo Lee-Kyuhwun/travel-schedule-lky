@@ -225,14 +225,14 @@ isOneToOne: false
                   ]
                 },"stays": {
                   Row: {
-                    "alias": string | null,"check_in": string,"check_out": string,"created_at": string,"id": string,"place_id": string,"position": number,"trip_id": string,"updated_at": string
+                    "alias": string | null,"check_in": string,"check_out": string,"created_at": string,"day_indexes": (number)[],"id": string,"place_id": string,"position": number,"trip_id": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "alias"?: string | null,"check_in": string,"check_out": string,"created_at"?: string,"id"?: string,"place_id": string,"position": number,"trip_id": string,"updated_at"?: string
+                    "alias"?: string | null,"check_in": string,"check_out": string,"created_at"?: string,"day_indexes"?: (number)[],"id"?: string,"place_id": string,"position": number,"trip_id": string,"updated_at"?: string
                   }
                   Update: {
-                    "alias"?: string | null,"check_in"?: string,"check_out"?: string,"created_at"?: string,"id"?: string,"place_id"?: string,"position"?: number,"trip_id"?: string,"updated_at"?: string
+                    "alias"?: string | null,"check_in"?: string,"check_out"?: string,"created_at"?: string,"day_indexes"?: (number)[],"id"?: string,"place_id"?: string,"position"?: number,"trip_id"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {

@@ -1,3 +1,13 @@
+/**
+ * @file logic.ts — 순수 도메인 로직과 데이터 모델 (여행·일차·숙소·항공·가계부·쇼핑·보관함)
+ *
+ * 역할: 화면(DOM)에 의존하지 않는 계산만 모아 둔 모듈. 그래서 브라우저 없이 `node --test` 로 바로 검증한다.
+ * 의존성: 없음(다른 모듈을 import 하지 않는다). 이 파일이 프로젝트의 "도메인 계층" 최하단이다.
+ * 데이터 흐름: UI(Editor/Sheet/App) → 이 파일의 함수 → 결과를 상태(AppState)에 반영 → DB 저장(src/lib/db.ts).
+ * Java 대응: 엔티티/DTO(record) + 도메인 서비스의 정적 유틸 모음. JPA 엔티티가 아니라 "화면과 DB 사이의 순수 모델"이다.
+ * 학습 문법: type 별칭, 문자열 리터럴 유니온(=`Cat`), 제네릭 없는 배열 타입, 판별 유니온(`Item`), 구조 분해, map/filter/find/some/reduce, 구조적 타이핑.
+ */
+
 // 순수 데이터 모델 + 로직. DOM 의존이 없어 `node --test`로 바로 실행 가능.
 
 // LatLng: 위경도 값 객체 (Java record LatLng(double lat, double lng))
@@ -81,7 +91,8 @@ export type Item =
 // Flight: 항공편 DTO (날짜/시각은 문자열로 보관)
 export type Flight = { id: string; no: string; from: string; depDate: string; depTime: string; to: string; arrDate: string; arrTime: string }
 // Stay: 숙소 DTO
-export type Stay = { id: string; placeId: string; alias?: string; checkIn: string; checkOut: string }
+// days: 이 숙소를 표시할 일차(0부터). 비어 있으면 체크인~체크아웃 범위로 계산한다(예전 데이터 호환).
+export type Stay = { id: string; placeId: string; alias?: string; checkIn: string; checkOut: string; days?: number[] }
 // Check: 준비물 체크리스트 항목 DTO
 export type Check = { id: string; text: string; done: boolean }
 // Expense: 가계부 항목 DTO
@@ -301,6 +312,30 @@ export function saveToVault(vault: PlaceRef[], ref: PlaceRef) {
   else if (ref.alias) hit.alias = ref.alias
 }
 
+/**
+ * 숙소를 표시할 일차 목록.
+ * ① 사용자가 고른 일차가 있으면 그것(중복·범위 밖 제거 후 오름차순),
+ * ② 없으면 체크인~체크아웃 "숙박한 밤" 범위 — 체크아웃일 아침에는 그 숙소에서 나오므로 포함하지 않는다.
+ *    체크인과 체크아웃이 같은 날이면 그날만 표시한다.
+ */
+export function stayDayIndexes(tripDays: number, start: string, s: Stay): number[] {
+  // 여행 일차 수가 없으면 표시할 수 없다
+  if (tripDays <= 0) return []
+  // 사용자가 고른 일차: 정수·범위 안만 남기고 중복 제거
+  if (s.days?.length) {
+    const out = [...new Set(s.days.filter(d => Number.isInteger(d) && d >= 0 && d < tripDays))].sort((a, b) => a - b)
+    if (out.length) return out
+  }
+  // 체크인일 인덱스 (여행 시작일 기준)
+  const from = Math.max(0, dayCount(start, s.checkIn) - 1)
+  // 체크아웃일 인덱스. 밤 단위로 표시하므로 체크아웃일은 제외한다
+  const to = Math.min(tripDays - 1, dayCount(start, s.checkOut) - 2)
+  // 같은 날짜만 있는 경우(당일) 에는 체크인일만 표시
+  if (to < from) return [Math.min(from, tripDays - 1)]
+  // from..to 를 일차 인덱스 배열로
+  return Array.from({ length: to - from + 1 }, (_, i) => from + i)
+}
+
 /** 일차 목록을 늘리거나 줄임; 삭제되는 일차의 항목은 `moveTo`일차 뒤에 추가. */
 // resizeDays: 일차 수를 n으로 늘리거나 줄임 (moveTo = 기본값 있는 파라미터, 오버로딩 대용)
 export function resizeDays(days: Item[][], n: number, moveTo = n - 1): Item[][] {
@@ -380,7 +415,11 @@ export function validateState(x: unknown): AppState {
         // 숙소 객체 검증
         const p = obj(s, '숙소 형식 오류')
         // 숙소 필드 검증해 Stay 생성
-        return { id: str(p.id, '숙소 id 누락'), placeId: str(p.placeId, '숙소 장소 ID 누락'), ...opt(p, 'alias'), checkIn: date(p.checkIn, '체크인 날짜 오류'), checkOut: date(p.checkOut, '체크아웃 날짜 오류') }
+        // 일차 목록은 0 이상의 정수만 남긴다 (여행 일차 수보다 큰 값은 표시할 때 걸러진다)
+        const days = Array.isArray(p.days)
+          ? [...new Set(p.days.filter((x): x is number => typeof x === 'number' && Number.isInteger(x) && x >= 0 && x <= 365))].sort((a, b) => a - b)
+          : []
+        return { id: str(p.id, '숙소 id 누락'), placeId: str(p.placeId, '숙소 장소 ID 누락'), ...opt(p, 'alias'), checkIn: date(p.checkIn, '체크인 날짜 오류'), checkOut: date(p.checkOut, '체크아웃 날짜 오류'), ...(days.length ? { days } : {}) }
       }),
       // 준비물 목록 검증 후 변환
       checklist: arr(o.checklist ?? [], '준비물 목록 오류').map(c => {

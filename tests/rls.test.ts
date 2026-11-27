@@ -176,9 +176,19 @@ test('공용 장소 식별자 행은 아무도 수정·삭제할 수 없다', as
   assert.equal((await a.from('places').select('id').eq('provider_place_id', P2)).data?.length, 1)
 })
 
+test('숙소를 여러 일차에 표시하는 day_indexes 가 RPC 로 저장된다', async () => {
+  const stayId = crypto.randomUUID()
+  // 1일차·3일차(비연속)에 표시하는 숙소
+  const t = trip({ stays: [{ id: stayId, placeId: P1, checkIn: '2026-12-11', checkOut: '2026-12-13', days: [0, 2] }] })
+  assert.equal((await a.rpc('save_trip', { p: t })).error, null)
+  const { data, error } = await a.from('stays').select('id, day_indexes').eq('id', stayId).maybeSingle()
+  assert.equal(error, null)
+  assert.deepEqual(data?.day_indexes, [0, 2])
+})
+
 test('여행을 지우면 딸린 행도 함께 지워진다', async () => {
   assert.equal((await a.from('trips').delete().eq('id', tripId)).error, null)
-  for (const table of ['itinerary_items', 'flights', 'checklist_items', 'expenses'] as const) {
+  for (const table of ['itinerary_items', 'flights', 'stays', 'checklist_items', 'expenses'] as const) {
     assert.equal((await a.from(table).select('id', { count: 'exact', head: true }).eq('trip_id', tripId)).count, 0, table)
   }
 })

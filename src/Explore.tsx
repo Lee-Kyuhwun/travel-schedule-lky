@@ -1,0 +1,378 @@
+// 여행 탐색 화면 (트리플 참고).
+// ① 인기 도시·지금 여행하기 좋은 곳·계절 추천·최근 검색·내 여행/보관함을 모은 홈
+// ② 도시를 고르면 그 도시의 관광지·맛집·카페·쇼핑을 Google Places 실시간 데이터로 보여주는 상세
+// 평점·리뷰는 Google 이 준 값만 표시하고, 없는 값은 만들지 않는다.
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import {
+  CATS, addDays, catOf, ratingLabel, sortResults, uid,
+  type AppState, type Cat, type PlaceInfo,
+} from './logic'
+import { remember, searchNearby, searchText, usePlaces, infoOf, retry, type Entry } from './places'
+import { CITIES, SEASONS, cityOf, cityView, goodNow, inSeason, seasonOf, type City } from './cities'
+import { CAT_ICON, Cover, I, Icon, Logo } from './Cover'
+import { PlaceDetail } from './PlaceDetail'
+import { useKoName } from './placeName'
+
+// 최근 검색한 도시는 우리 카탈로그의 id 만 저장한다 (Google 장소 텍스트를 저장하지 않는 원칙 밖의 값)
+const RECENT_KEY = 'pinlog.recentCities'
+const MAX_RECENT = 6
+
+function loadRecent(): string[] {
+  try {
+    const raw = JSON.parse(localStorage.getItem(RECENT_KEY) ?? '[]')
+    return Array.isArray(raw) ? raw.filter((x): x is string => typeof x === 'string').slice(0, MAX_RECENT) : []
+  } catch { return [] }
+}
+
+/** 도시를 최근 목록 맨 앞에 넣는다 (도시 상세를 열 때 호출). */
+export function recordRecentCity(id: string) {
+  try {
+    const next = [id, ...loadRecent().filter(x => x !== id)].slice(0, MAX_RECENT)
+    localStorage.setItem(RECENT_KEY, JSON.stringify(next))
+  } catch { /* 저장소를 못 쓰면 최근 목록만 생략한다 */ }
+}
+
+// ───────────────────────── 도시 카드 ─────────────────────────
+function CityCard({ city, onOpen }: { city: City; onOpen: () => void }) {
+  return (
+    <button type="button" className="city-card" onClick={onOpen} aria-label={`${city.name} 탐색`}>
+      {/* 외부 이미지 없이 만든 표지 그림 (도시 이름으로 같은 그림이 나온다) */}
+      <Cover seed={city.name + city.id} />
+      <span className="city-info">
+        <small>{city.country}</small>
+        <b>{city.name}</b>
+        <span>{city.blurb}</span>
+        <span className="city-tags">{city.tags.map(t => <em key={t}>{t}</em>)}</span>
+      </span>
+    </button>
+  )
+}
+
+// ───────────────────────── 탐색 홈 ─────────────────────────
+type HomeProps = {
+  state: AppState
+  onOpenCity: (id: string) => void
+  onOpenTrip: (id: string) => void
+  onOpenVault: () => void
+  onBack: () => void
+}
+
+export function ExploreHome({ state, onOpenCity, onOpenTrip, onOpenVault, onBack }: HomeProps) {
+  // 도시 검색어
+  const [q, setQ] = useState('')
+  // 선택한 계절 칩 (기본: 지금 계절)
+  const thisMonth = new Date().getMonth() + 1
+  const [season, setSeason] = useState(seasonOf(thisMonth).id)
+  // 최근 검색한 도시 (마운트 시 1회)
+  const [recent] = useState(loadRecent)
+  // 검색 결과
+  const found = useMemo(() => {
+    const t = q.trim()
+    if (!t) return null
+    return CITIES.filter(c => `${c.name}${c.country}${c.tags.join('')}${c.blurb}`.includes(t))
+  }, [q])
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    // 검색어가 첫 도시와 맞으면 바로 열어준다
+    const first = found?.[0]
+    if (first) onOpenCity(first.id)
+  }
+
+  return (
+    <div className="explore">
+      <header className="ex-head">
+        <button type="button" className="icon" aria-label="내 여행으로" onClick={onBack}><Icon d={I.back} size={22} /></button>
+        <Logo />
+        <button type="button" className="btn" onClick={onOpenVault}><Icon d={I.check} size={16} />보관함 {state.vault.length}</button>
+      </header>
+
+      {/* 히어로 + 검색 */}
+      <section className="ex-hero">
+        <p className="eyebrow">여행 탐색</p>
+        <h1>어디로 떠날까요?</h1>
+        <form className="ex-search" role="search" onSubmit={submit}>
+          <Icon d={I.search} size={18} />
+          <input value={q} onChange={e => setQ(e.target.value)} placeholder="도시·나라·키워드 (예: 오사카, 온천, 야시장)" aria-label="여행지 검색" />
+          {q && <button type="button" className="icon" aria-label="검색어 지우기" onClick={() => setQ('')}><Icon d={I.close} size={16} /></button>}
+        </form>
+      </section>
+
+      {found ? (
+        // 검색 중에는 결과만 보여준다
+        found.length
+          ? <CitySection title={`‘${q.trim()}’ 검색 결과`} list={found} onOpenCity={onOpenCity} />
+          : <p className="empty">맞는 도시가 없어요. 다른 도시나 키워드로 찾아보세요.</p>
+      ) : (
+        <>
+          <CitySection title="인기 여행 도시" list={CITIES.slice(0, 8)} onOpenCity={onOpenCity} />
+          <CitySection title={`지금 ${thisMonth}월, 여행하기 좋은 곳`} list={goodNow(thisMonth)} onOpenCity={onOpenCity} />
+
+          {/* 계절별 추천 */}
+          <section className="ex-section">
+            <div className="ex-section-head">
+              <h2>계절별 추천 여행지</h2>
+              <div className="ex-season" role="group" aria-label="계절">
+                {SEASONS.map(s => (
+                  <button key={s.id} type="button" className={season === s.id ? 'on' : ''} aria-pressed={season === s.id} onClick={() => setSeason(s.id)}>{s.label}</button>
+                ))}
+              </div>
+            </div>
+            <div className="city-grid">
+              {inSeason(season).map(c => <CityCard key={c.id} city={c} onOpen={() => onOpenCity(c.id)} />)}
+            </div>
+          </section>
+
+          {/* 최근 검색한 여행지 */}
+          {recent.length > 0 && (
+            <CitySection title="최근 검색한 여행지" list={recent.map(cityOf).filter((c): c is City => !!c)} onOpenCity={onOpenCity} />
+          )}
+
+          {/* 나의 여행 · 보관한 장소 */}
+          <section className="ex-section">
+            <div className="ex-section-head"><h2>나의 여행과 보관한 장소</h2></div>
+            <div className="ex-mine">
+              <div className="ex-mine-card">
+                <small>내 여행</small>
+                <b>{state.trips.length}개</b>
+                <div className="chips">
+                  {state.trips.slice(0, 4).map(t => (
+                    <button key={t.id} type="button" className="btn" onClick={() => onOpenTrip(t.id)}>{t.name}</button>
+                  ))}
+                  {!state.trips.length && <span className="hint">아직 만든 여행이 없어요.</span>}
+                </div>
+              </div>
+              <button type="button" className="ex-mine-card as-button" onClick={onOpenVault}>
+                <small>보관한 장소</small>
+                <b>{state.vault.length}곳</b>
+                <span className="hint">지도에서 카테고리별로 모아보기</span>
+              </button>
+            </div>
+          </section>
+          {/* 데이터 출처 */}
+          <p className="hint ex-foot">장소 정보·사진·평점은 Google Places 실시간 데이터이며, 저장하지 않고 열 때마다 불러와요.</p>
+        </>
+      )}
+    </div>
+  )
+}
+
+// 제목 + 도시 카드 줄
+function CitySection({ title, list, onOpenCity }: { title: string; list: City[]; onOpenCity: (id: string) => void }) {
+  if (!list.length) return null
+  return (
+    <section className="ex-section">
+      <div className="ex-section-head"><h2>{title}</h2></div>
+      <div className="city-grid">{list.map(c => <CityCard key={c.id} city={c} onOpen={() => onOpenCity(c.id)} />)}</div>
+    </section>
+  )
+}
+
+// ───────────────────────── 도시 상세 ─────────────────────────
+// 도시에서 보여줄 카테고리 (관광·맛집·카페·쇼핑 + 술집·빵집·숙소)
+const CITY_CATS: Cat[] = ['sight', 'restaurant', 'cafe', 'shopping', 'bakery', 'bar', 'lodging']
+
+type CityProps = {
+  city: City
+  state: AppState
+  update: (fn: (d: AppState) => void) => void
+  onBack: () => void
+}
+
+export function CityPage({ city, state, update, onBack }: CityProps) {
+  // 장소 캐시 조회 (검색 결과를 remember 로 채워 둔다)
+  const get = usePlaces()
+  // 선택한 카테고리 (기본: 관광지)
+  const [cat, setCat] = useState<Cat>('sight')
+  // 검색어 / 결과 상태
+  const [q, setQ] = useState('')
+  const [status, setStatus] = useState<'loading' | 'ok' | 'empty' | 'error'>('loading')
+  const [items, setItems] = useState<PlaceInfo[]>([])
+  const [title, setTitle] = useState('')
+  const [err, setErr] = useState('')
+  // 상세로 열 장소 id
+  const [sel, setSel] = useState<string | null>(null)
+  // 오래된 응답 무시용 요청 번호
+  const req = useRef(0)
+  // 이 도시의 검색 영역 (고정)
+  const view = useMemo(() => cityView(city), [city])
+
+  // 도시 주변 카테고리 조회 (또는 검색어 조회)
+  const load = useCallback(async (c: Cat, text?: string) => {
+    const my = ++req.current
+    setStatus('loading'); setErr('')
+    setTitle(text ? `‘${text}’ 검색` : `이 지역 ${catOf(c)?.find ?? '장소'}`)
+    try {
+      // 검색어가 있으면 텍스트 검색, 없으면 카테고리 주변 검색
+      const list = text ? await searchText(text, view) : sortResults(await searchNearby(c, view), c)
+      if (my !== req.current) return
+      // 상세 카드가 바로 열리도록 캐시에 넣는다
+      remember(list)
+      setItems(list)
+      setStatus(list.length ? 'ok' : 'empty')
+    } catch (e) {
+      if (my === req.current) { setErr((e as Error).message); setStatus('error') }
+    }
+  }, [view])
+
+  // 도시가 바뀌면 최근 검색에 남기고 관광지부터 보여준다
+  useEffect(() => {
+    recordRecentCity(city.id)
+    setQ(''); setSel(null); setCat('sight')
+    void load('sight')
+  }, [city.id, load])
+
+  // 검색 제출
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    if (q.trim()) void load(cat, q.trim())
+  }
+  // 카테고리 변경: 검색어를 지우고 주변 검색
+  const pickCat = (c: Cat) => { setCat(c); setQ(''); void load(c) }
+
+  return (
+    <div className="city-page">
+      <header className="city-hero">
+        <Cover seed={city.name + city.id} />
+        <button type="button" className="icon city-back" aria-label="뒤로" onClick={onBack}><Icon d={I.back} size={22} /></button>
+        <div className="city-hero-body">
+          <p className="eyebrow">{city.country}</p>
+          <h1>{city.name}</h1>
+          <p>{city.blurb}</p>
+        </div>
+      </header>
+
+      <div className="city-tools">
+        <form className="map-search" role="search" onSubmit={submit}>
+          <input value={q} onChange={e => setQ(e.target.value)} placeholder={`${city.name} 안에서 검색 (예: 라멘, 시장)`} aria-label="이 도시에서 장소 검색" />
+          <button className="icon" aria-label="검색"><Icon d={I.search} /></button>
+        </form>
+        <div className="map-chips" role="group" aria-label="카테고리">
+          {CITY_CATS.map(c => (
+            <button key={c} type="button" className={cat === c && !q ? 'on' : ''} aria-pressed={cat === c && !q} onClick={() => pickCat(c)}>
+              <Icon d={CAT_ICON[c]} size={14} />{catOf(c)?.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* 결과 상태 */}
+      <p className="hint city-hint"><b>{title}</b> · 평점·평가 수 출처: Google</p>
+      {status === 'loading' && <p className="empty" role="status">{title} 찾는 중…</p>}
+      {status === 'empty' && <p className="empty">결과가 없어요. 다른 카테고리나 검색어로 찾아보세요.</p>}
+      {status === 'error' && (
+        <div className="empty" role="alert">
+          <p className="error">장소를 불러오지 못했어요. {err}</p>
+          <button type="button" className="btn" onClick={() => void load(cat, q.trim() || undefined)}>다시 시도</button>
+        </div>
+      )}
+
+      {/* 결과 목록 */}
+      {status === 'ok' && (
+        <ul className="list city-list">
+          {items.map(p => (
+            <CityPlace key={p.id} place={p} trips={state.trips}
+              saved={state.vault.some(v => v.placeId === p.id)}
+              onSave={() => update(s => {
+                if (s.vault.some(v => v.placeId === p.id)) {
+                  s.vault = s.vault.filter(v => v.placeId !== p.id)
+                  s.collections.forEach(k => { k.placeIds = k.placeIds.filter(x => x !== p.id) })
+                  return
+                }
+                s.vault.push({ placeId: p.id })
+              })}
+              onAdd={(tripId, day) => update(s => {
+                const t = s.trips.find(t => t.id === tripId)
+                if (t?.days[day]) t.days[day].push({ id: uid(), kind: 'place', placeId: p.id })
+              })}
+              onOpen={() => setSel(p.id)} entry={get(p.id)} />
+          ))}
+        </ul>
+      )}
+
+      {/* 상세 카드 */}
+      {sel && infoOf(get(sel)) && (
+        <div className="city-detail" role="dialog" aria-modal="true" aria-label="장소 상세">
+          <PlaceDetail place={infoOf(get(sel))!} onClose={() => setSel(null)}
+            saved={state.vault.some(v => v.placeId === sel)}
+            onToggleSave={() => update(s => {
+              if (s.vault.some(v => v.placeId === sel)) {
+                s.vault = s.vault.filter(v => v.placeId !== sel)
+                s.collections.forEach(k => { k.placeIds = k.placeIds.filter(x => x !== sel) })
+                return
+              }
+              s.vault.push({ placeId: sel })
+            })} />
+        </div>
+      )}
+    </div>
+  )
+}
+
+// 도시 결과 한 줄: 이름(한국어) + 평점·주소 + 저장/일정 추가/상세
+function CityPlace({ place: p, trips, saved, onSave, onAdd, onOpen, entry }: {
+  place: PlaceInfo
+  trips: AppState['trips']
+  saved: boolean
+  onSave: () => void
+  onAdd: (tripId: string, day: number) => void
+  onOpen: () => void
+  entry: Entry | undefined
+}) {
+  // 한국어 이름 (한자·로마자면 음역, 실패하면 원래 이름)
+  const ko = useKoName(p.name)
+  // 일정 추가 폼 열림 여부
+  const [adding, setAdding] = useState(false)
+  // 고른 여행 (기본: 첫 여행)
+  const [tripId, setTripId] = useState(trips[0]?.id ?? '')
+  // 고른 일차
+  const [day, setDay] = useState(0)
+  // 추가 완료 안내
+  const [done, setDone] = useState(false)
+  const trip = trips.find(t => t.id === tripId)
+
+  return (
+    <li className={'pcard city-place' + (done ? ' done' : '')}>
+      <button type="button" className="pcard-main" onClick={onOpen} aria-label={`${ko} 상세 보기`}>
+        <span className="tile"><Icon d={CAT_ICON[p.cat ?? 'other']} /></span>
+        <b>{ko}</b>
+        {/* 원문이 한국어와 다르면 함께 보여준다 */}
+        {p.name !== ko && <small className="pd-native">{p.name}</small>}
+        <small>{catOf(p.cat)?.label ?? '장소'} · {p.address}</small>
+        <small className={'rating' + (p.rating == null ? ' none' : '')}>{ratingLabel(p)}</small>
+      </button>
+      {entry === 'error' && <p className="error">장소 정보를 불러오지 못했어요. <button type="button" className="link" onClick={() => retry(p.id)}>다시 시도</button></p>}
+      <div className="pcard-acts">
+        <button type="button" className={'btn' + (saved ? ' on' : '')} aria-pressed={saved} onClick={onSave}>{saved ? '저장됨' : '보관함에 저장'}</button>
+        {trips.length > 0 && (
+          <button type="button" className="btn strong" aria-expanded={adding} onClick={() => { setDone(false); setAdding(a => !a) }}>일정에 추가</button>
+        )}
+      </div>
+      {/* 일정 추가: 여행 → 일차를 고르고 한 번에 넣는다 */}
+      {adding && trip && (
+        <form className="form add-form" onSubmit={e => { e.preventDefault(); onAdd(trip.id, Math.min(day, trip.days.length - 1)); setDone(true); setAdding(false) }}>
+          <div className="grid2">
+            <label className="field"><span>여행</span>
+              <select value={tripId} onChange={e => { setTripId(e.target.value); setDay(0) }}>
+                {trips.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
+              </select>
+            </label>
+            <label className="field"><span>일차</span>
+              <select value={Math.min(day, trip.days.length - 1)} onChange={e => setDay(+e.target.value)}>
+                {trip.days.map((_, i) => <option key={i} value={i}>{i + 1}일차 · {addDays(trip.start, i).slice(5).replace('-', '.')}</option>)}
+              </select>
+            </label>
+          </div>
+          <div className="form-actions">
+            <button type="button" className="btn" onClick={() => setAdding(false)}>취소</button>
+            <button className="btn primary">이 일차에 추가</button>
+          </div>
+        </form>
+      )}
+      {done && <p className="ok">일정에 추가했어요.</p>}
+    </li>
+  )
+}
+
+// CATS 를 다른 화면에서 재사용할 수 있게 (숨김 카테고리 제외)
+export const EXPLORE_CATS = CATS.filter(c => !c.hidden)

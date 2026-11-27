@@ -29,6 +29,8 @@ export type MapProps = {
   focus: { points: LatLng[]; key: number } | null
   // 내 현재 위치 (없으면 null)
   me: LatLng | null
+  /** 결과 마커를 확대 수준에 따라 묶어서 표시한다 (보관함 지도). */
+  cluster?: boolean
   // 핀 클릭 콜백 (Consumer<String>)
   onPin: (id: string) => void
   // 검색 결과 클릭 콜백
@@ -45,3 +47,5 @@ export const rpinHtml = (r: RPin, sel: boolean) =>
   `<span class="rpin${sel ? ' sel' : ''}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${CAT_ICON[r.cat ?? 'other']}"/></svg></span>`
 // 내 위치를 나타내는 점 HTML 상수
 export const ME_HTML = '<span class="me-dot"></span>'
+// 클러스터 마커: 묶인 장소 수를 보여준다 (누르면 확대)
+export const clusterHtml = (n: number) => `<span class="clust">${n}</span>`

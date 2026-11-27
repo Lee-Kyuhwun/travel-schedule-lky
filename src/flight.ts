@@ -1,3 +1,13 @@
+/**
+ * @file flight.ts — 편명으로 항공사 이름 찾기, 공항 시간대로 비행 시간 계산
+ *
+ * 역할: API 호출 없이 표에서 항공사/공항을 찾고, 서머타임까지 반영해 실제 비행 시간을 계산한다.
+ * 의존성: 없음(순수 함수). 테스트는 `flight.test.ts`.
+ * 데이터 흐름: 폼 입력 → airlineName(편명) / flightDuration(Flight) → 목록·예약 줄 표시.
+ * Java 대응: static 유틸 클래스 + enum 성격의 상수 Map. java.time.ZonedDateTime 계산을 Intl.DateTimeFormat 으로 대신한다.
+ * 학습 문법: Record<string,string>, 정규식, Date/UTC, Intl.DateTimeFormat, 옵셔널 프로퍼티.
+ */
+
 // 편명·공항 코드로 화면에 보여줄 항공사 이름과 비행 시간을 계산한다.
 // 저장 모델은 그대로 두고(편명/공항/날짜/시각만 저장) 표시용으로만 쓴다.
 import type { Flight } from './logic'

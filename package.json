@@ -11,6 +11,8 @@
     "test:rls": "node --env-file=.env.local --test tests/rls.test.ts",
     "test:e2e": "playwright test",
     "check": "tsc --noEmit && npm test",
+    "wiki:check": "sh .githooks/pre-commit work",
+    "prepare": "git config core.hooksPath .githooks || true",
     "db:start": "supabase start -x realtime,storage-api,imgproxy,edge-runtime,logflare,vector,supavisor",
     "db:reset": "supabase db reset",
     "db:types": "supabase gen types typescript --local > src/lib/database.types.ts"

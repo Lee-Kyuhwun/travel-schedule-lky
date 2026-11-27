@@ -2,11 +2,11 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from 'react'
 // 도메인 로직 유틸 함수/상수와 타입들 (Java의 static 유틸 + DTO import)
 import {
-  CATS, DAY_COLORS, addDays, catOf, dayCount, dirUrl, fmtDay, fmtDist, fmtPeriod, legs, placeUrl, ratingLabel, routeLength, saveToVault, sortResults, suggestOrder, tabelogLink, uid,
+  CATS, DAY_COLORS, addDays, catOf, dayCount, dirUrl, distance, fmtDay, fmtDist, fmtPeriod, legs, routeLength, saveToVault, sortResults, stayDayIndexes, suggestOrder, uid,
   type AppState, type Cat, type Item, type LatLng, type Stop, type Trip, type View,
 } from './logic'
 // 장소 정보 조회/캐시/검색 관련 함수들 (서비스 계층과 유사)
-import { ensure, infoOf, remember, retry, retryDetail, searchNearby, searchText, useDetail, usePlaces } from './places'
+import { ensure, infoOf, remember, retry, searchNearby, searchText, usePlaces } from './places'
 // 지도 props 타입과 핀 타입
 import type { MapProps, Pin } from './MapView'
 // 구글 지도 컴포넌트
@@ -17,8 +17,8 @@ import { Del, Sheet, placeName, type Explore, type SheetMode } from './Sheet'
 import { CAT_ICON, I, Icon } from './Cover'
 // 꾹 누르면 선택 모드로 들어가는 목록 행 컴포넌트
 import { Hold } from './Hold'
-// 영어로 내려오는 가게 설명을 한국어로 바꿔주는 훅
-import { useKoText } from './translate'
+// 장소 상세 카드 (사진 갤러리·저장·일정 추가·길찾기)
+import { PlaceDetail } from './PlaceDetail'
 // 편명으로 항공사 이름을 찾고 공항 시간대로 비행 시간을 계산하는 함수
 import { airlineName, flightDuration } from './flight'
 
@@ -99,6 +99,10 @@ export function Editor({ trip, state, update, onBack, onEditTrip }: Props) {
   const req = useRef(0)
   // 마지막 검색 질의 (재시도용)
   const lastQuery = useRef<Query | null>(null)
+  // 첫 진입 위치를 한 번만 잡기 위한 플래그
+  const focused = useRef(false)
+  // 도시 이름으로 중심을 찾았는지
+  const cityTried = useRef(false)
 
   // 장소 정보 캐시 조회 함수 획득 (커스텀 훅)
   const get = usePlaces()
@@ -112,6 +116,49 @@ export function Editor({ trip, state, update, onBack, onEditTrip }: Props) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   // id 목록이 바뀔 때마다 장소 정보를 확보 (라이프사이클 콜백)
   useEffect(() => ensure(ids), [idsKey])
+
+  // ---- 첫 진입 지도 위치 ----
+  // ① 여행 지역 안에 있으면 내 위치, ② 아니면 첫 일정 장소, ③ 숙소, ④ 도시 이름 검색, ⑤ 그래도 없으면 지도 기본값.
+  // 한 번만 실행하고 watchPosition 으로 계속 따라가지 않는다 → 지도를 움직여도 화면이 튀지 않는다.
+  useEffect(() => {
+    // 이미 정했으면 다시 계산하지 않는다
+    if (focused.current) return
+    // 장소 정보가 아직 오는 중이면 다음 렌더에서 다시 시도한다
+    if (ids.some(id => get(id) === 'loading')) return
+    // 기준점: 첫 일정 장소 → 첫 숙소
+    const first = trip.days.flat().find(it => it.kind === 'place' && infoOf(get(it.placeId)))
+    let base = first && first.kind === 'place' ? infoOf(get(first.placeId)) : null
+    if (!base) for (const s of trip.stays) { base = infoOf(get(s.placeId)); if (base) break }
+    // 기준점이 없으면 도시 이름으로 한 번만 찾는다
+    if (!base) {
+      if (cityTried.current || !trip.city.trim()) return
+      cityTried.current = true; focused.current = true
+      void searchText(trip.city, { center: { lat: 0, lng: 0 }, radius: 50000, bounds: { north: 85, south: -85, east: 180, west: -180 } })
+        .then(list => { remember(list); if (list[0]) setFocus({ points: [list[0]], key: Date.now() }) })
+        .catch(() => { /* 도시를 못 찾으면 지도 기본 위치를 그대로 둔다 */ })
+      return
+    }
+    // 기준점을 확보했으면 이후 재계산 금지
+    focused.current = true
+    // 여행 지역(기준점 반경 150km) 안에 있는지
+    const inside = (p: LatLng) => distance(p, base) < 150_000
+    // 위치 기능이 없으면 기준점으로만 이동
+    if (!navigator.geolocation) { setFocus({ points: [base], key: Date.now() }); return }
+    navigator.geolocation.getCurrentPosition(
+      pos => {
+        const p = { lat: pos.coords.latitude, lng: pos.coords.longitude }
+        setMe(p)
+        // 여행지 안이면 내 위치, 밖이면 여행 기준점
+        setFocus({ points: [inside(p) ? p : base!], key: Date.now() })
+      },
+      // 권한 거부·실패: 여행 기준점으로
+      () => setFocus({ points: [base!], key: Date.now() }),
+      { timeout: 8000, maximumAge: 300_000 },
+    )
+  }, [trip.id, trip.days, trip.stays, trip.city, idsKey, get])
+
+  // 여행이 바뀌면 진입 위치를 다시 잡는다
+  useEffect(() => { focused.current = false; cityTried.current = false }, [trip.id])
 
   // 현재 여행을 수정하는 헬퍼 (fn 에 여행과 상태를 넘겨줌)
   const up = useCallback((fn: (t: Trip, s: AppState) => void) => {
@@ -161,13 +208,6 @@ export function Editor({ trip, state, update, onBack, onEditTrip }: Props) {
   }, [explore.items, selResult, trip.days, sel, get])
   // 상세 카드의 장소가 이미 보관함에 있는지
   const saved = !!detail && state.vault.some(v => v.placeId === detail.p.id)
-  // 선택된 장소의 구글 상세(사진·요약·후기). 카드가 열릴 때만 조회한다
-  const rich = useDetail(detail?.p.id, detail?.p.country)
-  // rich 는 'loading'/'error' 문자열일 수 있으므로 내용이 있는 객체만 꺼내 쓴다
-  const rd = rich && typeof rich === 'object' ? rich : null
-  // 가게 설명(편집 요약·Gemini 후기 요약)은 영어로 내려오므로 한국어로 번역해 보여준다
-  const summaryKo = useKoText(rd?.summary)
-  const gistKo = useKoText(rd?.reviewSummary?.text)
 
   // 항공/숙소 예약을 한 줄씩 표시할 목록으로 변환
   const bookings: Booking[] = [
@@ -354,6 +394,8 @@ export function Editor({ trip, state, update, onBack, onEditTrip }: Props) {
           <button type="button" onClick={() => openSheet({ type: 'shopping' })}><Icon d={I.shopping} size={16} />사올 것<b>{trip.shopping.length ? `${trip.shopping.filter(s => s.done).length}/${trip.shopping.length}` : ''}</b></button>
           {/* 가계부 */}
           <button type="button" onClick={() => openSheet({ type: 'budget' })}><Icon d={I.wallet} size={16} />가계부</button>
+          {/* 보관함: 저장한 장소를 지도에 모아 보기 */}
+          <button type="button" onClick={() => { location.hash = '#/vault' }}><Icon d={I.bookmark} size={16} />보관함<b>{state.vault.length || ''}</b></button>
           {/* 이미지 내보내기 */}
           <button type="button" onClick={() => openSheet({ type: 'export' })}><Icon d={I.image} size={16} />이미지</button>
         </nav>
@@ -394,100 +436,33 @@ export function Editor({ trip, state, update, onBack, onEditTrip }: Props) {
         {moved && !detail && explore.status !== 'loading' && (
           <button type="button" className="map-find" onClick={() => void run({ kind: 'nearby', cat })}><Icon d={I.search} size={14} />이 지역 {catOf(cat)!.find} 찾기</button>
         )}
-        {/* 지도에서 장소를 누르면 그 자리에서 뜨는 상세 카드 */}
+        {/* 지도에서 장소를 누르면 그 자리에서 뜨는 상세 카드 (사진 갤러리·보관함·일정 추가·길찾기) */}
         {detail && (
-          <section className="map-card" aria-label={`${detail.alias ?? detail.p.name} 상세`}>
-            {/* 닫기 버튼: 선택 해제 */}
-            <button type="button" className="icon map-card-x" aria-label="상세 닫기" onClick={() => { setSelResult(null); setSel(null) }}><Icon d={I.close} size={16} /></button>
-            {/* 아이콘 + 이름 + 카테고리·주소 */}
-            <div className="map-card-head">
-              <span className="tile"><Icon d={CAT_ICON[detail.p.cat ?? 'other']} /></span>
-              <div>
-                <b>{detail.alias ?? detail.p.name}</b>
-                <small>{catOf(detail.p.cat)?.label ?? '장소'} · {detail.p.address}</small>
-              </div>
-            </div>
-            {/* 평점 (없으면 '평점 없음') + 가격대 */}
-            <div className="map-rating">
-              <small className={'rating' + (detail.p.rating == null ? ' none' : '')}>{ratingLabel(detail.p)}</small>
-              {rich && typeof rich === 'object' && rich.price && <small>{rich.price}</small>}
-            </div>
-            {/* 구글 상세: 무슨 집인지 알려주는 내용 (불러오는 중/실패 상태도 표시) */}
-            {rich === 'loading' && <p className="hint">장소 정보 불러오는 중…</p>}
-            {rich === 'error' && (
-              <p className="hint">장소 정보를 불러오지 못했어요. <button type="button" className="link" onClick={() => retryDetail(detail.p.id, detail.p.country)}>다시 시도</button></p>
-            )}
-            {/* 업종 (카테고리보다 세부: 예 '게 요리 전문점') */}
-            {rd?.type && rd.type !== (catOf(detail.p.cat)?.label ?? '') && <p className="map-type">{rd.type}</p>}
-            {/* 구글 편집 요약: 한 줄로 어떤 곳인지 설명 (한국어만) */}
-            {summaryKo && <p className="map-summary">{summaryKo}</p>}
-            {/* 오늘 영업시간 */}
-            {rd?.hours && <p className="map-hours">{rd.hours}</p>}
-            {/* Gemini 후기 요약: 사람들이 뭐라고 하는지 한눈에 */}
-            {gistKo && (
-              <div className="map-gist">
-                <p>{gistKo}</p>
-                <small>{rd?.reviewSummary?.note ?? '후기 요약'}</small>
-              </div>
-            )}
-            {/* 사진이 오면 사진 줄 (프로젝트 권한에 따라 비어 있을 수 있다) */}
-            {!!rd?.photos.length && (
-              <div className="map-photos">
-                {rd.photos.map((ph, i) => (
-                  <figure key={i} className="map-photo">
-                    <img src={ph.url} alt={`${detail.alias ?? detail.p.name} 사진 ${i + 1}`} loading="lazy" />
-                    {ph.credit && <figcaption>{ph.credit}</figcaption>}
-                  </figure>
-                ))}
-              </div>
-            )}
-            {/* 후기 원문이 오면 목록 (본문은 3줄까지) */}
-            {!!rd?.reviews.length && (
-              <ul className="map-reviews">
-                {rd.reviews.slice(0, 3).map((r, i) => (
-                  <li key={i}>
-                    <span className="map-review-head"><b>{r.author}</b>{r.rating != null && <em>★ {r.rating}</em>}{r.when && <small>{r.when}</small>}</span>
-                    <p>{r.text}</p>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {/* 외부 링크: 구글 지도, 일본 음식점이면 타 베로그 */}
-            <span className="pcard-links">
-              <a className="link" href={placeUrl(detail.p)} target="_blank" rel="noreferrer">Google 지도</a>
-              {/* 구글 사진·후기 탭: 사진·후기 원문이 안 올 때도 여기서 바로 볼 수 있다 */}
-              {rd?.photosUrl && <a className="link" href={rd.photosUrl} target="_blank" rel="noreferrer">사진 보기</a>}
-              {rd?.reviewsUrl && <a className="link" href={rd.reviewsUrl} target="_blank" rel="noreferrer">후기 보기</a>}
-              {rd?.website && <a className="link" href={rd.website} target="_blank" rel="noreferrer">홈페이지</a>}
-              {/* 타베로그: 일본어 매장명·지역으로 검색해야 그 가게가 나온다 */}
-              {tabelogLink(detail.p, { name: rd?.nativeName, area: rd?.nativeArea }) && (
-                <a className="link" href={tabelogLink(detail.p, { name: rd?.nativeName, area: rd?.nativeArea })!} target="_blank" rel="noreferrer">타베로그</a>
-              )}
-            </span>
-            {/* 저장·추가 동작 */}
-            <div className="pcard-acts">
-              <button type="button" className={'btn' + (saved ? ' on' : '')} aria-pressed={saved}
-                onClick={() => up((_, s) => {
-                  // 이미 저장됨: 보관함과 컬렉션에서 함께 제거
-                  if (saved) {
-                    s.vault = s.vault.filter(v => v.placeId !== detail.p.id)
-                    s.collections.forEach(k => { k.placeIds = k.placeIds.filter(x => x !== detail.p.id) })
-                    return
-                  }
-                  // 아니면 보관함에 새로 저장 (같은 장소는 한 번만)
-                  saveToVault(s.vault, { placeId: detail.p.id })
-                })}>{saved ? '저장됨' : '보관함에 저장'}</button>
-              {/* 일정 항목이 아닌 탐색 결과만: 일차를 고르고 바로 추가 */}
-              {!detail.inPlan && (
-                <>
-                  <select className="map-add-day" aria-label="추가할 일차" value={Math.min(addDay, n - 1)} onChange={e => setAddDay(+e.target.value)}>
-                    {trip.days.map((_, i) => <option key={i} value={i}>{i + 1}일차 · {fmtDay(dates[i])}</option>)}
-                  </select>
-                  <button type="button" className="btn strong" onClick={() => addFromMap(detail.p.id)}>일정에 추가</button>
-                </>
-              )}
-            </div>
-          </section>
+          <div className="map-card-wrap">
+            <PlaceDetail
+              place={detail.p}
+              alias={detail.alias}
+              saved={saved}
+              onClose={() => { setSelResult(null); setSel(null) }}
+              // 보관함 저장/해제 (컬렉션에서도 함께 정리)
+              onToggleSave={() => up((_, s) => {
+                if (saved) {
+                  s.vault = s.vault.filter(v => v.placeId !== detail.p.id)
+                  s.collections.forEach(k => { k.placeIds = k.placeIds.filter(x => x !== detail.p.id) })
+                  return
+                }
+                saveToVault(s.vault, { placeId: detail.p.id })
+              })}
+              inPlan={detail.inPlan}
+              // 일정 항목이 아닌 탐색 결과만 일차를 골라 바로 넣을 수 있다
+              add={!detail.inPlan ? {
+                value: Math.min(addDay, n - 1),
+                onChange: setAddDay,
+                onSubmit: () => addFromMap(detail.p.id),
+                options: trip.days.map((_, i) => ({ value: i, label: `${i + 1}일차 · ${fmtDay(dates[i])}` })),
+              } : undefined}
+            />
+          </div>
         )}
       </div>
 
@@ -580,6 +555,15 @@ export function Editor({ trip, state, update, onBack, onEditTrip }: Props) {
 
               {/* 이 날짜의 예약 행들 */}
               {bookings.filter(b => b.date === dates[d]).map(b => bookingRow(b))}
+              {/* 이 날짜에 머무는 숙소: 체크인~체크아웃 또는 사용자가 고른 일차에 표시한다 */}
+              {trip.stays.filter(s => stayDayIndexes(n, trip.start, s).includes(d)).map(s => (
+                <button key={'stay-' + s.id} type="button" className="day-stay"
+                  onClick={() => openSheet({ type: 'add', tab: 'stay', editId: s.id })}>
+                  <Icon d={I.bed} size={14} />
+                  <b>{placeName(get(s.placeId), s.alias)}</b>
+                  <small>{s.checkIn === dates[d] ? '체크인' : s.checkOut === dates[d] ? '체크아웃' : '숙박'}</small>
+                </button>
+              ))}
               {/* 일정이 없으면 빈 상태 안내 */}
               {!items.length && <p className="empty">아직 일정이 없어요. 지도에서 장소를 찾아 <b>일정에 추가</b>해보세요.</p>}
 

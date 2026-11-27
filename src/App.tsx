@@ -10,6 +10,12 @@ import { Editor } from './Editor'
 import { Del } from './Sheet'
 // 표지/아이콘/로고 컴포넌트와 아이콘 상수
 import { Cover, I, Icon, Logo } from './Cover'
+// 여행 탐색 홈·도시 상세 (Google 장소 실시간 탐색)
+import { CityPage, ExploreHome } from './Explore'
+// 보관함 지도 화면
+import { VaultScreen } from './Vault'
+// 도시 카탈로그 (해시 라우팅에서 id 로 찾기)
+import { cityOf } from './cities'
 
 // 여행 생성/수정 폼 데이터 타입 (DTO 클래스 역할)
 type TripForm = { name: string; city: string; country: string; start: string; end: string; moveTo: number }
@@ -35,8 +41,13 @@ export default function App() {
     return () => removeEventListener('hashchange', onHash)
   }, [])
 
-  // 해시에서 여행 id 를 정규식으로 뽑아 해당 여행 찾기 (없으면 undefined)
+  // 해시 라우팅: #/trip/<id> · #/explore · #/city/<id> · #/vault · 그 외는 내 여행 홈
   const trip = state.trips.find(t => t.id === hash.match(/^#\/trip\/(.+)$/)?.[1])
+  // 도시 상세 (#/city/osaka)
+  const city = cityOf(hash.match(/^#\/city\/(.+)$/)?.[1] ?? '')
+  // 여행 탐색 홈 / 보관함
+  const inExplore = hash === '#/explore'
+  const inVault = hash === '#/vault'
   // 여행 열기: 마지막 열람 여행 저장 후 해시 이동
   const open = (id: string) => { update(s => { s.lastTripId = id }); location.hash = '#/trip/' + id }
 
@@ -105,10 +116,22 @@ export default function App() {
     <>
       {/* 여행이 선택되면 편집 화면, 아니면 홈 화면 (삼항 연산자). props 는 생성자 인자처럼 전달 */}
       {/* 첫 조회가 끝나기 전에는 빈 화면 대신 안내를 보여준다 */}
-      {status === 'loading' ? <p className="empty boot" role="status">여행을 불러오는 중…</p> : trip
+      {status === 'loading' ? <p className="empty boot" role="status">여행을 불러오는 중…</p> : inVault
+        // 보관함: 저장한 장소를 지도·필터와 함께 본다. 뒤로 가면 마지막 여행으로 돌아간다
+        ? <VaultScreen vault={state.vault} collections={state.collections} update={update}
+            onBack={() => { location.hash = state.lastTripId && state.trips.some(t => t.id === state.lastTripId) ? '#/trip/' + state.lastTripId : '' }} />
+        : city
+        // 도시 상세 (여행 탐색에서 진입)
+        ? <CityPage key={city.id} city={city} state={state} update={update} onBack={() => { location.hash = '#/explore' }} />
+        : inExplore
+        // 여행 탐색 홈
+        ? <ExploreHome state={state} onOpenCity={id => { location.hash = '#/city/' + id }} onOpenTrip={open}
+            onOpenVault={() => { location.hash = '#/vault' }} onBack={() => { location.hash = '' }} />
+        : trip
         ? <Editor key={trip.id} trip={trip} state={state} update={update} onBack={() => { location.hash = '' }} onEditTrip={() => setDialog({ trip })} />
         : <Home state={state} notice={notice} email={email} onSignOut={() => void signOut()} onOpen={open} onNew={() => setDialog({})} onEdit={t => setDialog({ trip: t })}
-            onDelete={id => update(s => { s.trips = s.trips.filter(t => t.id !== id) })} onExport={exportJson} onImport={importJson} />}
+            onDelete={id => update(s => { s.trips = s.trips.filter(t => t.id !== id) })} onExport={exportJson} onImport={importJson}
+            onExplore={() => { location.hash = '#/explore' }} onVault={() => { location.hash = '#/vault' }} />}
       {/* dialog 상태가 있으면 여행 다이얼로그 표시 (&& 조건부 렌더링) */}
       {/* 저장 상태 표시: 저장 중 / 저장됨 / 실패 (E2E 테스트도 이 값을 기다린다) */}
       {status !== 'loading' && <p className={'sync ' + status} role="status" aria-live="polite" data-sync={status}>{status === 'saving' ? '저장 중…' : status === 'error' ? '저장 실패' : '저장됨'}</p>}
@@ -127,6 +150,8 @@ function Home(p: {
   onOpen: (id: string) => void; onNew: () => void; onEdit: (t: Trip) => void; onDelete: (id: string) => void
   // 내보내기/가져오기 콜백
   onExport: () => void; onImport: (f: File) => void
+  // 여행 탐색·보관함 화면으로 이동
+  onExplore: () => void; onVault: () => void
 }) {
   // 상태에서 여행 목록과 마지막 열람 id 꺼내기
   const { trips, lastTripId } = p.state
@@ -141,6 +166,7 @@ function Home(p: {
         {/* 로고 컴포넌트 */}
         <Logo />
         {/* 새 여행 버튼: onClick 에 콜백 연결 */}
+        <button type="button" className="btn" onClick={p.onExplore}><Icon d={I.search} size={16} />여행 탐색</button>
         <button type="button" className="btn" onClick={p.onNew}><Icon d={I.plus} size={16} />새 여행</button>
         {/* 로그인한 계정과 로그아웃 */}
         <span className="who" title={p.email}>{p.email}</span>
@@ -228,6 +254,7 @@ function Home(p: {
         <p>여행·일정·보관함은 내 계정에 자동 저장되어 다른 기기에서도 이어서 볼 수 있어요. 장소는 ID만 저장하고 이름·평점은 열 때마다 다시 불러와요.</p>
         <div className="chips">
           {/* JSON 내보내기 버튼 */}
+          <button type="button" className="btn" onClick={p.onVault}>보관함 ({p.state.vault.length})</button>
           <button type="button" className="btn" onClick={p.onExport}>JSON 내보내기</button>
           {/* 가져오기 버튼: 숨겨진 파일 input 을 대신 클릭 (?. = null-safe) */}
           <button type="button" className="btn" onClick={() => file.current?.click()}>JSON 가져오기</button>

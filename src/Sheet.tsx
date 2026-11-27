@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react'
 // import: ./logic 모듈에서 유틸 함수와 타입(=DTO/interface)을 가져옴 (Java의 import static + 클래스)
 import {
-  addDays, CATS, catOf, fmtDay, placeUrl, ratingLabel, saveToVault, tabelogLink, uid,
+  addDays, CATS, catOf, fmtDay, placeUrl, ratingLabel, saveToVault, stayDayIndexes, tabelogLink, uid,
   type AppState, type Cat, type Collection, type Flight, type Item, type PlaceInfo, type PlaceRef, type ShopItem, type Stay, type Trip,
 } from './logic'
 // import: 장소 캐시 모듈의 조회 함수와 Entry 타입
@@ -15,6 +15,8 @@ import { CAT_ICON, I, Icon } from './Cover'
 import { Hold } from './Hold'
 // import: 영어로 내려오는 가게 설명을 한국어로 바꿔주는 훅
 import { useKoText } from './translate'
+// import: 장소명을 한국어로 보여주는 훅 (한자·로마자 상호는 음역)
+import { useKoName } from './placeName'
 // import: 고른 사진을 목록용 썸네일(data URL)로 줄이는 함수
 import { toThumbnail } from './image'
 // import: 편명으로 항공사 이름을 찾고 공항 시간대로 비행 시간을 계산하는 함수
@@ -160,10 +162,10 @@ export function Sheet(p: Props) {
                 onClick={() => { setMsg(''); p.setMode({ type: 'add', tab: k }) }}>{label}</button>
             ))}
           </div>
-          {/* 메모/숙소 탭에서만 날짜 선택 표시 */}
-          {(mode.tab === 'memo' || mode.tab === 'stay') && (
+          {/* 메모 탭에서만 날짜 선택 표시 (숙소는 폼 안에서 여러 일차를 고른다) */}
+          {mode.tab === 'memo' && (
             // Field: 라벨 + 입력을 감싸는 컴포넌트. 태그 사이 내용은 children으로 전달됨
-            <Field label={mode.tab === 'stay' ? '숙소를 방문 장소로 넣을 날짜' : '추가할 날짜'}>
+            <Field label="추가할 날짜">
               {/* 일차 선택 드롭다운 컴포넌트 호출 (props 전달) */}
               <DaySelect trip={trip} value={day} onChange={p.setDay} />
             </Field>
@@ -244,8 +246,10 @@ function PlaceCard({ c, id, selected, onSelect, inVault, picking, picked, onPick
   const [day, setDay] = useState(c.day)
   // 메모 상태
   const [memo, setMemo] = useState('')
-  // 표시할 이름 계산
-  const name = placeName(e, ref?.alias)
+  // 한국어 이름 (한자·로마자 상면 음역, 실패하면 원래 이름)
+  const ko = useKoName(p?.name)
+  // 표시할 이름: 별칭 > 한국어 이름 > 상태 문구
+  const name = ref?.alias ?? (p ? ko : placeName(e))
   // Gemini 요약은 영어로만 내려오므로 한국어로 바꿔서 보여준다 (실패하면 표시 안 함)
   const gist = useKoText(p?.gist?.text)
   // 타베로그 링크 (p가 있을 때만 계산, && 단축 평가)
@@ -267,8 +271,10 @@ function PlaceCard({ c, id, selected, onSelect, inVault, picking, picked, onPick
       <button type="button" className="pcard-main" onClick={picking ? onPick : onSelect} aria-pressed={picking ? !!picked : selected}>
         {/* 카테고리 아이콘 (없으면 'other') */}
         <span className="tile"><Icon d={CAT_ICON[p?.cat ?? 'other']} /></span>
-        {/* 장소 이름 */}
+        {/* 장소 이름 (한국어) */}
         <b>{name}</b>
+        {/* 현지 원문이 다르면 함께 보여준다 */}
+        {p && p.name !== name && <small className="pd-native">{p.name}</small>}
         {/* 장소 정보가 있을 때만 카테고리·주소 출력 */}
         {p && <small>{catOf(p.cat)?.label ?? '장소'} · {p.address}</small>}
         {/* 평점 라벨 (평점이 없으면 'none' 클래스) */}
@@ -625,6 +631,11 @@ function StayForm({ c, editId }: { c: Ctx; editId?: string }) {
   const [err, setErr] = useState('')
   // useRef: 렌더링 간 유지되는 변수 (재렌더 유발 없음). 요청 번호 카운터로 사용
   const req = useRef(0)
+  // 숙소를 표시할 일차 (다중 선택). 처음에는 체크인~체크아웃 범위로 채운다
+  const [days, setDays] = useState<number[]>(() =>
+    init?.days ?? stayDayIndexes(c.trip.days.length, c.trip.start, { id: '', placeId: '', checkIn: init?.checkIn ?? c.trip.start, checkOut: init?.checkOut ?? c.trip.end }))
+  // 사용자가 일차를 직접 고쳤는지 (체크인/체크아웃을 바꿀 때 자동 선택으로 덮어쓰지 않기 위해)
+  const [touched, setTouched] = useState(!!init?.days)
 
   // load: 폼을 주어진 숙소(없으면 빈 값)로 초기화하는 함수
   const load = (s?: Stay) => {
@@ -632,6 +643,14 @@ function StayForm({ c, editId }: { c: Ctx; editId?: string }) {
     setEdit(s?.id ?? null); setPlaceId(s?.placeId ?? ''); setFound(null); setQ('')
     // 체크인/체크아웃 초기화 및 에러 제거
     setCheckIn(s?.checkIn ?? c.trip.start); setCheckOut(s?.checkOut ?? c.trip.end); setErr('')
+    // 일차 선택도 함께 초기화 (저장된 선택이 있으면 그것)
+    setDays(s?.days ?? stayDayIndexes(c.trip.days.length, c.trip.start, { id: '', placeId: '', checkIn: s?.checkIn ?? c.trip.start, checkOut: s?.checkOut ?? c.trip.end }))
+    setTouched(!!s?.days)
+  }
+  // 체크인/체크아웃을 바꾸면 (직접 고친 적이 없을 때) 일차를 다시 계산한다
+  const setDates = (a: string, b: string) => {
+    setCheckIn(a); setCheckOut(b)
+    if (!touched) setDays(stayDayIndexes(c.trip.days.length, c.trip.start, { id: '', placeId: '', checkIn: a, checkOut: b }))
   }
   // find: 비동기 검색 함수 (async = CompletableFuture 반환, await = join)
   const find = async (nearby = false) => {
@@ -662,8 +681,8 @@ function StayForm({ c, editId }: { c: Ctx; editId?: string }) {
     if (!placeId) { setErr('먼저 숙소를 검색해서 선택해주세요.'); return }
     // 체크아웃이 체크인보다 빠르면 에러 후 종료
     if (checkOut < checkIn) { setErr('체크아웃이 체크인보다 빠릅니다.'); return }
-    // 저장할 숙소 객체 생성 (기존 별칭은 같은 장소일 때만 유지)
-    const v: Stay = { id: edit ?? uid(), placeId, ...(init?.placeId === placeId && init.alias ? { alias: init.alias } : {}), checkIn, checkOut }
+    // 저장할 숙소 객체 생성 (기존 별칭은 같은 장소일 때만 유지, 고른 일차는 정렬해 저장)
+    const v: Stay = { id: edit ?? uid(), placeId, ...(init?.placeId === placeId && init.alias ? { alias: init.alias } : {}), checkIn, checkOut, ...(days.length ? { days: [...days].sort((a, b) => a - b) } : {}) }
     // 있으면 교체, 없으면 추가 (upsert)
     c.up(t => { const i = t.stays.findIndex(x => x.id === v.id); if (i < 0) t.stays.push(v); else t.stays[i] = v })
     // 완료 메시지 표시
@@ -710,11 +729,27 @@ function StayForm({ c, editId }: { c: Ctx; editId?: string }) {
         <div className="item-info"><small>선택한 숙소</small><b>{placeId ? placeName(c.get(placeId), init?.placeId === placeId ? init.alias : undefined) : '아직 선택하지 않았어요'}</b></div>
         {/* 2열 그리드 */}
         <div className="grid2">
-          {/* 체크인 날짜 입력 */}
-          <Field label="체크인"><input type="date" value={checkIn} onChange={e => setCheckIn(e.target.value)} required /></Field>
+          {/* 체크인 날짜 입력 (늦추면 체크아웃도 따라간다) */}
+          <Field label="체크인"><input type="date" value={checkIn} onChange={e => setDates(e.target.value, e.target.value > checkOut ? e.target.value : checkOut)} required /></Field>
           {/* 체크아웃 날짜 입력 (min으로 체크인 이전 선택 제한) */}
-          <Field label="체크아웃"><input type="date" value={checkOut} min={checkIn} onChange={e => setCheckOut(e.target.value)} required /></Field>
+          <Field label="체크아웃"><input type="date" value={checkOut} min={checkIn} onChange={e => setDates(checkIn, e.target.value)} required /></Field>
         </div>
+        {/* 숙소를 표시할 일차: 연속·비연속 모두 고를 수 있다 */}
+        <Field label={`숙소를 표시할 일차 (${days.length}일 선택)`}>
+          <div className="day-picks" role="group" aria-label="숙소를 표시할 일차">
+            {c.trip.days.map((_, i) => (
+              <label key={i} className={'day-pick' + (days.includes(i) ? ' on' : '')}>
+                <input type="checkbox" checked={days.includes(i)}
+                  onChange={() => { setTouched(true); setDays(d => (d.includes(i) ? d.filter(x => x !== i) : [...d, i].sort((a, b) => a - b))) }} />
+                <span>{i + 1}일차</span><small>{fmtDay(addDays(c.trip.start, i))}</small>
+              </label>
+            ))}
+          </div>
+        </Field>
+        {/* 날짜로 자동 선택 (사용자가 직접 고친 선택을 되돌린다) */}
+        <button type="button" className="btn" onClick={() => { setTouched(false); setDays(stayDayIndexes(c.trip.days.length, c.trip.start, { id: '', placeId: '', checkIn, checkOut })) }}>
+          체크인~체크아웃으로 자동 선택
+        </button>
         {/* 에러가 있을 때만 출력 */}
         {err && <p className="error" role="alert">{err}</p>}
         {/* 폼 버튼 영역 */}
@@ -735,8 +770,8 @@ function StayForm({ c, editId }: { c: Ctx; editId?: string }) {
           return (
             // 수정 중인 항목이면 'sel' 클래스
             <li key={s.id} className={'place-row wrap' + (s.id === edit ? ' sel' : '')}>
-              {/* 이름과 체크인~체크아웃 표시 */}
-              <div><b>{name}</b><small>{fmtDay(s.checkIn)} ~ {fmtDay(s.checkOut)}</small></div>
+              {/* 이름과 체크인~체크아웃, 일정에 표시되는 일차 수 */}
+              <div><b>{name}</b><small>{fmtDay(s.checkIn)} ~ {fmtDay(s.checkOut)} · {stayDayIndexes(c.trip.days.length, c.trip.start, s).length}일 표시</small></div>
               {/* '일정에 추가' 버튼: 숙소를 방문 장소 항목으로 추가 */}
               <button type="button" className="btn strong" onClick={() => c.addItem({ id: uid(), kind: 'place', placeId: s.placeId, ...(s.alias ? { alias: s.alias } : {}) }, c.day, name)}>일정에 추가</button>
               {/* 수정 버튼: 폼에 값 채움 */}
@@ -768,6 +803,8 @@ function ItemEdit({ c, day, id, close }: { c: Ctx; day: number; id: string; clos
   const e = item.kind === 'place' ? c.get(item.placeId) : undefined
   // 실제 장소 정보 추출
   const p = infoOf(e)
+  // 한국어 이름 (한자·로마자 상호면 음역)
+  const ko = useKoName(p?.name)
 
   // 저장 핸들러
   const save = (ev: FormEvent) => {
@@ -808,8 +845,8 @@ function ItemEdit({ c, day, id, close }: { c: Ctx; day: number; id: string; clos
         <>
           {/* 장소 정보 영역 */}
           <div className="item-info">
-            {/* 장소 이름 */}
-            <b>{placeName(e)}</b>
+            {/* 장소 이름 (한국어, 없으면 상태 문구) */}
+            <b>{ko || placeName(e)}</b>
             {/* 카테고리와 주소 */}
             {p && <small>{catOf(p.cat)?.label ?? '장소'} · {p.address}</small>}
             {/* 평점 */}

@@ -1,3 +1,13 @@
+/**
+ * @file store.ts — 전역 상태와 DB 동기화 (낙관적 업데이트 + 실패 시 롤백)
+ *
+ * 역할: 화면은 `update()` 로 상태를 즉시 바꾸고, 이 훅이 0.4초 뒤 바뀐 부분만 Supabase 에 저장한다.
+ * 의존성: `logic.ts`(검증·복사), `lib/db.ts`(조회·저장), `lib/supabase/client.ts`(세션).
+ * 데이터 흐름: 로그인 → loadState() 로 DB 조회 → state 보관 → update() → pushDiff() → 실패 시 DB 상태로 되돌림.
+ * Java 대응: 상태를 들고 있는 @Service + @Transactional 경계와 비슷하지만, 트랜잭션은 DB 의 RPC(save_trip)가 담당한다.
+ * 학습 문법: Custom Hook, useRef(렌더와 무관한 값), useCallback, useEffect 의존성, async/await while 루프, 구조 분해.
+ */
+
 // 앱 전체 상태 저장소 (Java 로 치면 상태를 든 서비스 + 리포지토리 동기화).
 // 화면은 update() 로 상태를 즉시 바꾸고(낙관적 업데이트), 이 훅이 뒤에서 Supabase 에 저장한다.
 // 저장에 실패하면 DB 의 실제 상태로 되돌리고 오류를 알린다.

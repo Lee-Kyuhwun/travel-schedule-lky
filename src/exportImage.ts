@@ -1,3 +1,13 @@
+/**
+ * @file exportImage.ts — 여행 일정을 PNG 이미지로 그리기 (Canvas 2D)
+ *
+ * 역할: 화면과 무관하게 캔버스에 일정을 그리고 data URL 로 돌려준다. 저장 버튼이 <a download> 로 내려받는다.
+ * 의존성: `logic.ts`(기간·일차 색상), 브라우저 canvas. Google 장소 이름은 그리지 않고 별칭만 쓴다.
+ * 데이터 흐름: Sheet ExportPanel → renderTripImage(trip, day, label) → data URL → 다운로드.
+ * Java 대응: Java2D/Graphics2D 로 리포트를 그리는 코드와 같다.
+ * 학습 문법: CanvasRenderingContext2D, 콜백 인자(함수형 인터페이스), 구조 분해, `for...of`, 삼항 연산자.
+ */
+
 // logic 모듈에서 import (Java의 import static 과 유사). type 은 타입 전용 import
 import { DAY_COLORS, addDays, fmtDay, fmtPeriod, type Trip } from './logic'
 

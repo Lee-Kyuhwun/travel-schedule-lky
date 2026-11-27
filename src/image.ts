@@ -1,3 +1,13 @@
+/**
+ * @file image.ts — 사진 파일을 목록용 썸네일(data URL)로 줄이기
+ *
+ * 역할: 긴 변 640px JPEG(품질 0.72)로 압축해 `shopping_items.image` 에 저장할 문자열을 만든다.
+ * 의존성: 브라우저 API(createImageBitmap, canvas). 서버에서는 실행되지 않는다(파일 선택 UI 에서만 호출).
+ * 데이터 흐름: <input type=file> → toThumbnail(file) → data URL → Trip.shopping[].image → DB text 컬럼.
+ * Java 대응: ImageIO + BufferedImage 리사이즈에 해당. 다만 여기서는 업로드 서버 없이 브라우저에서 끝낸다.
+ * 학습 문법: async/await, try/finally, 구조 분해, 유니온 반환 타입, `'close' in src` 타입 좁히기.
+ */
+
 // 사진 파일 → 목록에 저장할 썸네일(data URL).
 // 원본을 그대로 넣으면 저장·전송이 커지므로 긴 변 640px JPEG(품질 0.72)로 줄인다.
 

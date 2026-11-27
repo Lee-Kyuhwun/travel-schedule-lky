@@ -558,3 +558,132 @@ input, select, textarea { background: #fff; border-color: var(--line-strong); }
 .vault-tools { display: grid; gap: var(--s-2); margin-bottom: var(--s-3); }
 .vault-extra { display: grid; gap: var(--s-2); padding-top: var(--s-2); border-top: 1px dashed var(--line); }
 @media (max-width: 520px) { .who { display: none; } }
+
+/* ---------- 장소 상세 (사진 갤러리·저장·일정 추가·길찾기) ---------- */
+/* 지도 위에 뜨는 카드: 기존 .map-card 자리를 그대로 쓴다 */
+.map-card-wrap { position: absolute; z-index: 1002; left: var(--s-2); right: var(--s-2); bottom: var(--s-2); max-width: 380px; max-height: calc(100% - 2 * var(--s-2)); overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--line); border-radius: var(--r-lg); background: #fff; color: var(--text); box-shadow: 0 10px 28px rgba(0, 0, 0, 0.22); animation: fade var(--dur) var(--ease); }
+.place-detail { position: relative; display: grid; gap: var(--s-2); padding: var(--s-3); }
+.pd-x { position: absolute; top: 6px; right: 6px; z-index: 2; width: 32px; height: 32px; border-radius: var(--r-pill); background: rgba(255, 255, 255, 0.94); color: var(--muted); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18); }
+/* 사진: 가로 스와이프(스크롤 스냅). 사진이 여러 장이면 옆 사진이 살짝 보인다 */
+.pd-gallery { display: flex; gap: 6px; margin: calc(-1 * var(--s-3)) calc(-1 * var(--s-3)) 0; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+.pd-gallery::-webkit-scrollbar { display: none; }
+.pd-gallery.many .pd-photo { flex-basis: 88%; }
+.pd-photo { position: relative; flex: 0 0 100%; margin: 0; scroll-snap-align: center; background: var(--surface-2); }
+.pd-photo img { display: block; width: 100%; height: 172px; object-fit: cover; }
+.pd-photo figcaption { position: absolute; right: 6px; bottom: 6px; padding: 2px 6px; border-radius: var(--r-pill); background: rgba(0, 0, 0, 0.55); color: #fff; font-size: 10px; }
+/* 사진이 없는 장소: 카테고리 아이콘 + 안내 (외부 기본 이미지 파일을 추가하지 않는다) */
+.pd-fallback { display: grid; place-items: center; align-content: center; gap: 6px; height: 172px; color: #fff; font-size: var(--fs-xs); background: linear-gradient(135deg, #263238, #4b5563); }
+.pd-fallback[data-cat='restaurant'], .pd-fallback[data-cat='bar'] { background: linear-gradient(135deg, #7f1d1d, #e5484d); }
+.pd-fallback[data-cat='cafe'], .pd-fallback[data-cat='bakery'] { background: linear-gradient(135deg, #78350f, #d97706); }
+.pd-fallback[data-cat='sight'] { background: linear-gradient(135deg, #0f766e, #26cec2); }
+.pd-fallback[data-cat='shopping'], .pd-fallback[data-cat='supermarket'] { background: linear-gradient(135deg, #4c1d95, #8b5cf6); }
+.pd-fallback[data-cat='lodging'] { background: linear-gradient(135deg, #1e3a8a, #3b82f6); }
+.pd-credit { margin: 0 var(--s-3); color: var(--muted); font-size: 10px; }
+.pd-head { display: flex; align-items: center; gap: var(--s-2); min-width: 0; padding-right: 28px; }
+.pd-head > div { display: grid; min-width: 0; }
+.pd-head b { font-size: var(--fs-md); overflow-wrap: anywhere; }
+.pd-head small { overflow-wrap: anywhere; }
+/* 현지 원문 이름 */
+.pd-native { color: var(--accent-deep); font-size: var(--fs-xs); }
+.pd-rating { display: flex; align-items: center; gap: var(--s-2); }
+.pd-price { color: var(--muted); }
+.pd-type { font-size: var(--fs-xs); color: var(--accent-deep); }
+.pd-summary { font-size: var(--fs-sm); }
+.pd-hours { font-size: var(--fs-xs); color: var(--muted); }
+.pd-gist { display: grid; gap: 2px; padding: var(--s-2); border-radius: var(--r-md); background: var(--inset); }
+.pd-gist p { font-size: var(--fs-sm); }
+.pd-gist small { font-size: 10px; }
+.pd-reviews { display: grid; gap: var(--s-2); }
+.pd-reviews li { display: grid; gap: 2px; padding-top: var(--s-2); border-top: 1px solid var(--line); }
+.pd-review-head { display: flex; align-items: center; gap: var(--s-2); font-size: var(--fs-xs); }
+.pd-review-head em { color: #f59e0b; font-style: normal; }
+.pd-reviews p { font-size: var(--fs-xs); color: var(--muted); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.pd-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); justify-content: flex-end; margin-top: var(--s-1); }
+.pd-acts .btn { min-height: 32px; font-size: var(--fs-xs); }
+.pd-day { width: auto; max-width: 46%; height: 32px; min-height: 32px; font-size: var(--fs-xs); }
+
+/* ---------- 숙소 여러 일차 선택 ---------- */
+.day-picks { display: flex; flex-wrap: wrap; gap: 6px; }
+.day-pick { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border: 1px solid var(--line); border-radius: var(--r-pill); font-size: var(--fs-xs); }
+.day-pick.on { border-color: var(--accent); background: var(--accent-ghost); color: var(--accent-deep); }
+.day-pick input { width: 16px; min-width: 16px; min-height: 16px; margin: 0; accent-color: var(--accent); }
+.day-pick small { font-size: 10px; }
+/* 일정 목록의 숙소 줄 */
+.day-stay { display: flex; align-items: center; gap: var(--s-2); width: 100%; margin: var(--s-1) 0; padding: var(--s-2) var(--s-3); border-radius: var(--r-md); background: var(--inset); text-align: left; }
+.day-stay b { font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.day-stay small { margin-left: auto; color: var(--muted); font-size: var(--fs-xs); white-space: nowrap; }
+
+/* ---------- 지도 클러스터 마커 ---------- */
+.clust { display: grid; place-items: center; min-width: 34px; height: 34px; padding: 0 4px; border-radius: var(--r-pill); background: var(--accent); color: #fff; font: 700 13px/1 var(--font-head); box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35); }
+
+/* ---------- 보관함 화면 ---------- */
+.vault-screen { max-width: 1120px; margin: 0 auto; padding: var(--s-4); display: grid; gap: var(--s-3); }
+.vault-head { display: flex; align-items: center; gap: var(--s-2); }
+.vault-head h1 { margin-right: auto; font-size: var(--fs-lg); }
+.vault-chips { display: flex; gap: var(--s-2); overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+.vault-chips::-webkit-scrollbar { display: none; }
+.vault-chips button { display: inline-flex; align-items: center; gap: 4px; flex: 0 0 auto; min-height: 34px; padding: 0 var(--s-3); border: 1px solid var(--line-strong); border-radius: var(--r-pill); color: var(--muted); font-size: var(--fs-xs); white-space: nowrap; }
+.vault-chips button.on { border-color: var(--accent); background: var(--accent-ghost); color: var(--accent-deep); }
+.vault-map { position: relative; height: 46dvh; min-height: 300px; border-radius: var(--r-lg); overflow: hidden; isolation: isolate; }
+.vault-detail { position: absolute; z-index: 1002; left: var(--s-2); right: var(--s-2); bottom: var(--s-2); max-width: 380px; max-height: calc(100% - 2 * var(--s-2)); overflow-y: auto; border-radius: var(--r-lg); background: #fff; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.22); }
+.vault-list { display: grid; gap: var(--s-2); }
+.vault-row { display: flex; align-items: center; gap: var(--s-2); padding: var(--s-2); border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); }
+.vault-row.sel { border-color: var(--accent); background: var(--accent-ghost); }
+.vault-row-main { display: flex; align-items: center; gap: var(--s-2); flex: 1; min-width: 0; text-align: left; }
+.vault-row-main > div { display: grid; gap: 2px; min-width: 0; }
+.vault-row-main b { font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.vault-row .note { color: var(--accent-deep); }
+
+/* ---------- 여행 탐색 홈 ---------- */
+.explore { max-width: 1120px; margin: 0 auto; padding: var(--s-4) var(--s-4) var(--s-6); display: grid; gap: var(--s-5); }
+.ex-head { display: flex; align-items: center; gap: var(--s-2); }
+.ex-head .logo { margin-right: auto; }
+.ex-hero { display: grid; gap: var(--s-3); padding: var(--s-5); border-radius: var(--r-lg); background: linear-gradient(135deg, #0f172a, #334155); color: #fff; }
+.ex-hero h1 { font-size: var(--fs-xl); }
+.ex-hero .eyebrow { color: rgba(255, 255, 255, 0.7); }
+.ex-search { display: flex; align-items: center; gap: var(--s-2); padding: 0 var(--s-3); border-radius: var(--r-pill); background: #fff; color: var(--text); }
+.ex-search input { flex: 1; min-height: 46px; border: 0; padding: 0; background: transparent; }
+.ex-search input:focus-visible { box-shadow: none; }
+.ex-section { display: grid; gap: var(--s-3); }
+.ex-section-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); flex-wrap: wrap; }
+.ex-section-head h2 { font-size: var(--fs-lg); }
+.ex-season { display: flex; gap: 4px; }
+.ex-season button { min-height: 30px; padding: 0 var(--s-3); border: 1px solid var(--line-strong); border-radius: var(--r-pill); color: var(--muted); font-size: var(--fs-xs); }
+.ex-season button.on { border-color: var(--accent); background: var(--accent-ghost); color: var(--accent-deep); }
+.city-grid { display: grid; gap: var(--s-3); grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+.city-card { position: relative; display: grid; padding: 0; overflow: hidden; border-radius: var(--r-lg); background: var(--surface-2); text-align: left; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06); }
+.city-card .cover { display: block; width: 100%; height: 130px; }
+.city-card:hover .cover { transform: scale(1.04); transition: transform 400ms var(--ease); }
+.city-info { display: grid; gap: 2px; padding: var(--s-3); }
+.city-info b { font-size: var(--fs-md); }
+.city-info > span { font-size: var(--fs-xs); color: var(--muted); }
+.city-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
+.city-tags em { font-style: normal; padding: 1px 7px; border-radius: var(--r-pill); background: var(--accent-ghost); color: var(--accent-deep); font-size: 10px; }
+.ex-mine { display: grid; gap: var(--s-3); grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.ex-mine-card { display: grid; gap: var(--s-2); padding: var(--s-4); border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--inset); text-align: left; }
+.ex-mine-card b { font-size: var(--fs-xl); line-height: 1; }
+.ex-mine-card .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.ex-foot { padding-top: var(--s-2); border-top: 1px solid var(--line); }
+
+/* ---------- 도시 상세 ---------- */
+.city-page { max-width: 1120px; margin: 0 auto; padding-bottom: var(--s-6); }
+.city-hero { position: relative; min-height: 220px; display: grid; align-content: end; overflow: hidden; color: #fff; }
+.city-hero .cover { position: absolute; inset: 0; width: 100%; height: 100%; }
+.city-hero-body { position: relative; display: grid; gap: 2px; padding: var(--s-5) var(--s-4) var(--s-4); background: linear-gradient(transparent, rgba(0, 0, 0, 0.55)); }
+.city-hero-body h1 { font-size: var(--fs-xl); }
+.city-hero-body p { font-size: var(--fs-sm); opacity: 0.9; }
+.city-back { position: absolute; top: var(--s-3); left: var(--s-3); z-index: 2; background: rgba(255, 255, 255, 0.9); color: var(--text); border-radius: var(--r-pill); width: 36px; height: 36px; }
+.city-tools { display: grid; gap: var(--s-2); padding: var(--s-4); }
+.city-hint { padding: 0 var(--s-4) var(--s-2); }
+.city-list { padding: 0 var(--s-4); }
+.city-place.done { border-color: var(--accent); }
+.city-detail { position: fixed; inset: 0; z-index: 2100; display: grid; place-items: center; padding: var(--s-3); background: rgba(0, 0, 0, 0.5); }
+.city-detail .place-detail { width: min(520px, 100%); max-height: 88dvh; overflow-y: auto; border-radius: var(--r-lg); background: #fff; }
+
+@media (max-width: 720px) {
+  .vault-screen, .explore { padding: var(--s-3); }
+  .city-grid { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
+  .city-card .cover { height: 104px; }
+  .ex-hero h1 { font-size: 28px; }
+  .pd-photo img, .pd-fallback { height: 148px; }
+}

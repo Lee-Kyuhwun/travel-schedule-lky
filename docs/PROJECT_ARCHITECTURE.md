@@ -42,8 +42,9 @@ src/
     layout.tsx               루트 레이아웃(메타데이터, 전역 CSS)
     page.tsx                 "/" → ClientApp
     ClientApp.tsx            'use client' + dynamic(ssr:false) 로 SPA 로드
-    login/page.tsx           로그인/회원가입 화면
+    login/page.tsx           로그인/회원가입/비밀번호 찾기 화면
     auth/confirm/route.ts    이메일 인증·OAuth 콜백
+    auth/reset-password/page.tsx 비밀번호 재설정 링크 처리·새 비밀번호 입력
     api/v1/health/route.ts   DB ping 헬스체크
     api/v1/translate/route.ts 문장 번역(gtx → MyMemory)
     api/v1/place-image/route.ts Wikimedia Commons 장소 사진(Google 사진 없을 때)
@@ -157,6 +158,7 @@ RPC 3개: `ping()`, `save_trip(p jsonb)`, `save_library(p_vault, p_collections)`
 - `/` 는 **정적 페이지(SSG)** 로 미리 만들어지고, 안에서 `ClientApp` 이 `ssr:false` 로 앱을 띄웁니다(CSR).
 - `/api/v1/*` 와 `/auth/confirm` 은 요청마다 실행되는 **동적 Route Handler** 입니다.
 - 즉 이 앱은 "Next.js 를 쓰지만 화면은 SPA" 구조입니다. 검색 노출이 중요한 마케팅 페이지에는 맞지 않지만, 로그인 후 지도 중심 도구에는 단순하고 빠릅니다.
+- 지도 카메라 상태는 React 렌더 상태와 분리합니다. 보이는 영역은 `view.current`(useRef)에만 저장하고, 지도 객체는 마운트 시 1회만 만듭니다. 검색어·시트 같은 UI 상태가 바뀌어도 지도·마커를 다시 만들지 않으며(`GoogleMap` 은 `memo`), 카메라를 옮기는 것은 일정 탭/핀 변경(`fit`)과 명시적 이동 요청(`focus`)뿐입니다.
 
 ## 10. 이 프로젝트에 없는 것 (오해 방지)
 
@@ -166,3 +168,23 @@ RPC 3개: `ping()`, `save_trip(p jsonb)`, `save_library(p_vault, p_collections)`
 - Jest 없음 → `node:test`
 - ESLint 설정 없음 → 타입 검사와 테스트로 대체
 - 이미지 업로드 서버 없음 → 브라우저에서 640px JPEG data URL 로 축소해 DB text 컬럼에 저장
+
+## 11. 적응형 레이아웃 (폴더블·태블릿)
+
+편집 화면(`Editor`)은 화면 폭과 viewport segment 에 따라 같은 DOM 을 다른 그리드로 배치합니다. 기기명·User-Agent 로 분기하지 않습니다.
+
+| 폭 | 레이아웃 | 내비게이션 |
+|---|---|---|
+| <600px | 단일 컬럼: 지도(34dvh) → 일정 목록, 바텀시트 | 하단 내비 |
+| 600–839px | 목록 34% + 지도 66%, 시트는 목록 자리 | 왼쪽 레일 56px |
+| 840–1199px | 목록 32% + 지도 68% | 레일 68px |
+| ≥1200px | 목록 32% + 지도 63% (레일 72px) | 레일 72px |
+
+- 장소 탐색 시트는 넓은 화면에서 목록 열을 대체하는 **사이드 패널**이 됩니다. 1440px 에서는 목록·시트·지도 3열 대신 시트+지도 2열을 써서 지도가 936px 를 차지합니다.
+- `.map-expand` 버튼은 목록 열을 0px 로 만들어 지도를 전체 폭으로 확장합니다(`mapOnly`).
+- `.editor` 그리드는 `100dvh` 와 `env(safe-area-inset-*)` 를 쓰고, 목록과 지도는 각각 독립 스크롤합니다.
+- `horizontal-viewport-segments: 2` / `vertical-viewport-segments: 2` 가 지원되면 레일+목록과 지도를 힌지 양쪽에 맞춥니다. 미지원 브라우저는 위 미디어 쿼리만으로 동작합니다.
+- 지도 컨테이너 크기 변경은 `GoogleMap` 의 `ResizeObserver` 가 rAF 로 합쳐 `resize` 이벤트만 보냅니다. 지도 객체·중심·줌은 유지되고 API 를 다시 호출하지 않습니다.
+- 상태 보존: `display:none` 대신 0px 열+`visibility` 를 써서 검색어·스크롤·포커스를 유지합니다. 검증 값은 [wiki/concepts/adaptive-foldable-layout.md](../wiki/concepts/adaptive-foldable-layout.md) 에 있습니다.
+
+측정 산출물: `portfolio/adaptive/{before,after}/`, `portfolio/adaptive/index.html`. 재현: `OUT=portfolio/adaptive/after node portfolio/adaptive.mjs`, `node portfolio/adaptive-check.mjs` (개발 서버 필요).

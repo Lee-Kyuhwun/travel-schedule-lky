@@ -2,7 +2,7 @@
 title: 보관함과 지도 연동
 type: feature
 updated: 2026-11-27
-sources: [src/Vault.tsx, src/GoogleMap.tsx, src/MapView.tsx, src/App.tsx, src/Editor.tsx, src/styles.css]
+sources: [src/Vault.tsx, src/Sheet.tsx, src/GoogleMap.tsx, src/MapView.tsx, src/App.tsx, src/Editor.tsx, src/googleUsage.ts, src/styles.css]
 ---
 
 # 보관함과 지도 연동
@@ -21,6 +21,12 @@ sources: [src/Vault.tsx, src/GoogleMap.tsx, src/MapView.tsx, src/App.tsx, src/Ed
 - 한 칸 크기 = `112.5 / 2^zoom` 도(약 80px). 같은 칸에 2개 이상이면 개수 마커(`.clust`)를 그리고, 누르면 중심으로 이동 + 줌 2단계 확대.
 - `zoom_changed` 리스너로 확대 수준을 상태에 두고, **줌이 바뀔 때만** 마커를 다시 그린다.
 
+## 조회 시점 (2026-11-27)
+- 여행 편집 화면에 진입했다는 이유로 `state.vault` 전체를 `ensure()`하지 않는다. 일정·숙소만 조회한다.
+- `VaultScreen` 또는 하단 시트의 보관함 탭(`VaultView`)을 **실제로 열 때** 저장 장소의 Place ID를 조회한다. 그래서 보관함 10곳이 있는 여행을 열기만 하면 GetPlace 0회다.
+- 목록에서 선택하거나 지도 마커를 바꾸는 것만으로 상세를 다시 조회하지 않는다. 상세 카드는 `useDetail` 로 열릴 때만 요청한다.
+
 ## 주의
 - 카테고리는 저장하지 않는다(Google 데이터 비저장 원칙). `usePlaces()` 캐시에서 실시간으로 읽어 거른다 → [Google 장소 데이터 규칙](../concepts/google-places-policy.md).
+- 전체 사용량·한도는 [Google API 사용량 보호](../concepts/google-api-usage-guard.md).
 - 보관함이 비었거나 필터 결과가 없으면 각각 다른 빈 상태 문구를 보여준다.

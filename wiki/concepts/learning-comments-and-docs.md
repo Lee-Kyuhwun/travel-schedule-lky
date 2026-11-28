@@ -1,4 +1,4 @@
-# 학습용 주석과 docs 7문서
+# 학습용 주석과 docs 8문서
 
 Java/Spring 개발자가 이 프로젝트를 학습·포트폴리오·면접에 쓸 수 있도록 만든 자료. **동작은 바꾸지 않고 주석과 문서만 추가**했다.
 
@@ -9,7 +9,7 @@ Java/Spring 개발자가 이 프로젝트를 학습·포트폴리오·면접에 
 - 반복 문법은 최초 등장에서 상세히, 이후에는 짧게.
 - 제외: `src/lib/database.types.ts`(자동 생성), 라이브러리·빌드 산출물.
 
-## docs 7문서
+## docs 8문서
 
 | 파일 | 내용 |
 |---|---|
@@ -20,6 +20,7 @@ Java/Spring 개발자가 이 프로젝트를 학습·포트폴리오·면접에 
 | `docs/PORTFOLIO_GUIDE.md` | 기술 선택 이유, 7개 문제 해결, 보안·비용, 한계와 개선 |
 | `docs/INTERVIEW_QA.md` | 26개 예상 질문과 실제 코드 근거 답변 |
 | `docs/LEARNING_ROADMAP.md` | 7단계 학습 순서, 파일별 치트시트, 실습 |
+| `docs/GOOGLE_MAPS_API_OPTIMIZATION.md` | Google 호출 전수 분석, 원자 카운터·70/90/100·캐시·모니터, 환경변수·Cloud Console, 전후 호출 수, Java 비교, 검증 한계 |
 
 `docs/` 기존 문서(`adr-0001-nextjs-supabase.md`, `database.md`)는 그대로 둔다.
 

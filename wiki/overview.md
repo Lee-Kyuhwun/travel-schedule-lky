@@ -2,7 +2,7 @@
 title: PINLOG 개요
 type: overview
 updated: 2026-11-27
-sources: [README.md, docs/adr-0001-nextjs-supabase.md, docs/database.md, package.json]
+sources: [README.md, docs/adr-0001-nextjs-supabase.md, docs/database.md, package.json, src/lib/placeCoordCache.ts, supabase/migrations/20261127134000_google_place_coords.sql]
 ---
 
 # PINLOG — 지도 기반 여행 일정 편집 · 장소 탐색
@@ -12,9 +12,10 @@ sources: [README.md, docs/adr-0001-nextjs-supabase.md, docs/database.md, package
 ## 기술 스택
 - Next.js 16 (App Router, Turbopack), React 19, TypeScript. 화면은 전부 클라이언트 렌더(`src/app/ClientApp.tsx` → 기존 SPA)
 - Supabase: Postgres + Auth(이메일·비밀번호) + RLS. 브라우저가 Supabase 를 직접 호출하고 권한은 RLS 가 강제한다 → [데이터 모델·RLS](concepts/data-model-and-rls.md)
-- Google Maps JavaScript API + Places API (New) → [Google 장소 데이터 규칙](concepts/google-places-policy.md)
+- Google Maps JavaScript API + Places API (New) → [Google 장소 데이터 규칙](concepts/google-places-policy.md) · [사용량 보호](concepts/google-api-usage-guard.md)
 - 서버 API 는 `src/app/api/v1/*` 두 개뿐: `health`, `translate` → [번역](features/korean-translation.md)
 - 외부 npm 의존성은 `next`, `react`, `@supabase/*` 뿐. 검증용으로 Zod 를 쓰지 않는다(`validateState` 와 DB 제약이 같은 일을 함)
+- Google 장소 좌표는 정책상 허용된 필드만 L2 캐시 → [좌표 DB 캐시](concepts/google-place-cache.md)
 
 ## 실행·검증
 | 명령 | 내용 |
@@ -22,7 +23,7 @@ sources: [README.md, docs/adr-0001-nextjs-supabase.md, docs/database.md, package
 | `npm run dev` | 개발 서버 (포트 3000) |
 | `npm run db:start` | 로컬 Supabase (Docker). `storage-api` 등은 끄고 띄운다 |
 | `npm run check` | `tsc --noEmit` + 단위 테스트 |
-| `npm test` | `node --test` : `src/logic.test.ts`, `src/flight.test.ts`, `src/lib/db.test.ts` |
+| `npm test` | `node --test` : logic·flight·db + usage·requestCache·placeCoordCache (40개) |
 | `npm run test:rls` | 실제 DB 에 사용자 A·B 를 만들어 RLS 검증 (`tests/rls.test.ts`) |
 | `npm run test:e2e` | Playwright 데스크톱+모바일 (`tests/e2e/flow.spec.ts`) |
 | `npm run wiki:check` | 코드 변경에 위키 로그가 따라왔는지 검사 → [SCHEMA](SCHEMA.md) |
@@ -35,11 +36,13 @@ sources: [README.md, docs/adr-0001-nextjs-supabase.md, docs/database.md, package
 | `src/lib/db.ts` | 데이터 접근 계층 (조회 조립, 변경분 저장) |
 | `src/proxy.ts` | 세션 갱신 + 비로그인 차단 (Next 16 의 옛 middleware). 공개 경로: `/login`, `/auth`, `/api/v1/health` |
 | `src/places.ts`, `GoogleMap.tsx`, `MapView.tsx` | 장소 제공자, 지도 |
+| `src/usageLimits.ts`, `googleUsage.ts`, `lib/requestCache.ts`, `Usage.tsx` | 70/90/100 판정, Supabase 원자 예약·폴백, 요청 병합, `#/usage` 모니터 |
+| `src/lib/placeCoord.ts`, `src/lib/placeCoordCache.ts` | 허용된 place_id/lat/lng만 30일 L2 캐시, batch read/write |
 | `src/Editor.tsx`, `Sheet.tsx`, `App.tsx`, `Cover.tsx` | 화면 (편집·하단 시트·홈·표지) |
 | `src/flight.ts`, `image.ts`, `translate.ts`, `Hold.tsx`, `exportImage.ts` | 항공 표시·사진 축소·번역·꾹 누르기·이미지 저장 |
 | `src/PlaceDetail.tsx`, `placeName.tsx` | 장소 상세(사진 갤러리·저장/일정/길찾기), 장소명 한국어 표시 |
 | `src/Vault.tsx`, `src/Explore.tsx`, `cities.ts` | 보관함 지도 화면, 여행 탐색 홈·도시 상세, 도시 카탈로그 |
-| `supabase/migrations/` | 스키마·RLS·RPC (`..._init.sql`, `..._shopping.sql`) |
+| `supabase/migrations/` | 스키마·RLS·RPC (`..._init.sql`, `..._shopping.sql`, `..._google_usage*.sql`, `..._google_place_coords.sql`) |
 
 ## 기능 페이지
 - [지도 장소 카드·검색](features/map-place-card-and-search.md)
@@ -51,5 +54,6 @@ sources: [README.md, docs/adr-0001-nextjs-supabase.md, docs/database.md, package
 - [장소 상세 카드와 사진 갤러리](features/place-detail-and-gallery.md)
 - [보관함과 지도 연동](features/vault-map.md)
 - [여행 탐색 홈과 도시 상세](features/explore-home.md)
+- [Google API 사용량 보호·모니터링](concepts/google-api-usage-guard.md)
 
 변경 이력은 [git 이력 요약](sources/git-history.md), 알려진 문제는 [issues](issues.md).

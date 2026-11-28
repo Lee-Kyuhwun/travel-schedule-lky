@@ -26,7 +26,7 @@ npm run dev                  # http://localhost:3000
 | 경로 | 역할 (Java 로 치면) |
 |---|---|
 | `src/proxy.ts` | 세션 갱신 + 비로그인 차단 (Filter) |
-| `src/app/login`, `src/app/auth/confirm` | 로그인·회원가입, 이메일 인증/OAuth 콜백 |
+| `src/app/login`, `src/app/auth/confirm`, `src/app/auth/reset-password` | 로그인·회원가입·비밀번호 찾기, 이메일 인증/OAuth 콜백, 새 비밀번호 설정 |
 | `src/lib/supabase/{client,server,env}.ts` | 브라우저/서버 클라이언트, env 검증 |
 | `src/lib/db.ts` | 데이터 접근 계층 (Repository): 조회 조립, 변경분 저장 |
 | `src/store.ts` | 상태 + 동기화: 낙관적 업데이트, 실패 시 롤백 |
@@ -37,21 +37,40 @@ DB 설계와 ERD 는 `docs/database.md`, 결정 배경은 `docs/adr-0001-nextjs-
 ## 클라우드 Supabase / Vercel 연결
 
 1. Supabase 프로젝트 생성 → `docs/database.md` 의 "운영 DB 에 적용하기" 실행
-2. Authentication > URL Configuration: Site URL 과 Redirect URL 에 `https://<도메인>/auth/confirm` 추가
-3. Vercel 프로젝트 환경변수(Production / Preview / Development): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY`, `NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID`
+2. Authentication > URL Configuration: Site URL 과 Redirect URL 에 `https://<도메인>/auth/confirm`, `https://<도메인>/auth/reset-password` 추가
+3. Vercel 프로젝트 환경변수(Production / Preview / Development): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY`, `NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID`, `HOTPEPPER_API_KEY`
 4. Google Cloud 의 API 키 HTTP 리퍼러에 배포 도메인 추가
 
 service role / secret 키는 이 앱에서 쓰지 않습니다. 넣지 마세요.
 
 ## Google Maps
 
-`NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` 필수 (Maps JavaScript API + Places API (New)). HTTP 리퍼러·API 제한을 반드시 설정하세요. 장소 정보(이름·주소·평점)는 저장하지 않고 Place ID 만 저장합니다.
+`NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` 필수 (Maps JavaScript API + Places API (New)). HTTP 리퍼러·API 제한을 반드시 설정하세요. 장소 정보(이름·주소·평점)는 저장하지 않고 Place ID와 정책상 허용된 좌표(최대 30일)만 저장합니다.
 
 **Maps Demo Key 주의**: Demo Key 는 지도·검색은 되지만 Google 정책상 **사용자 사진·후기를 API 응답에서 제외**합니다. 사진·후기까지 보려면 결제 계정을 연결한 표준 키가 필요합니다(같은 키에 결제를 연결해도 됩니다). 이 경우 상세 카드는 **Wikimedia Commons** 에서 좌표 주변·이름이 맞는 사진을 찾아 작성자·라이선스와 함께 보여주고, 없으면 `Google 지도에서 사진 보기` 링크를 둡니다(`/api/v1/place-image`).
+
+### API 사용량 보호
+
+- 모든 앱-주도 Google 호출은 `withGoogleUsage()`를 거쳐 **Supabase RPC 원자 카운터**에 예약됩니다. `supabase/migrations/20261127130000_google_usage.sql`을 운영 DB에도 적용하세요(로컬은 `npm run db:start`/`db:reset` 시 자동).
+- 적용 전이거나 네트워크가 끊기면 localStorage 폴백으로 동작하며, 모니터에 `로컬 폴백`으로 표시됩니다.
+- 개발자용 모니터: 로그인 후 홈의 **API 사용량** 또는 `#/usage`. API별/일별/잔여/차단/오류/중복 병합/최근 내역을 보여주며 API Key는 표시하지 않습니다.
+- 한도는 `.env.example`의 `NEXT_PUBLIC_GOOGLE_*_LIMIT`으로 조정합니다(0 = 앱 제한 없음). GetPlace 기본 100은 Demo Key에서 확인한 값이며, Search/Nearby/Maps JS의 공식 수치는 확인되지 않아 기본 0으로 둡니다.
+- DB L2 캐시는 Google 정책상 허용된 **place_id·lat·lng만** `google_place_coords`에 저장합니다(좌표 최대 30일). 이름·주소·평점·리뷰·검색 결과는 DB에 저장하지 않으며, 상세는 열 때 Google에서 새로 받습니다.
+- 브라우저가 Maps JS SDK를 직접 호출하는 구조이므로 개발자도구로 우회하면 앱 카운터를 건너뛸 수 있습니다. Google Cloud Console의 실제 할당량이 최종 기준입니다. 자세한 분석과 결정은 `docs/GOOGLE_MAPS_API_OPTIMIZATION.md`.
+
+## Hot Pepper
+
+`HOTPEPPER_API_KEY`를 **서버 환경변수**로 넣으면 장소 탐색 시트의 `Hot Pepper` 탭에서 실제 조회가 됩니다. 키 발급: <https://webservice.recruit.co.jp/register>. `NEXT_PUBLIC_` 접두어를 붙이지 마세요.
+
+- 지도 중심 주변의 일본 맛집을 실시간으로 조회합니다. 키워드는 일본어(예: `ラーメン`)로 입력합니다.
+- Hot Pepper 데이터는 일정·보관함·DB·localStorage에 저장하지 않습니다. 서버 메모리 캐시는 5분입니다.
+- `Powered by ホットペッパーグルメ Webサービス`, 사진 사용 시 `画像提供：ホットペッパー グルメ`를 표시합니다. 평점·리뷰는 제공하지 않습니다.
+- 키가 없으면 탭은 설정 안내를 보여주고 다른 기능은 그대로 동작합니다. 서버를 재시작한 뒤 확인하세요.
 
 ## 주요 기능
 
 - 내 여행 홈: 최근 여행 + `이어서 편집`, 여행 카드, 생성·수정·삭제, JSON 내보내기·가져오기
+- 비밀번호 찾기: 로그인 화면에서 이메일로 재설정 링크 발송 → 링크에서 새 비밀번호 설정(6자 이상) → 새 비밀번호로 로그인
 - 여행 탐색(`#/explore`): 인기 도시·지금 여행하기 좋은 곳·계절 추천·최근 검색, 도시별 관광지/맛집/카페/쇼핑 탐색(`#/city/<id>`)과 보관함·일정 추가
 - 숙소: 체크인~체크아웃으로 표시 일차를 자동 선택하고, 연속·비연속 여러 일차를 직접 고를 수 있음(각 일차 일정에 숙소 표시)
 - 장소 상세: Google 사진 가로 스와이프 갤러리(지연 로딩·출처 표기), 평점·주소·영업시간·소개·후기, 보관함/일정/길찾기
@@ -59,7 +78,7 @@ service role / secret 키는 이 앱에서 쓰지 않습니다. 넣지 마세요
 - 장소명은 한국어 우선(한자·로마자 상호는 서버 번역으로 음역) + 현지 원문 병기, 실패 시 원문
 - 여행 지도 첫 진입: 여행지 안이면 내 위치, 아니면 첫 일정/숙소, 없으면 도시 검색으로 중심 설정
 - 일정 편집: `전체 / 일차별` 탭, 번호 핀·일차별 색상·점선 동선, 드래그·버튼 순서 변경, 다른 날짜로 이동, 독립 메모
-- 장소 탐색: 검색창(이름·주소·키워드), `내 위치`, 카테고리 칩, `이 지역 ○○ 찾기`(지도 이동만으로는 조회하지 않음, 늦게 온 이전 응답은 무시)
+- 장소 탐색: 검색창(이름·주소·키워드), `내 위치`, 카테고리 칩, `이 지역 ○○ 찾기`(지도 이동만으로는 조회하지 않음, 늦게 온 이전 응답은 무시), 검색 결과의 `영업 중`/`영업 종료` 배지와 `현재 영업중` 필터(영업 상태는 검색 시점 기준이며 저장하지 않음)
 - 음식점·카페·술집·빵집은 평점 → 평가 수 순 정렬, 평점 없는 곳은 뒤에 `평점 없음`
 - 일본의 음식 카테고리는 `타베로그에서 확인` 링크(확인된 URL이 없으면 매장명 + 지역 검색 링크). 타베로그 점수는 표시하지 않습니다.
 - 구간 거리 `직선 750m` 버튼 → Google Maps 길찾기(Google 장소는 이름 + Place ID 전달)

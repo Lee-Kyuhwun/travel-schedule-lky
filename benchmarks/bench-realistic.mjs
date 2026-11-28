@@ -1,5 +1,5 @@
-// 현실 조건 일정 최적화 비교 (포트폴리오 수치 재현용)
-// 실행: node portfolio/bench-realistic.mjs
+// 현실 조건 일정 최적화 비교 (기술 검증용)
+// 실행: node benchmarks/bench-realistic.mjs
 // 조건: 하루 4·6·8곳, 오사카 시내 3개 상권(난바·우메다·오사카성), 시드 100개, 09:00~21:00, 혼합 이동, 숙소 출발·복귀.
 // 비교: 기존 단순 거리순(suggestOrder, 최근접 이웃) → 새 최적화(distance / recommended 모드). 거리·시간은 직선거리 추정.
 import { suggestOrder } from '../src/logic.ts'

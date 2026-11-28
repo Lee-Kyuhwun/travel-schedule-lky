@@ -2,23 +2,23 @@
 title: 적응형 레이아웃 갤러리 스냅샷
 type: source
 updated: 2026-11-28
-sources: [portfolio/adaptive/index.html, portfolio/adaptive/after/metrics.json, portfolio/adaptive/after/check.json, portfolio/adaptive.mjs, portfolio/adaptive-check.mjs]
+sources: [wiki/artifacts/adaptive/index.html, wiki/artifacts/adaptive/metrics.json, wiki/artifacts/adaptive/check.json]
 ---
 
 # 적응형 레이아웃 갤러리 스냅샷
 
-2026-11-28 폴더블·대화면 작업의 결과물을 Wiki에서 바로 열 수 있게 보관한 사본이다. 원본은 `portfolio/adaptive/`에 있고, 이 페이지는 그중 **갤러리 HTML·미리보기·측정 JSON**을 고정한다.
+2026-11-28 폴더블·대화면 작업의 결과물을 Wiki에서 바로 열 수 있게 보관한 스냅샷이다. 이 페이지는 **갤러리 HTML·미리보기·측정 JSON**을 고정한다. 전체 해상도 원본과 재측정 스크립트는 저장소 밖에서 로컬 보관한다.
 
 ## 보관 위치
 
 | 파일 | 내용 |
 |---|---|
 | [index.html](../artifacts/adaptive/index.html) | Wiki용 갤러리. 9개 viewport 전후, 탐색·보관함·상태 전환·힌지 캡처 |
-| `wiki/artifacts/adaptive/thumbs/` | 560px 미리보기 31개 파일(32개 이미지 슬롯, 390 after 중복). 전체 해상도 원본은 HTML의 이미지 링크로 연다 |
+| `wiki/artifacts/adaptive/thumbs/` | 560px 미리보기 31개 파일(32개 이미지 슬롯, 390 after 중복). 갤러리의 이미지 링크도 미리보기로 연결한다 |
 | [metrics.json](../artifacts/adaptive/metrics.json) | 9개 viewport의 지도·목록 폭과 문서 overflow |
 | [check.json](../artifacts/adaptive/check.json) | 접기/펼치기·지도 확장·재펼침·힌지 측정값 |
 
-전체 해상도 PNG(약 31MB)는 `portfolio/adaptive/{before,after}/`에 그대로 두었다. Wiki에는 7.4MB 미리보기만 두어 지식 베이스를 가볍게 유지하고, HTML의 각 이미지에서 원본을 연다.
+전체 해상도 PNG(약 31MB)는 저장소에 넣지 않고 로컬에서 관리한다. Wiki에는 7.4MB 미리보기만 두어 지식 베이스를 가볍게 유지한다.
 
 ## 담긴 화면
 
@@ -36,7 +36,7 @@ sources: [portfolio/adaptive/index.html, portfolio/adaptive/after/metrics.json, 
 | 1024×768 지도 | 613×768 | 이전 512×768 대비 **+19.7%** (측정) |
 | 1440×900 지도 | 888×900 | 레일 72px 추가로 이전보다 **−9.4%**, 화면의 61.7% (측정) |
 | 문서 overflow | 9개 기본 viewport 모두 0 | `scrollWidth - clientWidth` (측정) |
-| 접기/펼치기 API 호출 | **0** | `adaptive-check.mjs` (측정) |
+| 접기/펼치기 API 호출 | **0** | Playwright 측정 |
 | 지도 인스턴스 재생성 | **0** | 동일 인스턴스 비교 (측정) |
 | React 커밋 | **0** | DevTools hook (측정) |
 | CLS | **0** | layout-shift observer (측정) |
@@ -45,16 +45,9 @@ sources: [portfolio/adaptive/index.html, portfolio/adaptive/after/metrics.json, 
 
 브레이크포인트 선정 이유, 상태 보존 방식, 조사 근거는 [폴더블·대화면 적응형 레이아웃](../concepts/adaptive-foldable-layout.md)에 있다. 장소 탐색과 보관함 동작은 [지도 장소 카드·검색](../features/map-place-card-and-search.md), [보관함과 지도 연동](../features/vault-map.md)을 본다.
 
-## 재생성
+## 보존 범위
 
-원본 갤러리와 측정값은 다음 명령으로 다시 만든다. 개발 서버가 `127.0.0.1:3010`에서 실행 중이어야 한다.
-
-```sh
-OUT=portfolio/adaptive/after node portfolio/adaptive.mjs
-node portfolio/adaptive-check.mjs
-```
-
-Wiki 사본의 HTML은 원본 갤러리를 복사한 뒤 전체 해상도 링크를 `portfolio/`로 돌리고, viewport 9쌍을 모두 표시하도록 `labels`를 확장한 것이다. 미리보기는 560px로 줄였다.
+전체 해상도 캡처와 재측정 스크립트는 저장소 밖 로컬 작업물로 보관한다. Wiki에는 측정 JSON과 560px 미리보기만 두고, HTML은 viewport 9쌍을 모두 표시하도록 `labels`를 확장했다.
 
 ## 한계
 

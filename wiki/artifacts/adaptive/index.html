@@ -37,7 +37,7 @@
 </head>
 <body>
 <h1>PINLOG 적응형 레이아웃 <span style="font-size:14px;color:#6b7280;font-weight:500">Wiki 아카이브</span></h1>
-<p class="lead"><b>이 페이지는 2026-11-28 작업의 Wiki 스냅샷이다.</b> 미리보기는 560px로 저장했고, 각 이미지의 전체 해상도 원본은 링크로 연다. 원본 갤러리는 <code>portfolio/adaptive/index.html</code>.</p>
+<p class="lead"><b>이 페이지는 2026-11-28 작업의 Wiki 스냅샷이다.</b> 미리보기는 560px로 저장했고, 각 이미지 링크도 미리보기로 연결한다. 전체 해상도 원본은 저장소 밖에서 로컬 보관한다.</p>
 <p class="lead">2026-11-28, 마지막 커밋 <code>c731aa9</code> 이전(before)과 작업 트리(after)를 같은 데모 계정·같은 데이터로 캡처했다. Viewport는 사용자가 지정한 CSS px 기준이며 실제 기기 해상도가 아니다. 폴더블 힌지는 Chrome CDP <code>Emulation.setDisplayFeaturesOverride</code>로 주입했다.</p>
 
 <div class="stats">
@@ -73,28 +73,28 @@
 <h2>넓은 화면의 장소 탐색 — Bottom Sheet → Side Panel</h2>
 <p class="note">600px부터 검색어·카테고리를 지도 위가 아니라 실제 왼쪽 패널로 옮겼다. 600~999는 공간을 아끼는 <code>&lt;select&gt;</code>, ≥1000은 한눈에 보이는 칩을 쓴다. 결과 목록과 지도가 같은 화면에 있고, 목록을 누르면 같은 카드·마커가 선택된다.</p>
 <div class="quad">
-  <figure class="shot"><a href="../../../portfolio/adaptive/after/explore-600x800.png"><img loading="lazy" src="thumbs/explore-600x800.png" alt="600px 장소 탐색"></a><figcaption><b>600×800</b> — 시트 240 / 지도 304, 카테고리 select</figcaption></figure>
-  <figure class="shot"><a href="../../../portfolio/adaptive/after/explore-840x720.png"><img loading="lazy" src="thumbs/explore-840x720.png" alt="840px 장소 탐색"></a><figcaption><b>840×720</b> — 시트 280 / 지도 492, 칩 2줄</figcaption></figure>
-  <figure class="shot"><a href="../../../portfolio/adaptive/after/explore-1024x768.png"><img loading="lazy" src="thumbs/explore-1024x768.png" alt="1024px 장소 탐색"></a><figcaption><b>1024×768</b> — 시트 307 / 지도 649</figcaption></figure>
-  <figure class="shot"><a href="../../../portfolio/adaptive/after/explore-1440x900.png"><img loading="lazy" src="thumbs/explore-1440x900.png" alt="1440px 장소 탐색"></a><figcaption><b>1440×900</b> — 시트 432 / 지도 936</figcaption></figure>
+  <figure class="shot"><a href="thumbs/explore-600x800.png"><img loading="lazy" src="thumbs/explore-600x800.png" alt="600px 장소 탐색"></a><figcaption><b>600×800</b> — 시트 240 / 지도 304, 카테고리 select</figcaption></figure>
+  <figure class="shot"><a href="thumbs/explore-840x720.png"><img loading="lazy" src="thumbs/explore-840x720.png" alt="840px 장소 탐색"></a><figcaption><b>840×720</b> — 시트 280 / 지도 492, 칩 2줄</figcaption></figure>
+  <figure class="shot"><a href="thumbs/explore-1024x768.png"><img loading="lazy" src="thumbs/explore-1024x768.png" alt="1024px 장소 탐색"></a><figcaption><b>1024×768</b> — 시트 307 / 지도 649</figcaption></figure>
+  <figure class="shot"><a href="thumbs/explore-1440x900.png"><img loading="lazy" src="thumbs/explore-1440x900.png" alt="1440px 장소 탐색"></a><figcaption><b>1440×900</b> — 시트 432 / 지도 936</figcaption></figure>
 </div>
 
 <h2>보관함 List–Detail</h2>
 <div class="pair">
-  <figure class="shot"><a href="../../../portfolio/adaptive/after/vault-840x720.png"><img loading="lazy" src="thumbs/vault-840x720.png" alt="840px 보관함 2단"></a><figcaption><b>840×720</b> — 왼쪽 필터·저장 목록 300px, 오른쪽 지도 496px</figcaption></figure>
-  <figure class="shot"><a href="../../../portfolio/adaptive/after/vault-390x844.png"><img loading="lazy" src="thumbs/vault-390x844.png" alt="390px 보관함"></a><figcaption><b>390×844</b> — 기존 모바일 목록·지도·바텀시트 유지</figcaption></figure>
+  <figure class="shot"><a href="thumbs/vault-840x720.png"><img loading="lazy" src="thumbs/vault-840x720.png" alt="840px 보관함 2단"></a><figcaption><b>840×720</b> — 왼쪽 필터·저장 목록 300px, 오른쪽 지도 496px</figcaption></figure>
+  <figure class="shot"><a href="thumbs/vault-390x844.png"><img loading="lazy" src="thumbs/vault-390x844.png" alt="390px 보관함"></a><figcaption><b>390×844</b> — 기존 모바일 목록·지도·바텀시트 유지</figcaption></figure>
 </div>
 
 <h2>접기·펼치기와 상태 보존</h2>
 <div class="hinge">
-  <figure class="shot"><a href="../../../portfolio/adaptive/after/state-390.png"><img loading="lazy" src="thumbs/state-390.png" alt="390px 접힌 상태"></a><figcaption><b>390×844</b> — 접힌 폰: 검색어 <code>라멘</code>, 카테고리 음식점, 시트 열림</figcaption></figure>
-  <figure class="shot"><a href="../../../portfolio/adaptive/after/state-700-after-unfold.png"><img loading="lazy" src="thumbs/state-700-after-unfold.png" alt="390에서 700으로 재펼침"></a><figcaption><b>390 → 700 재펼침</b> — 시트·검색어·카테고리·스크롤·지도 카메라 유지, API 0·React 커밋 0</figcaption></figure>
-  <figure class="shot"><a href="../../../portfolio/adaptive/after/state-840-sheet.png"><img loading="lazy" src="thumbs/state-840-sheet.png" alt="840px 사이드 패널"></a><figcaption><b>840×720</b> — 목록 자리를 덮는 사이드 패널, 지도 492px 유지</figcaption></figure>
-  <figure class="shot"><a href="../../../portfolio/adaptive/after/state-map-only-840.png"><img loading="lazy" src="thumbs/state-map-only-840.png" alt="지도만 크게 보기"></a><figcaption><b>지도만 크게</b> — 492 → 772px, 목록 스크롤·검색어 유지</figcaption></figure>
-  <figure class="shot"><a href="../../../portfolio/adaptive/after/state-hinge-800.png"><img loading="lazy" src="thumbs/state-hinge-800.png" alt="수직 폴드 에뮬레이션"></a><figcaption><b>수직 폴드 2 segment</b> — 경계 x=400: 레일 0–56, 목록/시트 56–400, 지도 400–800</figcaption></figure>
-  <figure class="shot"><a href="../../../portfolio/adaptive/after/state-vertical-hinge-800.png"><img loading="lazy" src="thumbs/state-vertical-hinge-800.png" alt="수평 폴드 에뮬레이션"></a><figcaption><b>수평 폴드(북 자세)</b> — 목록 167–400, 지도 400–800, 힌지에 주요 콘텐츠 없음</figcaption></figure>
-  <figure class="shot"><a href="../../../portfolio/adaptive/after/state-tools-840.png"><img loading="lazy" src="thumbs/state-tools-840.png" alt="840px 여행 도구"></a><figcaption><b>여행 도구</b> — 넓은 화면에 진입 경로가 없던 숙소·항공·보관함·메모를 레일에서 1탭</figcaption></figure>
-  <figure class="shot"><a href="../../../portfolio/adaptive/after/trip-390x844.png"><img loading="lazy" src="thumbs/trip-390x844-after.png" alt="390px 모바일 유지"></a><figcaption><b>390×844</b> — 하단 내비·바텀시트·44dvh 지도 유지</figcaption></figure>
+  <figure class="shot"><a href="thumbs/state-390.png"><img loading="lazy" src="thumbs/state-390.png" alt="390px 접힌 상태"></a><figcaption><b>390×844</b> — 접힌 폰: 검색어 <code>라멘</code>, 카테고리 음식점, 시트 열림</figcaption></figure>
+  <figure class="shot"><a href="thumbs/state-700-after-unfold.png"><img loading="lazy" src="thumbs/state-700-after-unfold.png" alt="390에서 700으로 재펼침"></a><figcaption><b>390 → 700 재펼침</b> — 시트·검색어·카테고리·스크롤·지도 카메라 유지, API 0·React 커밋 0</figcaption></figure>
+  <figure class="shot"><a href="thumbs/state-840-sheet.png"><img loading="lazy" src="thumbs/state-840-sheet.png" alt="840px 사이드 패널"></a><figcaption><b>840×720</b> — 목록 자리를 덮는 사이드 패널, 지도 492px 유지</figcaption></figure>
+  <figure class="shot"><a href="thumbs/state-map-only-840.png"><img loading="lazy" src="thumbs/state-map-only-840.png" alt="지도만 크게 보기"></a><figcaption><b>지도만 크게</b> — 492 → 772px, 목록 스크롤·검색어 유지</figcaption></figure>
+  <figure class="shot"><a href="thumbs/state-hinge-800.png"><img loading="lazy" src="thumbs/state-hinge-800.png" alt="수직 폴드 에뮬레이션"></a><figcaption><b>수직 폴드 2 segment</b> — 경계 x=400: 레일 0–56, 목록/시트 56–400, 지도 400–800</figcaption></figure>
+  <figure class="shot"><a href="thumbs/state-vertical-hinge-800.png"><img loading="lazy" src="thumbs/state-vertical-hinge-800.png" alt="수평 폴드 에뮬레이션"></a><figcaption><b>수평 폴드(북 자세)</b> — 목록 167–400, 지도 400–800, 힌지에 주요 콘텐츠 없음</figcaption></figure>
+  <figure class="shot"><a href="thumbs/state-tools-840.png"><img loading="lazy" src="thumbs/state-tools-840.png" alt="840px 여행 도구"></a><figcaption><b>여행 도구</b> — 넓은 화면에 진입 경로가 없던 숙소·항공·보관함·메모를 레일에서 1탭</figcaption></figure>
+  <figure class="shot"><a href="thumbs/trip-390x844-after.png"><img loading="lazy" src="thumbs/trip-390x844-after.png" alt="390px 모바일 유지"></a><figcaption><b>390×844</b> — 하단 내비·바텀시트·44dvh 지도 유지</figcaption></figure>
 </div>
 
 <div class="callout"><b>검증 한계 — Google Maps 일일 할당량</b><br>마지막 재검증 중 Maps JavaScript 2D Demo Key의 일일 할당량이 소진되어, 지도가 아래쪽 타일을 그리지 못한 뒤 오류 상태로 전환됐다(콘솔: <code>Maps Demo Key limit reached</code>). 600×800의 정상 지도 after 캡처는 소진 전에 찍었고, 나머지 레이아웃 치수·오버플로·상태 보존 측정은 지도 타일과 무관하게 DOM에서 확인했다. 이는 레이아웃 결함이 아니라 키 사용량 한계이며, 표준 결제 키로 교체하면 해소된다.</div>
@@ -126,8 +126,8 @@
   document.getElementById('pairs').innerHTML = Object.entries(labels).map(([k, label]) => `
     <h3>${k} <span class="tag">${label}</span></h3>
     <div class="pair">
-      <figure class="shot"><a href="../../../portfolio/adaptive/before/trip-${k}.png"><img loading="lazy" src="thumbs/trip-${k}-before.png" alt="before ${k}"></a><figcaption><b>Before</b>${k === '390x844' ? ' — 기존 모바일' : ''}<span class="tag">이전</span></figcaption></figure>
-      <figure class="shot"><a href="../../../portfolio/adaptive/after/trip-${k}.png"><img loading="lazy" src="thumbs/trip-${k}-after.png" alt="after ${k}"></a><figcaption><b>After</b>${k === '600x800' ? ' — 정상 지도 캡처는 Maps 할당량 소진 전' : ''}<span class="tag after">적응형</span></figcaption></figure>
+      <figure class="shot"><a href="thumbs/trip-${k}-before.png"><img loading="lazy" src="thumbs/trip-${k}-before.png" alt="before ${k}"></a><figcaption><b>Before</b>${k === '390x844' ? ' — 기존 모바일' : ''}<span class="tag">이전</span></figcaption></figure>
+      <figure class="shot"><a href="thumbs/trip-${k}-after.png"><img loading="lazy" src="thumbs/trip-${k}-after.png" alt="after ${k}"></a><figcaption><b>After</b>${k === '600x800' ? ' — 정상 지도 캡처는 Maps 할당량 소진 전' : ''}<span class="tag after">적응형</span></figcaption></figure>
     </div>`).join('');
 </script>
 </body>

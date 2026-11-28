@@ -426,7 +426,7 @@ Google Maps Platform Service Specific Terms 15.3은 **Places API의 latitude/lon
 
 ---
 
-## 13. 포트폴리오용 성과 (검증 가능한 범위)
+## 13. 검증 가능한 성과
 
 - Google 호출 표면 **4종**(Maps JS, Text Search, Nearby Search, GetPlace)을 `places.ts` 한 곳으로 모으고, 모든 앱-주도 호출을 `withGoogleUsage()`로 통일했다.
 - **2계층 저장**: Supabase 원자 RPC + localStorage 폴백. 5개 사용량/차단 테이블과 2개 RPC, RLS·권한 분리.

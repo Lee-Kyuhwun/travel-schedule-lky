@@ -76,7 +76,6 @@ sources: [README.md, docs/database.md, src/]
 - 2026-11-27 Google API 최적화 변경은 `tsc --noEmit`, `npm test` 33/33, `npm run build` 를 통과했다. RPC는 authenticated 역할·트랜잭션 롤백으로 일일/API별 분당 차단을 확인했다.
 - 검증 중 앱 활동으로 실제 호출이 기록됐다: Nearby Search 성공 12 units, GetPlace 1건 `RESOURCE_EXHAUSTED`, Maps JS 1건. GetPlace 차단이 태평양 자정까지 표시됐다. 통제된 429 재현은 하지 않았다.
 - 인기 장소 버튼은 추가 Google 호출을 만들지 않도록 누르지 않았다. 홈(`#/explore`) 진입 시 Google 네트워크 요청 0회는 브라우저 로그로 확인했다.
-- 2026-11-28 **포트폴리오 캡처 미완**: Google 일일 한도 때문에 장소 상세(사진 갤러리), 지도 검색 결과, 데스크톱 도시 상세는 정상 화면을 캡처하지 못했다. 일정 카드 캡처에는 "Google 한도" 안내문이 보인다. 한도가 풀린 뒤 `BASE=<개발 서버> node portfolio/capture.mjs trip search detail city` 로 다시 찍고 `build-deck.cjs` 를 다시 실행한다.
 - 2026-11-28 **폴더블/대화면 검증 한계**: 실제 Galaxy Z Fold 기기가 없어 힌지를 Chrome CDP `Emulation.setDisplayFeaturesOverride` 로만 주입했다. 물리 힌지 두께·접는 각도·자세 전환 애니메이션, 실제 Chrome Android 의 `env(viewport-segment-*)` 값, 세로 폴드의 실기기 렌더는 확인하지 못했다. Playwright 기본 스크린샷은 오버레이를 반영하지 않아 힌지 이미지는 `Page.captureScreenshot` 으로 따로 찍었다. 레이아웃 전환 시간(ms)과 React 커밋 횟수는 재지 않았고, 카테고리 칩 38px·카드 보조 버튼 40px은 48px 터치 목표에 못 미친다 → [적응형 레이아웃](concepts/adaptive-foldable-layout.md).
 - 2026-11-28 **Triple 대화면 사례 미확보**: Google Maps·Airbnb 는 공개 화면과 사례 글로 패턴을 확인했지만, Triple 의 넓은 화면 UI 를 설명하는 공식 문서는 찾지 못해 디자인 근거에서 제외했다.
 

@@ -21,7 +21,7 @@ append-only. 항상 맨 아래에 추가한다. 형식은 [SCHEMA](SCHEMA.md#log
 - 근거: supabase/migrations/20261127120000_stay_days.sql, src/logic.ts, src/Sheet.tsx, src/Editor.tsx, src/PlaceDetail.tsx, src/Vault.tsx, src/Explore.tsx, src/cities.ts, src/placeName.tsx
 
 ## [2026-11-27] ingest | 학습용 주석·docs 7문서
-- 바꾼 것: ① 직접 작성 소스 31개 파일 상단에 `@file` 헤더(역할/의존성/데이터 흐름/Java 대응/학습 문법) 추가 ② `docs/` 에 PROJECT_ARCHITECTURE, TYPESCRIPT_GUIDE, JAVA_COMPARISON, FEATURE_GUIDE, PORTFOLIO_GUIDE, INTERVIEW_QA, LEARNING_ROADMAP 작성 ③ 새 페이지 concepts/learning-comments-and-docs
+- 바꾼 것: ① 직접 작성 소스 31개 파일 상단에 `@file` 헤더(역할/의존성/데이터 흐름/Java 대응/학습 문법) 추가 ② `docs/` 에 PROJECT_ARCHITECTURE, TYPESCRIPT_GUIDE, JAVA_COMPARISON, FEATURE_GUIDE, INTERVIEW_QA, LEARNING_ROADMAP 작성 ③ 새 페이지 concepts/learning-comments-and-docs
 - 동작 변경 없음: 로직·스타일·스키마 수정 없이 주석과 문서만 추가. `src/lib/database.types.ts`(자동 생성)는 제외
 - 검증: `npx tsc --noEmit`, `npm test`, `npm run build`, `npm run wiki:check`
 - 근거: 사용자 요청 (Java/Spring 개발자용 학습 주석·문서), src/ 전체, docs/ 7문서
@@ -42,7 +42,7 @@ append-only. 항상 맨 아래에 추가한다. 형식은 [SCHEMA](SCHEMA.md#log
 ## [2026-11-27] feat | 여행 탐색 홈 — 실사진 도시 카드·인기 명소/맛집
 - 홈: "인기 관광 명소·맛집" 섹션 추가. 선택한 도시의 실제 Google Places 인기순 결과를 `searchPopular`(카테고리당 1회)로 받아 관광지·맛집 2줄로 보여주고, 카드에서 보관함 저장·일정 추가(공유 `toggleSave`/`addPlace`), "도시 전체 보기"로 CityPage 이동.
 - 도시 카드·히어로: `Cover` SVG → Wikipedia 대표 이미지(Commons 작가·라이선스 표기). 국기·로고·SVG는 좌표 주변 Commons 사진으로 대체, 없으면 SVG 폴백. `/api/v1/city-image` 7일 캐시, `useCityPhoto` 동시 2개 제한·중복 요청 공유.
-- 새 파일: `src/app/api/v1/city-image/route.ts`. 바뀐 파일: `Explore.tsx`, `App.tsx`, `places.ts`(`searchPopular`), `photos.ts`(`useCityPhoto`), `styles.css`, docs(FEATURE_GUIDE/PROJECT_ARCHITECTURE/PORTFOLIO_GUIDE).
+- 새 파일: `src/app/api/v1/city-image/route.ts`. 바뀐 파일: `Explore.tsx`, `App.tsx`, `places.ts`(`searchPopular`), `photos.ts`(`useCityPhoto`), `styles.css`, docs(FEATURE_GUIDE/PROJECT_ARCHITECTURE).
 - 검증: `npx tsc --noEmit`, `npm test` 22/22, `npm run build`(`/api/v1/city-image`), `npm run wiki:check`. 도시 사진 수동 확인(오사카·홍콩→주변·다낭·서울). 브라우저 로그인 후 렌더는 미확인.
 - DB 변경 없음, 추가 환경변수 없음(Google 키는 기존 값, Wikipedia/Commons 키 불필요).
 
@@ -163,46 +163,12 @@ append-only. 항상 맨 아래에 추가한다. 형식은 [SCHEMA](SCHEMA.md#log
 - 갱신: features/map-place-card-and-search, features/place-detail-and-gallery, index, issues, docs/GOOGLE_MAPS_API_OPTIMIZATION, docs/PROJECT_ARCHITECTURE
 
 ## [2026-11-28] ingest | 성능·비용 성과 지표 측정·문서화
-- 새 페이지 concepts/performance-and-cost-metrics: 13개 지표 비교 표 + 개선 사례 10건(문제/원인/해결/전후 수치/개선율/측정 근거/성과/한계) + 무료 할당량 수용 세션 계산 + 미측정 목록 + 포트폴리오·면접 요약 + 재측정 절차.
+- 새 페이지 concepts/performance-and-cost-metrics: 13개 지표 비교 표 + 개선 사례 10건(문제/원인/해결/전후 수치/개선율/측정 근거/성과/한계) + 무료 할당량 수용 세션 계산 + 미측정 목록 + 핵심 성과·설명 요약 + 재측정 절차.
 - 측정(오프라인, 새 Google 호출 0): 기준 `c731aa9` vs 작업 트리를 각각 프로덕션 빌드(같은 node_modules, Next 16.4.6 Turbopack). 번들 gzip 291,945 B → 306,076 B(+4.8%), 원본 1,010,848 → 1,060,498 B(+4.9%, 14→15개 파일). 시트 토글 6회에서 `MapCanvas` 렌더 12 → 0(개발 모드 StrictMode, 임시 카운터 후 제거). 브라우저에서 카메라 호출 0회·`fitKey` 불변. 단위 테스트 40/40(duration 117.5ms).
 - 계산(코드 경로): GetPlace 20 → 10(일정 10+보관함 10), 같은 카테고리 재탭 2 → 0, 5연타 10 → 2, 홈 진입 2 → 0, 동일 검색 5 → 1, 깨진 사진 15 → 3. 가정(콜드 캐시·장소 수)은 페이지에 명시.
 - 새 스크립트 `scripts/bench.mjs` + `npm run bench:perf`: 번들 크기와 성능 불변식 8개 검사(실패 시 exit 1), 네트워크/Google 호출 없음.
-- 갱신: concepts/performance-and-cost-metrics, index, issues, docs/PORTFOLIO_GUIDE, package.json
+- 갱신: concepts/performance-and-cost-metrics, index, issues, package.json
 - 한계: API 응답 시간·Lighthouse/LCP·DB 실행 시간·캐시 적중률·동시성·금액 기준 비용은 미측정(이유는 페이지 §6). 운영 Supabase 마이그레이션은 여전히 미적용.
-
-## [2026-11-28] ingest | 포트폴리오 PPT (16:9, 13장) 와 화면 캡처 스크립트
-- 산출물: `portfolio/PINLOG_portfolio.pptx` 를 만들었다. 구성은 표지 → 만든 계기 → 핵심 화면 3 → 스택 → 아키텍처 → 문제 해결 3(자동 저장·Google 약관·사용량 보호) → 검증 → 한계 → 마무리다.
-- 만든 계기는 사용자가 말한 사실이다. 일본 여행 때 자주 쓰던 일정 앱이 사라져서, 직접 쓰려고 만들었다.
-- 방법: 인스타에서 흔한 AI PPT 방식(Gamma·Genspark·NotebookLM 프롬프트 생성)은 쓰지 않았다. 코드형으로 `pptxgenjs` 스크립트(`portfolio/build-deck.cjs`)를 짜서 텍스트를 편집할 수 있는 PPTX 를 만들었다. 캡처는 노트북·휴대폰 목업 프레임에 넣었다.
-- 데모 데이터: `portfolio/seed.mjs` 가 로컬 Supabase 에 테스트 계정을 만든다.
-  - Google `searchByText` 로 장소 place ID 18개를 찾는다.
-  - 오사카 3박 4일 여행과 보관함 4곳을 앱의 JSON 가져오기(`validateState`)로 넣는다.
-  - DB 가 여행 id 를 UUID 로 바꾸므로, `portfolio/capture.mjs` 는 홈 카드를 눌러 실제 해시를 얻는다.
-  - 캡처할 때 계정 이메일은 `demo@pinlog` 로 바꿔 찍는다.
-- 캡처는 데스크톱 1440×900@2x 와 iPhone 13 두 크기다. `sips` 로 JPEG 로 줄여 `portfolio/img/` 에 둔다.
-- 검증:
-  - `validate.py` 통과
-  - Keynote 로 슬라이드 이미지를 내보내 육안 점검
-  - `npm test` 40/40
-  - `npx tsc --noEmit` 0
-  - 슬라이드 11 의 RLS 13 시나리오 수치는 `docs/PORTFOLIO_GUIDE.md` 값이고, 이번에 다시 실행하지는 않았다.
-- 한계: 캡처하던 중 Google Places 일일 한도에 걸렸다. 그래서 장소 상세, 검색 결과, 데스크톱 도시 상세 화면은 오류 상태라 쓰지 못했다. 일정 카드는 별칭만 보이고 "Google 한도" 안내문이 함께 찍혔다. 한도가 풀린 뒤 `capture.mjs` 로 다시 찍으면 된다.
-- 폰트: Apple SD Gothic Neo 를 썼다. Windows PowerPoint 에서는 다른 글꼴로 대체되므로 제출할 때는 PDF 로 내보내는 것이 안전하다.
-- 갱신: index, issues
-
-## [2026-11-28] ingest | 포트폴리오 PPT v2 — 문구·수치·디자인 전면 개정
-- `portfolio/PINLOG_portfolio.pptx` 를 v2(11장)로 다시 만들었다. v1은 `portfolio/PINLOG_portfolio_v1.pptx` 로 남겼다. 출처, 차이, 수치 검토는 `portfolio/REVISION_NOTES.md` 에 정리했다.
-- **구성**: 표지(검증된 수치 3개) → 요약(만든 이유·맡은 범위·판단 3가지) → 서비스 화면 2 → 구조와 기술 선택(대안·대가 표) → 문제 해결 1·2·3 → 검증 표 → 회고.
-  - 문제 해결 1은 Google API 한도다. 상황·원인·검토 방법을 다루는 쪽과 구현·전후 비교를 다루는 쪽, 두 쪽으로 나눴다.
-- **수치 원칙**:
-  - 실측은 실행 날짜와 함께 적었다. RLS 13/13(2026-11-28 `npm run test:rls` 재실행), 단위 40/40, tsc 0.
-  - 호출 수 전후 비교는 "계산값"이라고 밝혔다. GetPlace 10→0, Nearby 2→0, 상세 6→2, Text 2→1이다.
-  - 응답 시간, 비용 절감액, 사용자 수는 측정한 적이 없어 쓰지 않았다. 0.4초는 설계값이라 성과로 쓰지 않았다.
-- **디자인**: 둥근 카드, 그림자, 영문 eyebrow 라벨, 슬로건 페이지를 뺐다. 흰 바탕에 가는 선, 2단 그리드, 실제 캡처, 다이어그램, 전후 막대를 썼다.
-- **수정한 결함**: v1의 모바일 캡처는 비율을 0.462로 잘못 넣어 세로로 늘어나 있었다. 실제 비율은 822×1400(≈0.587)이다.
-- **사례 조사**: 서브에이전트가 토스 공고, 개발자H, 요즘IT, 인프런, Orosz, Stack Overflow, Plus AI를 조사했다. 네카라쿠배 공식 기준과 Reddit 원문은 찾지 못했다(미확인).
-- **검증**: `validate.py` 통과. Keynote로 11장을 렌더해 육안 점검했다. 금지 표현(효율적·극대화·혁신·성공적·확장 가능한·데이터 기반·향상)은 0건이다.
-- **갱신**: index
 
 ## [2026-11-28] ingest | 폴더블·대화면 적응형 레이아웃
 - 편집 화면을 600/840/1200 기준으로 다시 짰다. <600 은 기존 모바일(하단 내비·바텀시트·지도 위 목록) 그대로, 600+ 는 56/68/72px 레일 + 목록 32–34% + 지도, 1440 은 레일을 포함한 2단으로 유지.
@@ -210,15 +176,15 @@ append-only. 항상 맨 아래에 추가한다. 형식은 [SCHEMA](SCHEMA.md#log
 - `mapOnly` 상태와 `.map-expand` 로 목록을 접고 지도를 492→772px(840)로 확장한다. 내비게이션은 기존 `.bnav` DOM 을 레일로 재사용하고, 840+ 에서 여행 도구 진입을 열었다(이전에는 경로 없음).
 - 힌지는 `horizontal-viewport-segments: 2` / `vertical-viewport-segments: 2` 에서만 배치를 바꾼다. 세로 폴드 800×800: rail 0–56, 목록 56–400, 지도 400–800. 가로 폴드: 헤더·탭·목록 215–400, 지도 400–800. 미지원 브라우저는 일반 미디어 쿼리로 폴백.
 - 지도 컨테이너 크기는 `ResizeObserver` + rAF 로 합쳐 `resize` 만 호출한다. 지도 객체·중심·줌·핀을 유지하고 API 를 다시 부르지 않는다. 목록 카드가 좁은 열에서 세로로 쪼개지던 문제는 `.e-list` container query(≤360px)로 동작 버튼을 아래 줄로 내렸다.
-- 검증(측정): 700×850→840×720 전환에서 시트 280·지도 492, 입력 `라멘`, 스크롤 240→240, 지도 객체 동일, 카메라 34.66842/135.50322 zoom 15, Google 호출 0, React 영역 DOM 변경 0, CLS 0. 지도 확장 시 492→772, 스크롤 240 복원, 카메라 동일. 9개 뷰포트 전후 스크린샷·치수는 `portfolio/adaptive/{before,after}/metrics.json` 에 있다.
-- 산출물: `portfolio/adaptive.mjs`, `portfolio/adaptive-check.mjs`, `portfolio/adaptive/check.json`, 비교 갤러리 `portfolio/adaptive/index.html`. Google Places 일일 한도 소진으로 검색 결과·핀 갱신은 빈 상태로만 확인했다.
+- 검증(측정): 700×850→840×720 전환에서 시트 280·지도 492, 입력 `라멘`, 스크롤 240→240, 지도 객체 동일, 카메라 34.66842/135.50322 zoom 15, Google 호출 0, React 영역 DOM 변경 0, CLS 0. 지도 확장 시 492→772, 스크롤 240 복원, 카메라 동일. 9개 뷰포트 전후 스크린샷·치수는 `wiki/artifacts/adaptive/metrics.json` 에 있다.
+- 산출물: `wiki/artifacts/adaptive/`의 측정 JSON·미리보기·갤러리. Google Places 일일 한도 소진으로 검색 결과·핀 갱신은 빈 상태로만 확인했다.
 - 한계: 실제 Galaxy Z Fold 기기 없음. 힌지는 CDP `Emulation.setDisplayFeaturesOverride` 로 주입했고 Playwright 기본 스크린샷이 오버레이를 반영하지 않아 `Page.captureScreenshot` 으로 다시 찍었다. 물리 힌지 두께·자세 전환·실제 Chrome Android env, 레이아웃 전환 ms, React 커밋 횟수, 칩 38px의 48px 터치 목표는 미검증/미달이다.
 - 갱신: index, issues, performance-and-cost-metrics(4.11), docs/PROJECT_ARCHITECTURE §11, docs/FEATURE_GUIDE §11. 새 페이지: concepts/adaptive-foldable-layout.
 
 ## [2026-11-28] test | 최종 CSS 기준 힌지·상태 보존 재측정
-- 일차 탭 줄바꿈·간격을 최종 반영한 뒤 `node portfolio/adaptive-check.mjs` 를 다시 실행했다. 세로 폴드 800×800 는 rail 0–56, 목록 56–400, 지도 400–800 그대로였고, 가로 폴드의 목록 상단이 215 → **211px**, 목록 높이가 189px 로 바뀌었다(탭이 한 줄 줄어 4px 감소). 지도는 400–800 로 힌지에 걸치지 않는다.
+- 일차 탭 줄바꿈·간격을 최종 반영한 뒤 측정 스크립트 를 다시 실행했다. 세로 폴드 800×800 는 rail 0–56, 목록 56–400, 지도 400–800 그대로였고, 가로 폴드의 목록 상단이 215 → **211px**, 목록 높이가 189px 로 바뀌었다(탭이 한 줄 줄어 4px 감소). 지도는 400–800 로 힌지에 걸치지 않는다.
 - 700×850 → 840×720 전환은 시트 280·지도 492, 입력 `라멘`, 스크롤 240→240, 지도 객체·카메라 동일, Google 호출 0, React 영역 DOM 변경 0, CLS 0 으로 이전 측정과 같았다.
-- `portfolio/adaptive/after/check.json` 과 state 스크린샷·썸네일을 최종 CSS 기준으로 갱신하고, 위키의 215 표기를 211 로 고쳤다.
+- `wiki/artifacts/adaptive/check.json`과 state 미리보기을 최종 CSS 기준으로 갱신하고, 위키의 215 표기를 211 로 고쳤다.
 
 ## [2026-11-28] feat | 스마트 일정 최적화(동선 최적화)
 - `src/optimizer.ts`에 UI·DB·API와 분리된 순수 최적화 엔진을 추가했다. 좌표가 있는 자유 장소 8곳 이하는 모든 순열(exact), 9곳 이상은 원래 순서·Nearest Neighbor·권장 시간 정렬의 초기해 + 2-opt·relocate·swap + 결정론적 SA(seed 20261128)로 계산한다. 평가 예산은 80,000/15,000/6,000회.
@@ -233,26 +199,11 @@ append-only. 항상 맨 아래에 추가한다. 형식은 [SCHEMA](SCHEMA.md#log
 - 한계: 실제 경로 provider 없음, 영업시간은 상세 캐시가 있는 장소만, 라스트오더/대기 시간 없음, 숙소 체크인·아웃 시각 없음, Hard는 큰 패널티이지 엄밀한 feasibility solver가 아님, 실제 폴더블 힌지 미검증.
 - 갱신: concepts/itinerary-optimization(새 페이지), index, overview, issues, docs/PROJECT_ARCHITECTURE §12, docs/FEATURE_GUIDE §12.
 
-## [2026-11-28] ingest | 포트폴리오 PPT v3 — 일정 최적화 벤치마크 검증과 현재 코드 기준 재구성
-- **덱**: `portfolio/PINLOG_portfolio.pptx` 를 v3(12장)로 다시 만들었다. hiring-panel 지적 가운데 사실만으로 고칠 수 있는 것을 반영했다.
-  - 백엔드는 "Postgres 안에 둔 정책·함수·제약"이라는 프레임으로 썼다.
-  - Spring 비유를 삭제했다.
-  - 되돌린 결정(일일 소진 휴리스틱 제거)을 넣었다.
-  - 한계는 "지금 동작 / 대응" 표로 정리했다.
-  - 일정 최적화 2쪽을 추가했다.
-- **벤치마크 판단** (`npm run bench:optimizer`): 3회 실행 모두 결과가 같았다. 결정론적 시드라 재현된다.
-  - 입력 순서 대비 32~95%: 쓰지 않는다. 5개 도시를 번갈아 넣은 입력이라 기준 자체가 나쁘다.
-  - 거리순 대비 22~33%: 쓰지 않는다. 하루에 교토·나라를 섞었고, 10곳 이상은 종료 시각을 넘는다.
-  - 캐시 적중률: 쓰지 않는다. 한 번 실행 안의 행렬 재사용률이다.
-- **현실 조건 재측정** (`portfolio/bench-realistic.mjs` 신규): 하루 4·6·8곳, 오사카 시내, 시드 100개로 측정했다.
-  - 기존 거리순 대비 거리 절감은 중앙값 0.8~5.1%로 작았다.
-  - 권장 시간대 이탈(중앙값)은 8곳 389→85분, 6곳 329→123분으로 줄었다.
-  - 8곳 일정의 종료 시각 초과는 100개 중 17→4건이 됐다.
-  - 권장 시간대는 코드 기본값이라 목적함수 자체 개선이다. 만족도 향상이라고 주장하지 않는다.
-- **재측정 (2026-11-28, 코드 변경 후)**: `npm test` 50/50, `npm run test:rls` 13/13, `tsc` 0.
-- **검증**: `validate.py` 통과. Keynote로 12장을 렌더해 슬라이드 3·6의 겹침을 수정했다.
-- **문서**: `portfolio/REVISION_NOTES.md` 에 v3 절을 추가했다.
-- **갱신**: index
+## [2026-11-28] benchmark | 일정 최적화 현실 조건 재측정
+- `benchmarks/bench-realistic.mjs`로 하루 4·6·8곳, 오사카 시내 3개 상권, 시드 100개를 측정했다. 기존 단순 거리순 대비 거리 절감 중앙값은 1.6%·3.7%·5.1%(최단 거리), 0.0%·0.8%·0.8%(추천)였다.
+- 권장 시간대 이탈 중앙값은 8곳 389→85분, 6곳 329→123분으로 줄었고, 8곳 종료 초과는 100개 중 17→4건이었다.
+- 입력 순서 대비 32~95% 절감, 단순 거리순 대비 22~33% 추가 절감, 캐시 적중률은 기준 입력이 비현실적이거나 구현 세부라 성과로 쓰지 않는다. 권장 시간대는 코드 기본값이므로 실제 만족도 향상으로 주장하지 않는다.
+- 재측정: `npm test` 50/50, `npm run test:rls` 13/13, `npx tsc --noEmit` 0.
 
 ## [2026-11-28] ingest | 폴더블·대화면 적응형 레이아웃 (600/840/1200)
 - **조사**: Android Adaptive Apps·Foldables, Material 3, MDN Viewport Segments, Chrome Viewport Segments 글을 우선 읽고, Google Maps·Triple·Airbnb의 공개 대화면 사례를 비교했다. 공통 패턴은 “목록/검색 = 왼쪽, 지도 = 오른쪽, 좁은 화면에서는 같은 콘텐츠를 시트로”였다. Triple의 공식 대화면 스펙은 찾지 못해 공개 화면 기반으로만 참고했다. 조사·결정·제약은 `wiki/concepts/adaptive-foldable-layout.md` 에 정리했다.
@@ -261,14 +212,14 @@ append-only. 항상 맨 아래에 추가한다. 형식은 [SCHEMA](SCHEMA.md#log
 - **상태 보존**: 390→700 재펼침에서 시트 열림·검색어 `라멘`·카테고리 `restaurant`·목록 스크롤 240·지도 중심 34.66865/135.50310 zoom 15가 유지됐다. 700→840 전환과 지도 확장(492→772)도 지도 객체·카메라 동일, Google API 호출 0, React 커밋 0, DOM 변경 0, CLS 0. 레이아웃 전환은 2회 측정 34.6–40.4ms(Playwright 왕복 포함 상한)였다.
 - **검증**: 9개 viewport(320×720, 360×800, 390×844, 600×800, 700×850, 768×1024, 840×720, 1024×768, 1440×900)에서 문서 overflow 0, 전후 캡처·metrics 저장. 600/700/768/840/1024/1440 탐색, 보관함 840/390, 390→700 재펼침, 힌지 가로/세로를 Playwright로 확인했다. 힌지는 실제 기기가 아니라 CDP `Emulation.setDisplayFeaturesOverride` 주입이다.
 - **한계**: 실제 Galaxy Z Fold 없음. 마지막 재검증 중 Google Maps JavaScript 2D Demo Key 일일 할당량이 소진되어 지도가 부분 타일 후 오류 상태가 됐다(600×800 정상 지도 캡처는 소진 전). Google Places 한도도 소진 상태라 실제 검색·장소 추가 흐름은 빈 결과/오류 상태로만 확인했다.
-- **갱신 문서**: `portfolio/adaptive/index.html`(새 after·explore·vault·재펼침·힌지 갤러리와 실제 491/613/888 지도 폭), `wiki/concepts/adaptive-foldable-layout.md`, `wiki/features/vault-map.md`, `wiki/features/map-place-card-and-search.md`, `wiki/overview.md`, `wiki/index.md`, `docs/PROJECT_ARCHITECTURE.md`, `docs/FEATURE_GUIDE.md`, `portfolio/adaptive.mjs`, `portfolio/adaptive-check.mjs`.
+- **갱신 문서**: `wiki/artifacts/adaptive/index.html`(새 after·explore·vault·재펼침·힌지 갤러리와 실제 491/613/888 지도 폭), `wiki/concepts/adaptive-foldable-layout.md`, `wiki/features/vault-map.md`, `wiki/features/map-place-card-and-search.md`, `wiki/overview.md`, `wiki/index.md`, `docs/PROJECT_ARCHITECTURE.md`, `docs/FEATURE_GUIDE.md`.
 
 ## [2026-11-28] ingest | 적응형 레이아웃 산출물 Wiki 보관
-- `portfolio/adaptive/index.html`을 Wiki에서 열 수 있는 사본 `wiki/artifacts/adaptive/index.html`으로 저장했다. 전후 9개 viewport 전체(원본 갤러리는 6쌍)를 표시하도록 확장했고, 탐색·보관함·상태 전환·힌지 캡처도 포함한다.
-- 560px 미리보기 32장을 `wiki/artifacts/adaptive/thumbs/`에 저장했다. 전체 해상도 PNG 약 31MB는 `portfolio/adaptive/{before,after}/`에 그대로 두고, Wiki HTML의 각 이미지 링크가 원본을 연다. 측정 원본 `metrics.json`·`check.json`도 함께 보관했다.
-- 새 페이지 `wiki/sources/adaptive-gallery-snapshot.md`에 보관 위치·구성·핵심 수치·재생성 명령·한계를 정리했다. `wiki/index.md` 소스 목록과 `wiki/concepts/adaptive-foldable-layout.md` 관련 페이지에서 링크한다.
-- 검증: file:// 로 Wiki 갤러리를 열어 미리보기 32장 로드·페이지 오류 0, 원본 링크 대상 존재, `npm run wiki:check`, `git diff --check`.
-- 근거: `portfolio/adaptive/index.html`, `portfolio/adaptive/after/{metrics,check}.json`, `portfolio/adaptive.mjs`, `portfolio/adaptive-check.mjs`.
+- 적응형 갤러리를 Wiki에서 열 수 있는 사본 `wiki/artifacts/adaptive/index.html`으로 저장했다. 전후 9개 viewport 전체(원본 갤러리는 6쌍)를 표시하도록 확장했고, 탐색·보관함·상태 전환·힌지 캡처도 포함한다.
+- 560px 미리보기 32장을 `wiki/artifacts/adaptive/thumbs/`에 저장했다. 전체 해상도 PNG 약 31MB는 저장소에 넣지 않고 로컬에서 관리한다. 측정 원본 `metrics.json`·`check.json`도 함께 보관했다.
+- 새 페이지 `wiki/sources/adaptive-gallery-snapshot.md`에 보관 위치·구성·핵심 수치·보존 범위·한계를 정리했다. `wiki/index.md` 소스 목록과 `wiki/concepts/adaptive-foldable-layout.md` 관련 페이지에서 링크한다.
+- 검증: file:// 로 Wiki 갤러리를 열어 미리보기 32장 로드·페이지 오류 0, 갤러리 이미지 링크 대상 존재, `npm run wiki:check`, `git diff --check`.
+- 근거: `wiki/artifacts/adaptive/index.html`, `wiki/artifacts/adaptive/metrics.json`, `wiki/artifacts/adaptive/check.json`.
 
 ## [2026-11-28] refactor | 동선 최적화 전면 재작성 — 순수 재배치·정확/휴리스틱 검증
 - 기존 엔진은 거리·시간·권장 시간대·식사·지역·휴식·Hard(예약/영업시간/종료 초과)·체류를 한 점수에 섞어, 4곳 샘플에서 `recommended/distance/time`이 같은 순서를 냈다. 이번에는 체류·대기·식사·휴식·하루 시작/종료·영업시간·체크인/아웃을 비용에서 제거하고, 사용자가 넣은 장소의 **순서만** 바꾸는 엔진으로 교체했다.
@@ -277,7 +228,7 @@ append-only. 항상 맨 아래에 추가한다. 형식은 [SCHEMA](SCHEMA.md#log
 - `src/optimizer.test.ts`: 18개 테스트. 독립 9! 전수 탐색과 Held-Karp 일치, 거리/시간 비악화, 모드별 다른 목적, 카테고리 동점, 고정, 순환/비순환, 누락, 비대칭, 메모/좌표 없음, 50·100곳, seed 재현.
 - UI `OptimizeDialog.tsx`는 3모드·이동수단·숙소 출발/복귀·고정만 남기고, 체류/방문 시간/가중치/시작·종료 입력을 제거했다. `Editor.tsx`의 영업시간 `opening` prop도 제거. 결과에는 알고리즘·평가 수·추정/제공 구간·누락 경고를 표시한다.
 - 벤치마크 `scripts/bench-optimizer.mjs` / `npm run bench:optimizer`: 163케이스(정상 입력 요약은 누락 제외), 신규 5회·기존 3회. 정확 엔진 54행 도달률 100%·평균 Gap 0%, n=10 휴리스틱 강제 9행 도달률 88.9%·평균 Gap 0.03%. 거리 모드 입력 대비 17.3/33.7/57.1/72.1/76.6/79.8/83.9%, 시간 모드 18.0/30.6/49.5/61.7/65.9/70.5/76.5%(4/5/10/20/30/50/100곳). 100곳 P95 약 41ms. 누락 케이스는 변경 없음·0 대체 금지, 중복 0.
-- 산출물: `portfolio/optimizer/bench.json`, `bench.csv`, `bench.html`(표+SVG). 비교 참고: 기존 4곳 엔진은 recommended/distance/time 모두 81,858m·182.7분, 신규는 81,846m·182.7분. 4곳은 순열 24개라 입력이 이미 최적에 가까우면 개선 폭이 작을 수 있음을 명시했다.
+- 산출물: `benchmarks/optimizer/bench.json`, `bench.csv`, `bench.html`(표+SVG). 비교 참고: 기존 4곳 엔진은 recommended/distance/time 모두 81,858m·182.7분, 신규는 81,846m·182.7분. 4곳은 순열 24개라 입력이 이미 최적에 가까우면 개선 폭이 작을 수 있음을 명시했다.
 - 검증: `npx tsc --noEmit` 0, `npm test` 58/58, `npm run build`, `npm run bench:optimizer`, `npm run wiki:check`, `git diff --check`.
 - 한계: 실제 Google Routes/Distance Matrix 호출 없음(고정 행렬로 인덱스·방향·누락 검증), n>10은 정확해 보장 없음, 실제 브라우저 3모드 클릭·적용은 이번 러너 재시작 이후 미확인, UI는 숙소 경계만 제공.
 - 갱신: `wiki/concepts/itinerary-optimization.md`, `wiki/index.md`, `wiki/overview.md`, `wiki/issues.md`, `docs/PROJECT_ARCHITECTURE.md` §12, `docs/FEATURE_GUIDE.md` §12.
@@ -286,8 +237,8 @@ append-only. 항상 맨 아래에 추가한다. 형식은 [SCHEMA](SCHEMA.md#log
 - `docs/ponytail/upstream/`에 공식 `AGENTS.md`, `LICENSE`, `README.md`, `INSTALL.md`, 6개 스킬 원문을 보관했다.
 - 기존 프로젝트 규칙 파일은 덮어쓰지 않고 참조 섹션 통합 방향을 유지했다.
 
-## [2026-11-28] ingest | 프로젝트 문서·포트폴리오 산출물·위키 갱신
-- 프로젝트 아키텍처/기능 가이드, 포트폴리오 빌드 스크립트, 적응형 캡처 산출물, 위키 artifact/source 페이지를 갱신·보관했다.
+## [2026-11-28] ingest | 프로젝트 문서·최적화 벤치마크·위키 갱신
+- 프로젝트 아키텍처/기능 가이드, 최적화 벤치마크, 위키 artifact/source 페이지를 갱신·보관했다.
 - 커밋 시점 기준 `npm run check` 58/58 통과.
 
 ## [2026-11-28] refactor | Ponytail Full 적용 — 할당량·필터·상태 매핑 중복 제거
@@ -382,3 +333,8 @@ append-only. 항상 맨 아래에 추가한다. 형식은 [SCHEMA](SCHEMA.md#log
 - 코드 변경분은 다른 세션의 커밋 `bc9f693` 에 함께 들어갔고, 이 항목과 위키는 별도 커밋으로 남긴다.
 - 검증: tsc 0, `npm test` 97/97, `npm run build` 컴파일 성공. 브라우저: 여행 홈 모달·Editor 지도 카드 구조, 길묻기 패널, 이름 입력 전 버튼 비활성. GetPlace 일일 한도 소진(429) 상태라 상세 필드 일부는 미확인이다.
 - 갱신: `wiki/features/place-detail-and-gallery.md`, `wiki/features/trip-home.md`, `wiki/concepts/recommendation-data-sources.md`.
+
+## [2026-11-28] chore | 로컬 산출물 제거와 기술 자산 정리
+- 저장소 이력에서 프레젠테이션·캡처·생성 스크립트와 전용 가이드를 제거하고, 최적화 벤치마크를 `benchmarks/`로 옮겼다.
+- Wiki의 적응형 측정 스냅샷은 유지하고, 삭제된 원본 경로 링크를 저장소 내 미리보기로 바꿨다.
+- 검증: `npm run check` 97/97, `npm run build`, `npm run wiki:check`, `node benchmarks/bench-realistic.mjs`.

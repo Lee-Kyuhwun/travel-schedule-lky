@@ -68,7 +68,7 @@ Geocoding·Directions·Routes·Distance Matrix·Autocomplete·Place Photos API �
 - 실제 Google 호출을 추가로 만들지 않았고, 다중 사용자/다중 기기 경쟁은 로컬 RPC 롤백 검증으로 대체했다.
 - 좌표 L2 캐시: 로컬 RPC 롤백으로 유효 1건만 저장·30일 이내·31일 CHECK 위반·만료 RLS 숨김·직접 INSERT 거부를 확인. 실제 hit/miss 비율은 미계측.
 
-## 포트폴리오 수치
+## 검증 가능한 수치
 
 | 항목 | 값 | 근거 |
 |---|---:|---|

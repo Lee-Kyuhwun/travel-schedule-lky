@@ -2,7 +2,7 @@
 title: 동선 최적화 — 순수 순서 재배치 엔진
 type: concept
 updated: 2026-11-28
-sources: [src/optimizer.ts, src/optimizer.legacy.ts, src/optimizerFixtures.ts, src/optimizer.test.ts, src/OptimizeDialog.tsx, src/Editor.tsx, scripts/bench-optimizer.mjs, portfolio/optimizer/bench.json, package.json]
+sources: [src/optimizer.ts, src/optimizer.legacy.ts, src/optimizerFixtures.ts, src/optimizer.test.ts, src/OptimizeDialog.tsx, src/Editor.tsx, scripts/bench-optimizer.mjs, benchmarks/optimizer/bench.json, package.json]
 ---
 
 # 동선 최적화 — 순수 순서 재배치 엔진
@@ -320,7 +320,7 @@ npm test
 npm run bench:optimizer
 ```
 
-`bench:optimizer`는 `portfolio/optimizer/bench.json`, `bench.csv`, `bench.html`을 만든다.
+`bench:optimizer`는 `benchmarks/optimizer/bench.json`, `bench.csv`, `bench.html`을 만든다.
 HTML에는 장소 수별 막대 그래프와 전체 표가 있다.
 
 ## 6. 정확성 검증
@@ -437,9 +437,9 @@ HTML에는 장소 수별 막대 그래프와 전체 표가 있다.
 
 ### 7.6 산출물
 
-- `portfolio/optimizer/bench.json` — 케이스 원자료, 정확 Gap, P95, seed, 경고
-- `portfolio/optimizer/bench.csv` — 표 계산용
-- `portfolio/optimizer/bench.html` — 사람이 읽는 표+SVG 막대 그래프
+- `benchmarks/optimizer/bench.json` — 케이스 원자료, 정확 Gap, P95, seed, 경고
+- `benchmarks/optimizer/bench.csv` — 표 계산용
+- `benchmarks/optimizer/bench.html` — 사람이 읽는 표+SVG 막대 그래프
 
 ## 8. 실패 사례와 한계
 
@@ -470,7 +470,7 @@ HTML에는 장소 수별 막대 그래프와 전체 표가 있다.
 ```bash
 npx tsc --noEmit
 npm test                       # 전체 58/58, optimizer 18/18
-npm run bench:optimizer        # 약 22초, portfolio/optimizer/*
+npm run bench:optimizer        # 약 22초, benchmarks/optimizer/*
 npm run build
 npm run wiki:check
 git diff --check
@@ -550,7 +550,7 @@ Java의 `double[][]` 대신 `Float64Array`를 1차원으로 펼쳐 `mask * k + l
 | `src/OptimizeDialog.tsx` | 3모드·이동수단·숙소 출발/복귀·고정 UI, 추정 표시 |
 | `src/Editor.tsx` | `optDay`/`optUndo`/`optLodging`, 적용·되돌리기 |
 | `scripts/bench-optimizer.mjs` | 입력/정렬/기존/신규, Gap, P95, JSON/CSV/HTML |
-| `portfolio/optimizer/*` | 벤치마크 산출물 |
+| `benchmarks/optimizer/*` | 벤치마크 산출물 |
 
 ## 12. 참고 문서
 

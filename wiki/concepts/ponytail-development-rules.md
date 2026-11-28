@@ -60,7 +60,6 @@ Freebuff/Codebuff는 Ponytail 플러그인의 slash-command host가 아니다. �
 | `optimizer.legacy.ts` | **유지** | 앱 번들에 없고 벤치마크 기준선. 과거 구현 비교용 |
 | `database.types.ts` | **유지** | Supabase 생성 파일. 손으로 줄이면 재생성 시 되돌아감 |
 | 미사용 npm 패키지 | **없음** | Knip 후보를 호출 관계로 재확인 |
-| `.hiring-panel/` | **범위 제외** | 이 작업과 무관한 미추적 디렉터리 |
 
 ## 4. 주요 리팩터링 사례
 

@@ -1,0 +1,131 @@
+{
+  "viewports": {
+    "before": {
+      "same": true,
+      "lat": 34.66865,
+      "lng": 135.5031,
+      "zoom": 15
+    }
+  },
+  "transitions": {
+    "resize": {
+      "sheetOpen": true,
+      "sheetWidth": 280,
+      "mapWidth": 492,
+      "inputValue": "라멘",
+      "paneSearch": true,
+      "mapSearch": false,
+      "category": "restaurant",
+      "paneCatVisible": true,
+      "paneChipsVisible": false,
+      "scrollBefore": 240,
+      "scrollAfter": 240,
+      "mapBefore": {
+        "same": true,
+        "lat": 34.66865,
+        "lng": 135.5031,
+        "zoom": 15
+      },
+      "mapAfter": {
+        "same": true,
+        "lat": 34.66865,
+        "lng": 135.5031,
+        "zoom": 15
+      },
+      "googleCalls": 0,
+      "domMutations": 0,
+      "layoutShift": 0,
+      "reactCommitsBefore": 38,
+      "reactCommitsAfterLayout": 0,
+      "reactCommitsAfterSettle": 0,
+      "layoutTransitionMs": 40.4
+    },
+    "mapOnly": {
+      "widthBefore": 492,
+      "widthExpanded": 772,
+      "mapSame": true,
+      "camera": {
+        "same": true,
+        "lat": 34.66865,
+        "lng": 135.5031,
+        "zoom": 15
+      },
+      "listScrollAfterRestore": 240
+    },
+    "mobile": {
+      "navPosition": "fixed",
+      "bnavVisible": true,
+      "sheetPosition": "fixed",
+      "sheetBottom": 788,
+      "map": 390
+    },
+    "unfoldBack": {
+      "sheetOpen": true,
+      "paneSearch": true,
+      "mapSearch": false,
+      "inputValue": "라멘",
+      "category": "restaurant",
+      "mapBefore": {
+        "same": true,
+        "lat": 34.66865,
+        "lng": 135.5031,
+        "zoom": 15
+      },
+      "mapSame": true,
+      "googleCalls": 0,
+      "reactCommits": 0
+    }
+  },
+  "hinge": {
+    "segments": 2,
+    "seg": [
+      {
+        "x": 0,
+        "w": 400
+      },
+      {
+        "x": 400,
+        "w": 400
+      }
+    ],
+    "mediaMatches": true,
+    "rail": {
+      "left": 0,
+      "right": 56,
+      "width": 56
+    },
+    "sheet": {
+      "left": 56,
+      "right": 400,
+      "width": 344
+    },
+    "list": {
+      "left": 56,
+      "right": 400,
+      "width": 344
+    },
+    "map": {
+      "left": 400,
+      "right": 800,
+      "width": 400
+    }
+  },
+  "verticalHinge": {
+    "mediaMatches": true,
+    "list": {
+      "top": 167,
+      "bottom": 400,
+      "height": 233
+    },
+    "map": {
+      "top": 400,
+      "bottom": 800,
+      "height": 400
+    }
+  },
+  "toolsWide": {
+    "visible": true,
+    "rows": 7,
+    "map": 491
+  }
+}

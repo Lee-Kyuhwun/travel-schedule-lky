@@ -28,7 +28,8 @@ npx supabase migration up         # 마이그레이션 적용
 npm run dev                       # http://localhost:3000
 
 npm run check        # tsc --noEmit + 단위 테스트
-npm test             # node --test (logic/flight/db)
+npm test             # node --test (logic/optimizer/flight/db/usage/cache)
+npm run bench:optimizer # 4/5/10/20/30/50/100곳 일정 최적화 재현 벤치마크
 npm run test:rls     # 실제 DB 에 사용자 A·B 를 만들어 RLS 검증
 npm run test:e2e     # Playwright
 npm run wiki:check   # 코드 변경 시 위키 로그가 따라왔는지 검사
@@ -59,6 +60,10 @@ src/
   places.ts                  Google Places 제공자 + 런타임 캐시
   GoogleMap.tsx / MapView.tsx 지도 구현과 지도 props
   Editor.tsx / Sheet.tsx     여행 편집 화면 / 하단 입력 시트
+  optimizer.ts               하루 동선 최적화 엔진(순수 재배치, 정확/휴리스틱)
+  optimizer.legacy.ts        비교용 과거 엔진(앱 import 금지, 벤치마크만)
+  optimizerFixtures.ts       오사카·교토·나라 44개 장소·9개 시나리오·seed
+  OptimizeDialog.tsx         동선 최적화 모달(3모드·고정·숙소 경계 미리보기)
   App.tsx                    해시 라우팅 + 내 여행 홈
   Explore.tsx / cities.ts    여행 탐색 홈·도시 상세 / 도시 카탈로그
   Vault.tsx                  보관함 지도 화면
@@ -70,6 +75,8 @@ src/
 supabase/migrations/         스키마·RLS·RPC (init, shopping, stay_days)
 tests/rls.test.ts            실제 DB RLS 통합 테스트
 tests/e2e/flow.spec.ts       Playwright
+scripts/bench-optimizer.mjs  동선 최적화 정확성·성능 벤치마크(API 0, JSON/CSV/HTML)
+portfolio/optimizer/        벤치마크 산출물(bench.json/csv/html)
 wiki/                        프로젝트 지식 베이스(LLM 이 유지)
 docs/                        이 문서들 + ERD + ADR
 ```
@@ -104,6 +111,7 @@ docs/                        이 문서들 + ERD + ADR
 | `src/lib/db.ts` | DB 접근·매핑 | `@Repository` + DTO Mapper |
 | `src/logic.ts` | 도메인 규칙 | 도메인 서비스의 정적 유틸, 엔티티 검증 |
 | `src/places.ts` | 외부 API + 캐시 | `RestClient` + `@Cacheable` 성격의 인메모리 캐시 |
+| `src/optimizer.ts` | 하루 동선 최적화 도메인 서비스 | `@Service` 없이 DTO를 받아 결과를 반환하는 순수 서비스 |
 | `AppState`, `Trip`, `Stay` … | 데이터 모델 | DTO/record |
 
 ## 6. 데이터 모델 (마이그레이션 기준)
@@ -168,6 +176,7 @@ RPC 3개: `ping()`, `save_trip(p jsonb)`, `save_library(p_vault, p_collections)`
 - Jest 없음 → `node:test`
 - ESLint 설정 없음 → 타입 검사와 테스트로 대체
 - 이미지 업로드 서버 없음 → 브라우저에서 640px JPEG data URL 로 축소해 DB text 컬럼에 저장
+- AI 모델·실제 경로 API 없음 → 동선 최적화는 Haversine 직선거리와 규칙 기반 비용 함수로 계산하며, 화면에 `추정`을 표시
 
 ## 11. 적응형 레이아웃 (폴더블·태블릿)
 
@@ -176,15 +185,56 @@ RPC 3개: `ping()`, `save_trip(p jsonb)`, `save_library(p_vault, p_collections)`
 | 폭 | 레이아웃 | 내비게이션 |
 |---|---|---|
 | <600px | 단일 컬럼: 지도(34dvh) → 일정 목록, 바텀시트 | 하단 내비 |
-| 600–839px | 목록 34% + 지도 66%, 시트는 목록 자리 | 왼쪽 레일 56px |
-| 840–1199px | 목록 32% + 지도 68% | 레일 68px |
-| ≥1200px | 목록 32% + 지도 63% (레일 72px) | 레일 72px |
+| 600–839px | 목록 220–276px + 지도 324–451px (레일 제외 40/60–37/63), 시트는 목록 열에 겹침 | 왼쪽 레일 56px |
+| 840–1199px | 목록 281–343px + 지도 491–613px (레일 제외 36/64) | 레일 68px |
+| ≥1200px | 목록 최대 480px + 지도 888px (레일 제외 35/65) | 레일 72px |
 
-- 장소 탐색 시트는 넓은 화면에서 목록 열을 대체하는 **사이드 패널**이 됩니다. 1440px 에서는 목록·시트·지도 3열 대신 시트+지도 2열을 써서 지도가 936px 를 차지합니다.
-- `.map-expand` 버튼은 목록 열을 0px 로 만들어 지도를 전체 폭으로 확장합니다(`mapOnly`).
+- **장소 탐색**은 600px 이상에서 `.show-pane-search`가 되면 지도 위 검색·카테고리를 결과 시트 안으로 옮깁니다. `SearchControls.tsx`의 같은 폼·칩이 `q`/`cat` 상태를 공유합니다. 600–999px는 카테고리 `<select>`, ≥1000px는 칩입니다.
+- 시트는 목록과 **같은 열에 겹치는 사이드 패널**이고 지도 열을 줄이지 않습니다. 840px 시트 280 + 지도 492, 1440px 시트 432 + 지도 936.
+- **보관함**(`Vault.tsx`)은 840px부터 왼쪽 필터·목록 / 오른쪽 지도 2단이고 왼쪽 목록만 스크롤합니다. 840px 측정 300 + 496.
+- `.map-expand` 버튼은 목록 열을 0px 로 만들어 지도를 전체 폭으로 확장합니다(`mapOnly`). 이때 숨겨진 검색 패널 대신 지도 위 검색이 다시 나타납니다.
+- 600–1199px에서는 좁은 목록에서 잘리던 바로가기를 숨기고 레일의 `여행 도구`로 모읍니다. ≥1200px는 바로가기를 줄바꿈합니다.
 - `.editor` 그리드는 `100dvh` 와 `env(safe-area-inset-*)` 를 쓰고, 목록과 지도는 각각 독립 스크롤합니다.
 - `horizontal-viewport-segments: 2` / `vertical-viewport-segments: 2` 가 지원되면 레일+목록과 지도를 힌지 양쪽에 맞춥니다. 미지원 브라우저는 위 미디어 쿼리만으로 동작합니다.
 - 지도 컨테이너 크기 변경은 `GoogleMap` 의 `ResizeObserver` 가 rAF 로 합쳐 `resize` 이벤트만 보냅니다. 지도 객체·중심·줌은 유지되고 API 를 다시 호출하지 않습니다.
-- 상태 보존: `display:none` 대신 0px 열+`visibility` 를 써서 검색어·스크롤·포커스를 유지합니다. 검증 값은 [wiki/concepts/adaptive-foldable-layout.md](../wiki/concepts/adaptive-foldable-layout.md) 에 있습니다.
+- 상태 보존: 시트·목록은 DOM 에 남고, `mapOnly`만 `visibility`+0px 열을 씁니다. 검색어·카테고리·스크롤·포커스가 유지됩니다. 검증 값(React 커밋 0, API 0, CLS 0, 34.6–40.4ms)은 [wiki/concepts/adaptive-foldable-layout.md](../wiki/concepts/adaptive-foldable-layout.md) 에 있습니다.
 
 측정 산출물: `portfolio/adaptive/{before,after}/`, `portfolio/adaptive/index.html`. 재현: `OUT=portfolio/adaptive/after node portfolio/adaptive.mjs`, `node portfolio/adaptive-check.mjs` (개발 서버 필요).
+
+## 12. 동선 최적화 (순수 순서 재배치)
+
+일차별로 사용자가 이미 넣은 장소의 **순서만** 바꾼다. 체류·대기·식사·휴식·하루 시작/종료·
+영업시간·체크인/아웃은 계산하지 않는다. UI는 `Editor`의 일차 헤더 `동선 최적화`에서 열고,
+모달은 `src/OptimizeDialog.tsx`, 계산은 `src/optimizer.ts`가 맡는다.
+
+```
+OptimizeDialog (3모드 / 이동수단 / 숙소 출발·복귀 / 장소 고정)
+        ↓ OptimizeInput (items, coord, info, leg?, startLeg?, endLeg?, settings)
+optimizer.ts
+  ├─ 고정 없는 2~8곳: Brute Force / 9~14곳: Held-Karp (정확)
+  ├─ 고정 있는 2~10곳: 고정 슬롯을 유지한 Brute Force (정확)
+  ├─ 그 외: 원래 순서 + 여러 시작점 NN + 2-opt/relocate/swap + SA (근사)
+  ├─ O(n²) 방향성 거리 행렬, 누락(null)은 0으로 대체하지 않음
+  └─ order / steps / before / after / improvement / warnings / matrixStats
+        ↓ onApply (사용자 확인 후)
+Editor: trip.days[d] 교체 → 기존 0.4초 저장 → 한 번 되돌리기
+```
+
+- **목적**: `distance`=총 거리, `time`=총 시간, `recommended`=0.7×시간+0.3×(거리/250)의 혼합값.
+  음식점/술집 연속 카테고리는 추천 모드에서 **이동 비용이 같을 때만** 1의 하위 패널티를 준다.
+- **고정/경계**: 고정 item은 원래 슬롯에 남는다. `route:'open'`은 마지막 장소에서 끝나고,
+  `route:'roundTrip'`은 `start`로 돌아온다. `end`가 있으면 마지막 장소 뒤 구간을 합계에 넣는다.
+- **순수 함수 경계**: `optimizer.ts`는 React·Supabase·Google API를 import하지 않는다.
+  `node --test`로 9! 독립 전수 탐색, 비대칭 행렬, 누락, 고정, 50·100곳을 검증한다.
+- **정확/근사**: n≤10의 정확해는 고정 출발/도착이 없는 조건에서만 비교한다. n>10은
+  `exact:false`와 경고로 근사임을 드러내며 “최적”이라고 부르지 않는다.
+- **거리**: 실제 경로 API 없이 Haversine × 이동수단 우회·속도·대기로 추정한다. 호출자가
+  `leg`를 넘기면 고정/실제 행렬을 쓰며, `null` 구간은 실행 불가로 처리한다. 화면에 추정/제공을 표시한다.
+- **복잡도**: 행렬 O(n²), 평가 O(n), 전수 O(n!·n), Held-Karp O(n²2ⁿ), 휴리스틱 예산
+  60,000/20,000/9,000. 벤치마크 100곳 P95 약 40ms(Node 22 arm64).
+- **UI**: 3모드, 이동수단, 숙소 출발·복귀, 장소 고정만 노출한다. 모바일 ≤760px 전체 화면
+  1열, 840px 이상 2열, 세로 힌지는 위·아래로 쌓는다. 적용 전 원본 불변.
+- **DB 변경 없음**: 기존 장소 좌표·API 호출 제한·캐시를 그대로 쓴다. 경로 데이터 캐시는
+  실제 provider와 약관 확인 전까지 추가하지 않는다.
+
+자세한 알고리즘 비교·비용식·정확도 표·한계는 [wiki/concepts/itinerary-optimization.md](../wiki/concepts/itinerary-optimization.md)에 있다. 재현: `npm run bench:optimizer`.

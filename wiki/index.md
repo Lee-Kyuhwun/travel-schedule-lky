@@ -6,7 +6,6 @@
 ## 개요
 - [개요](overview.md) — 스택, 실행·검증 명령, 코드 지도, 기능 페이지 링크
 - [issues](issues.md) — 낡은 문서, 스키마·코드 불일치, 위험, 확인하지 못한 것
-- 포트폴리오 PPT v3(12장): `portfolio/PINLOG_portfolio.pptx`. 생성 `portfolio/build-deck.cjs`, 현실 조건 최적화 측정 `portfolio/bench-realistic.mjs`. 출처·버전별 차이·수치 구분·벤치마크 사용 판단은 `portfolio/REVISION_NOTES.md`. 심사 결과는 `.hiring-panel/` (2026-11-28)
 
 ## 기능 (features)
 - [지도 장소 카드·검색](features/map-place-card-and-search.md) — 장소 상세 카드, 일차 선택해 바로 추가, 인기·거리순 검색, 타베로그 링크, 현재 영업중 배지·필터, 스크롤 더 불러오기·실패 자동 복구, 영업중 필터의 짧은 목록 자동 더 불러오기, 카테고리 전환 시 지도 카메라 유지, 사용자 입력 가게 이름 필수 저장, 음식 종류 한글 라벨 (1fed483, 6173ae3, 2026-11-28)

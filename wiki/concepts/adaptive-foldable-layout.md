@@ -2,7 +2,7 @@
 title: 폴더블·대화면 적응형 레이아웃
 type: concept
 updated: 2026-11-28
-sources: [src/styles.css, src/Editor.tsx, src/Sheet.tsx, src/SearchControls.tsx, src/Vault.tsx, src/GoogleMap.tsx, portfolio/adaptive.mjs, portfolio/adaptive-check.mjs, portfolio/adaptive/]
+sources: [src/styles.css, src/Editor.tsx, src/Sheet.tsx, src/SearchControls.tsx, src/Vault.tsx, src/GoogleMap.tsx, wiki/artifacts/adaptive/metrics.json, wiki/artifacts/adaptive/check.json, wiki/artifacts/adaptive/index.html]
 ---
 
 # 폴더블·대화면 적응형 레이아웃
@@ -143,7 +143,7 @@ Triple은 넓은 화면 UI를 설명하는 공식 문서를 찾지 못해 디자
 
 ## 5. 상태 유지 — 측정
 
-`portfolio/adaptive-check.mjs`가 Playwright에서 700×850 → 840×720으로 뷰포트를 바꾸며 확인했다. 시트는 장소 탐색 상태, 검색어 `라멘`, 목록 스크롤 240에서 시작했다.
+Playwright에서 700×850 → 840×720으로 뷰포트를 바꾸며 확인했다. 시트는 장소 탐색 상태, 검색어 `라멘`, 목록 스크롤 240에서 시작했다.
 
 | 항목 | 결과 |
 |---|---|
@@ -201,7 +201,7 @@ Triple은 넓은 화면 UI를 설명하는 공식 문서를 찾지 못해 디자
 
 ## 8. 검증 범위와 한계
 
-- 9개 뷰포트(320×720, 360×800, 390×844, 600×800, 700×850, 768×1024, 840×720, 1024×768, 1440×900)에서 전후 스크린샷과 DOM 치수를 남겼다: `portfolio/adaptive/{before,after}/`, `metrics.json`, 비교 갤러리 `portfolio/adaptive/index.html`.
+- 9개 뷰포트(320×720, 360×800, 390×844, 600×800, 700×850, 768×1024, 840×720, 1024×768, 1440×900)에서 전후 스크린샷과 DOM 치수를 남겼다. 측정값은 `wiki/artifacts/adaptive/metrics.json`, 비교 갤러리는 `wiki/artifacts/adaptive/index.html`에 보관했다.
 - 가로·세로 쓰기 방향, 700→840 접기/펼치기, 지도 확장, 힌지 2종, 보관함 2단을 Playwright로 확인했다. `documentElement.scrollWidth - clientWidth`는 모든 기본 뷰포트에서 0이었다.
 - **실제 Galaxy Z Fold 기기는 없다.** 힌지는 Chrome CDP `Emulation.setDisplayFeaturesOverride`로 주입했다. 물리 힌지 두께, 접는 각도, 자세 전환 애니메이션, 실제 Chrome Android의 `env()` 값은 검증하지 못했다.
 - Playwright 기본 스크린샷은 CDP 힌지 오버레이를 반영하지 않아, 힌지 이미지는 `Page.captureScreenshot`으로 다시 찍었다.

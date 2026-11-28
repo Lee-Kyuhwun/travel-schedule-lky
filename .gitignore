@@ -23,3 +23,9 @@ test-results/
 playwright-report/
 supabase/.temp/
 supabase/.branches/
+
+# 로컬 포트폴리오 산출물 (서비스 코드 아님)
+/portfolio/
+/.portfolio-local/
+/.hiring-panel/
+/docs/PORTFOLIO_GUIDE.md

@@ -3,7 +3,7 @@
  * scripts/bench-optimizer.mjs — 동선 최적화 정확성·성능 재현 벤치마크
  *
  * 실행: npm run bench:optimizer
- * 산출물: portfolio/optimizer/bench.json, bench.html, bench.csv
+ * 산출물: benchmarks/optimizer/bench.json, bench.html, bench.csv
  *
  * 구분
  * - 실측: 없음. Google Routes/Distance Matrix를 호출하지 않는다.
@@ -41,7 +41,7 @@ const SCENARIOS = [
 const RANDOM_SEEDS = [DEFAULT_FIXTURE_SEED, DEFAULT_FIXTURE_SEED + 1, DEFAULT_FIXTURE_SEED + 2]
 const REPS = 5
 const LEGACY_REPS = 3
-const OUT = path.resolve('portfolio/optimizer')
+const OUT = path.resolve('benchmarks/optimizer')
 
 const round1 = (v) => Math.round(v * 10) / 10
 const round2 = (v) => Math.round(v * 100) / 100

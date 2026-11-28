@@ -76,7 +76,7 @@ supabase/migrations/         스키마·RLS·RPC (init, shopping, stay_days)
 tests/rls.test.ts            실제 DB RLS 통합 테스트
 tests/e2e/flow.spec.ts       Playwright
 scripts/bench-optimizer.mjs  동선 최적화 정확성·성능 벤치마크(API 0, JSON/CSV/HTML)
-portfolio/optimizer/        벤치마크 산출물(bench.json/csv/html)
+benchmarks/optimizer/      벤치마크 산출물(bench.json/csv/html)
 wiki/                        프로젝트 지식 베이스(LLM 이 유지)
 docs/                        이 문서들 + ERD + ADR
 ```
@@ -199,7 +199,7 @@ RPC 3개: `ping()`, `save_trip(p jsonb)`, `save_library(p_vault, p_collections)`
 - 지도 컨테이너 크기 변경은 `GoogleMap` 의 `ResizeObserver` 가 rAF 로 합쳐 `resize` 이벤트만 보냅니다. 지도 객체·중심·줌은 유지되고 API 를 다시 호출하지 않습니다.
 - 상태 보존: 시트·목록은 DOM 에 남고, `mapOnly`만 `visibility`+0px 열을 씁니다. 검색어·카테고리·스크롤·포커스가 유지됩니다. 검증 값(React 커밋 0, API 0, CLS 0, 34.6–40.4ms)은 [wiki/concepts/adaptive-foldable-layout.md](../wiki/concepts/adaptive-foldable-layout.md) 에 있습니다.
 
-측정 산출물: `portfolio/adaptive/{before,after}/`, `portfolio/adaptive/index.html`. 재현: `OUT=portfolio/adaptive/after node portfolio/adaptive.mjs`, `node portfolio/adaptive-check.mjs` (개발 서버 필요).
+측정 산출물: `wiki/artifacts/adaptive/`의 `metrics.json`·`check.json`·갤러리. 전체 해상도 캡처와 재측정 스크립트는 저장소 밖에서 로컬 보관한다.
 
 ## 12. 동선 최적화 (순수 순서 재배치)
 

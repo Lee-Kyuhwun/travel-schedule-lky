@@ -15,7 +15,7 @@
 // React 훅 import (useMemo = 계산 캐싱, useEffect = 라이프사이클, useSyncExternalStore = 외부 저장소 구독)
 import { useEffect, useMemo, useSyncExternalStore } from 'react'
 // logic.ts의 함수/타입 import (type = 타입 전용)
-import { catOf, catOfTypes, cuisineOf, distance, isOpenNow, type Bounds, type Cat, type LatLng, type PlaceInfo, type View } from './logic'
+import { catOf, catOfTypes, cuisineOf, distance, isOpenNow, type Bounds, type Cat, type LatLng, type OpenPeriod, type PlaceInfo, type View } from './logic'
 import { noteDeduped, usageQuotaDead, withGoogleUsage } from './googleUsage'
 import { sharedRequest, type CacheEntry } from './lib/requestCache'
 import { rememberPlaceCoords } from './lib/placeCoordCache'
@@ -515,11 +515,13 @@ export type PlaceDetail = {
   // nativeName / nativeArea: 타베로그 검색에 쓸 일본어 상점명·지역 (일본 장소만)
   nativeName?: string
   nativeArea?: string
+  /** 정규 영업시간(요일별). 상세를 열었을 때만 채워지며, 최적화의 Hard Constraint에 쓴다. */
+  openingPeriods?: OpenPeriod[]
 }
 // DETAIL_FIELDS: 상세 카드용 필드 (사진·후기·요약·업종·영업시간·링크)
 // 주의: Google Maps "Demo Key" 는 사용자 사진·후기(googleMapsLinks 포함)를 응답에서 제외한다.
 //       필드는 정상 요청이라 오류가 아니라 빈 값으로 오고, 결제 계정을 연결한 표준 키에서만 채워진다.
-const DETAIL_FIELDS = ['id', 'photos', 'reviews', 'editorialSummary', 'reviewSummary', 'primaryTypeDisplayName', 'currentOpeningHours', 'utcOffsetMinutes', 'websiteURI', 'googleMapsLinks', 'priceLevel']
+const DETAIL_FIELDS = ['id', 'photos', 'reviews', 'editorialSummary', 'reviewSummary', 'primaryTypeDisplayName', 'currentOpeningHours', 'regularOpeningHours', 'utcOffsetMinutes', 'websiteURI', 'googleMapsLinks', 'priceLevel']
 // NATIVE_LANG: 현지 원문 이름을 조회할 국가별 언어 코드. 여기 없는 나라는 원문 조회를 건너뛴다.
 const NATIVE_LANG: Record<string, string> = {
   JP: 'ja', CN: 'zh-CN', TW: 'zh-TW', HK: 'zh-HK', MO: 'zh-TW', TH: 'th', VN: 'vi',
@@ -573,6 +575,12 @@ export function ensureDetail(id: string, country?: string) {
     const hours = place.currentOpeningHours?.weekdayDescriptions?.find(d => d.startsWith(`${today}요일`))
     // JS SDK의 OpeningHours 에는 openNow getter가 없어 periods와 UTC 오프셋으로 계산한다.
     const openNow = isOpenNow(place.currentOpeningHours?.periods, place.utcOffsetMinutes)
+    // 정규 영업시간은 반복되는 주간 스케줄이라 미래 날짜 일정 최적화에도 쓸 수 있다.
+    // 상세를 열지 않은 장소는 이 값이 없으므로 최적화에서 '미확인'으로 남는다(추가 API 호출 없음).
+    const regular = place.regularOpeningHours?.periods?.map(p => ({
+      open: { day: p.open.day, hour: p.open.hour, minute: p.open.minute },
+      close: p.close ? { day: p.close.day, hour: p.close.hour, minute: p.close.minute } : null,
+    }))
     // Gemini 후기 요약 (구글 고지문 포함)
     const gist = place.reviewSummary?.text
       ? { text: place.reviewSummary.text, note: place.reviewSummary.disclosureText ?? undefined }
@@ -619,11 +627,18 @@ export function ensureDetail(id: string, country?: string) {
       ...(price ? { price } : {}),
       ...(nativeName ? { nativeName } : {}),
       ...(nativeArea ? { nativeArea } : {}),
+      ...(regular?.length ? { openingPeriods: regular } : {}),
     })
   })().catch(() => detailsCache.set(id, 'error')).finally(detailBump)
 }
 // retryDetail: 실패한 상세를 지우고 다시 조회
 export function retryDetail(id: string, country?: string) { detailsCache.delete(id); ensureDetail(id, country) }
+/** 이미 상세를 불러온 장소의 상세 캐시만 읽는다 (새 요청 없음). */
+export function detailOf(id: string): PlaceDetail | undefined {
+  const e = detailsCache.get(id)
+  return e && typeof e === 'object' ? e : undefined
+}
+
 /** 이미 상세를 불러온 장소의 일본어 이름·지역 (없으면 undefined). 목록 카드의 타베로그 링크도 이걸 쓴다. */
 export function nativeOf(id: string) {
   // 캐시된 상세만 읽는다 (새 요청 없음)

@@ -741,6 +741,52 @@ export function stayDayIndexes(tripDays: number, start: string, s: Stay): number
   return Array.from({ length: to - from + 1 }, (_, i) => from + i)
 }
 
+/**
+ * 여러 일정 항목을 다른 일차의 끝으로 이동한 결과.
+ * conflicts 가 비어 있지 않으면 호출자는 결과를 적용하지 않는다(같은 장소 중복 방지).
+ */
+export type MoveResult = { days: Item[][]; moved: Item[]; conflicts: Item[] }
+
+/**
+ * 기존 Item 객체를 그대로 옮긴다. alias·memo·time·stay·placeId 등 사용자 데이터는
+ * 복사하거나 새로 만들지 않으므로 이동만으로 손실되지 않는다.
+ * - 원래 일차에서 제거하고 대상 일차 맨 끝에 원래 순서대로 붙인다.
+ * - 대상 일차에 같은 Place ID 가 이미 있으면 아무것도 옮기지 않고 conflicts 로 알린다.
+ * - 이미 대상 일차에 있는 항목은 제자리에 두어 같은 일차로의 이동이 중복을 만들지 않게 한다.
+ */
+export function moveItemsToDay(days: Item[][], ids: string[], to: number): MoveResult {
+  // 대상 일차가 범위를 벗어나거나 이동할 id 가 없으면 원본을 건드리지 않는다.
+  const wanted = new Set(ids)
+  if (!Number.isInteger(to) || to < 0 || to >= days.length || wanted.size === 0) {
+    return { days: days.map(list => [...list]), moved: [], conflicts: [] }
+  }
+
+  // 원래 일차 순서대로 이동할 항목을 모은다. 같은 일차에 이미 있는 항목은 제외한다.
+  const moving: Item[] = []
+  days.forEach((list, day) => {
+    if (day === to) return
+    for (const item of list) if (wanted.has(item.id)) moving.push(item)
+  })
+
+  // 대상 일차에 이미 있는 Place ID 와 이동 항목끼리의 중복을 모두 검사한다.
+  const targetPlaceIds = new Set(
+    days[to].flatMap(item => (item.kind === 'place' ? [item.placeId] : [])),
+  )
+  const seen = new Set<string>()
+  const conflicts = moving.filter(item => {
+    if (item.kind !== 'place') return false
+    const duplicate = targetPlaceIds.has(item.placeId) || seen.has(item.placeId)
+    seen.add(item.placeId)
+    return duplicate
+  })
+  if (conflicts.length) return { days: days.map(list => [...list]), moved: [], conflicts }
+
+  const moveIds = new Set(moving.map(item => item.id))
+  const next = days.map(list => list.filter(item => !moveIds.has(item.id)))
+  next[to] = [...next[to], ...moving]
+  return { days: next, moved: moving, conflicts: [] }
+}
+
 /** 일차 목록을 늘리거나 줄임; 삭제되는 일차의 항목은 `moveTo`일차 뒤에 추가. */
 // resizeDays: 일차 수를 n으로 늘리거나 줄임 (moveTo = 기본값 있는 파라미터, 오버로딩 대용)
 export function resizeDays(days: Item[][], n: number, moveTo = n - 1): Item[][] {

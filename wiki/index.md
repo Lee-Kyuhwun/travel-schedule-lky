@@ -1,7 +1,7 @@
 # PINLOG LLM Wiki — 인덱스
 
 질문에 답할 때는 이 파일을 먼저 읽고 관련 페이지로 들어간다. 규칙은 [SCHEMA](SCHEMA.md), 시간순 기록은 [log](log.md).
-새 페이지를 만들거나 요약이 바뀌면 이 파일을 갱신한다. (마지막 갱신: 2026-11-28, index/log 제외 페이지 33개)
+새 페이지를 만들거나 요약이 바뀌면 이 파일을 갱신한다. (마지막 갱신: 2026-11-28, index/log 제외 페이지 35개)
 
 ## 개요
 - [개요](overview.md) — 스택, 실행·검증 명령, 코드 지도, 기능 페이지 링크
@@ -10,6 +10,8 @@
 
 ## 기능 (features)
 - [지도 장소 카드·검색](features/map-place-card-and-search.md) — 장소 상세 카드, 일차 선택해 바로 추가, 인기·거리순 검색, 타베로그 링크, 현재 영업중 배지·필터, 스크롤 더 불러오기·실패 자동 복구, 영업중 필터의 짧은 목록 자동 더 불러오기, 카테고리 전환 시 지도 카메라 유지, 사용자 입력 가게 이름 필수 저장, 음식 종류 한글 라벨 (1fed483, 6173ae3, 2026-11-28)
+- [구글 지도 공유 링크로 장소 추가](features/maps-link-import.md) — 단축 링크 서버 해석·Place ID/이름+실제 좌표/지도 중심 구분, 모호하면 후보 선택, PWA Web Share Target·로그인 후 재개, SSRF·8KB·30회/분 제한, URL 해석 10/10·평균 392ms·P95 523ms, Places 확인 미검증 (2026-11-28)
+- [일정 장소 일차 이동](features/itinerary-day-move.md) — 더보기·수정 시트·일괄 이동·`전체` 드래그로 모든 일차 간 이동, 대상 끝에 추가, 중복 차단, 실행 취소, 기존 Item 보존과 `save_trip` 순서 저장, 브라우저 1→2·3→1·빈 일차·일괄·새로고침 검증, 실제 중복/모바일 미검증 (2026-11-28)
 - [Hot Pepper 실시간 맛집 탭](features/hotpepper-live.md) — 지도 중심·키워드 조회, 서버 프록시·5분 캐시, 저장·일정 추가 없음, 출처 표기 (2026-11-28)
 - [꾹 눌러 선택 삭제](features/long-press-select-delete.md) — 450ms 길게 누르기, 드래그와 충돌 방지, 확인 단계 제거 (6139aba)
 - [사올 것 리스트](features/shopping-list.md) — 사진·가격(JPY 정수)·수량·매장·면세·메모, 매장별 ¥5,000 판정, 예산 요약·JPY/KRW 수동 환율, 수정 폼, `shopping_items` 확장 (7e4b4d9, 20261128130000)
@@ -20,7 +22,7 @@
 - [음식 종류별 아이콘·한글 라벨·대체 사진](features/cuisine-icons-and-photos.md) — Google `types` 기반 한국어 세부 라벨(추가 API 0회)·12종 아이콘·이름 보조 규칙·필터 검토, Google 사진 없으면 Wikimedia Commons (2026-11-28)
 - [보관함과 지도 연동](features/vault-map.md) — 카테고리 마커·필터·클러스터·선택 동기화, ≥840px 필터·목록/지도 2단 (#/vault) (2026-11-28)
 - [여행 탐색 홈과 도시 상세](features/explore-home.md) — 실사진 도시 카드·계절 추천·홈 인기 명소/맛집(버튼·순차 조회)·도시별 탐색 (#/explore)
-- [여행 홈](features/trip-home.md) — 여행 선택 시 지도 대신 첫 화면(`#/trip/<id>`, 지도는 `/plan`), 오사카·교토·나라 편집 추천 36곳·코스 7개·대표 음식, 빈 섹션 숨김, 카드 탭 시에만 Google 연결·place_id Supabase 캐시, 진입 Google 0건·LCP 2,604→572ms·등록 7→4단계 (2026-11-28)
+- [여행 홈](features/trip-home.md) — 여행 선택 시 지도 대신 첫 화면(`#/trip/<id>`, 지도는 `/plan`), 오사카·교토·나라 편집 추천 36곳·코스 7개·대표 음식, 빈 섹션 숨김, 카드 탭 시에만 Google 연결·place_id Supabase 캐시, 진입 Google 0건·LCP 2,604→572ms·등록 7→4단계 (2026-11-28) · 맛집 트리플식 행 UI + Google·Hot Pepper 조합(`mixShops`, 오병합 방지 규칙)
 
 ## 개념·설계 (concepts)
 - [Ponytail 개발 규칙과 코드베이스 정리](concepts/ponytail-development-rules.md) — v5.3.3 Full 도입, 할당량·필터·상태 매핑 중복 제거, 12,658→12,599줄, 최적화 품질 유지, ESLint 한계 (2026-11-28)

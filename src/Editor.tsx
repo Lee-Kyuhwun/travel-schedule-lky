@@ -12,7 +12,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 // 도메인 로직 유틸 함수/상수와 타입들 (Java의 static 유틸 + DTO import)
 import {
-  DAY_COLORS, addDays, catOf, dayCount, dirUrl, distance, fmtDay, fmtDist, fmtPeriod, legs, routeLength, saveToVault, sortResults, stayDayIndexes, suggestOrder, uid,
+  DAY_COLORS, addDays, catOf, dayCount, dirUrl, distance, fmtDay, fmtDist, fmtPeriod, legs, moveItemsToDay, routeLength, saveToVault, sortResults, stayDayIndexes, suggestOrder, uid,
   type AppState, type Cat, type Item, type LatLng, type PlaceInfo, type Stop, type Trip, type View,
 } from './logic'
 // 장소 정보 조회/캐시/검색 관련 함수들 (서비스 계층과 유사)
@@ -56,9 +56,16 @@ type Props = {
   initialScreen?: 'plan' | 'explore' | 'tools'
   // 여행 홈에서 '지도에서 보기'로 고른 장소 id (처음 한 번 지도 카드로 보여준다)
   showPlaceId?: string
+  // 모바일 공유로 받은 링크와 기본 일차. 시트의 링크 추가 폼을 자동으로 연다.
+  // at 은 같은 URL 을 다시 공유해도 새 요청으로 구분하는 값이다.
+  initialShare?: { url: string; day: number; at?: number }
+  // 공유 링크를 시트에 넘긴 뒤 부모 상태를 비운다.
+  onShareDone?: () => void
 }
 // 예약(항공/숙소) 한 줄 표시용 타입
 type Booking = { key: string; date: string; tag: string; text: string; sub?: string; open: SheetMode }
+// 일차 이동 직후 되돌리기용 스냅샷. 다른 편집이 들어오면 무효화한다.
+type MoveUndo = { days: Item[][]; ids: string[]; count: number; to: number; from: 'all' | number }
 // 검색 질의 타입: places 의 MoreQuery 를 그대로 쓴다 (텍스트/주변 유니온 = sealed interface)
 type Query = MoreQuery
 
@@ -88,7 +95,7 @@ function viewAround(list: PlaceInfo[], fallback: View): View {
 }
 
 // 여행 편집 화면 컴포넌트. props 를 구조분해로 받음
-export function Editor({ trip, state, update, onBack, onEditTrip, initialScreen = 'plan', showPlaceId }: Props) {
+export function Editor({ trip, state, update, onBack, onEditTrip, initialScreen = 'plan', showPlaceId, initialShare, onShareDone }: Props) {
   // 일차 수
   const n = trip.days.length
   // 선택된 탭 상태: 'all' 또는 일차 인덱스
@@ -104,14 +111,39 @@ export function Editor({ trip, state, update, onBack, onEditTrip, initialScreen 
   const [sheet, setSheet] = useState<SheetMode | null>(initialScreen === 'explore' ? { type: 'add', tab: 'place' } : null)
   // 항목을 추가할 대상 일차
   const [addDay, setAddDay] = useState(0)
+  // 공유받은 링크(시트가 닫혀도 한 번만 전달하고 비운다)
+  const [linkShare, setLinkShare] = useState(initialShare)
+  const shareStarted = useRef('')
   // 거리순 정렬 제안 상태 (미리보기용)
   const [suggest, setSuggest] = useState<{ day: number; order: Item[] | null } | null>(null)
   // 동선 최적화 모달을 연 일차 (null 이면 닫힘)
   const [optDay, setOptDay] = useState<number | null>(null)
   // 최적화 적용 직전 순서. 사용자가 확인 후 되돌릴 수 있게 한 번만 보관한다.
   const [optUndo, setOptUndo] = useState<{ day: number; items: Item[] } | null>(null)
+  // 일차 이동 직후 스냅샷과 안내. 다른 편집이 들어오면 무효화한다.
+  const [moveUndo, setMoveUndo] = useState<MoveUndo | null>(null)
+  // 펼친 장소 카드의 더보기 메뉴 id
+  const [moveMenu, setMoveMenu] = useState<string | null>(null)
+  // 일괄 이동 대상 일차. 선택한 일차에 포함되지 않은 일차로 자동 보정한다.
+  const [bulkDay, setBulkDay] = useState(0)
+  // 중복 등으로 이동하지 못했을 때의 짧은 안내
+  const [moveNotice, setMoveNotice] = useState('')
   // 드래그 중인 항목 위치 (렌더링과 무관한 변경 가능 필드)
   const drag = useRef<{ day: number; idx: number } | null>(null)
+
+  // 공유받은 링크는 일정 화면의 장소 시트를 자동으로 열고, 현재 여행의 선택 일차를 기본값으로 쓴다.
+  // 같은 여행 화면에서 다시 공유해도 at 이 다르면 새 요청으로 처리한다.
+  const shareKey = initialShare ? `${initialShare.url}|${initialShare.day}|${initialShare.at ?? ''}` : ''
+  useEffect(() => {
+    if (!initialShare || shareStarted.current === shareKey) return
+    shareStarted.current = shareKey
+    setLinkShare(initialShare)
+    setAddDay(Math.min(initialShare.day, n - 1))
+    setSheet({ type: 'add', tab: 'place' })
+    setScreen('plan')
+    setPeek(false)
+    onShareDone?.()
+  }, [initialShare, shareKey, n, onShareDone])
 
   // ---- 탐색(explore) 상태 ----
   // 검색어 입력 상태
@@ -266,12 +298,23 @@ export function Editor({ trip, state, update, onBack, onEditTrip, initialScreen 
   // 여행이 바뀌면 진입 위치를 다시 잡는다
   useEffect(() => { focused.current = false; cityTried.current = false }, [trip.id])
 
+  // 저장 실패 롤백이나 다른 기기의 갱신으로 옮긴 항목이 대상 일차에 없으면
+  // 성공 안내와 실행 취소 배너를 지운다. 배너가 실제 일정과 어긋나지 않게 한다.
+  useEffect(() => {
+    if (!moveUndo) return
+    const target = trip.days[moveUndo.to]
+    if (!moveUndo.ids.every(id => target.some(item => item.id === id))) setMoveUndo(null)
+  }, [trip, moveUndo])
+
   // 현재 여행을 수정하는 헬퍼 (fn 에 여행과 상태를 넘겨줌)
   const up = useCallback((fn: (t: Trip, s: AppState) => void, keepOptimizerUndo = false) => {
     setSuggest(null) // 어떤 수정이든 대기 중인 순서 제안을 무효화한다
     // 최적화 적용 직후의 스냅샷은 그 적용 자체로는 지우지 않는다.
     // 다른 수동 편집이 들어오면 스냅샷이 낡은 순서가 되므로 되돌리기를 무효화한다.
     if (!keepOptimizerUndo) setOptUndo(null)
+    // 이동 직후의 되돌리기도 다른 편집이 들어오면 낡은 스냅샷이 되므로 버린다.
+    setMoveUndo(null)
+    setMoveNotice('')
     // 상태 복사본에서 현재 여행을 찾아 있으면 fn 실행
     update(s => { const t = s.trips.find(t => t.id === trip.id); if (t) fn(t, s) })
   }, [update, trip.id])
@@ -287,6 +330,11 @@ export function Editor({ trip, state, update, onBack, onEditTrip, initialScreen 
     : null
   // 화면에 보여줄 일차 인덱스 목록 ('all' 이면 전체)
   const shown = tab === 'all' ? trip.days.map((_, i) => i) : [tab]
+  // 일괄 이동 가능한 대상 일차: 고른 항목을 하나라도 아직 갖지 않은 일차.
+  // 모두 이미 있는 일차(제자리 이동)는 목록에서 빼 같은 일차로의 무의미한 이동을 막는다.
+  const bulkTargets = trip.days.map((_, d) => d)
+    .filter(d => picked.some(id => !trip.days[d].some(item => item.id === id)))
+  const bulkTo = bulkTargets.includes(bulkDay) ? bulkDay : bulkTargets[0]
 
   // 지도 핀 목록 계산 (의존값이 바뀔 때만 재계산하는 캐시)
   const pins = useMemo<Pin[]>(() =>
@@ -385,9 +433,47 @@ export function Editor({ trip, state, update, onBack, onEditTrip, initialScreen 
   }
   // ---- 선택 삭제 ----
   // 선택 모드를 끄고 고른 항목을 비운다
-  const endPick = () => { setPicking(false); setPicked([]) }
+  const endPick = () => { setMoveMenu(null); setPicking(false); setPicked([]) }
   // 한 항목을 고르거나 해제
   const togglePick = (id: string) => setPicked(list => (list.includes(id) ? list.filter(x => x !== id) : [...list, id]))
+  // ---- 일차 이동 ----
+  // id 목록을 대상 일차 끝으로 옮긴다. 상태는 즉시 바꾸고(낙관적 업데이트), 실패하면 store 가 DB 상태로 되돌린다.
+  const moveToDay = (ids: string[], to: number) => {
+    if (!ids.length) return
+    // 적용 전에 중복을 확인한다. 충돌이 있으면 전체 이동을 막아 반쯤 옮겨진 일정을 만들지 않는다.
+    const result = moveItemsToDay(trip.days, ids, to)
+    if (result.conflicts.length) {
+      setMoveNotice(`${to + 1}일차에 이미 같은 장소가 ${result.conflicts.length > 1 ? `${result.conflicts.length}개 ` : ''}있어 이동하지 않았어요.`)
+      return
+    }
+    if (!result.moved.length) {
+      setMoveNotice('이미 그 일차에 있는 항목이에요.')
+      return
+    }
+    // 되돌리기용으로 이동 직전 일차 배열을 보관한다. 항목 객체는 기존 사용자 입력을 그대로 담고 있다.
+    const snapshot = trip.days.map(list => list.map(item => ({ ...item })))
+    const from = tab
+    up(t => { t.days = moveItemsToDay(t.days, ids, to).days })
+    setMoveUndo({ days: snapshot, ids: result.moved.map(item => item.id), count: result.moved.length, to, from })
+    setMoveMenu(null)
+    if (picking) endPick()
+    // 특정 일차를 보고 있었다면 옮긴 장소가 바로 보이도록 대상 일차로 전환한다.
+    if (from !== 'all') {
+      setTabRaw(to)
+      setAddDay(to)
+      scrollToEl('it-' + result.moved[0].id, 'nearest')
+    }
+  }
+  // 이동 직후의 스냅샷으로만 되돌린다. 이후 다른 편집이 있으면 up 이 스냅샷을 지운다.
+  const undoMove = () => {
+    if (!moveUndo) return
+    const snapshot = moveUndo
+    setMoveUndo(null)
+    setMoveNotice('')
+    setTabRaw(snapshot.from)
+    if (snapshot.from !== 'all') setAddDay(snapshot.from)
+    up(t => { t.days = snapshot.days })
+  }
   // 고른 항목들을 모든 일차에서 한 번에 지운다
   const deletePicked = () => {
     // 고른 게 없으면 아무 것도 하지 않음
@@ -681,7 +767,7 @@ export function Editor({ trip, state, update, onBack, onEditTrip, initialScreen 
           </>
         ) : (
           <>
-            <button type="button" className="btn" onClick={() => setPicking(true)}>선택</button>
+            <button type="button" className="btn" onClick={() => { setMoveMenu(null); setPicking(true) }}>선택</button>
             {/* 장소 추가 버튼 */}
             <button type="button" className="btn primary" onClick={() => openSheet({ type: 'add', tab: 'place' })}><Icon d={I.plus} size={16} />추가</button>
           </>
@@ -690,6 +776,30 @@ export function Editor({ trip, state, update, onBack, onEditTrip, initialScreen 
 
       {/* 일정 목록 (key 가 바뀌면 통째로 새로 마운트) */}
       <main className="e-list" key={tab}>
+        {/* 일차 이동 결과와 되돌리기. 다른 편집이 들어오면 사라진다. */}
+        {moveUndo && (
+          <div className="move-undo" role="status">
+            <Icon d={I.cal} size={14} />
+            <span>{moveUndo.count === 1 ? '장소 1개' : `장소 ${moveUndo.count}개`}를 {moveUndo.to + 1}일차로 옮겼어요.</span>
+            <button type="button" className="link" onClick={undoMove}>실행 취소</button>
+          </div>
+        )}
+        {moveNotice && <p className="move-notice" role="alert">{moveNotice}</p>}
+        {/* 선택한 여러 항목을 한 번의 상태 변경으로 다른 일차에 보낸다. */}
+        {picking && picked.length > 0 && (
+          <div className="bulk-move" role="group" aria-label="선택한 장소 일차 이동">
+            <p><b>{picked.length}개</b> 선택</p>
+            <label>
+              <span>이동할 일차</span>
+              <select value={bulkTo ?? ''} onChange={e => setBulkDay(Number(e.target.value))} disabled={bulkTo === undefined}>
+                {bulkTargets.map(d => <option key={d} value={d}>{d + 1}일차 · {fmtDay(dates[d])}</option>)}
+                {bulkTo === undefined && <option value="">이동할 일차가 없어요</option>}
+              </select>
+            </label>
+            <button type="button" className="btn primary" disabled={bulkTo === undefined}
+              onClick={() => { if (bulkTo !== undefined) moveToDay(picked, bulkTo) }}>옮기기</button>
+          </div>
+        )}
         {/* 첫 진입에 빨간 오류를 띄우지 않는다. 할당량 소진일 때만 중립 안내를 보여준다. */}
         {failed.length > 0 && placeQuotaDead() && (
           <p className="hint">
@@ -798,9 +908,20 @@ export function Editor({ trip, state, update, onBack, onEditTrip, initialScreen 
                       {/* 항목 행: 드래그 앤 드롭으로 순서 변경 가능 (선택 모드에서는 끔) */}
                       <Hold id={'it-' + it.id} className={'row' + (sel === it.id && !picking ? ' sel' : '') + (picked.includes(it.id) ? ' picked' : '')} draggable={!picking}
                         onDragStart={ev => { drag.current = { day: d, idx: i }; ev.dataTransfer.effectAllowed = 'move' }}
-                        onDragOver={ev => { if (drag.current?.day === d) ev.preventDefault() }}
-                        onDrop={ev => { ev.preventDefault(); if (drag.current?.day === d) move(d, drag.current.idx, i); drag.current = null }}
-                        onHold={() => { setPicking(true); setPicked(p => (p.includes(it.id) ? p : [...p, it.id])) }}>
+                        onDragEnd={() => { drag.current = null }}
+                        onDragOver={ev => { if (drag.current && (drag.current.day === d || tab === 'all')) { ev.preventDefault(); ev.dataTransfer.dropEffect = 'move' } }}
+                        onDrop={ev => {
+                          ev.preventDefault()
+                          const from = drag.current
+                          drag.current = null
+                          if (!from) return
+                          if (from.day === d) move(d, from.idx, i)
+                          else if (tab === 'all') {
+                            const source = trip.days[from.day]?.[from.idx]
+                            if (source) moveToDay([source.id], d)
+                          }
+                        }}
+                        onHold={() => { setMoveMenu(null); setPicking(true); setPicked(p => (p.includes(it.id) ? p : [...p, it.id])) }}>
                         {/* 왼쪽 레일: 선택 모드면 체크박스, 아니면 장소 번호/점 */}
                         <span className="rail">
                           {picking
@@ -836,9 +957,31 @@ export function Editor({ trip, state, update, onBack, onEditTrip, initialScreen 
                             <button type="button" aria-label="아래로 이동" disabled={i === items.length - 1} onClick={() => move(d, i, i + 1)}><Icon d={I.down} size={16} /></button>
                             {/* 수정 시트 열기 */}
                             <button type="button" aria-label="수정" onClick={() => { setSel(it.id); openSheet({ type: 'item', day: d, id: it.id }) }}><Icon d={I.edit} size={15} /></button>
+                            {/* 더보기: 다른 일차로 이동 메뉴를 펼친다 */}
+                            <button type="button" aria-label="더보기" aria-haspopup="menu" aria-expanded={moveMenu === it.id} aria-controls={'move-menu-' + it.id}
+                              onClick={() => setMoveMenu(id => (id === it.id ? null : it.id))}><Icon d={I.more} size={16} /></button>
                           </span>
                         )}
                       </Hold>
+                      {/* 카드 아래에 펼치는 일차 선택 메뉴. 현재 일차는 비활성, 중복 일차는 이유와 함께 비활성. */}
+                      {moveMenu === it.id && !picking && (
+                        <li className="move-menu" id={'move-menu-' + it.id} role="menu" aria-label="다른 일차로 이동">
+                          <div className="move-menu-head"><b>다른 일차로 이동</b><span>현재 {d + 1}일차</span></div>
+                          <div className="move-days">
+                            {trip.days.map((_, di) => {
+                              const duplicate = it.kind === 'place' && di !== d && trip.days[di].some(x => x.kind === 'place' && x.placeId === it.placeId)
+                              return (
+                                <button key={di} type="button" role="menuitem" disabled={di === d || duplicate} aria-current={di === d ? true : undefined}
+                                  onClick={() => moveToDay([it.id], di)}>
+                                  <b>{di + 1}일차</b>
+                                  <small>{fmtDay(dates[di])}</small>
+                                  {di === d ? <em>현재</em> : duplicate ? <em>이미 있음</em> : null}
+                                </button>
+                              )
+                            })}
+                          </div>
+                        </li>
+                      )}
                     </Fragment>
                   )
                 })}
@@ -926,6 +1069,8 @@ export function Editor({ trip, state, update, onBack, onEditTrip, initialScreen 
           nearbyStays={async () => { const list = view.current ? await searchNearby('lodging', view.current) : []; remember(list); return list }}
           search={async text => { const list = view.current ? await searchText(text, view.current) : []; remember(list); return list }}
           hotPepperSearch={hotPepperSearch}
+          initialLink={linkShare?.url}
+          onInitialLinkConsumed={() => setLinkShare(undefined)}
           onAdded={(day, id) => { setSel(id); if (tab !== 'all' && tab !== day) setTabRaw(day); scrollToEl('it-' + id, 'nearest') }} />
       )}
     </div>

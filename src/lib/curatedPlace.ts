@@ -38,6 +38,22 @@ export async function loadCuratedIds(keys: readonly string[]): Promise<void> {
 }
 
 /**
+ * 이름으로 Google 을 검색해 기준 좌표에서 maxM 안의 가장 가까운 장소를 돌려준다(Text Search 1회, 60초 캐시).
+ * 여행 홈 추천(1.5km)과 Hot Pepper 단독 가게(150m)가 같이 쓴다.
+ */
+export async function findNear(query: string, at: { lat: number; lng: number }, maxM?: number) {
+  const d = 0.018 // 위도 약 2km
+  const view = {
+    center: { lat: at.lat, lng: at.lng },
+    radius: 2000,
+    bounds: { north: at.lat + d, south: at.lat - d, east: at.lng + d * 1.2, west: at.lng - d * 1.2 },
+  }
+  const list = await searchText(query, view)
+  remember(list)
+  return pickNearest(list, at, maxM)
+}
+
+/**
  * 추천 장소를 Google place_id 로 연결한다. 찾지 못하면 null.
  * 같은 장소를 동시에 두 번 눌러도 검색은 한 번만 한다.
  */
@@ -46,16 +62,8 @@ export function resolveSpot(spot: Spot): Promise<string | null> {
   if (hit) return Promise.resolve(hit)
   const busy = running.get(spot.key)
   if (busy) return busy
-  const d = 0.018 // 위도 약 2km
-  const view = {
-    center: { lat: spot.lat, lng: spot.lng },
-    radius: 2000,
-    bounds: { north: spot.lat + d, south: spot.lat - d, east: spot.lng + d * 1.2, west: spot.lng - d * 1.2 },
-  }
   const p = (async () => {
-    const list = await searchText(spot.ja, view)
-    remember(list)
-    const found = pickNearest(list, spot)
+    const found = await findNear(spot.ja, spot)
     if (!found) return null
     ids.set(spot.key, found.id)
     // 캐시 기록 실패({error} 반환·네트워크 예외)는 무시한다. 이번 세션은 L1 으로 계속 동작하고 다음 사용자가 다시 기록한다.

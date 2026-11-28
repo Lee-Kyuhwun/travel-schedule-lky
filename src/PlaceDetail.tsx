@@ -13,7 +13,7 @@
 // 사진은 Google Places 사진 URL 을 그대로 쓰고(저장하지 않음), 출처(작성자)를 사진마다 표기한다.
 import { useEffect, useState } from 'react'
 import { catOf, placeUrl, ratingLabel, type PlaceInfo } from './logic'
-import { I, Icon, iconOf } from './Cover'
+import { I, Icon } from './Cover'
 import { nativeOf, placeQuotaDead, retryDetail, useDetail, PLACE_QUOTA_MESSAGE } from './places'
 import { useCommonsPhotos } from './photos'
 import { useKoText } from './translate'
@@ -49,6 +49,20 @@ const directionsUrl = (p: PlaceInfo) =>
 // 로딩에 실패한 사진 URL. 모듈 스코프(Java 의 static Set)라 카드를 닫았다 다시 열어도
 // 같은 URL 을 <img> 로 또 걸지 않는다 → 실패한 이미지를 반복 요청하지 않는다.
 const brokenPhotos = new Set<string>()
+
+// 공유 아이콘 (상자에서 위로 나가는 화살표)
+const SHARE = 'M12 15V4M8 8l4-4 4 4M5 12v7h14v-7'
+
+/** 기기 공유 시트(navigator.share), 없으면 링크 복사. 사용자가 공유를 취소한 경우(AbortError)는 조용히 넘어간다. */
+async function share(title: string, url: string, note: (m: string) => void) {
+  try {
+    if (navigator.share) { await navigator.share({ title, url }); return }
+    await navigator.clipboard.writeText(url)
+    note('링크를 복사했어요.')
+  } catch (e) {
+    if ((e as Error).name !== 'AbortError') note('공유하지 못했어요. 브라우저 주소창의 링크를 이용해 주세요.')
+  }
+}
 
 export function PlaceDetail({ place: p, alias, saved, onToggleSave, onClose, add, inPlan }: PlaceDetailProps) {
   // 한국어 이름 (한자·로마자 이름이면 서버에서 음역; 실패하면 원래 이름)
@@ -89,11 +103,30 @@ export function PlaceDetail({ place: p, alias, saved, onToggleSave, onClose, add
   // 실제로 그릴 수 있는 사진만 남긴다. 하나도 없으면 갤러리 영역 자체를 렌더하지 않는다.
   // 기본 이미지·깨진 이미지 아이콘·빈 영역을 남기지 않기 위함이다.
   const usable = shots.filter(ph => !broken.includes(ph.url) && !brokenPhotos.has(ph.url))
+  // 현지에서 길묻기 패널 / 공유 결과 안내
+  const [ask, setAsk] = useState(false)
+  const [shareMsg, setShareMsg] = useState('')
+  useEffect(() => { setAsk(false); setShareMsg('') }, [p.id])
 
   return (
     <section className="place-detail" aria-label={`${title} 상세`}>
       {/* 닫기 (지도 카드에서만) */}
       {onClose && <button type="button" className="icon pd-x" aria-label="상세 닫기" onClick={onClose}><Icon d={I.close} size={16} /></button>}
+
+      {/* ① 머리: 이름 → 원어명 → 분류 · 지역 → 평점 (트리플 상세의 이름·원어·리뷰 수·지역 순서) */}
+      <div className="pd-head">
+        <div>
+          <b className="pd-title">{title}</b>
+          {native && native !== title && <small className="pd-native">{native}</small>}
+          <small className="pd-meta">{[p.cuisineLabel ?? cat, p.area].filter(Boolean).join(' · ')}</small>
+          <span className="pd-rating">
+            {p.rating != null
+              ? <small className="rating"><span className="pd-star" aria-hidden="true">★</span> {p.rating.toFixed(1)} <span className="pd-count">({(p.ratingCount ?? 0).toLocaleString('ko-KR')}) · Google</span></small>
+              : <small className="rating none">{ratingLabel(p)}</small>}
+            {rd?.price && <small className="pd-price">{rd.price}</small>}
+          </span>
+        </div>
+      </div>
 
       {/* 사진 갤러리: 가로 스와이프(스크롤 스냅).
           사진이 없거나 모두 로딩에 실패하면 이 영역을 아예 렌더하지 않아
@@ -126,25 +159,6 @@ export function PlaceDetail({ place: p, alias, saved, onToggleSave, onClose, add
         </p>
       ) : null)}
 
-      {/* 이름·원문·카테고리·주소 */}
-      <div className="pd-head">
-        <span className="tile"><Icon d={iconOf(p)} /></span>
-        <div>
-          <b>{title}</b>
-          {/* 한국어 이름과 현지 원문을 함께 보여준다 */}
-          {native && native !== title && <small className="pd-native">{native}</small>}
-          {/* 확인된 음식 종류가 있을 때만 이름 아래에 표시한다 */}
-          {p.cuisineLabel && <small className="pd-cuisine">{p.cuisineLabel}</small>}
-          <small>{cat} · {p.address}</small>
-        </div>
-      </div>
-
-      {/* 평점·평가 수 (출처 표기) + 가격대 */}
-      <div className="pd-rating">
-        <small className={'rating' + (p.rating == null ? ' none' : '')}>{ratingLabel(p)}</small>
-        {rd?.price && <small className="pd-price">{rd.price}</small>}
-      </div>
-
       {/* 불러오는 중/실패 상태 */}
       {rich === 'loading' && <p className="hint">장소 정보 불러오는 중…</p>}
       {rich === 'error' && (
@@ -153,24 +167,89 @@ export function PlaceDetail({ place: p, alias, saved, onToggleSave, onClose, add
           : <p className="hint">장소 정보를 불러오지 못했어요. <button type="button" className="link" onClick={() => retryDetail(p.id, p.country)}>다시 시도</button></p>
       )}
 
-      {/* 세부 업종 (예: 게 요리 전문점) */}
-      {rd?.type && rd.type !== cat && <p className="pd-type">{rd.type}</p>}
-      {/* 한 줄 소개 */}
-      {summaryKo && <p className="pd-summary">{summaryKo}</p>}
-      {/* 현재 영업 여부: 검색 결과에 이미 있으면 상세를 기다리지 않고 표시한다 */}
-      {openNow !== undefined && (
-        <p className={'pd-open ' + (openNow ? 'on' : 'off')}>{openNow ? '현재 영업 중' : '현재 영업 종료'}</p>
+      {/* ② 이름·일차 입력 (저장·일정 추가에 필요할 때만). Google 이름은 자동으로 채우지 않는다. */}
+      {(needsName || (add && !inPlan)) && (
+        <div className="pd-entry">
+          {needsName && (
+            <input className="pd-name" value={entryName} onChange={e => setEntryName(e.target.value)}
+              maxLength={80} placeholder="가게 이름" aria-label="저장할 가게 이름" />
+          )}
+          {add && !inPlan && (
+            <select className="pd-day" aria-label="추가할 일차" value={add.value} onChange={e => add.onChange(+e.target.value)}>
+              {add.options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+            </select>
+          )}
+        </div>
       )}
-      {/* 오늘 영업시간 */}
-      {rd?.hours && <p className="pd-hours">{rd.hours}</p>}
-      {/* 후기 요약 */}
+
+      {/* ③ 액션 줄: 저장 · 일정 추가 · 공유 (트리플의 저장하기·일정추가·공유하기 줄. 리뷰쓰기는 자체 리뷰가 없어 두지 않는다) */}
+      <div className="pd-actbar">
+        {onToggleSave && (
+          <button type="button" className={saved ? 'on' : ''} aria-pressed={!!saved}
+            disabled={!saved && !entryName.trim()} onClick={() => onToggleSave(entryName.trim() || undefined)}>
+            <Icon d={I.bookmark} size={22} /><span>{saved ? '저장됨' : '저장'}</span>
+          </button>
+        )}
+        {add && !inPlan && (
+          <button type="button" disabled={!entryName.trim()} onClick={() => add.onSubmit(entryName.trim())}>
+            <Icon d={I.cal} size={22} /><span>일정 추가</span>
+          </button>
+        )}
+        <button type="button" onClick={() => void share(title, placeUrl(p), setShareMsg)}>
+          <Icon d={SHARE} size={22} /><span>공유</span>
+        </button>
+      </div>
+      {shareMsg && <p className="hint" role="status">{shareMsg}</p>}
+
+      {/* ④ 한 줄 소개 · 세부 업종 */}
+      {summaryKo && <p className="pd-summary">{summaryKo}</p>}
+      {rd?.type && rd.type !== cat && <p className="pd-type">{rd.type}</p>}
+
+      {/* ⑤ 기본정보 (회색 상자: 라벨 + 값) */}
+      <dl className="pd-info">
+        <div><dt>주소</dt><dd>{p.address}</dd></div>
+        {rd?.website && <div><dt>홈페이지</dt><dd><a href={rd.website} target="_blank" rel="noreferrer">{rd.website.replace(/^https?:\/\//, '').replace(/\/$/, '')}</a></dd></div>}
+        <div><dt>더 보기</dt><dd className="pd-links">
+          <a href={placeUrl(p)} target="_blank" rel="noreferrer">Google 지도</a>
+          {rd?.photosUrl && <a href={rd.photosUrl} target="_blank" rel="noreferrer">사진</a>}
+          {rd?.reviewsUrl && <a href={rd.reviewsUrl} target="_blank" rel="noreferrer">후기</a>}
+          {/* 일본 음식점: 타베로그는 일본어 상점명으로 검색해야 매장이 나온다 */}
+          {p.country === 'JP' && catOf(p.cat)?.food && (
+            <a href={`https://tabelog.com/rstLst/?vs=1&sa=${encodeURIComponent(rd?.nativeArea ?? p.area ?? '')}&sk=${encodeURIComponent(rd?.nativeName ?? p.name)}`} target="_blank" rel="noreferrer">타베로그</a>
+          )}
+        </dd></div>
+      </dl>
+
+      {/* ⑥ 현지에서 길묻기(현지어 이름·주소를 크게 보여 주기) + 길찾기 */}
+      <div className="pd-route">
+        <button type="button" className="btn" aria-expanded={ask} onClick={() => setAsk(a => !a)}>현지에서 길묻기</button>
+        <a className="btn primary" href={directionsUrl(p)} target="_blank" rel="noreferrer">길찾기</a>
+      </div>
+      {ask && (
+        <div className="pd-ask" lang={p.country === 'JP' ? 'ja' : undefined}>
+          {p.country === 'JP' && <p>ここへ行きたいです。</p>}
+          {/* 현지인이 읽을 수 있는 이름만 크게 보여 준다(원어명이 없고 이름이 한글이면 생략, 주소로 대신) */}
+          {(native ?? (/[가-힣]/.test(p.name) ? '' : p.name)) && <b>{native ?? p.name}</b>}
+          <span>{p.address}</span>
+        </div>
+      )}
+
+      {/* ⑦ 이용 가능 시간 (오늘 기준, 영업 여부 배지) */}
+      {(openNow !== undefined || rd?.hours) && (
+        <div className="pd-hours-box">
+          <span>이용 가능 시간</span>
+          {openNow !== undefined && <em className={'pd-open ' + (openNow ? 'on' : 'off')}>{openNow ? '영업 중' : '영업 종료'}</em>}
+          {rd?.hours && <b className="pd-hours">{rd.hours}</b>}
+        </div>
+      )}
+
+      {/* ⑧ 후기 요약·후기 원문 (최대 3개) */}
       {gistKo && (
         <div className="pd-gist">
           <p>{gistKo}</p>
           <small>{rd?.reviewSummary?.note ?? '후기 요약'}</small>
         </div>
       )}
-      {/* 후기 원문 (최대 3개) */}
       {!!rd?.reviews.length && (
         <ul className="pd-reviews">
           {rd.reviews.slice(0, 3).map((r, i) => (
@@ -181,41 +260,6 @@ export function PlaceDetail({ place: p, alias, saved, onToggleSave, onClose, add
           ))}
         </ul>
       )}
-
-      {/* 외부 링크 */}
-      <span className="pcard-links">
-        <a className="link" href={placeUrl(p)} target="_blank" rel="noreferrer">Google 지도</a>
-        {rd?.photosUrl && <a className="link" href={rd.photosUrl} target="_blank" rel="noreferrer">사진 더 보기</a>}
-        {rd?.reviewsUrl && <a className="link" href={rd.reviewsUrl} target="_blank" rel="noreferrer">후기 더 보기</a>}
-        {rd?.website && <a className="link" href={rd.website} target="_blank" rel="noreferrer">홈페이지</a>}
-        {/* 일본 음식점: 타베로그는 일본어 상점명으로 검색해야 매장이 나온다 */}
-        {p.country === 'JP' && catOf(p.cat)?.food && (
-          <a className="link" href={`https://tabelog.com/rstLst/?vs=1&sa=${encodeURIComponent(rd?.nativeArea ?? p.area ?? '')}&sk=${encodeURIComponent(rd?.nativeName ?? p.name)}`} target="_blank" rel="noreferrer">타베로그</a>
-        )}
-      </span>
-
-      {/* 동작: 보관함 저장 · 일정 추가 · 길찾기 */}
-      <div className="pd-acts">
-        {needsName && (
-          <input className="pd-name" value={entryName} onChange={e => setEntryName(e.target.value)}
-            maxLength={80} placeholder="가게 이름" aria-label="저장할 가게 이름" />
-        )}
-        {onToggleSave && (
-          <button type="button" className={'btn' + (saved ? ' on' : '')} aria-pressed={!!saved}
-            disabled={!saved && !entryName.trim()} onClick={() => onToggleSave(entryName.trim() || undefined)}>
-            {saved ? '저장됨' : '보관함에 저장'}
-          </button>
-        )}
-        {add && !inPlan && (
-          <>
-            <select className="pd-day" aria-label="추가할 일차" value={add.value} onChange={e => add.onChange(+e.target.value)}>
-              {add.options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-            </select>
-            <button type="button" className="btn strong" disabled={!entryName.trim()} onClick={() => add.onSubmit(entryName.trim())}>일정에 추가</button>
-          </>
-        )}
-        <a className="btn" href={directionsUrl(p)} target="_blank" rel="noreferrer">길찾기</a>
-      </div>
     </section>
   )
 }

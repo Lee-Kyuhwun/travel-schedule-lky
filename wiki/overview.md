@@ -13,7 +13,7 @@ sources: [README.md, docs/adr-0001-nextjs-supabase.md, docs/database.md, package
 - Next.js 16 (App Router, Turbopack), React 19, TypeScript. 화면은 전부 클라이언트 렌더(`src/app/ClientApp.tsx` → 기존 SPA)
 - Supabase: Postgres + Auth(이메일·비밀번호) + RLS. 브라우저가 Supabase 를 직접 호출하고 권한은 RLS 가 강제한다 → [데이터 모델·RLS](concepts/data-model-and-rls.md)
 - Google Maps JavaScript API + Places API (New) → [Google 장소 데이터 규칙](concepts/google-places-policy.md) · [사용량 보호](concepts/google-api-usage-guard.md)
-- 서버 API 는 `src/app/api/v1/*` 두 개뿐: `health`, `translate` → [번역](features/korean-translation.md)
+- 서버 API 는 `src/app/api/v1/*`(`health`, `translate`, `place-link`, `place-image`, `city-image`, `hotpepper`) → [번역](features/korean-translation.md) · [공유 링크](features/maps-link-import.md)
 - 외부 npm 의존성은 `next`, `react`, `@supabase/*` 뿐. 검증용으로 Zod 를 쓰지 않는다(`validateState` 와 DB 제약이 같은 일을 함)
 - 개발 규칙은 Ponytail v5.3.3 Full 모드 → [규칙과 코드베이스 정리](concepts/ponytail-development-rules.md)
 - 모든 개발 작업은 Phase 1~5(분석·설계·구현·검증·리뷰)와 Wiki 기록 규칙을 따른다 → [개발 작업 절차](concepts/development-workflow.md)
@@ -25,7 +25,7 @@ sources: [README.md, docs/adr-0001-nextjs-supabase.md, docs/database.md, package
 | `npm run dev` | 개발 서버 (포트 3000) |
 | `npm run db:start` | 로컬 Supabase (Docker). `storage-api` 등은 끄고 띄운다 |
 | `npm run check` | `tsc --noEmit` + 단위 테스트 |
-| `npm test` | `node --test` : logic·optimizer·flight·db + usage·requestCache·placeCoordCache (60개) |
+| `npm test` | `node --test` : logic·optimizer·flight·db + usage·requestCache·placeCoordCache·mapsLink (97개) |
 | `npm run bench:optimizer` | 4/5/10/20/30/50/100곳·9시나리오 동선 최적화 정확성/성능 벤치마크 |
 | `npm run test:rls` | 실제 DB 에 사용자 A·B 를 만들어 RLS 검증 (`tests/rls.test.ts`) |
 | `npm run test:e2e` | Playwright 데스크톱+모바일 (`tests/e2e/flow.spec.ts`) |
@@ -37,8 +37,10 @@ sources: [README.md, docs/adr-0001-nextjs-supabase.md, docs/database.md, package
 | `src/logic.ts` | 순수 로직·데이터 모델·가져오기 검증 (`validateState`) |
 | `src/store.ts` | 상태 + DB 동기화 → [동기화](concepts/optimistic-sync.md) |
 | `src/lib/db.ts` | 데이터 접근 계층 (조회 조립, 변경분 저장) |
-| `src/proxy.ts` | 세션 갱신 + 비로그인 차단 (Next 16 의 옛 middleware). 공개 경로: `/login`, `/auth`, `/api/v1/health` |
+| `src/proxy.ts` | 세션 갱신 + 비로그인 차단 (Next 16 의 옛 middleware). 공개 경로: `/login`, `/auth`, `/share`, `/api/v1/health`, manifest·SW·icons |
 | `src/places.ts`, `GoogleMap.tsx`, `MapView.tsx` | 장소 제공자, 지도 |
+| `src/lib/mapsLink.ts`, `src/lib/mapsLinkFetch.ts`, `src/app/api/v1/place-link/route.ts`, `src/mapsLinkClient.ts` | Google Maps URL 파서·SSRF 방어 리다이렉트·링크 힌트 API·Place ID/이름 확인 |
+| `src/LinkImport.tsx`, `src/lib/share.ts`, `src/app/share/page.tsx`, `src/app/PwaRegister.tsx` | 링크 입력 UI, 공유 URL 저장·착륙, PWA 서비스워커 등록 |
 | `src/usageLimits.ts`, `googleUsage.ts`, `lib/requestCache.ts`, `Usage.tsx` | 70/90/100 판정, Supabase 원자 예약·폴백, 요청 병합, `#/usage` 모니터 |
 | `src/lib/placeCoord.ts`, `src/lib/placeCoordCache.ts` | 허용된 place_id/lat/lng만 30일 L2 캐시, batch read/write |
 | `src/Editor.tsx`, `Sheet.tsx`, `SearchControls.tsx`, `App.tsx`, `Cover.tsx` | 화면 (편집·하단 시트·공용 검색/카테고리·홈·표지) |
@@ -50,6 +52,8 @@ sources: [README.md, docs/adr-0001-nextjs-supabase.md, docs/database.md, package
 
 ## 기능 페이지
 - [지도 장소 카드·검색](features/map-place-card-and-search.md)
+- [일정 장소 일차 이동](features/itinerary-day-move.md)
+- [구글 지도 공유 링크로 장소 추가](features/maps-link-import.md)
 - [꾹 눌러 선택 삭제](features/long-press-select-delete.md)
 - [사올 것 리스트](features/shopping-list.md)
 - [항공사 이름·비행 시간](features/flight-info.md)

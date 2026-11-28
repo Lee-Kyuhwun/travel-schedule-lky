@@ -332,3 +332,46 @@ append-only. 항상 맨 아래에 추가한다. 형식은 [SCHEMA](SCHEMA.md#log
 - **검증**: `npm run check`(tsc + 74/74), `npm run build`, 브라우저(여행 선택·도시 전환·카테고리·저장 상태·일정 추가·지도에서 보기·코스 추가·동선 최적화·Esc 닫기·375/690/1024px), DB RPC 거부 케이스(unknown key, bad place id, 중복 기록 false). E2E·실기기 폴더블은 미실행. 검증으로 추가한 일정 5곳과 테스트 여행은 삭제해 원복.
 - **갱신**: `wiki/features/trip-home.md`(신규), `wiki/concepts/recommendation-data-sources.md`(신규), `wiki/concepts/data-model-and-rls.md`, `wiki/features/explore-home.md`, `wiki/issues.md`, `wiki/index.md`.
 - 근거: `src/TripHome.tsx`, `src/curation.ts`, `src/curation.test.ts`, `src/lib/curatedPlace.ts`, `supabase/migrations/20261128120000_curated_place_ids.sql`, `src/App.tsx`, `src/Editor.tsx`, `src/cities.ts`, `src/Explore.tsx`, `src/styles.css`, `src/lib/database.types.ts`, `package.json`.
+
+## [2026-11-28] ingest | 여행 홈 맛집: 트리플식 행 UI와 Hot Pepper 조합
+- **변경**: 맛집·카페 목록을 썸네일 행(`SpotRow`/`MixedRow`)으로 바꿨다. Google 실시간 결과에 Hot Pepper 현지 정보(사진·장르·예산·소개)를 `mixShops` 로 덧입히고, 짝 없는 Hot Pepper 가게는 탭할 때 `findNear`(150m)로 Google 에 연결한다. 출처 표기 2종을 넣었다. 맛집 Nearby 받는 수 10→20.
+- **방식**: dev-team 4관점(Google=기준·Hot Pepper=보강, 오병합 회피, allSettled 실패 격리, 순수 함수 테스트 우선에 합의) + deep-research(일본 맛집 API: Hot Pepper 채택, YOLP·Foursquare·ぐるなび 제외). java-coding-standards 는 TS 프로젝트라 공통 원칙(이름 있는 상수·이른 반환·이유 있는 catch)만 반영.
+- **검증**: `npm test` 80/80(새 `hotpepper.test.ts` 6건). 내 변경 파일 tsc 오류 0. 브라우저: Hot Pepper 응답 mock 2건 + Google 실데이터로 병합·단독 연결·사진 실패를 확인하고, 키 없는 실제 상태(503)에서는 Google 만 나오는 것을 확인했다. **실제 Hot Pepper 응답은 키가 없어 미검증.** `npm run build` 는 다른 작업(공유 링크, `Editor.tsx` `initialLink`·`places.ts`)의 타입 오류로 실패했다(이번 변경과 무관).
+- **갱신**: `wiki/features/trip-home.md`, `wiki/concepts/recommendation-data-sources.md`, `wiki/index.md`.
+- 근거: `src/TripHome.tsx`, `src/hotpepper.ts`, `src/hotpepper.test.ts`, `src/lib/curatedPlace.ts`, `src/styles.css`, `package.json`.
+
+## [2026-11-28] feat | 구글 지도 공유 링크로 장소 자동 추가
+- **변경**: 장소 시트 상단에 `LinkImport` 를 넣어 Google Maps 공유 링크를 붙여넣으면 장소 미리보기 → 일차 선택 → 일정 추가로 이어진다. `maps.app.goo.gl`·`goo.gl/maps` 단축 링크는 서버가 수동 30x 추적(최대 4홉·3.5초/홉)으로 원본을 풀고, `query_place_id`/`place_id:`·`!3d/!4d` 실제 좌표·`@` 지도 중심·이름을 구분한다. Place ID는 GetPlace 1회, 이름+실제 좌표는 500m Text Search 후 150m 단일 후보만 자동 확정, **지도 중심만 있는 링크는 자동 확정하지 않고 후보 선택**, 이름만 있는 링크는 전역 후보를 보여 준다.
+- **PWA 공유**: `manifest.webmanifest` 의 GET `share_target`(`action:/share`)과 pass-through `sw.js` 를 추가했다. `/share` 는 공개 경로로 `url|text|title` 에서 URL만 추출해 `sessionStorage` 에 저장하고 `/` 로 이동한다. 비로그인은 `/login` 후 같은 탭에서 여행·일차 선택 다이얼로그로 재개한다. Safari·Firefox·Android WebView는 미지원이며 붙여넣기로 폴백한다.
+- **중복·기존 기능**: 같은 일차의 같은 `placeId`는 추가를 막고 안내하며, 다른 일차는 허용한다. 검색 결과를 기존 런타임 캐시에 넣어 추가 시 재조회를 피한다. 일정에 들어간 뒤에는 기존 지도 마커·메모·수정/삭제·보관함·동선 최적화·음식 종류·길찾기를 그대로 쓴다. 사진이 없으면 기존처럼 갤러리를 숨긴다.
+- **보안·비용**: 서버 라우트는 공식 Google API 키를 쓰지 않고 URL 힌트만 반환한다. 허용 Google 도메인·HTTPS·기본 포트·DNS 공인 IP만 통과하고, 본문 8KB·IP당 30회/분·`no-store` 로 제한한다. URL 해석은 무료이며 공식 URL 해석 API는 없다. Places 호출은 기존 GetPlace/Text Search·60초 캐시·`withGoogleUsage` 를 재사용하므로 새 키·새 결제 경로가 없다.
+- **실측**: 실제 오사카·교토·나라·쇼핑 단축 링크 **10개 전부 1홉 해석 성공**, 이름·좌표(또는 주소만) 파싱 성공. 평균 **약 392ms**, P95 **523ms**(URL 리다이렉트만, 단일 로컬 실행). 같은 단축 링크 재요청은 서버 캐시 0ms. Place ID 직접 URL 2형식 2/2, Android 주소가 섞인 이름 2/2 분리. **Places 장소 식별·카테고리·영업시간·사진은 로그인 세션이 없어 미검증**이므로 URL 파싱 성공률과 식별 정확도를 합쳐 말하지 않는다.
+- **검증**: `rm -f tsconfig.tsbuildinfo && npm run check` → tsc 0, **92/92**(`mapsLink.test.ts` 12개 포함). `npm run build` → Next.js 16.4.6, 13 pages, `/share` static·`/api/v1/place-link` dynamic. dev `/share` 200, manifest 200 `application/manifest+json`, `sw.js` 200, icon 200; 비로그인 POST는 307 `/login`. PWA 실기기 공유·Android 설치 후 재개·브라우저 E2E 클릭은 미확인. `npm run test:rls` 는 로컬 Supabase/.env.local 준비가 없어 미실행.
+- **갱신**: `wiki/features/maps-link-import.md`(신규), `wiki/index.md`, `wiki/overview.md`, `wiki/concepts/google-places-policy.md`, `wiki/concepts/google-place-cache.md`, `wiki/features/map-place-card-and-search.md`, `wiki/issues.md`.
+- 근거: `src/lib/mapsLink.ts`, `src/lib/mapsLinkFetch.ts`, `src/app/api/v1/place-link/route.ts`, `src/mapsLinkClient.ts`, `src/LinkImport.tsx`, `src/lib/share.ts`, `src/app/share/page.tsx`, `src/app/PwaRegister.tsx`, `public/manifest.webmanifest`, `public/sw.js`, `src/App.tsx`, `src/Editor.tsx`, `src/Sheet.tsx`, `src/places.ts`, `src/lib/mapsLink.test.ts`.
+
+## [2026-11-28] ingest | Hot Pepper 실데이터 조합 확인
+- `HOTPEPPER_API_KEY` 설정 후 실제 응답으로 확인했다. 오코노미야키 38행(합침 2건 모두 정확, 같은 체인의 다른 지점은 분리 유지), 단독 가게 2곳은 Google 장소에 정확히 연결, 맛집 칩 4→24행, 카페 칩 28행. 가게명 기계 번역은 틀릴 수 있어 원문을 함께 표시한다.
+- 갱신: `wiki/features/trip-home.md`. 근거: 브라우저 실측(127.0.0.1:3010), `src/TripHome.tsx`, `src/hotpepper.ts`.
+
+## [2026-11-28] query | 트리플 맛집 목록 UI 1차 자료 조사와 행 배치 보정
+- deep-research 에이전트가 트리플 공식 사용법 글(2023.01, Wayback)의 앱 목업을 찾았다. 맛집 리스트와 지도 카드 이미지는 직접 열어 확인했다.
+  - 목록 행: 텍스트 왼쪽, 썸네일 오른쪽, 저장 하트가 썸네일에 겹침. 순서는 이름 → 설명 → 거리|카테고리. 목록 행에는 별점이 없다.
+  - 필터: 주변 1km / 추천순 / 영업중 / 예약가능. 별점·저장 수는 지도 카드에 있다.
+  - 평점은 트리플 자체 리뷰였다.
+- 반영: 행을 텍스트 왼쪽·썸네일 오른쪽·저장 겹침으로 바꾸고 텍스트 순서를 맞췄다. 평점 줄은 사용자 요구라 유지했다. 필터 칩은 미구현.
+- 검증: `npm test` 96/96. 브라우저 1024px 에서 Hot Pepper 실데이터 행 확인.
+- 갱신: `wiki/concepts/recommendation-data-sources.md`, `wiki/features/trip-home.md`. 근거: `src/TripHome.tsx`, `src/styles.css`.
+
+## [2026-11-28] ingest | 여행 홈 맛집 목록 정렬·영업중 필터
+- 트리플 목업의 필터 칩에 맞춰 정렬 3종(추천순·평점순·리뷰 많은순)과 `영업중` 토글을 넣었다(`arrangeMixed`, 순수 함수와 테스트). 영업 여부를 모르는 곳은 숨긴다. 예약가능·거리 칩은 데이터가 없어 만들지 않았다. 섹션 제목의 `· 평점·인기순` 은 정렬 칩과 겹쳐서 뺐다.
+- 검증: `npm test` 통과(hotpepper 7건). 브라우저: 24곳 → 영업중 4곳, 각 정렬 순서가 값과 일치.
+- 갱신: `wiki/features/trip-home.md`. 근거: `src/hotpepper.ts`, `src/hotpepper.test.ts`, `src/TripHome.tsx`, `src/styles.css`.
+
+## [2026-11-28] feat | 일정 장소 일차 간 이동
+- **변경**: 모든 장소·메모 카드의 더보기(`⋯`)에 `다른 일차로 이동` 메뉴를 넣고 날짜·요일, 현재 일차, 이미 있는 일차를 표시했다. 장소 수정 시트의 일차 선택도 저장 시 이동으로 동작한다. `선택` 모드에는 대상 일차만 고를 수 있는 일괄 이동 바를, `전체` 보기에는 일차 카드 간 HTML5 드래그를 추가했다. 이동 완료 배너와 실행 취소를 제공하고, 특정 일차에서 옮기면 대상 탭으로 전환한다.
+- **데이터**: `logic.ts`의 `moveItemsToDay`가 기존 `Item` 객체를 원래 일차에서 제거해 대상 일차 끝에 붙인다. 새 장소 조회·새 항목 생성 없이 `save_trip`이 `day_index`·`position`을 다시 쓰므로 별칭·메모·방문/체류 시간·Place ID가 유지된다. 같은 `placeId`가 대상 일차에 있으면 전체 이동을 막고 안내하며, 수정 시트도 같은 검사를 한다. 기존 `up()` 낙관적 갱신과 `store.ts` 실패 롤백을 재사용하고, 이동 시 이전 최적화·추천 상태를 무효화하되 자동 전체 재정렬은 하지 않는다. 외부 지도 API 호출은 없다.
+- **검증**: `npm run check`(tsc 0, **97/97**), `npm run build`(Next.js 16.4.6, 13 routes), `git diff --check`. 로컬 브라우저에서 1→2일차, 2→1일차, 빈 3일차→1일차, 2개 일괄 이동, 실행 취소, 새로고침 유지, 원래 순서 복원을 확인했다. 데이터는 원래 1일차 순서로 되돌렸다. `save_trip` RPC만 HTTP 500으로 강제한 실패 테스트에서도 1일차 4곳이 원래 순서로 롤백되고 오류가 표시됐다. 이때 남던 성공·실행 취소 배너를 대상 일차의 id 검사로 지우도록 보완했다.
+- **한계**: 실제 중복 Place ID가 없어 중복 안내 UI는 단위 테스트로만 확인했고, 실제 포인터 드래그·모바일/폴더블 실기기는 재현하지 않았다. 실제 네트워크 단절·RLS 거부는 별도로 만들지 않았다. 검증 중 GetPlace 일일 한도 소진으로 새로고침 후 장소명이 `저장된 장소`로 표시됐으나 순서·Place ID는 유지됐다.
+- **갱신**: `wiki/features/itinerary-day-move.md`(신규), `wiki/index.md`, `wiki/overview.md`, `wiki/features/map-place-card-and-search.md`, `wiki/issues.md`.
+- 근거: `src/logic.ts`, `src/logic.test.ts`, `src/Editor.tsx`, `src/Sheet.tsx`, `src/Cover.tsx`, `src/styles.css`, `src/store.ts`, `src/lib/db.ts`.

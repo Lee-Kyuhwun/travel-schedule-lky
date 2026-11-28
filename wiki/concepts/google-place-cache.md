@@ -1,8 +1,8 @@
 ---
 title: Google 장소 좌표 DB 캐시
 type: concept
-updated: 2026-11-27
-sources: [src/lib/placeCoord.ts, src/lib/placeCoordCache.ts, src/lib/placeCoordCache.test.ts, src/Editor.tsx, src/places.ts, supabase/migrations/20261127134000_google_place_coords.sql, docs/GOOGLE_MAPS_API_OPTIMIZATION.md]
+updated: 2026-11-28
+sources: [src/lib/placeCoord.ts, src/lib/placeCoordCache.ts, src/lib/placeCoordCache.test.ts, src/Editor.tsx, src/places.ts, src/mapsLinkClient.ts, supabase/migrations/20261127134000_google_place_coords.sql, docs/GOOGLE_MAPS_API_OPTIMIZATION.md]
 ---
 
 # Google 장소 좌표 DB 캐시
@@ -52,6 +52,7 @@ Google Places 응답 전체를 DB에 저장하면 반복 호출은 줄지만 **G
 - 여행 편집 진입 시 저장된 장소의 좌표를 DB에서 batch로 읽어, 상세 조회가 실패했을 때 발생하던 **도시 이름 Text Search 폴백**을 건너뛸 수 있다(`src/Editor.tsx`).
 - 상세가 없어도 좌표가 있으면 저장된 일정의 지도 핀·직선거리·길찾기 링크를 그린다. 일정 행 자체는 alias/메모/체크인 날짜만으로 항상 표시한다.
 - 같은 기기/페이지에서 이미 받은 좌표를 재사용해 지도 초기 위치를 위해 좌표를 다시 해석하지 않는다.
+- 공유 링크의 Place ID가 이미 런타임 장소 캐시에 있으면 `hasCachedPlace()`가 API 호출을 0으로 계산하고, `fetchPlaceById()`는 캐시된 `PlaceInfo`를 재사용한다. 링크 확인용으로 별도 DB 캐시를 만들지 않았다 → [구글 지도 공유 링크로 장소 추가](../features/maps-link-import.md).
 
 ## 한도 소진 시 저장 일정
 
@@ -68,7 +69,7 @@ Google Places 응답 전체를 DB에 저장하면 반복 호출은 줄지만 **G
 
 ## 검증
 
-- `src/lib/placeCoordCache.test.ts` 4개: 30일 TTL 상수, 유효 범위, 만료 행 무시, 깨진 행 무시. **전체 `npm test` 40/40** (`isOpenNow` 3개 포함).
+- `src/lib/placeCoordCache.test.ts` 4개: 30일 TTL 상수, 유효 범위, 만료 행 무시, 깨진 행 무시. **2026-11-28 전체 `npm test` 92/92**.
 - 로컬 Supabase 트랜잭션 롤백:
   - RPC에 유효 1건·잘못된 2건 → **1건만 저장**, `expires_at - fetched_at <= 30 days`.
   - 31일 TTL 직접 INSERT → CHECK 위반.

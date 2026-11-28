@@ -30,6 +30,8 @@ import { VaultScreen } from './Vault'
 import { UsageScreen } from './Usage'
 // 도시 카탈로그 (해시 라우팅에서 id 로 찾기)
 import { cityOf } from './cities'
+// 모바일 공유로 받은 URL을 로그인 전후에 이어 주는 저장소
+import { takeShareUrl } from './lib/share'
 
 // 여행 생성/수정 폼 데이터 타입 (DTO 클래스 역할)
 type TripForm = { name: string; city: string; country: string; start: string; end: string; moveTo: number }
@@ -46,6 +48,19 @@ export default function App() {
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null)
   // 여행 홈에서 '지도에서 보기'로 넘긴 장소 id (지도 화면이 처음 열릴 때 한 번 읽는다)
   const showPlace = useRef<string | undefined>(undefined)
+  // 공유 링크: 로그인 후 한 번 읽어 여행·일차를 고르게 한다.
+  const [share, setShare] = useState<{ url: string } | null>(null)
+  const shareRead = useRef(false)
+  // 여행 선택 후 편집 화면에 넘길 공유 링크와 기본 일차
+  const [shareTarget, setShareTarget] = useState<{ url: string; tripId: string; day: number; at: number } | null>(null)
+
+  // 세션 준비가 끝난 뒤 공유 저장소를 한 번만 확인한다. 로그인 화면을 거쳐도 같은 탭이면 남아 있다.
+  useEffect(() => {
+    if (status === 'loading' || shareRead.current) return
+    shareRead.current = true
+    const url = takeShareUrl()
+    if (url) setShare({ url })
+  }, [status])
 
   // 마운트 시 1회 실행되는 콜백 (@PostConstruct)
   useEffect(() => {
@@ -152,6 +167,8 @@ export default function App() {
             onOpenVault={() => { location.hash = '#/vault' }} onBack={() => { location.hash = '' }} />
         : trip && mapScreen
         ? <Editor key={trip.id} trip={trip} state={state} update={update} initialScreen={mapScreen} showPlaceId={showPlace.current}
+            initialShare={shareTarget?.tripId === trip.id ? { url: shareTarget.url, day: shareTarget.day, at: shareTarget.at } : undefined}
+            onShareDone={() => setShareTarget(null)}
             onBack={() => { location.hash = '#/trip/' + trip.id }} onEditTrip={() => setDialog({ trip })} />
         : trip
         ? <TripHome key={trip.id} trip={trip} state={state} update={update} onBack={() => { location.hash = '' }}
@@ -165,8 +182,73 @@ export default function App() {
       {status !== 'loading' && <p className={'sync ' + status} role="status" aria-live="polite" data-sync={status}>{status === 'saving' ? '저장 중…' : status === 'error' ? '저장 실패' : '저장됨'}</p>}
       {/* 조회·저장 오류 안내 (실패 시 변경은 이미 되돌려져 있다) */}
       {error && <p className="sync-error" role="alert">{error}</p>}
+      {share && (
+        <ShareDialog url={share.url} trips={state.trips} lastTripId={state.lastTripId} onClose={() => setShare(null)}
+          onNewTrip={() => setDialog({})}
+          onGo={(tripId, day) => {
+            setShare(null)
+            setShareTarget({ url: share.url, tripId, day, at: Date.now() })
+            location.hash = `#/trip/${tripId}/plan`
+          }} />
+      )}
       {dialog && <TripDialog trip={dialog.trip} onClose={() => setDialog(null)} onSave={saveTrip} />}
     </>
+  )
+}
+
+// 공유받은 링크를 어느 여행·일차에 넣을지 고르는 다이얼로그.
+function ShareDialog({ url, trips, lastTripId, onClose, onNewTrip, onGo }: {
+  url: string
+  trips: Trip[]
+  lastTripId?: string
+  onClose: () => void
+  onNewTrip: () => void
+  onGo: (tripId: string, day: number) => void
+}) {
+  const ref = useRef<HTMLDialogElement>(null)
+  const first = trips.find(t => t.id === lastTripId)?.id ?? trips[0]?.id ?? ''
+  const [tripId, setTripId] = useState(first)
+  const [day, setDay] = useState(0)
+  useEffect(() => { ref.current?.showModal() }, [])
+  // 새 여행을 만들면 목록이 바뀌므로, 고른 여행이 사라졌으면 첫 여행으로 돌린다.
+  useEffect(() => { if (!trips.some(t => t.id === tripId)) setTripId(first) }, [trips, tripId, first])
+  const trip = trips.find(t => t.id === tripId)
+  useEffect(() => { setDay(d => Math.min(d, (trip?.days.length ?? 1) - 1)) }, [trip?.id, trip?.days.length])
+
+  return (
+    <dialog ref={ref} className="dialog" onClose={onClose}>
+      <form className="form" onSubmit={e => { e.preventDefault(); if (trip) onGo(trip.id, Math.min(day, trip.days.length - 1)) }}>
+        <h2>공유한 장소를 어디에 담을까요?</h2>
+        <p className="hint">Google 지도에서 공유한 링크를 확인했어요. 여행과 일차를 고르면 링크 분석을 시작해요.</p>
+        <code className="share-url">{url}</code>
+        {trips.length ? (
+          <>
+            <label className="field"><span>여행</span>
+              <select value={tripId} onChange={e => { setTripId(e.target.value); setDay(0) }}>
+                {trips.map(t => <option key={t.id} value={t.id}>{t.name} · {fmtPeriod(t.start, t.end)}</option>)}
+              </select>
+            </label>
+            <label className="field"><span>일차</span>
+              <select value={Math.min(day, (trip?.days.length ?? 1) - 1)} onChange={e => setDay(Number(e.target.value))}>
+                {trip?.days.map((_, i) => <option key={i} value={i}>{i + 1}일차 · {addDays(trip.start, i)}</option>)}
+              </select>
+            </label>
+            <div className="form-actions">
+              <button type="button" className="btn" onClick={onClose}>취소</button>
+              <button className="btn primary" disabled={!trip}>장소 확인</button>
+            </div>
+          </>
+        ) : (
+          <>
+            <p className="empty">공유한 장소를 담을 여행이 아직 없어요. 새 여행을 먼저 만들어 주세요.</p>
+            <div className="form-actions">
+              <button type="button" className="btn" onClick={onClose}>취소</button>
+              <button type="button" className="btn primary" onClick={onNewTrip}>새 여행 만들기</button>
+            </div>
+          </>
+        )}
+      </form>
+    </dialog>
   )
 }
 

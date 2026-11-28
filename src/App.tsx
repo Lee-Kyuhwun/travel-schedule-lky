@@ -1,7 +1,7 @@
 /**
  * @file App.tsx — 앱 최상위 컴포넌트: 해시 라우팅 + 내 여행 홈 + 여행 생성/수정 다이얼로그
  *
- * 역할: `#/trip/<id>`, `#/explore`, `#/city/<id>`, `#/vault`, 그 외(홈) 를 골라 화면을 스위칭한다.
+ * 역할: `#/trip/<id>`, `#/explore`, `#/city/<id>`, `#/vault`, `#/usage`, 그 외(홈) 를 골라 화면을 스위칭한다.
  * 의존성: `store.ts`(상태), `Editor`, `Explore`, `Vault`, `cities`, `Cover`.
  * 데이터 흐름: location.hash → hashchange 이벤트 → useState(hash) → 화면 선택. 여행 생성/수정은 update() 로 상태 변경.
  * Java 대응: @Controller + 뷰 리졸버. Next.js 의 파일 라우팅과 별개로, 이 앱은 해시로 화면을 나눈다(SPA 내부 라우팅).
@@ -24,6 +24,8 @@ import { Cover, I, Icon, Logo } from './Cover'
 import { CityPage, ExploreHome } from './Explore'
 // 보관함 지도 화면
 import { VaultScreen } from './Vault'
+// 개발자용 Google API 사용량 모니터
+import { UsageScreen } from './Usage'
 // 도시 카탈로그 (해시 라우팅에서 id 로 찾기)
 import { cityOf } from './cities'
 
@@ -51,13 +53,14 @@ export default function App() {
     return () => removeEventListener('hashchange', onHash)
   }, [])
 
-  // 해시 라우팅: #/trip/<id> · #/explore · #/city/<id> · #/vault · 그 외는 내 여행 홈
+  // 해시 라우팅: #/trip/<id> · #/explore · #/city/<id> · #/vault · #/usage · 그 외는 내 여행 홈
   const trip = state.trips.find(t => t.id === hash.match(/^#\/trip\/(.+)$/)?.[1])
   // 도시 상세 (#/city/osaka)
   const city = cityOf(hash.match(/^#\/city\/(.+)$/)?.[1] ?? '')
   // 여행 탐색 홈 / 보관함
   const inExplore = hash === '#/explore'
   const inVault = hash === '#/vault'
+  const inUsage = hash === '#/usage'
   // 여행 열기: 마지막 열람 여행 저장 후 해시 이동
   const open = (id: string) => { update(s => { s.lastTripId = id }); location.hash = '#/trip/' + id }
 
@@ -130,6 +133,9 @@ export default function App() {
         // 보관함: 저장한 장소를 지도·필터와 함께 본다. 뒤로 가면 마지막 여행으로 돌아간다
         ? <VaultScreen vault={state.vault} collections={state.collections} update={update}
             onBack={() => { location.hash = state.lastTripId && state.trips.some(t => t.id === state.lastTripId) ? '#/trip/' + state.lastTripId : '' }} />
+        : inUsage
+        // 개발자용 모니터: Google 호출을 발생시키지 않고 저장된 집계만 읽는다
+        ? <UsageScreen onBack={() => { location.hash = '' }} />
         : city
         // 도시 상세 (여행 탐색에서 진입)
         ? <CityPage key={city.id} city={city} state={state} update={update} onBack={() => { location.hash = '#/explore' }} />
@@ -141,7 +147,7 @@ export default function App() {
         ? <Editor key={trip.id} trip={trip} state={state} update={update} onBack={() => { location.hash = '' }} onEditTrip={() => setDialog({ trip })} />
         : <Home state={state} notice={notice} email={email} onSignOut={() => void signOut()} onOpen={open} onNew={() => setDialog({})} onEdit={t => setDialog({ trip: t })}
             onDelete={id => update(s => { s.trips = s.trips.filter(t => t.id !== id) })} onExport={exportJson} onImport={importJson}
-            onExplore={() => { location.hash = '#/explore' }} onVault={() => { location.hash = '#/vault' }} />}
+            onExplore={() => { location.hash = '#/explore' }} onVault={() => { location.hash = '#/vault' }} onUsage={() => { location.hash = '#/usage' }} />}
       {/* dialog 상태가 있으면 여행 다이얼로그 표시 (&& 조건부 렌더링) */}
       {/* 저장 상태 표시: 저장 중 / 저장됨 / 실패 (E2E 테스트도 이 값을 기다린다) */}
       {status !== 'loading' && <p className={'sync ' + status} role="status" aria-live="polite" data-sync={status}>{status === 'saving' ? '저장 중…' : status === 'error' ? '저장 실패' : '저장됨'}</p>}
@@ -160,8 +166,8 @@ function Home(p: {
   onOpen: (id: string) => void; onNew: () => void; onEdit: (t: Trip) => void; onDelete: (id: string) => void
   // 내보내기/가져오기 콜백
   onExport: () => void; onImport: (f: File) => void
-  // 여행 탐색·보관함 화면으로 이동
-  onExplore: () => void; onVault: () => void
+  // 여행 탐색·보관함·API 사용량 화면으로 이동
+  onExplore: () => void; onVault: () => void; onUsage: () => void
 }) {
   // 상태에서 여행 목록과 마지막 열람 id 꺼내기
   const { trips, lastTripId } = p.state
@@ -265,6 +271,8 @@ function Home(p: {
         <div className="chips">
           {/* JSON 내보내기 버튼 */}
           <button type="button" className="btn" onClick={p.onVault}>보관함 ({p.state.vault.length})</button>
+          {/* 개발자용: 앱이 집계한 Google 호출/한도/차단 내역 */}
+          <button type="button" className="btn" onClick={p.onUsage}>API 사용량</button>
           <button type="button" className="btn" onClick={p.onExport}>JSON 내보내기</button>
           {/* 가져오기 버튼: 숨겨진 파일 input 을 대신 클릭 (?. = null-safe) */}
           <button type="button" className="btn" onClick={() => file.current?.click()}>JSON 가져오기</button>

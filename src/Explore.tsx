@@ -46,21 +46,21 @@ export function recordRecentCity(id: string) {
 // 저장/일정 추가는 홈과 도시 상세가 같은 규칙을 쓰도록 한 곳에 모은다.
 type Update = (fn: (d: AppState) => void) => void
 
-function toggleSave(update: Update, id: string) {
+function toggleSave(update: Update, id: string, alias?: string) {
   update(s => {
     if (s.vault.some(v => v.placeId === id)) {
       s.vault = s.vault.filter(v => v.placeId !== id)
       s.collections.forEach(k => { k.placeIds = k.placeIds.filter(x => x !== id) })
       return
     }
-    s.vault.push({ placeId: id })
+    s.vault.push({ placeId: id, ...(alias?.trim() ? { alias: alias.trim() } : {}) })
   })
 }
 
-function addPlace(update: Update, tripId: string, day: number, id: string) {
+function addPlace(update: Update, tripId: string, day: number, id: string, alias?: string) {
   update(s => {
     const t = s.trips.find(t => t.id === tripId)
-    if (t?.days[day]) t.days[day].push({ id: uid(), kind: 'place', placeId: id })
+    if (t?.days[day]) t.days[day].push({ id: uid(), kind: 'place', placeId: id, ...(alias?.trim() ? { alias: alias.trim() } : {}) })
   })
 }
 
@@ -225,52 +225,64 @@ function CityCover({ city, hero = false }: { city: City; hero?: boolean }) {
 }
 
 // ───────────────────────── 홈: 인기 명소·맛집 ─────────────────────────
-// 도시별 인기순 결과를 세션 동안 캐시해 Google 호출을 줄인다 (탭을 오가도 재호출 없음).
-const HOME_CACHE = new Map<string, PlaceInfo[]>()
+// 인기순 결과는 places.ts 의 searchPopular 60초 런타임 캐시가 재사용한다.
+// 여기서 별도 장기 캐시를 두면 Google 콘텐츠를 60초보다 오래 들고 있게 되므로 두지 않는다.
 const HOME_CATS: Cat[] = ['sight', 'restaurant']
 
 function PopularPlaces({ state, update, onOpenCity }: { state: AppState; update: Update; onOpenCity: (id: string) => void }) {
   // 기본 도시: 지금 계절에 좋은 첫 도시 (없으면 카탈로그 첫 도시)
   const [pick, setPick] = useState<City>(() => goodNow(new Date().getMonth() + 1)[0] ?? CITIES[0])
   const [data, setData] = useState<Record<string, PlaceInfo[] | 'loading' | 'error'>>({})
-  const [tick, setTick] = useState(0)
+  // 페이지 진입만으로는 Google을 호출하지 않는다. 사용자가 버튼을 눌렀을 때만 시작한다.
+  const [started, setStarted] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [fail, setFail] = useState('')
   const get = usePlaces()
 
-  useEffect(() => {
-    let dead = false
-    const view = cityView(pick)
-    // 카테고리별 인기순 1회 조회 (searchNearby 의 2회 호출보다 저렴)
-    const load = async (cat: Cat) => {
-      const key = `${pick.id}:${cat}`
-      const hit = HOME_CACHE.get(key)
-      if (hit) {
-        setData(d => ({ ...d, [key]: hit }))
-        return
-      }
-      setData(d => ({ ...d, [key]: 'loading' }))
-      try {
-        const list = sortResults(await searchPopular(cat, view), cat)
-        remember(list)
-        HOME_CACHE.set(key, list)
-        if (!dead) setData(d => ({ ...d, [key]: list }))
-      } catch {
-        if (!dead) setData(d => ({ ...d, [key]: 'error' }))
-      }
+  // 카테고리별 인기순 1회 조회 (searchNearby 의 2회 호출보다 저렴). 60초 캐시가 있으면 API 0회.
+  const load = useCallback(async (cat: Cat) => {
+    const key = `${pick.id}:${cat}`
+    setData(d => ({ ...d, [key]: 'loading' }))
+    try {
+      const list = sortResults(await searchPopular(cat, cityView(pick)), cat)
+      remember(list)
+      setData(d => ({ ...d, [key]: list }))
+      setFail('')
+    } catch (e) {
+      setData(d => ({ ...d, [key]: 'error' }))
+      // 90% 보호 중지/일일 소진이면 서버 오류가 아니라 안내 문구를 보여준다.
+      setFail((e as Error).message || '불러오지 못했어요.')
     }
-    void load('sight')
-    void load('restaurant')
-    return () => { dead = true }
-  }, [pick, tick])
+  }, [pick])
+
+  // 명소 → 맛집을 순차 조회한다. 동시에 두 요청을 보내지 않아 순간 부하와 연쇄 429를 줄인다.
+  const loadAll = async () => {
+    if (busy) return
+    setStarted(true); setBusy(true)
+    await load('sight')
+    await load('restaurant')
+    setBusy(false)
+  }
+
+  const changeCity = (id: string) => {
+    setPick(cityOf(id) ?? CITIES[0])
+    setStarted(false); setBusy(false); setData({}); setFail('')
+  }
 
   return (
     <section className="ex-section">
       <div className="ex-section-head">
         <h2>인기 관광 명소·맛집</h2>
-        <select className="ex-city-pick" aria-label="도시 선택" value={pick.id} onChange={e => setPick(cityOf(e.target.value) ?? CITIES[0])}>
+        <select className="ex-city-pick" aria-label="도시 선택" value={pick.id} onChange={e => changeCity(e.target.value)}>
           {CITIES.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
         </select>
       </div>
-      {HOME_CATS.map(cat => {
+      {!started ? (
+        <div className="ex-pop-intro">
+          <p className="empty">도시를 고른 뒤 버튼을 누르면 인기 장소를 불러옵니다. 처음 화면에서는 Google 호출이 없습니다.</p>
+          <button type="button" className="btn" onClick={() => void loadAll()} disabled={busy}>인기 장소 불러오기</button>
+        </div>
+      ) : HOME_CATS.map(cat => {
         const key = `${pick.id}:${cat}`
         const v = data[key]
         return (
@@ -282,7 +294,7 @@ function PopularPlaces({ state, update, onOpenCity }: { state: AppState; update:
             {!v || v === 'loading' ? (
               <p className="empty" role="status">불러오는 중…</p>
             ) : v === 'error' ? (
-              <p className="error">불러오지 못했어요. <button type="button" className="link" onClick={() => { HOME_CACHE.delete(key); setTick(t => t + 1) }}>다시 시도</button></p>
+              <p className="hint">{fail || '불러오지 못했어요.'} <button type="button" className="link" onClick={() => void load(cat)}>다시 시도</button></p>
             ) : !v.length ? (
               <p className="empty">결과가 없어요. 다른 도시를 골라보세요.</p>
             ) : (
@@ -290,8 +302,8 @@ function PopularPlaces({ state, update, onOpenCity }: { state: AppState; update:
                 {v.map(p => (
                   <CityPlace key={p.id} place={p} trips={state.trips}
                     saved={state.vault.some(x => x.placeId === p.id)}
-                    onSave={() => toggleSave(update, p.id)}
-                    onAdd={(tripId, day) => addPlace(update, tripId, day, p.id)}
+                    onSave={alias => toggleSave(update, p.id, alias)}
+                    onAdd={(tripId, day, alias) => addPlace(update, tripId, day, p.id, alias)}
                     onOpen={() => onOpenCity(pick.id)} entry={get(p.id)} />
                 ))}
               </ul>
@@ -408,8 +420,8 @@ export function CityPage({ city, state, update, onBack }: CityProps) {
           {items.map(p => (
             <CityPlace key={p.id} place={p} trips={state.trips}
               saved={state.vault.some(v => v.placeId === p.id)}
-              onSave={() => toggleSave(update, p.id)}
-              onAdd={(tripId, day) => addPlace(update, tripId, day, p.id)}
+              onSave={alias => toggleSave(update, p.id, alias)}
+              onAdd={(tripId, day, alias) => addPlace(update, tripId, day, p.id, alias)}
               onOpen={() => setSel(p.id)} entry={get(p.id)} />
           ))}
         </ul>
@@ -420,7 +432,7 @@ export function CityPage({ city, state, update, onBack }: CityProps) {
         <div className="city-detail" role="dialog" aria-modal="true" aria-label="장소 상세">
           <PlaceDetail place={infoOf(get(sel))!} onClose={() => setSel(null)}
             saved={state.vault.some(v => v.placeId === sel)}
-            onToggleSave={() => { if (sel) toggleSave(update, sel) }} />
+            onToggleSave={alias => { if (sel) toggleSave(update, sel, alias) }} />
         </div>
       )}
     </div>
@@ -432,8 +444,8 @@ function CityPlace({ place: p, trips, saved, onSave, onAdd, onOpen, entry }: {
   place: PlaceInfo
   trips: AppState['trips']
   saved: boolean
-  onSave: () => void
-  onAdd: (tripId: string, day: number) => void
+  onSave: (alias?: string) => void
+  onAdd: (tripId: string, day: number, alias?: string) => void
   onOpen: () => void
   entry: Entry | undefined
 }) {
@@ -441,10 +453,14 @@ function CityPlace({ place: p, trips, saved, onSave, onAdd, onOpen, entry }: {
   const ko = useKoName(p.name)
   // 일정 추가 폼 열림 여부
   const [adding, setAdding] = useState(false)
+  // 보관함 저장 전에 가게 이름을 입력받는 폼
+  const [savingName, setSavingName] = useState(false)
   // 고른 여행 (기본: 첫 여행)
   const [tripId, setTripId] = useState(trips[0]?.id ?? '')
   // 고른 일차
   const [day, setDay] = useState(0)
+  // 사용자가 직접 붙인 일정 별칭 (Google 이름을 저장하지 않음)
+  const [alias, setAlias] = useState('')
   // 추가 완료 안내
   const [done, setDone] = useState(false)
   const trip = trips.find(t => t.id === tripId)
@@ -458,19 +474,43 @@ function CityPlace({ place: p, trips, saved, onSave, onAdd, onOpen, entry }: {
         {p.name !== ko && <small className="pd-native">{p.name}</small>}
         <small>{catOf(p.cat)?.label ?? '장소'} · {p.address}</small>
         <small className={'rating' + (p.rating == null ? ' none' : '')}>{ratingLabel(p)}</small>
+        {p.openNow !== undefined && <small className={'popen ' + (p.openNow ? 'on' : 'off')}>{p.openNow ? '영업 중' : '영업 종료'}</small>}
       </button>
       {entry === 'error' && (placeQuotaDead()
         ? <p className="hint">{PLACE_QUOTA_MESSAGE}</p>
         : <p className="error">장소 정보를 불러오지 못했어요. <button type="button" className="link" onClick={() => retry(p.id)}>다시 시도</button></p>)}
       <div className="pcard-acts">
-        <button type="button" className={'btn' + (saved ? ' on' : '')} aria-pressed={saved} onClick={onSave}>{saved ? '저장됨' : '보관함에 저장'}</button>
+        <button type="button" className={'btn' + (saved ? ' on' : '')} aria-pressed={saved}
+          onClick={() => {
+            if (saved) { onSave(); return }
+            const name = alias.trim()
+            if (!name) { setAdding(false); setSavingName(true); return }
+            onSave(name)
+          }}>{saved ? '저장됨' : '보관함에 저장'}</button>
         {trips.length > 0 && (
-          <button type="button" className="btn strong" aria-expanded={adding} onClick={() => { setDone(false); setAdding(a => !a) }}>일정에 추가</button>
+          <button type="button" className="btn strong" aria-expanded={adding} onClick={() => { setDone(false); setSavingName(false); setAdding(a => !a) }}>일정에 추가</button>
         )}
       </div>
+      {savingName && !saved && (
+        <form className="form add-form" onSubmit={e => {
+          e.preventDefault()
+          const name = alias.trim()
+          if (!name) return
+          onSave(name)
+          setSavingName(false)
+        }}>
+          <label className="field"><span>가게 이름 (필수)</span>
+            <input value={alias} onChange={e => setAlias(e.target.value)} maxLength={80} placeholder="가게 이름을 입력하세요" required autoFocus />
+          </label>
+          <div className="form-actions">
+            <button type="button" className="btn" onClick={() => setSavingName(false)}>취소</button>
+            <button className="btn primary" disabled={!alias.trim()}>보관함에 저장</button>
+          </div>
+        </form>
+      )}
       {/* 일정 추가: 여행 → 일차를 고르고 한 번에 넣는다 */}
       {adding && trip && (
-        <form className="form add-form" onSubmit={e => { e.preventDefault(); onAdd(trip.id, Math.min(day, trip.days.length - 1)); setDone(true); setAdding(false) }}>
+        <form className="form add-form" onSubmit={e => { e.preventDefault(); const name = alias.trim(); if (!name) return; onAdd(trip.id, Math.min(day, trip.days.length - 1), name); setDone(true); setAdding(false); setAlias('') }}>
           <div className="grid2">
             <label className="field"><span>여행</span>
               <select value={tripId} onChange={e => { setTripId(e.target.value); setDay(0) }}>
@@ -483,9 +523,12 @@ function CityPlace({ place: p, trips, saved, onSave, onAdd, onOpen, entry }: {
               </select>
             </label>
           </div>
+          <label className="field"><span>가게 이름 (필수)</span>
+            <input value={alias} onChange={e => setAlias(e.target.value)} maxLength={80} placeholder="가게 이름을 입력하세요" required />
+          </label>
           <div className="form-actions">
             <button type="button" className="btn" onClick={() => setAdding(false)}>취소</button>
-            <button className="btn primary">이 일차에 추가</button>
+            <button className="btn primary" disabled={!alias.trim()}>이 일차에 추가</button>
           </div>
         </form>
       )}

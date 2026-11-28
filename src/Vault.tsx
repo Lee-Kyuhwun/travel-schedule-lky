@@ -13,7 +13,7 @@
 // 마커 클릭 시 상세 카드. 저장/삭제는 상태를 바꾸면 즉시 반영된다(낙관적 저장 경로 그대로).
 import { useEffect, useMemo, useState } from 'react'
 import { CATS, catOf, ratingLabel, type AppState, type Cat, type Collection, type PlaceInfo, type PlaceRef } from './logic'
-import { ensure, infoOf, placeQuotaDead, retry, usePlaces, type Entry, PLACE_QUOTA_MESSAGE } from './places'
+import { ensure, infoOf, placeQuotaDead, retry, usePlaces, type Entry } from './places'
 import { GoogleMap } from './GoogleMap'
 import type { MapProps } from './MapView'
 import { CAT_ICON, I, Icon, iconOf } from './Cover'
@@ -145,7 +145,7 @@ function VaultRow({ placeId, alias, note, entry, selected, onPick, onRemove }: {
   const p = infoOf(entry)
   // 한국어 이름 (한자·로마자면 음역)
   const ko = useKoName(p?.name)
-  const name = alias ?? ko ?? '장소 정보 불러오는 중…'
+  const name = alias ?? ko ?? '저장한 장소'
   return (
     <li className={'vault-row' + (selected ? ' sel' : '')}>
       <button type="button" className="vault-row-main" onClick={onPick} aria-pressed={selected}>
@@ -156,7 +156,7 @@ function VaultRow({ placeId, alias, note, entry, selected, onPick, onRemove }: {
           {p && <small className={'rating' + (p.rating == null ? ' none' : '')}>{ratingLabel(p)}</small>}
           {note && <small className="note">{note}</small>}
           {entry === 'error' && (placeQuotaDead()
-            ? <small className="hint">{PLACE_QUOTA_MESSAGE}</small>
+            ? <small className="hint">Google 상세 정보는 지금 표시할 수 없어요. 저장한 장소는 그대로 남아 있어요.</small>
             : <small className="error">정보를 불러오지 못했어요. <button type="button" className="link" onClick={() => retry(placeId)}>다시 시도</button></small>)}
         </div>
       </button>

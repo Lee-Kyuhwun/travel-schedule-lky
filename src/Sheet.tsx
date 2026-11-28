@@ -16,7 +16,7 @@ import {
   type AppState, type Cat, type Collection, type Flight, type Item, type PlaceInfo, type PlaceRef, type ShopItem, type Stay, type Trip,
 } from './logic'
 // import: 장소 캐시 모듈의 조회 함수와 Entry 타입
-import { infoOf, nativeOf, placeQuotaDead, retry, type Entry, PLACE_QUOTA_MESSAGE } from './places'
+import { ensure, infoOf, nativeOf, placeQuotaDead, retry, type Entry, PLACE_QUOTA_MESSAGE } from './places'
 // import: 일정을 PNG 이미지로 그려주는 함수
 import { renderTripImage } from './exportImage'
 // import: 아이콘 상수와 Icon 컴포넌트(=재사용 뷰 조각)
@@ -31,6 +31,9 @@ import { useKoName } from './placeName'
 import { toThumbnail } from './image'
 // import: 편명으로 항공사 이름을 찾고 공항 시간대로 비행 시간을 계산하는 함수
 import { airlineName, flightDuration } from './flight'
+// import: Hot Pepper 실시간 맛집 탭과 그 조회 결과 타입 (저장하지 않는 읽기 전용)
+import { HotPepperTab } from './HotPepperTab'
+import type { HotPepperResult } from './hotpepper'
 
 // type: 문자열 리터럴 유니온 (Java enum과 유사) - 추가 화면의 탭 종류
 export type AddTab = 'place' | 'memo' | 'flight' | 'stay'
@@ -77,6 +80,13 @@ type Props = {
   get: (id: string) => Entry | undefined
   // 탐색 결과 상태
   explore: Explore
+  // 스크롤로 더 불러오기 상태 (idle=더 있음, loading, error=재시도 가능, done=마지막 칸)
+  more: 'idle' | 'loading' | 'error' | 'done'
+  // 목록 바닥에 가까워지면 다음 칸을 요청하는 콜백
+  onLoadMore: () => void
+  // 현재 영업중인 장소만 목록/지도에 표시할지 여부
+  openOnly: boolean
+  setOpenOnly: (v: boolean) => void
   // 선택된 결과 id (null 가능)
   selectedResultId: string | null
   // 결과 선택 콜백
@@ -91,12 +101,14 @@ type Props = {
   /** 숙소 폼용 텍스트 검색 (장소 캐시를 이미 채워 둠). */
   // 검색 비동기 함수 (Promise<List<PlaceInfo>> 반환)
   search: (q: string) => Promise<PlaceInfo[]>
+  /** Hot Pepper 실시간 검색: 지도 중심·키워드로 조회하고 저장하지 않는다. */
+  hotPepperSearch: (keyword: string) => Promise<HotPepperResult>
   // 항목이 추가된 뒤 부모에게 알리는 콜백
   onAdded: (day: number, id: string) => void
 // 항목이 추가된 뒤 부모에게 알리는 콜백
 }
 // Ctx: Props에서 필요한 필드만 골라낸(Pick) 타입에 두 메서드를 더한 공유 컨텍스트
-type Ctx = Pick<Props, 'trip' | 'vault' | 'collections' | 'up' | 'get' | 'day' | 'search' | 'nearbyStays'> & {
+type Ctx = Pick<Props, 'trip' | 'vault' | 'collections' | 'up' | 'get' | 'day' | 'search' | 'nearbyStays' | 'hotPepperSearch'> & {
   // 항목 추가 함수 시그니처 (item, 일차, 라벨)
   addItem: (item: Item, day: number, label: string) => void
   // 하단 메시지 표시 함수
@@ -132,7 +144,7 @@ export function Sheet(p: Props) {
   // 하위 컴포넌트에 내려줄 공유 컨텍스트 객체 (DI로 주입하는 서비스 묶음과 유사)
   const c: Ctx = {
     // 부모 props와 계산된 값을 필드로 채움
-    trip, vault: p.vault, collections: p.collections, up: p.up, get: p.get, day, search: p.search, nearbyStays: p.nearbyStays,
+    trip, vault: p.vault, collections: p.collections, up: p.up, get: p.get, day, search: p.search, nearbyStays: p.nearbyStays, hotPepperSearch: p.hotPepperSearch,
     // say는 단순히 메시지 상태를 바꾸는 setter
     say: setMsg,
     // 항목 추가 로직: 람다 (item, d, label) -> {...}
@@ -187,7 +199,7 @@ export function Sheet(p: Props) {
       <div className="sheet-body">
         {/* 장소 탭이면 PlaceTab 표시 */}
         {mode.type === 'add' && mode.tab === 'place' && (
-          <PlaceTab c={c} explore={p.explore} selectedId={p.selectedResultId} onSelect={p.onSelectResult} onRetry={p.onRetrySearch} />
+          <PlaceTab c={c} explore={p.explore} more={p.more} onLoadMore={p.onLoadMore} openOnly={p.openOnly} setOpenOnly={p.setOpenOnly} selectedId={p.selectedResultId} onSelect={p.onSelectResult} onRetry={p.onRetrySearch} peek={p.peek} />
         )}
         {/* 메모 탭이면 MemoForm 표시 */}
         {mode.type === 'add' && mode.tab === 'memo' && <MemoForm c={c} />}
@@ -234,12 +246,13 @@ export function Del({ onDelete, label = '삭제' }: { onDelete: () => void; labe
   // 카드 안에서 눌러도 그 카드의 클릭 동작이 실행되지 않게 전파를 막는다
   return <button type="button" className="btn danger" onClick={e => { e.stopPropagation(); onDelete() }}>{label}</button>
 }
-/** 저장된 장소의 표시 이름: 사용자 별칭 우선, 다음 실시간 데이터, 마지막은 상태 문구. */
-// placeName 함수: 별칭 > 실시간 정보 이름 > 상태 문구 순으로 표시할 이름 결정
+/** 저장된 장소의 표시 이름: 사용자가 저장한 별칭 우선, 다음 실시간 데이터, 마지막은 중립 라벨. */
+// placeName 함수: 별칭 > 실시간 정보 이름 > 중립 라벨 순으로 표시할 이름 결정
 export function placeName(e: Entry | undefined, alias?: string, fallback = '장소') {
   // ?? 는 null/undefined일 때만 다음 값 사용 (Optional.orElse), ?.는 null-safe 접근
-  // 정보를 못 받아도 오류 문구 대신 중립 라벨(장소/숙소)을 쓴다
-  return alias ?? infoOf(e)?.name ?? (e === 'error' ? fallback : '장소 정보 불러오는 중…')
+  // Google 상세가 없거나 한도 소진이어도 저장된 일정 행은 항상 보여야 하므로
+  // 로딩/오류 문구 대신 중립 라벨을 즉시 쓴다.
+  return alias ?? infoOf(e)?.name ?? fallback
 }
 
 // ---------- 장소: 탐색 결과 / 보관함 ----------
@@ -253,10 +266,14 @@ function PlaceCard({ c, id, selected, onSelect, inVault, picking, picked, onPick
   const ref = c.vault.find(v => v.placeId === id)
   // '일정에 추가' 폼 열림 여부 상태
   const [adding, setAdding] = useState(false)
+  // 보관함 저장 전에 가게 이름을 입력받는 폼 열림 여부
+  const [savingName, setSavingName] = useState(false)
   // 폼의 일차 상태 (초기값은 현재 일차)
   const [day, setDay] = useState(c.day)
   // 메모 상태
   const [memo, setMemo] = useState('')
+  // 일정에 저장할 사용자 별칭 (Google 이름을 복사하지 않고 사용자가 직접 입력)
+  const [alias, setAlias] = useState(ref?.alias ?? '')
   // 한국어 이름 (한자·로마자 상면 음역, 실패하면 원래 이름)
   const ko = useKoName(p?.name)
   // 표시할 이름: 별칭 > 한국어 이름 > 상태 문구
@@ -272,9 +289,11 @@ function PlaceCard({ c, id, selected, onSelect, inVault, picking, picked, onPick
     // 폼 기본 동작(페이지 새로고침) 막기
     ev.preventDefault()
     // 일정 항목 객체 생성 후 추가. 스프레드(...)로 값이 있을 때만 필드를 조건부로 포함
-    c.addItem({ id: uid(), kind: 'place', placeId: id, ...(memo.trim() ? { memo: memo.trim() } : {}) }, day, name)
+    const label = alias.trim() || ref?.alias?.trim() || ''
+    if (!label) return
+    c.addItem({ id: uid(), kind: 'place', placeId: id, alias: label, ...(memo.trim() ? { memo: memo.trim() } : {}) }, day, label)
     // 추가 후 폼 닫고 입력값 초기화
-    setAdding(false); setMemo('')
+    setAdding(false); setMemo(''); setAlias(ref?.alias ?? '')
   }
   return (
     // 카드 루트 <li>: 선택되면 'sel' 클래스
@@ -290,12 +309,14 @@ function PlaceCard({ c, id, selected, onSelect, inVault, picking, picked, onPick
         {p && <small>{catOf(p.cat)?.label ?? '장소'} · {p.address}</small>}
         {/* 평점 라벨 (평점이 없으면 'none' 클래스) */}
         {p && <small className={'rating' + (p.rating == null ? ' none' : '')}>{ratingLabel(p)}</small>}
+        {/* 현재 영업 여부 (검색 시점의 Google 값) */}
+        {p?.openNow !== undefined && <small className={'popen ' + (p.openNow ? 'on' : 'off')}>{p.openNow ? '영업 중' : '영업 종료'}</small>}
         {/* Gemini 후기 요약: 목록에서도 무엇을 하는 집인지 보여준다 (한국어만) */}
         {gist && <small className="pcard-gist">{gist}</small>}
       </button>
       {/* 로딩 실패 시 에러 문구와 재시도 버튼 */}
       {e === 'error' && (placeQuotaDead()
-        ? <p className="hint">{PLACE_QUOTA_MESSAGE}</p>
+        ? <p className="hint">{inVault ? 'Google 상세 정보는 지금 표시할 수 없어요. 저장한 장소는 그대로 남아 있어요.' : PLACE_QUOTA_MESSAGE}</p>
         : <p className="error">장소 정보를 불러오지 못했어요. <button type="button" className="link" onClick={() => retry(id)}>다시 시도</button></p>)}
       {/* 카드 하단 액션 영역 (선택 모드에서는 체크박스만) */}
       <div className="pcard-acts">
@@ -309,23 +330,56 @@ function PlaceCard({ c, id, selected, onSelect, inVault, picking, picked, onPick
         </span>
         {/* 보관함 저장/해제 토글 버튼 */}
         <button type="button" className={'btn' + (ref ? ' on' : '')} aria-pressed={!!ref}
-          onClick={() => c.up((_, s) => {
-            if (!ref) { saveToVault(s.vault, { placeId: id }); return }
-            // 보관함에서 빼면 컬렉션에서도 함께 뺀다 (DB 의 FK cascade 와 같은 규칙)
-            s.vault = s.vault.filter(v => v.placeId !== id)
-            s.collections.forEach(k => { k.placeIds = k.placeIds.filter(x => x !== id) })
-          })}>
+          onClick={() => {
+            if (ref) {
+              // 보관함에서 빼면 컬렉션에서도 함께 뺀다 (DB 의 FK cascade 와 같은 규칙)
+              c.up((_, s) => {
+                s.vault = s.vault.filter(v => v.placeId !== id)
+                s.collections.forEach(k => { k.placeIds = k.placeIds.filter(x => x !== id) })
+              })
+              return
+            }
+            // 저장 전에 사용자가 입력한 가게 이름이 필요하다. 없으면 입력 폼을 연다.
+            const label = alias.trim()
+            if (!label) { setAdding(false); setSavingName(true); return }
+            c.up((_, s) => saveToVault(s.vault, { placeId: id, alias: label }))
+            c.say('보관함에 저장했어요')
+          }}>
           {/* 저장 여부에 따라 문구 변경 */}
           {ref ? '저장됨' : '보관함에 저장'}
         </button>
         {/* 일정 추가 폼 열고 닫기 토글 (setAdding에 함수를 넘기면 이전 값 기반 갱신) */}
-        <button type="button" className="btn strong" aria-expanded={adding} onClick={() => { setDay(c.day); setAdding(a => !a) }}>일정에 추가</button>
+        <button type="button" className="btn strong" aria-expanded={adding} onClick={() => { setDay(c.day); setSavingName(false); setAdding(a => !a) }}>일정에 추가</button>
         </>}
       </div>
+      {savingName && !ref && (
+        <form className="form add-form" onSubmit={ev => {
+          ev.preventDefault()
+          const label = alias.trim()
+          if (!label) return
+          c.up((_, s) => saveToVault(s.vault, { placeId: id, alias: label }))
+          c.say('보관함에 저장했어요')
+          setSavingName(false)
+        }}>
+          <Field label="가게 이름 (필수)"><input value={alias} onChange={ev => setAlias(ev.target.value)} maxLength={80} placeholder="가게 이름을 입력하세요" required autoFocus /></Field>
+          <div className="form-actions">
+            <button type="button" className="btn" onClick={() => setSavingName(false)}>취소</button>
+            <button className="btn primary" disabled={!alias.trim()}>보관함에 저장</button>
+          </div>
+        </form>
+      )}
       {/* adding이 true일 때만 폼 표시 */}
       {/* 보관함 목록에서만: 장소별 내 메모와 컬렉션 지정 */}
       {inVault && ref && (
         <div className="vault-extra">
+          <Field label="가게 이름 (일정에 표시할 이름)">
+            <input defaultValue={ref.alias ?? ''} maxLength={80} placeholder="예: 첫날 저녁 라멘집"
+              onBlur={ev => {
+                // Google 이름을 저장하지 않고 사용자가 직접 붙인 이름만 보관한다.
+                const n = ev.target.value.trim()
+                if (n !== (ref.alias ?? '')) c.up((_, s) => { const v = s.vault.find(v => v.placeId === id); if (v) { if (n) v.alias = n; else delete v.alias } })
+              }} />
+          </Field>
           <Field label="내 메모">
             <input defaultValue={ref.note ?? ''} maxLength={2000} placeholder="예: 예약 필수, 현금만 가능"
               onBlur={ev => {
@@ -355,6 +409,8 @@ function PlaceCard({ c, id, selected, onSelect, inVault, picking, picked, onPick
           {/* 2열 그리드 */}
           {/* 날짜 선택 (범위 초과 방지) */}
           <Field label="날짜"><DaySelect trip={c.trip} value={Math.min(day, c.trip.days.length - 1)} onChange={setDay} /></Field>
+          {/* 사용자 별칭: Google 상세가 없어도 일정에서 알아볼 수 있게 한다 */}
+          <Field label="가게 이름 (필수)"><input value={alias} onChange={ev => setAlias(ev.target.value)} maxLength={80} placeholder="가게 이름을 입력하세요" required /></Field>
           {/* 메모 입력 필드 */}
           <Field label="메모 (선택)"><input value={memo} onChange={ev => setMemo(ev.target.value)} placeholder="예약 번호, 주문할 메뉴 등" /></Field>
           {/* 폼 버튼 영역 */}
@@ -362,7 +418,7 @@ function PlaceCard({ c, id, selected, onSelect, inVault, picking, picked, onPick
             {/* 취소 버튼: 폼 닫기 */}
             <button type="button" className="btn" onClick={() => setAdding(false)}>취소</button>
             {/* 제출 버튼 (button 기본 type=submit) */}
-            <button className="btn primary">이 날짜에 추가</button>
+            <button className="btn primary" disabled={!alias.trim() && !ref?.alias?.trim()}>이 날짜에 추가</button>
           </div>
         </form>
       )}
@@ -371,9 +427,67 @@ function PlaceCard({ c, id, selected, onSelect, inVault, picking, picked, onPick
 }
 
 // PlaceTab: 탐색 결과 / 보관함 전환 탭 컴포넌트
-function PlaceTab({ c, explore, selectedId, onSelect, onRetry }: { c: Ctx; explore: Explore; selectedId: string | null; onSelect: (id: string) => void; onRetry: () => void }) {
-  // 현재 보는 목록 상태 ('results' 또는 'vault')
-  const [view, setView] = useState<'results' | 'vault'>('results')
+function PlaceTab({ c, explore, more, onLoadMore, openOnly, setOpenOnly, selectedId, onSelect, onRetry, peek }: { c: Ctx; explore: Explore; more: 'idle' | 'loading' | 'error' | 'done'; onLoadMore: () => void; openOnly: boolean; setOpenOnly: (v: boolean) => void; selectedId: string | null; onSelect: (id: string) => void; onRetry: () => void; peek: boolean }) {
+  // 현재 보는 목록 상태 ('results' | 'hotpepper' | 'vault')
+  const [view, setView] = useState<'results' | 'hotpepper' | 'vault'>('results')
+  // 목록 끝 안내 요소: 이 요소로 실제 스크롤 컨테이너(.sheet-body)를 찾는다
+  const listEnd = useRef<HTMLParagraphElement | null>(null)
+  // 최신 onLoadMore 콜백을 ref에 보관한다. 부모가 매 렌더마다 새 함수를 넘겨도
+  // 자동 더 불러오기 effect가 불필요하게 재실행되거나 옛 콜백을 쓰지 않게 한다.
+  const loadMoreRef = useRef(onLoadMore)
+  useEffect(() => { loadMoreRef.current = onLoadMore }, [onLoadMore])
+  // 시트 본문이 바닥에서 240px 안으로 들어오면 다음 칸을 요청한다.
+  // 한 스크롤 제스처에 요청이 몰리지 않도록 800ms 동안 잠근다 (부모도 동시 요청을 막는다).
+  // 지도 마커를 눌러 선택이 바뀌면 목록의 해당 카드가 보이도록 스크롤한다.
+  // 넓은 화면에서 지도와 목록을 함께 볼 때 두 패널의 선택 상태를 눈으로 연결한다.
+  const listRef = useRef<HTMLUListElement>(null)
+  useEffect(() => {
+    if (!selectedId) return
+    listRef.current?.querySelector('.pcard.sel')?.scrollIntoView({ block: 'nearest' })
+  }, [selectedId])
+
+  useEffect(() => {
+    if (peek || view !== 'results' || explore.status !== 'ok' || more === 'done') return
+    const root = listEnd.current?.closest('.sheet-body')
+    if (!root) return
+    let armed = true
+    const onScroll = () => {
+      if (!armed || more === 'loading') return
+      if (root.scrollTop + root.clientHeight < root.scrollHeight - 240) return
+      armed = false
+      loadMoreRef.current()
+      window.setTimeout(() => { armed = true }, 800)
+    }
+    root.addEventListener('scroll', onScroll, { passive: true })
+    return () => root.removeEventListener('scroll', onScroll)
+  }, [peek, view, explore.status, more])
+  // 필터가 켜지면 openNow === true 인 항목만 남긴다. 확인 불가(undefined)는 보수적으로 제외한다.
+  const visible = openOnly ? explore.items.filter(p => p.openNow === true) : explore.items
+  // 영업 여부를 확인하지 못한 항목 수 (빈 결과 안내에 사용)
+  const unknown = explore.items.filter(p => p.openNow === undefined).length
+  // 자동 조회가 표시 목록을 못 늘려 멈춘 상태 (같은 지역을 8칸까지 연달아 조회하지 않도록)
+  const [stalled, setStalled] = useState(false)
+  // 마지막 자동 조회 직전의 표시 개수 (null = 아직 자동 조회 전)
+  const autoFrom = useRef<number | null>(null)
+  // 새 검색이나 필터 변경 때는 자동 조회를 다시 시도한다
+  useEffect(() => { autoFrom.current = null; setStalled(false) }, [explore.status, openOnly])
+  // 필터로 목록이 화면보다 짧아지면 스크롤 이벤트가 발생하지 않아 더 불러오기가 멈춘다.
+  // 목록 끝이 시트 안(아래 40px 포함)에 보이면 다음 칸을 자동으로 가져와, 스크롤 없이도 결과를 이어서 채운다.
+  useEffect(() => {
+    if (peek || view !== 'results' || explore.status !== 'ok' || more !== 'idle') return
+    const end = listEnd.current
+    const root = end?.closest('.sheet-body')
+    if (!end || !root || root.clientHeight === 0) return
+    const endRect = end.getBoundingClientRect()
+    const rootRect = root.getBoundingClientRect()
+    if (endRect.top > rootRect.bottom + 40) return
+    // 직전 자동 조회가 표시 목록을 못 늘렸으면 더 조회해도 같은 결과라 여기서 멈춘다.
+    // 남은 칸은 목록 끝의 '더 찾기' 버튼으로 사용자가 직접 요청한다.
+    if (autoFrom.current !== null && visible.length <= autoFrom.current) { setStalled(true); return }
+    autoFrom.current = visible.length
+    setStalled(false)
+    loadMoreRef.current()
+  }, [peek, view, explore.status, more, explore.items.length, visible.length, openOnly])
   // explore가 바뀔 때마다 실행되는 콜백: 결과 탭으로 되돌림
   useEffect(() => setView('results'), [explore]) // 새 검색이 오면 항상 결과 탭을 앞으로 보여줌
   return (
@@ -382,6 +496,8 @@ function PlaceTab({ c, explore, selectedId, onSelect, onRetry }: { c: Ctx; explo
       <div className="tabs sub" role="tablist" aria-label="장소 목록">
         {/* 탐색 결과 탭 버튼 */}
         <button type="button" role="tab" aria-selected={view === 'results'} className={view === 'results' ? 'on' : ''} onClick={() => setView('results')}>탐색 결과 {explore.items.length || ''}</button>
+        {/* Hot Pepper 탭: 일본 지역 실시간 조회, 저장·일정 추가 없음 */}
+        <button type="button" role="tab" aria-selected={view === 'hotpepper'} className={view === 'hotpepper' ? 'on' : ''} onClick={() => setView('hotpepper')}>Hot Pepper</button>
         {/* 보관함 탭 버튼 */}
         <button type="button" role="tab" aria-selected={view === 'vault'} className={view === 'vault' ? 'on' : ''} onClick={() => setView('vault')}>보관함 {c.vault.length}</button>
       </div>
@@ -389,6 +505,11 @@ function PlaceTab({ c, explore, selectedId, onSelect, onRetry }: { c: Ctx; explo
       {/* 결과 탭일 때만 렌더링 */}
       {view === 'results' && (
         <>
+          {/* 현재 영업중 필터: 검색 결과와 지도 핀이 같은 openOnly 상태를 쓴다 */}
+          <div className="place-filter">
+            <button type="button" className={'btn' + (openOnly ? ' on' : '')} aria-pressed={openOnly} onClick={() => setOpenOnly(!openOnly)}>현재 영업중</button>
+            {openOnly && <span className="hint">{visible.length}곳만 표시</span>}
+          </div>
           {/* idle: 안내 문구 */}
           {explore.status === 'idle' && <p className="empty">지도 위 검색창에서 가게·관광지·주소를 검색하거나, 지도를 움직인 뒤 <b>이 지역 찾기</b> 버튼을 눌러보세요.</p>}
           {/* loading: 로딩 문구 */}
@@ -406,13 +527,34 @@ function PlaceTab({ c, explore, selectedId, onSelect, onRetry }: { c: Ctx; explo
           {explore.status === 'ok' && (
             <>
               {/* 결과 제목과 출처 안내 */}
-              <p className="hint"><b>{explore.title}</b> · 평점·평가 수 출처: Google</p>
+              <p className="hint"><b>{explore.title}</b> · 평점·평가 수 출처: Google · 영업 상태는 검색 시점 기준</p>
               {/* 결과를 PlaceCard로 변환해 목록 출력 (map = Stream.map) */}
-              <ul className="list">{explore.items.map(p => <PlaceCard key={p.id} c={c} id={p.id} selected={p.id === selectedId} onSelect={() => onSelect(p.id)} />)}</ul>
+              {visible.length
+                ? <ul className="list" ref={listRef}>{visible.map(p => <PlaceCard key={p.id} c={c} id={p.id} selected={p.id === selectedId} onSelect={() => onSelect(p.id)} />)}</ul>
+                : <p className="empty">{openOnly
+                  ? (more === 'loading' || (more === 'idle' && !stalled)
+                    ? '현재 영업중인 장소를 더 찾는 중…'
+                    : `현재 영업중인 장소가 없어요.${unknown ? ` 영업 여부를 확인하지 못한 ${unknown}곳은 제외했어요.` : ''}`)
+                  : '표시할 장소가 없어요.'}</p>}
+              {/* 목록 끝 안내: 이 요소가 보이면 다음 칸을 불러온다. 결과가 0개여도 자동 조회를 위해 항상 둔다. */}
+              <p className="hint list-more" ref={listEnd} role="status">
+                {more === 'loading'
+                  ? '장소를 더 불러오는 중…'
+                  : more === 'error'
+                    ? <>장소를 더 불러오지 못했어요. <button type="button" className="link" onClick={() => loadMoreRef.current()}>다시 시도</button></>
+                    : more === 'done'
+                      ? '더 불러올 장소가 없어요.'
+                      : stalled
+                      ? <>더 찾을 장소가 남아 있다면 <button type="button" className="link" onClick={() => loadMoreRef.current()}>더 찾기</button>를 눌러 주세요.</>
+                      : <>스크롤하거나 <button type="button" className="link" onClick={() => loadMoreRef.current()}>더 찾기</button>로 장소를 더 불러와요.</>}
+              </p>
             </>
           )}
         </>
       )}
+
+      {/* Hot Pepper 탭: 실시간 조회 결과만 표시하고 저장 동작은 제공하지 않는다. */}
+      {view === 'hotpepper' && <HotPepperTab search={c.hotPepperSearch} />}
 
       {/* 보관함 탭: 비어있지 않으면 목록, 비어있으면 안내 (삼항 연산자) */}
       {view === 'vault' && <VaultView c={c} />}
@@ -424,6 +566,8 @@ function PlaceTab({ c, explore, selectedId, onSelect, onRetry }: { c: Ctx; explo
 // MemoForm: 메모 추가 폼
 /** 보관함: 카테고리·컬렉션 필터, 컬렉션 만들기/삭제, 장소별 메모. */
 function VaultView({ c }: { c: Ctx }) {
+  // 보관함 탭을 실제로 열 때만 저장 장소의 상세를 확보한다 (여행 편집 화면 진입 시 전체 조회 금지).
+  useEffect(() => { ensure(c.vault.map(v => v.placeId)) }, [c.vault])
   // 선택한 카테고리 ('' = 전체)
   const [cat, setCat] = useState<Cat | ''>('')
   // 선택한 컬렉션 id ('' = 전체)
@@ -630,6 +774,8 @@ function StayForm({ c, editId }: { c: Ctx; editId?: string }) {
   const [edit, setEdit] = useState(editId ?? null)
   // 선택한 장소 id 상태
   const [placeId, setPlaceId] = useState(init?.placeId ?? '')
+  // 사용자가 직접 붙인 숙소 별칭 (Google 이름을 복사하지 않음)
+  const [alias, setAlias] = useState(init?.alias ?? '')
   // 검색어 상태
   const [q, setQ] = useState('')
   // 검색 결과 상태 (null=아직 검색 안 함)
@@ -653,7 +799,7 @@ function StayForm({ c, editId }: { c: Ctx; editId?: string }) {
   // load: 폼을 주어진 숙소(없으면 빈 값)로 초기화하는 함수
   const load = (s?: Stay) => {
     // 수정 id, 장소, 결과, 검색어 초기화
-    setEdit(s?.id ?? null); setPlaceId(s?.placeId ?? ''); setFound(null); setQ('')
+    setEdit(s?.id ?? null); setPlaceId(s?.placeId ?? ''); setAlias(s?.alias ?? ''); setFound(null); setQ('')
     // 체크인/체크아웃 초기화 및 에러 제거
     setCheckIn(s?.checkIn ?? c.trip.start); setCheckOut(s?.checkOut ?? c.trip.end); setErr('')
     // 일차 선택도 함께 초기화 (저장된 선택이 있으면 그것)
@@ -694,12 +840,12 @@ function StayForm({ c, editId }: { c: Ctx; editId?: string }) {
     if (!placeId) { setErr('먼저 숙소를 검색해서 선택해주세요.'); return }
     // 체크아웃이 체크인보다 빠르면 에러 후 종료
     if (checkOut < checkIn) { setErr('체크아웃이 체크인보다 빠릅니다.'); return }
-    // 저장할 숙소 객체 생성 (기존 별칭은 같은 장소일 때만 유지, 고른 일차는 정렬해 저장)
-    const v: Stay = { id: edit ?? uid(), placeId, ...(init?.placeId === placeId && init.alias ? { alias: init.alias } : {}), checkIn, checkOut, ...(days.length ? { days: [...days].sort((a, b) => a - b) } : {}) }
+    // 저장할 숙소 객체 생성 (사용자 별칭과 고른 일차를 함께 저장)
+    const v: Stay = { id: edit ?? uid(), placeId, ...(alias.trim() ? { alias: alias.trim() } : {}), checkIn, checkOut, ...(days.length ? { days: [...days].sort((a, b) => a - b) } : {}) }
     // 있으면 교체, 없으면 추가 (upsert)
     c.up(t => { const i = t.stays.findIndex(x => x.id === v.id); if (i < 0) t.stays.push(v); else t.stays[i] = v })
     // 완료 메시지 표시
-    c.say(`‘${placeName(c.get(placeId))}’ ${edit ? '수정' : '등록'}했어요`)
+    c.say(`‘${alias.trim() || placeName(c.get(placeId), undefined, '숙소')}’ ${edit ? '수정' : '등록'}했어요`)
     // 폼 초기화
     load()
   }
@@ -739,7 +885,9 @@ function StayForm({ c, editId }: { c: Ctx; editId?: string }) {
           </ul>
         ) : <p className="hint">검색 결과가 없어요. 다른 이름이나 지역명을 넣어보세요.</p>)}
         {/* 선택한 숙소 이름 표시 (없으면 안내 문구) */}
-        <div className="item-info"><small>선택한 숙소</small><b>{placeId ? placeName(c.get(placeId), init?.placeId === placeId ? init.alias : undefined, '숙소') : '아직 선택하지 않았어요'}</b></div>
+        <div className="item-info"><small>선택한 숙소</small><b>{placeId ? placeName(c.get(placeId), alias || (init?.placeId === placeId ? init.alias : undefined), '숙소') : '아직 선택하지 않았어요'}</b></div>
+        {/* 한도 소진 뒤에도 숙소를 알아볼 수 있는 사용자 별칭 */}
+        <Field label="숙소 별칭 (선택)"><input value={alias} onChange={ev => setAlias(ev.target.value)} maxLength={80} placeholder="예: 난바 호텔" /></Field>
         {/* 2열 그리드 */}
         <div className="grid2">
           {/* 체크인 날짜 입력 (늦추면 체크아웃도 따라간다) */}
@@ -823,6 +971,8 @@ function ItemEdit({ c, day, id, close }: { c: Ctx; day: number; id: string; clos
   const save = (ev: FormEvent) => {
     // 기본 동작 방지
     ev.preventDefault()
+    // 가게 이름은 필수. 폼 검증과 별개로 한 번 더 막는다.
+    if (item.kind === 'place' && !alias.trim()) return
     // 상태 수정 콜백 (이 안에서 직접 수정해도 되는 mutable 초안)
     c.up(t => {
       // 해당 일차의 항목 리스트
@@ -835,8 +985,8 @@ function ItemEdit({ c, day, id, close }: { c: Ctx; day: number; id: string; clos
       const it = list[i]
       // 장소 항목이면 별칭·시간·메모 갱신
       if (it.kind === 'place') {
-        // 값이 있으면 설정, 없으면 필드 삭제 (delete = map.remove)
-        if (alias.trim()) it.alias = alias.trim(); else delete it.alias
+        // 가게 이름은 필수. 빈 값으로 저장해 이름을 지우지 않는다.
+        it.alias = alias.trim()
         // 방문 시간·체류 시간은 더 이상 쓰지 않는다 (예전에 저장된 값도 정리)
         delete it.time; delete it.stay
         // 메모도 동일하게 처리
@@ -859,7 +1009,7 @@ function ItemEdit({ c, day, id, close }: { c: Ctx; day: number; id: string; clos
           {/* 장소 정보 영역 */}
           <div className="item-info">
             {/* 장소 이름 (한국어, 없으면 상태 문구) */}
-            <b>{ko || placeName(e)}</b>
+            <b>{alias || ko || placeName(e, undefined, '저장된 장소')}</b>
             {/* 카테고리와 주소 */}
             {p && <small>{catOf(p.cat)?.label ?? '장소'} · {p.address}</small>}
             {/* 평점 */}
@@ -876,14 +1026,14 @@ function ItemEdit({ c, day, id, close }: { c: Ctx; day: number; id: string; clos
             )}
             {/* 로딩 실패 시 에러와 재시도 버튼 */}
             {e === 'error' && (placeQuotaDead()
-              ? <p className="hint">{PLACE_QUOTA_MESSAGE}</p>
+              ? <p className="hint">Google 상세 정보는 지금 표시할 수 없어요. 별칭과 메모는 그대로 저장할 수 있어요.</p>
               : <p className="error">장소 정보를 불러오지 못했어요. 메모와 시간은 그대로 있어요. <button type="button" className="link" onClick={() => retry(item.placeId)}>다시 시도</button></p>)}
           </div>
           {/* 별칭 입력 */}
-          <Field label="별칭 (선택 · 내가 부르는 이름)"><input value={alias} onChange={ev => setAlias(ev.target.value)} placeholder="예: 첫날 저녁 라멘집" /></Field>
+          <Field label="가게 이름 (필수)"><input value={alias} onChange={ev => setAlias(ev.target.value)} maxLength={80} placeholder="가게 이름을 입력하세요" required /></Field>
           {/* 일정에 있는 장소를 보관함(즐겨찾기)에 저장 */}
-          <button type="button" className={'btn' + (c.vault.some(v => v.placeId === item.placeId) ? ' on' : '')} disabled={c.vault.some(v => v.placeId === item.placeId)}
-            onClick={() => { c.up((_, s) => saveToVault(s.vault, { placeId: item.placeId })); c.say('보관함에 저장했어요') }}>
+          <button type="button" className={'btn' + (c.vault.some(v => v.placeId === item.placeId) ? ' on' : '')} disabled={c.vault.some(v => v.placeId === item.placeId) || !alias.trim()}
+            onClick={() => { c.up((_, s) => saveToVault(s.vault, { placeId: item.placeId, alias: alias.trim() })); c.say('보관함에 저장했어요') }}>
             {c.vault.some(v => v.placeId === item.placeId) ? '보관함에 저장됨' : '보관함에 저장'}
           </button>
         </>
@@ -897,7 +1047,7 @@ function ItemEdit({ c, day, id, close }: { c: Ctx; day: number; id: string; clos
         {/* 삭제 버튼: 해당 항목 제거 후 시트 닫기 */}
         <Del onDelete={() => { c.up(t => { t.days[day] = t.days[day].filter(x => x.id !== id) }); close() }} />
         {/* 저장 버튼 */}
-        <button className="btn primary">저장</button>
+        <button className="btn primary" disabled={item.kind === 'place' && !alias.trim()}>저장</button>
       </div>
     </form>
   )

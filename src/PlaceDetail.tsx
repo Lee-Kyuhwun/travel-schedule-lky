@@ -11,6 +11,7 @@
 // 장소 상세 카드 (트리플 앱 참고).
 // 지도 카드·보관함·여행 탐색에서 같은 모양을 쓰도록 한 곳에 모았다.
 // 사진은 Google Places 사진 URL 을 그대로 쓰고(저장하지 않음), 출처(작성자)를 사진마다 표기한다.
+import { useEffect, useState } from 'react'
 import { catOf, placeUrl, ratingLabel, type PlaceInfo } from './logic'
 import { I, Icon, iconOf } from './Cover'
 import { nativeOf, placeQuotaDead, retryDetail, useDetail, PLACE_QUOTA_MESSAGE } from './places'
@@ -26,15 +27,15 @@ export type PlaceDetailProps = {
   alias?: string
   // 보관함에 저장돼 있는지
   saved?: boolean
-  // 보관함 저장/해제
-  onToggleSave?: () => void
+  // 보관함 저장/해제. 새로 저장할 때는 사용자가 입력한 가게 이름을 넘긴다.
+  onToggleSave?: (alias?: string) => void
   // 닫기 버튼 (없으면 표시하지 않음)
   onClose?: () => void
   // 일정에 추가: 일차 선택 + 추가 버튼
   add?: {
     value: number
     onChange: (day: number) => void
-    onSubmit: () => void
+    onSubmit: (alias: string) => void
     options: { value: number; label: string }[]
   }
   // 이미 일정에 있는 항목이면 추가 UI 를 숨긴다
@@ -45,12 +46,18 @@ export type PlaceDetailProps = {
 const directionsUrl = (p: PlaceInfo) =>
   `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(p.name)}&destination_place_id=${encodeURIComponent(p.id)}`
 
+// 로딩에 실패한 사진 URL. 모듈 스코프(Java 의 static Set)라 카드를 닫았다 다시 열어도
+// 같은 URL 을 <img> 로 또 걸지 않는다 → 실패한 이미지를 반복 요청하지 않는다.
+const brokenPhotos = new Set<string>()
+
 export function PlaceDetail({ place: p, alias, saved, onToggleSave, onClose, add, inPlan }: PlaceDetailProps) {
   // 한국어 이름 (한자·로마자 이름이면 서버에서 음역; 실패하면 원래 이름)
   const name = useKoName(p.name)
   // 상세(사진·후기·영업시간·현지 이름) — 카드가 열릴 때 한 번만 조회한다
   const rich = useDetail(p.id, p.country)
   const rd = rich && typeof rich === 'object' ? rich : null
+  // 검색 시점 또는 상세 조회 시점의 현재 영업 여부
+  const openNow = rd?.openNow ?? p.openNow
   // 현지 원문 이름 (일본·중국 등). 없으면 표시하지 않는다
   const native = rd?.nativeName ?? nativeOf(p.id)?.name
   // 영어로 오는 소개·후기 요약은 한국어로 바꿔 보여준다 (실패하면 숨김)
@@ -60,33 +67,45 @@ export function PlaceDetail({ place: p, alias, saved, onToggleSave, onClose, add
   const cat = catOf(p.cat)?.label ?? '장소'
   // 제목: 별칭 > 한국어 이름
   const title = alias ?? name
-  // 사진 링크: 상세에 사진 탭 URL이 있으면 그곳, 없으면 장소 페이지.
-  // Google Maps Demo Key 는 사용자 사진·후기를 제공하지 않으므로(표준 결제 키 필요) 대신 지도로 보낸다.
-  const photosHref = rd?.photosUrl ?? placeUrl(p)
+  // 저장할 때 사용자가 입력하는 가게 이름. Google 이름은 자동으로 채우지 않는다.
+  const [entryName, setEntryName] = useState(alias ?? '')
+  // 다른 장소로 바뀌면 입력값을 그 장소의 별칭으로 되돌린다.
+  useEffect(() => { setEntryName(alias ?? '') }, [p.id, alias])
+  // 이름 입력이 필요한 동작: 새로 보관함에 저장하거나 일정에 추가할 때
+  const needsName = (!saved && !!onToggleSave) || (!!add && !inPlan)
   // Google 사진이 없을 때(데모 키 포함) Wikimedia Commons 에서 장소 사진을 찾는다.
   // 훅이므로 조건문 밖(컴포넌트 최상위)에서 호출한다.
   const googlePhotos = rd?.photos ?? []
   // Google 상세가 실패해도 좌표는 알고 있으므로 Commons 는 계속 시도한다
   const commons = useCommonsPhotos(p, native, rd ? googlePhotos.length === 0 : rich === 'error')
-  // 갤러리 사진: Google 우선, 없으면 Commons. 두 소스를 같은 모양으로 맞춘다.
+  // 갤러리 후보: Google 우선, 없으면 Commons. 두 소스를 같은 모양으로 맞춘다.
   const shots: { url: string; credit?: string; page?: string; license?: string }[] = googlePhotos.length
     ? googlePhotos.map(ph => ({ url: ph.url, credit: ph.credit }))
     : (commons ?? []).map(ph => ({ url: ph.url, credit: ph.credit, page: ph.page, license: ph.license }))
-  // 아직 확인 중인지: Google 상세(오류 제외) 또는 Commons 응답 대기
-  const photosLoading = (rd === null && rich !== 'error') || (!googlePhotos.length && commons === null)
+  // 이 카드에서 로딩이 실패한 URL (모듈 Set 과 별개로 화면을 다시 그리기 위한 상태)
+  const [broken, setBroken] = useState<string[]>([])
+  // 다른 장소로 바뀌면 카드 단위 목록만 비운다 (앱 전체 brokenPhotos 는 유지)
+  useEffect(() => { setBroken([]) }, [p.id])
+  // 실제로 그릴 수 있는 사진만 남긴다. 하나도 없으면 갤러리 영역 자체를 렌더하지 않는다.
+  // 기본 이미지·깨진 이미지 아이콘·빈 영역을 남기지 않기 위함이다.
+  const usable = shots.filter(ph => !broken.includes(ph.url) && !brokenPhotos.has(ph.url))
 
   return (
     <section className="place-detail" aria-label={`${title} 상세`}>
       {/* 닫기 (지도 카드에서만) */}
       {onClose && <button type="button" className="icon pd-x" aria-label="상세 닫기" onClick={onClose}><Icon d={I.close} size={16} /></button>}
 
-      {/* 사진 갤러리: 가로 스와이프(스크롤 스냅). 사진이 없으면 카테고리 기본 이미지 */}
-      <div className={'pd-gallery' + (shots.length > 1 ? ' many' : '')} role="group" aria-label="장소 사진">
-        {shots.length ? (
-          shots.map((ph, i) => (
-            <figure key={i} className="pd-photo">
+      {/* 사진 갤러리: 가로 스와이프(스크롤 스냅).
+          사진이 없거나 모두 로딩에 실패하면 이 영역을 아예 렌더하지 않아
+          기본 이미지·깨진 아이콘·빈 칸이 남지 않는다. 아래 정보가 바로 올라온다. */}
+      {usable.length > 0 && (
+        <div className={'pd-gallery' + (usable.length > 1 ? ' many' : '')} role="group" aria-label="장소 사진">
+          {usable.map((ph, i) => (
+            <figure key={ph.url} className="pd-photo">
               {/* 지연 로딩: 화면 밖 사진은 스크롤할 때 받아온다 */}
-              <img src={ph.url} alt={`${title} 사진 ${i + 1}`} loading="lazy" decoding="async" />
+              <img src={ph.url} alt={`${title} 사진 ${i + 1}`} loading="lazy" decoding="async"
+                // 실패한 URL 은 목록에서 빼고, 앱 전체 Set 에 기록해 다음에는 요청하지 않는다
+                onError={() => { brokenPhotos.add(ph.url); setBroken(b => (b.includes(ph.url) ? b : [...b, ph.url])) }} />
               {/* 사진 제공자 표기: Google 은 작성자, Commons 는 파일 페이지로 연결 */}
               {ph.credit && (
                 <figcaption>
@@ -95,27 +114,17 @@ export function PlaceDetail({ place: p, alias, saved, onToggleSave, onClose, add
                 </figcaption>
               )}
             </figure>
-          ))
-        ) : (
-          <div className="pd-photo pd-fallback" data-cat={p.cat ?? 'other'}>
-            <Icon d={iconOf(p)} size={34} />
-            {/* 사진이 없는 것이 아니라 API 가 사진을 주지 못한 경우도 있다(데모 키).
-                장소가 정말 사진이 없으면 구글 지도에도 사진이 없으므로 같은 안내가 맞다. */}
-            <span>{photosLoading ? '사진 불러오는 중…' : rich === 'error' && !placeQuotaDead() ? '사진을 불러오지 못했어요' : '사진을 불러올 수 없어요'}</span>
-            {rd && !photosLoading && (
-              <a className="link" href={photosHref} target="_blank" rel="noreferrer">Google 지도에서 사진 보기</a>
-            )}
-          </div>
-        )}
-      </div>
-      {/* 사진 출처 고지 */}
-      {googlePhotos.length ? (
+          ))}
+        </div>
+      )}
+      {/* 사진 출처 고지: 실제로 그린 사진이 있을 때만 */}
+      {usable.length > 0 && (googlePhotos.length ? (
         <p className="pd-credit">사진: Google 지도 사용자 제공</p>
       ) : commons?.length ? (
         <p className="pd-credit">
           사진: <a href="https://commons.wikimedia.org" target="_blank" rel="noreferrer">Wikimedia Commons</a>
         </p>
-      ) : null}
+      ) : null)}
 
       {/* 이름·원문·카테고리·주소 */}
       <div className="pd-head">
@@ -146,6 +155,10 @@ export function PlaceDetail({ place: p, alias, saved, onToggleSave, onClose, add
       {rd?.type && rd.type !== cat && <p className="pd-type">{rd.type}</p>}
       {/* 한 줄 소개 */}
       {summaryKo && <p className="pd-summary">{summaryKo}</p>}
+      {/* 현재 영업 여부: 검색 결과에 이미 있으면 상세를 기다리지 않고 표시한다 */}
+      {openNow !== undefined && (
+        <p className={'pd-open ' + (openNow ? 'on' : 'off')}>{openNow ? '현재 영업 중' : '현재 영업 종료'}</p>
+      )}
       {/* 오늘 영업시간 */}
       {rd?.hours && <p className="pd-hours">{rd.hours}</p>}
       {/* 후기 요약 */}
@@ -181,8 +194,13 @@ export function PlaceDetail({ place: p, alias, saved, onToggleSave, onClose, add
 
       {/* 동작: 보관함 저장 · 일정 추가 · 길찾기 */}
       <div className="pd-acts">
+        {needsName && (
+          <input className="pd-name" value={entryName} onChange={e => setEntryName(e.target.value)}
+            maxLength={80} placeholder="가게 이름" aria-label="저장할 가게 이름" />
+        )}
         {onToggleSave && (
-          <button type="button" className={'btn' + (saved ? ' on' : '')} aria-pressed={!!saved} onClick={onToggleSave}>
+          <button type="button" className={'btn' + (saved ? ' on' : '')} aria-pressed={!!saved}
+            disabled={!saved && !entryName.trim()} onClick={() => onToggleSave(entryName.trim() || undefined)}>
             {saved ? '저장됨' : '보관함에 저장'}
           </button>
         )}
@@ -191,7 +209,7 @@ export function PlaceDetail({ place: p, alias, saved, onToggleSave, onClose, add
             <select className="pd-day" aria-label="추가할 일차" value={add.value} onChange={e => add.onChange(+e.target.value)}>
               {add.options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
             </select>
-            <button type="button" className="btn strong" onClick={add.onSubmit}>일정에 추가</button>
+            <button type="button" className="btn strong" disabled={!entryName.trim()} onClick={() => add.onSubmit(entryName.trim())}>일정에 추가</button>
           </>
         )}
         <a className="btn" href={directionsUrl(p)} target="_blank" rel="noreferrer">길찾기</a>

@@ -20,6 +20,17 @@ type State = {
   message?: string
 }
 
+function toState(data: HotPepperResult): State {
+  return { status: data.shops.length ? 'ok' : 'empty', items: data.shops, total: data.total }
+}
+
+function toError(e: unknown): State {
+  if (e instanceof HotPepperError && e.code === 'not_configured') {
+    return { status: 'setup', items: [], total: 0, message: e.message }
+  }
+  return { status: 'error', items: [], total: 0, message: e instanceof Error ? e.message : 'Hot Pepper 정보를 불러오지 못했어요.' }
+}
+
 /** Hot Pepper 결과 한 건. 외부 링크와 출처만 제공하고 저장 동작은 없다. */
 function ShopCard({ shop }: { shop: HotPepperShop }) {
   const mapUrl = hotPepperMapUrl(shop)
@@ -57,15 +68,11 @@ export function HotPepperTab({ search }: { search: (keyword: string) => Promise<
     search('')
       .then(data => {
         if (!alive) return
-        setState({ status: data.shops.length ? 'ok' : 'empty', items: data.shops, total: data.total })
+        setState(toState(data))
       })
       .catch((e: unknown) => {
         if (!alive) return
-        if (e instanceof HotPepperError && e.code === 'not_configured') {
-          setState({ status: 'setup', items: [], total: 0, message: e.message })
-          return
-        }
-        setState({ status: 'error', items: [], total: 0, message: e instanceof Error ? e.message : 'Hot Pepper 정보를 불러오지 못했어요.' })
+        setState(toError(e))
       })
     return () => { alive = false }
   }, [search])
@@ -73,14 +80,9 @@ export function HotPepperTab({ search }: { search: (keyword: string) => Promise<
   const load = async (q: string) => {
     setState({ status: 'loading', items: [], total: 0 })
     try {
-      const data = await search(q)
-      setState({ status: data.shops.length ? 'ok' : 'empty', items: data.shops, total: data.total })
+      setState(toState(await search(q)))
     } catch (e) {
-      if (e instanceof HotPepperError && e.code === 'not_configured') {
-        setState({ status: 'setup', items: [], total: 0, message: e.message })
-        return
-      }
-      setState({ status: 'error', items: [], total: 0, message: e instanceof Error ? e.message : 'Hot Pepper 정보를 불러오지 못했어요.' })
+      setState(toError(e))
     }
   }
 

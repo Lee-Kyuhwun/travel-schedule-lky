@@ -21,6 +21,12 @@ npm run dev                  # http://localhost:3000
 | `npm run db:reset` | 로컬 DB 를 비우고 마이그레이션 재적용 |
 | `npm run db:types` | `src/lib/database.types.ts` 재생성 |
 
+## 개발 규칙
+
+Ponytail **v5.3.3** (`96608e078b2d5ea607c5c3b8b5a54d1c1fba6846`, MIT)의 공식 `AGENTS.md`와 스킬 원문을 [`docs/ponytail/upstream/`](docs/ponytail/upstream/)에 그대로 두고 **Full 모드**로 따른다. 적용 방식·업데이트 절차는 [`docs/ponytail/UPSTREAM.md`](docs/ponytail/UPSTREAM.md), 프로젝트 규칙과의 통합은 [`AGENTS.md`](AGENTS.md)에 있다. Freebuff는 slash-command host가 아니므로 `/ponytail-*` 명령 대신 원문 스킬 절차를 직접 수행한다.
+
+모든 개발 작업은 [`AGENTS.md`](AGENTS.md)의 Phase 1~5(분석·설계·구현·검증·리뷰)와 Wiki 기록 규칙을 따른다. 최종 응답은 변경 내용·기술적 판단·검증 결과·성과·변경 파일·미해결 한계를 구분해 적는다.
+
 ## 구조
 
 | 경로 | 역할 (Java 로 치면) |

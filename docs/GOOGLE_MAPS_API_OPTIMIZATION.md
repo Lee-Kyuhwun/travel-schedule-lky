@@ -174,7 +174,7 @@ Google Maps Platform Service Specific Terms 15.3은 **Places API의 latitude/lon
 ### 6.2 검색
 
 - 검색어는 `trim()` 후 **2자 미만이면 요청하지 않는다**. 빈 검색어 400도 방지한다.
-- 현재 도시/장소 검색은 **폼 제출형**이다. 키 입력마다 호출하지 않으므로 500ms 디바운스가 필요한 자동완성 경로가 없다. 향후 자동완성을 붙일 때를 위해 `SEARCH_DEBOUNCE_MS = 500`을 상수로 두고, 그 경우에만 입력 디바운스를 적용한다.
+- 현재 도시/장소 검색은 **폼 제출형**이다. 키 입력마다 호출하지 않으므로 디바운스 상수를 두지 않는다. 향후 자동완성을 붙일 때 그 경로에만 디바운스를 추가한다.
 - `sharedRequest()`가 같은 검색어·영역의 동시 요청을 하나의 Promise로 합친다.
 - 60초 TTL 런타임 캐시로 같은 도시/카테고리 탭을 오갈 때 재호출하지 않는다. localStorage에 Google 콘텐츠를 저장하지 않는다.
 - `maxResultCount: 20`으로 결과 수를 제한한다.
@@ -223,6 +223,7 @@ Google Maps Platform Service Specific Terms 15.3은 **Places API의 latitude/lon
 - 장소 목록의 `현재 영업중` 버튼은 `openNow === true`인 항목만 남기고, 지도 결과 핀도 같은 상태로 필터한다. 영업 여부가 `undefined`인 장소는 필터에서 제외하며 빈 결과 안내에 그 수를 표시한다.
 - Google 공식 Place Data Fields 기준 `currentOpeningHours`는 Nearby Search·Place Details의 Enterprise SKU 트리거다. 현재 Nearby/Text 검색은 이미 `rating` 등을 요청해 Enterprise/Pro 범주이며, 이번 필드는 **추가 HTTP 호출을 만들지 않는다**(과금 등급은 Google 콘솔·공식 SKU 문서가 최종 기준).
 - 실제 확인: 2026-11-27 오사카 주변 음식점 26곳을 조회했을 때 영업 중 1곳·영업 종료 다수·영업시간 미등록 일부가 표시됐고, `현재 영업중`을 누르자 목록과 지도 핀이 1곳으로 줄었다.
+- **음식 종류 한글 라벨(2026-11-28)**: 검색 `FIELDS` 에 이미 포함된 `primaryType`·`types` 만 `cuisineLabelOf()` 로 해석한다. 추가 HTTP 호출·field mask·응답 크기 변화는 없고, 검색 결과 1건당 정적 매핑 1회(20만 회 139.9ms·0.70µs/회, 단일 측정)다. 라벨은 런타임 `PlaceInfo` 에만 두고 DB/localStorage 에 저장하지 않는다.
 
 ### 6.8 거리·길찾기
 
@@ -253,6 +254,7 @@ Google Maps Platform Service Specific Terms 15.3은 **Places API의 latitude/lon
 | Place 좌표(lat/lng) | Supabase `google_place_coords` | `fetched_at`부터 최대 30일 | Service Specific Terms 15.3의 Places API 좌표 캐시 예외 |
 | 검색 결과(PlaceInfo) | 브라우저 메모리(`Map`) | 60초 TTL, 페이지 생애 | Google 콘텐츠 영구 저장 금지. 화면 전환 중복 호출만 방지 |
 | 현재 영업 여부(`openNow`) | 브라우저 메모리(`PlaceInfo`) | 검색 결과와 같은 런타임 TTL | Google 콘텐츠. `currentOpeningHours`를 DB/localStorage에 저장하지 않음 |
+| 음식 종류 라벨(`cuisineLabel`) | 브라우저 메모리(`PlaceInfo`) | 검색 결과와 같은 런타임 TTL | Google `types` 파생 표시값. DB/localStorage에 저장하지 않음 |
 | 상세(사진 URL·리뷰) | 브라우저 메모리(`detailsCache`) | 페이지 생애 | 영구 저장 금지. 사진/리뷰는 재배포·재조회 시 새로 받음 |
 | 사용량 카운터 | Supabase 테이블 | 일/분 단위 | Google 콘텐츠가 아닌 호출 메타데이터 |
 | 429 API 차단 | Supabase `google_api_blocks` | API별, 자정/1분 | 다른 브라우저도 같은 429를 반복하지 않게 함 |

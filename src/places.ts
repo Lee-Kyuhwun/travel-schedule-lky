@@ -15,11 +15,11 @@
 // React 훅 import (useMemo = 계산 캐싱, useEffect = 라이프사이클, useSyncExternalStore = 외부 저장소 구독)
 import { useEffect, useMemo, useSyncExternalStore } from 'react'
 // logic.ts의 함수/타입 import (type = 타입 전용)
-import { catOf, catOfTypes, cuisineOf, distance, isOpenNow, type Bounds, type Cat, type LatLng, type OpenPeriod, type PlaceInfo, type View } from './logic'
+import { catOf, catOfTypes, cuisineLabelOf, cuisineOf, distance, isOpenNow, type Bounds, type Cat, type LatLng, type OpenPeriod, type PlaceInfo, type View } from './logic'
 import { noteDeduped, usageQuotaDead, withGoogleUsage } from './googleUsage'
 import { sharedRequest, type CacheEntry } from './lib/requestCache'
 import { rememberPlaceCoords } from './lib/placeCoordCache'
-import { dedupeKey, SEARCH_CACHE_MS, SEARCH_MIN_CHARS } from './usageLimits'
+import { dedupeKey, isQuotaLike, quotaBlockUntil, SEARCH_CACHE_MS, SEARCH_MIN_CHARS } from './usageLimits'
 
 // GOOGLE_KEY: 환경변수의 구글 지도 API 키 (|| undefined = 빈 문자열이면 null 처리), export = public static final
 export const GOOGLE_KEY: string | undefined = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || undefined
@@ -57,37 +57,8 @@ export function placeQuotaDead(): boolean {
   return Date.now() < (quotaUntil ?? 0)
 }
 
-// 다음 태평양시 자정(Google 일일 할당량 초기화 시각)의 epoch ms
-function nextPacificMidnight(): number {
-  const now = new Date()
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: 'America/Los_Angeles', year: 'numeric', month: '2-digit', day: '2-digit',
-    hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false,
-  }).formatToParts(now)
-  const p: Record<string, number> = {}
-  for (const x of parts) if (x.type !== 'literal') p[x.type] = Number(x.value)
-  // 태평양 벽시계를 UTC 로 착각해 만든 값과 실제 UTC 의 차이 = 그 시점의 UTC 오프셋
-  const asUTC = Date.UTC(p.year, p.month - 1, p.day, p.hour % 24, p.minute, p.second)
-  const offset = asUTC - now.getTime()
-  return Date.UTC(p.year, p.month - 1, p.day) - offset + 24 * 3600_000
-}
-
-function isQuotaError(e: unknown): boolean {
-  // SDK 버전에 따라 Error, 문자열, {code,status,message}, {error:{...}} 로 던져질 수 있어 모두 확인한다
-  if (typeof e === 'string') return /quota|too many requests|\b429\b/i.test(e)
-  const x = e as {
-    code?: number; status?: string; message?: string; name?: string
-    error?: { code?: number; status?: string; message?: string }
-  } | null
-  const text = [x?.message, x?.name, x?.status, x?.error?.message, x?.error?.status].filter(Boolean).join(' ')
-  return x?.code === 429 || x?.error?.code === 429 || /quota|too many requests|resource_exhausted|\b429\b/i.test(text)
-}
-
 function markQuota(e: unknown) {
-  const msg = (e as { message?: string } | null)?.message ?? ''
-  // 분당 제한이면 1분만, 일일 제한(per day)이면 다음 태평양 자정까지 차단
-  const perMinute = /per minute|per second|rate limit/i.test(msg) && !/per day|daily/i.test(msg)
-  writeQuotaUntil(perMinute ? Date.now() + 60_000 : nextPacificMidnight())
+  writeQuotaUntil(quotaBlockUntil(e))
 }
 
 // GetPlace 요청은 한 번에 하나씩, 300ms 간격으로 보낸다 (연속 호출로 인한 429 예방).
@@ -101,7 +72,7 @@ function enqueuePlace<T>(task: () => Promise<T>): Promise<T> {
     try {
       return await task()
     } catch (e) {
-      if (isQuotaError(e)) markQuota(e)
+      if (isQuotaLike(e)) markQuota(e)
       throw e
     } finally {
       lastPlaceCall = Date.now()
@@ -154,9 +125,12 @@ function toInfo(p: google.maps.places.Place): PlaceInfo | null {
   const comp = (type: string) => p.addressComponents?.find(c => c.types.includes(type))
   // types: 대표 타입 + 전체 타입 ([a, ...b] = 리스트 합치기)
   const types = [p.primaryType ?? '', ...(p.types ?? [])]
-  // cat: 대분류, cuisine: 음식 종류 (음식점·카페·술집·빵집만)
+  // cat: 대분류, cuisine/cuisineLabel: 음식 종류 (음식점·카페·술집·빵집만)
   const cat = catOfTypes(types)
-  const cuisine = cat === 'restaurant' || cat === 'cafe' || cat === 'bar' || cat === 'bakery' ? cuisineOf(types) : undefined
+  const food = cat === 'restaurant' || cat === 'cafe' || cat === 'bar' || cat === 'bakery'
+  const cuisine = food ? cuisineOf(types) : undefined
+  // types와 상호명에서 확인된 음식만 표시한다. 추가 API 호출은 없다.
+  const cuisineLabel = food ? cuisineLabelOf(types, p.displayName ?? '') : undefined
   // 현재 영업 여부 (Google 콘텐츠: DB 저장 금지, 런타임 캐시에만)
   const openNow = isOpenNow(p.currentOpeningHours?.periods, p.utcOffsetMinutes)
   // 변환 결과 객체 반환 시작
@@ -166,7 +140,7 @@ function toInfo(p: google.maps.places.Place): PlaceInfo | null {
     // 위도/경도 추출
     lat: p.location.lat(), lng: p.location.lng(),
     // 카테고리 + 세부 음식 종류 (없으면 필드 자체를 넣지 않는다)
-    cat, ...(cuisine ? { cuisine } : {}),
+    cat, ...(cuisine ? { cuisine } : {}), ...(cuisineLabel ? { cuisineLabel } : {}),
     // 평점/평가수 (null은 undefined로 통일)
     rating: p.rating ?? undefined, ratingCount: p.userRatingCount ?? undefined,
     // 출처 고정 + 국가 코드 (?. = null-safe)
@@ -228,6 +202,9 @@ export async function searchText(q: string, view: View): Promise<PlaceInfo[]> {
  */
 // 주변 검색 캐시: 카테고리 탭을 오가거나 같은 도시를 다시 열 때 재사용한다.
 const nearbyCache = new Map<string, CacheEntry<PlaceInfo[]>>()
+// `includedTypes`는 식당/카페가 단지 안에 들어있는 호텔·백화점도 매칭하므로 음식 칩에서는 주 유형까지 확인한다.
+const fitsFoodCat = (cat: Cat) => (p: google.maps.places.Place) =>
+  !catOf(cat)!.food || !p.primaryType || catOfTypes([p.primaryType]) === cat
 // searchNearby: 카테고리별 주변 검색 (반경 안, 인기순 + 거리순 병합)
 export async function searchNearby(cat: Cat, view: View): Promise<PlaceInfo[]> {
   const b = view.bounds
@@ -257,11 +234,8 @@ export async function searchNearby(cat: Cat, view: View): Promise<PlaceInfo[]> {
       return true
     })
     // `includedTypes`는 식당/카페가 단지 안에 들어있는 호텔, 백화점, 영화관도 매칭함.
-    // 음식 칩에서는 주 유형이 해당 카테고리인 장소만 남김.
-    // fits: 음식 카테고리면 주 타입이 일치하는 장소만 통과시키는 필터 람다
-    const fits = (p: google.maps.places.Place) => !catOf(cat)!.food || !p.primaryType || catOfTypes([p.primaryType]) === cat
     // 필터 적용 후 변환하고 각 항목에 cat을 덮어씀 ({...p, cat} = 객체 복사 후 필드 교체)
-    return infos(places.filter(fits)).map(p => ({ ...p, cat }))
+    return infos(places.filter(fitsFoodCat(cat))).map(p => ({ ...p, cat }))
   }, () => noteDeduped('places-search-nearby', 'nearby'))
 }
 /**
@@ -285,10 +259,8 @@ export async function searchPopular(cat: Cat, view: View, max = 4): Promise<Plac
       language: 'ko',
       rankPreference: SearchNearbyRankPreference.POPULARITY,
     }), { essential: false, retry: true })
-    // 음식 카테고리는 주 타입이 일치하는 장소만 남긴다 (호텔·백화점 안 식당 제외)
-    const fits = (p: google.maps.places.Place) => !catOf(cat)!.food || !p.primaryType || catOfTypes([p.primaryType]) === cat
     // 결과를 PlaceInfo 로 변환하고 카테고리를 덮어쓴다
-    return infos((places ?? []).filter(fits)).map(p => ({ ...p, cat }))
+    return infos((places ?? []).filter(fitsFoodCat(cat))).map(p => ({ ...p, cat }))
   }, () => noteDeduped('places-search-nearby', 'popular'))
 }
 
@@ -361,9 +333,7 @@ export async function searchMore(query: MoreQuery, view: View, page: number, see
       language: 'ko',
       rankPreference: SearchNearbyRankPreference.POPULARITY,
     }), { essential: false, retry: true })
-    // 음식 카테고리는 주 타입이 일치하는 장소만 남긴다 (호텔·백화점 안 식당 제외)
-    const fits = (p: google.maps.places.Place) => !catOf(query.cat)!.food || !p.primaryType || catOfTypes([p.primaryType]) === query.cat
-    return infos((places ?? []).filter(fits)).map(p => ({ ...p, cat: query.cat }))
+    return infos((places ?? []).filter(fitsFoodCat(query.cat))).map(p => ({ ...p, cat: query.cat }))
   }, () => noteDeduped('places-search-nearby', 'nearby-more')).then(fresh)
 }
 // details: place ID로 상세정보를 가져오는 비동기 함수 (내부 전용 = private)
@@ -633,12 +603,6 @@ export function ensureDetail(id: string, country?: string) {
 }
 // retryDetail: 실패한 상세를 지우고 다시 조회
 export function retryDetail(id: string, country?: string) { detailsCache.delete(id); ensureDetail(id, country) }
-/** 이미 상세를 불러온 장소의 상세 캐시만 읽는다 (새 요청 없음). */
-export function detailOf(id: string): PlaceDetail | undefined {
-  const e = detailsCache.get(id)
-  return e && typeof e === 'object' ? e : undefined
-}
-
 /** 이미 상세를 불러온 장소의 일본어 이름·지역 (없으면 undefined). 목록 카드의 타베로그 링크도 이걸 쓴다. */
 export function nativeOf(id: string) {
   // 캐시된 상세만 읽는다 (새 요청 없음)

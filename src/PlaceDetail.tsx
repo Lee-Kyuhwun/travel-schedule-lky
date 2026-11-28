@@ -133,6 +133,8 @@ export function PlaceDetail({ place: p, alias, saved, onToggleSave, onClose, add
           <b>{title}</b>
           {/* 한국어 이름과 현지 원문을 함께 보여준다 */}
           {native && native !== title && <small className="pd-native">{native}</small>}
+          {/* 확인된 음식 종류가 있을 때만 이름 아래에 표시한다 */}
+          {p.cuisineLabel && <small className="pd-cuisine">{p.cuisineLabel}</small>}
           <small>{cat} · {p.address}</small>
         </div>
       </div>

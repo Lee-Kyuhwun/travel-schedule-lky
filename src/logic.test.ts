@@ -13,8 +13,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 // 테스트 대상 함수/타입 import (Java의 static import, type = 타입 전용 import)
 import {
-  addDays, catOfTypes, cuisineOf, dayCount, placeUrl, dirUrl, distance, fmtDist, legs, ratingLabel, resizeDays, saveToVault, sortResults,
-  freshIds, stayDayIndexes, suggestOrder, tabelogLink, validateState, viewOf, isOpenNow, type AppState, type Item, type LatLng, type OpenPeriod, type PlaceInfo,
+  addDays, catOfTypes, cuisineLabelOf, cuisineOf, dayCount, placeUrl, dirUrl, distance, fmtDist, legs, ratingLabel, resizeDays, saveToVault, sortResults,
+  freshIds, shopAmount, shopGroups, shopSummary, stayDayIndexes, suggestOrder, tabelogLink, validateState, viewOf, isOpenNow, type AppState, type Item, type LatLng, type OpenPeriod, type PlaceInfo, type ShopItem,
 } from './logic.ts'
 
 // at: 장소 id → 좌표 테스트용 고정 데이터 (Map<String, LatLng>)
@@ -36,10 +36,46 @@ test('음식 종류는 Google 세부 타입에서 판정한다', () => {
   assert.equal(cuisineOf(['korean_restaurant', 'barbecue_restaurant']), 'bbq')
   assert.equal(cuisineOf(['italian_restaurant']), 'pizza')
   assert.equal(cuisineOf(['cafe']), 'coffee')
+  assert.equal(cuisineOf(['cat_cafe']), 'coffee')
+  assert.equal(cuisineOf(['cocktail_bar']), 'beer')
   assert.equal(cuisineOf(['bakery']), 'bread')
   assert.equal(cuisineOf(['seafood_restaurant']), 'fish')
   // 음식점이 아니면 분류하지 않는다 (아이콘은 카테고리 아이콘을 쓴다)
   assert.equal(cuisineOf(['shopping_mall']), undefined)
+})
+
+// 음식 종류 한글 표시: Google 공식 타입과 상호명의 명시된 음식만 쓴다.
+test('음식 종류를 한국어로 구체적으로 표시한다', () => {
+  // 이치란처럼 상호명에 음식이 없어도 공식 타입이 있으면 표시한다.
+  assert.equal(cuisineLabelOf(['ramen_restaurant'], '一蘭 道頓堀店'), '라멘')
+  // 이름이 타입보다 더 구체적이면 이름을 우선한다.
+  assert.equal(cuisineLabelOf(['tonkatsu_restaurant'], '규카츠 모토무라'), '규카츠')
+  assert.equal(cuisineLabelOf(['tonkatsu_restaurant'], '가츠동 전문점'), '가츠동')
+  assert.equal(cuisineLabelOf(['sushi_restaurant', 'japanese_restaurant'], 'スシロー 難波'), '스시')
+  // 넓은 타입과 세부 타입이 함께 오면 세부 라벨만 남긴다.
+  assert.equal(cuisineLabelOf(['ramen_restaurant', 'tonkotsu_ramen_restaurant']), '돈코츠 라멘')
+  assert.equal(cuisineLabelOf(['sushi_restaurant', 'kaiten_sushi_restaurant']), '회전초밥')
+  assert.equal(cuisineLabelOf(['japanese_restaurant'], '回転寿司 スシロー'), '회전초밥')
+  // 세부 타입이 여럿이면 대표 음식 두 개까지 간결하게 표시한다.
+  assert.equal(cuisineLabelOf(['japanese_izakaya_restaurant', 'yakitori_restaurant'], '토리키조쿠'), '야키토리·이자카야')
+  // Google 공식 타입에 없는 음식은 상호명에 있을 때만 보완한다.
+  assert.equal(cuisineLabelOf(['japanese_restaurant'], '오코노미야키 미즈노'), '오코노미야키')
+  // 공식 목록에 없어도 API가 세부 타입을 주면 그 타입을 근거로 쓴다.
+  assert.equal(cuisineLabelOf(['okonomiyaki_restaurant'], '美津の'), '오코노미야키')
+  assert.equal(cuisineLabelOf(['tempura_restaurant'], '天ぷら 一'), '텐푸라')
+  // 확인할 수 없으면 포괄 라벨(일식·음식점)을 만들지 않는다.
+  assert.equal(cuisineLabelOf(['japanese_restaurant'], '美津の'), undefined)
+  assert.equal(cuisineLabelOf(['restaurant'], '미즈노'), undefined)
+  // 장소/영업 형태일 뿐 음식 종류가 아닌 타입은 표시하지 않는다.
+  assert.equal(cuisineLabelOf(['food_court'], '푸드코트'), undefined)
+  // 카페·술집은 같은 이름의 카테고리를 반복하지 않는다.
+  assert.equal(cuisineLabelOf(['cafe'], '카페 드 파리'), undefined)
+  assert.equal(cuisineLabelOf(['coffee_shop'], '블루보틀'), '커피')
+  // 국수처럼 넓은 타입은 라멘·우동 등 구체적인 라벨이 있으면 생략한다.
+  assert.equal(cuisineLabelOf(['noodle_shop', 'ramen_restaurant']), '라멘')
+  // 상호명의 음식 단어가 타입과 무관하면 타입을 신뢰한다.
+  assert.equal(cuisineLabelOf(['ramen_restaurant'], '스시 카레'), '라멘')
+  assert.equal(cuisineLabelOf(['japanese_curry_restaurant'], '카레'), '일본 카레')
 })
 
 // 현재 영업 여부: Google currentOpeningHours.periods 를 장소 현지 시각으로 계산
@@ -163,6 +199,8 @@ test('Google 유형 매핑과 지도 범위 반경', () => {
   assert.equal(catOfTypes(['izakaya_restaurant', 'restaurant']), 'bar')
   // 커피숍 → 카페
   assert.equal(catOfTypes(['coffee_shop']), 'cafe')
+  assert.equal(catOfTypes(['cat_cafe']), 'cafe')
+  assert.equal(catOfTypes(['cocktail_bar']), 'bar')
   // 호텔 → 숙소
   assert.equal(catOfTypes(['hotel', 'lodging']), 'lodging')
   // 국제공항 → 공항
@@ -261,6 +299,117 @@ test('사올 것의 수량과 압축 사진은 유지되고 허용되지 않는 
     ] }] })
   assert.deepEqual(v.trips[0].shopping[0], { id: 's1', text: '립밤', done: false, qty: 3, image: png })
   assert.deepEqual(v.trips[0].shopping[1], { id: 's2', text: '치약', done: true })
+})
+
+// 면세 금액: 세금 포함가에서 100/(100+세율)로 역산하고, 10%를 그대로 빼지 않는다
+test('면세 금액: 10%·8% 세금 포함가를 역산하고 수량을 곱한다', () => {
+  // 11,000엔(10% 포함) → 세전 10,000 / 세액 1,000. 11,000 - 10% = 9,900 이 아니다.
+  assert.deepEqual(shopAmount({ id: 'a', text: 'a', done: false, price: 11000, priceMode: 'included', taxRate: 10 }),
+    { gross: 11000, net: 10000, tax: 1000, fee: 0, refund: 1000 })
+  // 8% 경감세율: 1,080엔 → 세전 1,000 / 세액 80
+  const b = shopAmount({ id: 'b', text: 'b', done: false, price: 1080, taxRate: 8 })
+  assert.equal(b?.net, 1000)
+  assert.equal(b?.tax, 80)
+  // 세금 제외가 입력: 세액을 버림한 뒤 포함가를 만든다. 수량 2는 단가 기준으로 계산한다.
+  assert.deepEqual(shopAmount({ id: 'c', text: 'c', done: false, price: 10000, priceMode: 'excluded', taxRate: 10, qty: 2 }),
+    { gross: 22000, net: 20000, tax: 2000, fee: 0, refund: 2000 })
+  // 가격 미입력·잘못된 값은 금액 계산에서 빠진다 (목록에는 남는다).
+  assert.equal(shopAmount({ id: 'd', text: 'd', done: false }), null)
+  assert.equal(shopAmount({ id: 'e', text: 'e', done: false, price: -1 }), null)
+})
+
+// 환급 수수료: 세액 기준으로 1엔 미만을 버리고 실수령액을 계산한다
+test('면세 환급 수수료는 세액 기준으로 계산하고 버림 처리한다', () => {
+  const a = shopAmount({ id: 'a', text: 'a', done: false, price: 11000, taxRate: 10, refundFeePct: 15 })
+  assert.equal(a?.tax, 1000)
+  assert.equal(a?.fee, 150)
+  assert.equal(a?.refund, 850)
+  // 수수료 0%는 환급액 전액, 100%는 실수령 0
+  assert.equal(shopAmount({ id: 'b', text: 'b', done: false, price: 1080, taxRate: 8 })?.refund, 80)
+  assert.equal(shopAmount({ id: 'c', text: 'c', done: false, price: 11000, refundFeePct: 100 })?.refund, 0)
+})
+
+// 동일 매장·동일 날짜 합산: 세전 5,000엔 이상이면 충족, 미만이면 부족액을 표시한다
+test('동일 매장·동일 날짜의 세전 합계로 5,000엔 기준을 판정한다', () => {
+  const same: ShopItem[] = [
+    { id: 'a', text: 'a', done: false, price: 3300, taxRate: 10, taxFree: true, store: '돈키호테 난바', purchasedOn: '2026-11-01' },
+    { id: 'b', text: 'b', done: false, price: 3300, taxRate: 10, taxFree: true, store: '돈키호테 난바', purchasedOn: '2026-11-01' },
+  ]
+  const [met] = shopGroups(same)
+  assert.equal(met.status, 'met')
+  assert.equal(met.eligibleNet, 6000)
+  assert.equal(met.tax, 600)
+  assert.equal(met.refund, 600)
+  assert.equal(met.shortfall, 0)
+  assert.equal(met.estimated, false)
+  // 4,000엔(세전)만 있으면 1,000엔 부족하고 환급은 확정하지 않는다.
+  const [short] = shopGroups([{ id: 'c', text: 'c', done: false, price: 4400, taxRate: 10, taxFree: true, store: 'A', purchasedOn: '2026-11-01' }])
+  assert.equal(short.status, 'short')
+  assert.equal(short.shortfall, 1000)
+  assert.equal(short.refund, 0)
+})
+
+// 다른 매장·다른 날짜는 절대 하나로 합산하지 않는다
+test('다른 매장과 다른 날짜는 별도 묶음으로 계산한다', () => {
+  const list: ShopItem[] = [
+    { id: 'a', text: 'a', done: false, price: 3300, taxRate: 10, store: 'A', purchasedOn: '2026-11-01' },
+    { id: 'b', text: 'b', done: false, price: 3300, taxRate: 10, store: 'B', purchasedOn: '2026-11-01' },
+    { id: 'c', text: 'c', done: false, price: 3300, taxRate: 10, store: 'A', purchasedOn: '2026-11-02' },
+  ]
+  const groups = shopGroups(list)
+  assert.equal(groups.length, 3)
+  assert.ok(groups.every(g => g.status === 'short'))
+  // 매장·날짜가 없으면 합산하지 않고 "확인 필요"로 둔다.
+  const [unknown] = shopGroups([{ id: 'd', text: 'd', done: false, price: 11000, taxRate: 10 }])
+  assert.equal(unknown.status, 'unknown')
+  assert.equal(unknown.refund, 0)
+  const pending = shopSummary([{ id: 'd', text: 'd', done: false, price: 11000, taxRate: 10, refundFeePct: 15 }])
+  assert.equal(pending.pendingTax, 1000)
+  // 미확인 묶음도 수수료를 뺀 실수령 예상으로 안내한다.
+  assert.equal(pending.pendingRefund, 850)
+})
+
+// 통합 면세 카운터: 같은 카운터·같은 날짜면 매장이 달라도 합산한다
+test('통합 면세 카운터는 같은 날짜의 다른 매장을 합산한다', () => {
+  const [g] = shopGroups([
+    { id: 'a', text: 'a', done: false, price: 3300, taxRate: 10, store: 'A', taxFreeCounter: 'JTB 카운터', purchasedOn: '2026-11-01' },
+    { id: 'b', text: 'b', done: false, price: 3300, taxRate: 10, store: 'B', taxFreeCounter: 'JTB 카운터', purchasedOn: '2026-11-01' },
+  ])
+  assert.equal(g.status, 'met')
+  assert.deepEqual(g.storeNames, ['A', 'B'])
+  assert.equal(g.label, '통합 면세 카운터 · JTB 카운터')
+  assert.equal(g.eligibleNet, 6000)
+})
+
+// 면세 제외 상품과 전체 예산 요약: 제외 상품은 기준 합계에서 빼되 결제 금액에는 포함한다
+test('면세 제외 상품과 구매 완료·예정 금액을 구분한다', () => {
+  const list: ShopItem[] = [
+    { id: 'a', text: 'a', done: true, price: 5500, taxRate: 10, taxFree: false, store: 'A', purchasedOn: '2026-11-01' },
+    { id: 'b', text: 'b', done: false, price: 3300, taxRate: 10, taxFree: false, store: 'A', purchasedOn: '2026-11-01' },
+  ]
+  const [g] = shopGroups(list)
+  assert.equal(g.status, 'ineligible') // 면세 대상 상품이 하나도 없다
+  assert.equal(g.excludedCount, 2)
+  assert.equal(g.gross, 8800)
+  assert.equal(g.tax, 0)
+  const s = shopSummary(list)
+  assert.equal(s.gross, 8800)
+  assert.equal(s.tax, 0)
+  assert.equal(s.done, 5500)
+  assert.equal(s.planned, 3300)
+  assert.equal(s.afterRefund, 8800)
+})
+
+// validateState: 새 쇼핑 필드를 보존하고 범위를 벗어난 값은 필드째 버린다
+test('쇼핑 가격·면세 필드는 검증 후 유지되고 잘못된 값은 버린다', () => {
+  const v = validateState({ version: 2, trips: [{ id: 't', name: 'a', city: '', start: '2026-12-11', end: '2026-12-11', days: [[]],
+    shopping: [
+      { id: 's1', text: '립밤', done: false, price: 11000, priceMode: 'included', taxRate: 10, taxFree: true, taxFreeCounter: 'C', store: '돈키호테', purchasedOn: '2026-12-11', memo: '무향', refundFeePct: 15 },
+      { id: 's2', text: '치약', done: false, price: -1, priceMode: 'included', taxRate: 101, taxFree: 'yes', taxFreeCounter: 'x'.repeat(101), store: 'y'.repeat(101), purchasedOn: '2026-13-01', memo: 'z'.repeat(1001), refundFeePct: 101 },
+    ] }] })
+  assert.deepEqual(v.trips[0].shopping[0], { id: 's1', text: '립밤', done: false, price: 11000, priceMode: 'included', taxRate: 10, taxFree: true, taxFreeCounter: 'C', store: '돈키호테', purchasedOn: '2026-12-11', memo: '무향', refundFeePct: 15 })
+  // 가격·세율·수수료·면세 여부·문자열 길이·날짜가 모두 잘못되면 기본 항목만 남는다.
+  assert.deepEqual(v.trips[0].shopping[1], { id: 's2', text: '치약', done: false, priceMode: 'included' })
 })
 
 // validateState: 새 필드(체류 시간·국가·메모·컬렉션)를 보존하고 잘못된 값은 버리는지 검증

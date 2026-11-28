@@ -2,6 +2,30 @@
 
 지도 기반 여행 일정 앱 (Next.js 16 + React 19 + TypeScript + Supabase). 프로젝트 지식은 `wiki/` 에 있다.
 
+## Ponytail 개발 규칙 — Full 모드
+
+Ponytail **v5.3.3** (`96608e078b2d5ea607c5c3b8b5a54d1c1fba6846`, MIT) 원문을 `docs/ponytail/upstream/` 에 두고 쓴다.
+작업 전 [`upstream/AGENTS.md`](docs/ponytail/upstream/AGENTS.md), 진단·리뷰·부채 정리에는 해당 `upstream/skills/*/SKILL.md` 를 읽는다.
+적용 방식과 업데이트는 [`docs/ponytail/UPSTREAM.md`](docs/ponytail/UPSTREAM.md).
+
+- 기본 모드는 **Full**이며 원문을 요약해 대체하지 않는다.
+- 새 코드 전에 필요성 → 기존 재사용 → 언어/프레임워크 기본 기능 → 설치된 라이브러리 → 더 단순한 구현 순으로 검토한다.
+- 충돌 시 보안, 데이터 호환성, 기존 기능, 접근성, Java 학습용 주석을 우선하고 `wiki/issues.md` 에 적는다.
+- slash-command host가 아니므로 `/ponytail-*` 대신 원문 스킬 절차를 직접 수행한다.
+
+## 개발 작업 절차 — 모든 작업에 적용
+
+`AGENTS.md`의 「적용 범위와 우선순위」·「개발 작업 절차 — Phase 1~5」·「도구와 서브에이전트」·
+「코드 품질」·「성능·비용」·「완료 기준과 최종 응답」을 그대로 따른다. 요약:
+
+- `wiki/index.md`와 관련 코드·git 상태를 먼저 확인하고, 문제를 재현해 근본 원인을 찾는다.
+- 조사·설계는 필요한 만큼만 하고, 기존 코드·라이브러리·단순한 구현을 우선한다.
+- 구현 후 diff, 정상·경계·실패 케이스, 기존 기능 회귀를 검증한다. `npm run check`를 기본으로
+  필요 시 `npm run build`·E2E·벤치마크를 실행한다. Lint는 현재 실행 수단이 없으므로 통과했다고 쓰지 않는다.
+- 요구사항 누락·보안·데이터 정합성·race condition·메모리 누수·성능·복잡성을 별도 관점으로 리뷰한다.
+- 최종 응답은 변경 내용, 주요 기술적 판단, 검증 결과, 개선 성과, 변경 파일, 미해결 문제·한계
+  6항목으로 쓰고, 확인하지 못한 것은 "미검증"으로 밝힌다.
+
 ## 시작할 때
 `wiki/index.md` 를 먼저 읽고 관련 페이지를 연다. 개요·명령·코드 지도는 `wiki/overview.md`.
 
@@ -21,4 +45,6 @@
 - `docs/`, git 이력은 raw 소스다. 위키가 요약하되 수정은 작업 목적일 때만 한다.
 - 질문에 답하다 새로 알아낸 분석·비교가 가치 있으면 위키 페이지로 저장하고 `query` 로그를 남긴다.
 
-같은 규칙이 `AGENTS.md`, `FREEBUFF.md` 에도 있다. 셋이 어긋나면 `wiki/SCHEMA.md` 가 우선이다.
+개발 절차의 canonical 문서는 `AGENTS.md`이며, 이 파일은 그 요약을 유지한다.
+
+같은 규칙이 `AGENTS.md`, `FREEBUFF.md` 에도 있다. 위키 규칙이 어긋나면 `wiki/SCHEMA.md` 가 우선한다.

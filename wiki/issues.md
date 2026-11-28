@@ -11,7 +11,7 @@ sources: [README.md, docs/database.md, src/]
 
 ## 낡은 문서
 - [ ] **README.md**: 구조 섹션이 `src/demo.ts`(현재 없음)와 Leaflet 데모 지도를 설명하고, `구조` 제목이 두 번 나온다. ADR 은 데모 모드를 제거했다고 적었다. (2026-11-27 확인)
-- [ ] **docs/database.md**: ERD·"11개 테이블"에 `shopping_items` 가 없다 (마이그레이션 `20261125120000_shopping.sql`).
+- [x] **해결(2026-11-28)**: `docs/database.md` ERD 에 `shopping_items` 와 `20261128130000_shopping_taxfree.sql` 확장 컬럼, `save_trip` 쇼핑 저장, RLS 목록을 반영했다.
 - [ ] 항공사·사올 것 등 최근 기능이 README `주요 기능` 에 없다.
 
 ## 최근 확인 (2026-11-27)
@@ -22,6 +22,16 @@ sources: [README.md, docs/database.md, src/]
 - [ ] **Hot Pepper API 키 미설정**: `HOTPEPPER_API_KEY`가 없어 실제 응답·사진·키워드 결과를 확인하지 못했다. 탭은 설정 안내를 보여준다. 키를 넣어도 서버 재시작이 필요하고, 로그인 세션으로 브라우저 클릭 검증은 하지 않았다 → [Hot Pepper 탭](features/hotpepper-live.md).
 - [ ] **기존 이름 없는 행**: 2026-11-28부터 새 일정 추가·보관함 저장·장소 수정은 사용자 입력 가게 이름을 필수로 받지만, 기존에 `alias`가 null인 행은 사용자가 수정하기 전까지 `장소`/`숙소` 중립 라벨로 보인다. Google 이름 자동 저장은 약관상 하지 않는다.
 - [ ] **브라우저 확인**: 가게 이름 필수화는 `npx tsc --noEmit`, `npm test` 40/40, `npm run build`를 통과했지만, 목록 보관함 저장·상세 카드·일정 수정 폼을 브라우저에서 클릭해 확인하지 않았다.
+
+## 쇼핑·면세 (2026-11-28)
+- [ ] **브라우저 시각 검증 없음**: 사올 것 시트의 예산 카드·수정 폼·매장 그룹·구매 완료 분리를 실제 브라우저에서 열어 확인하지 못했다. 기존 개발 서버(`127.0.0.1:3010`)의 일정 편집 화면에서 미리보기 탭이 응답하지 않았다. `npm run check`(74/74)·`npm run build` 만 통과했다 → [사올 것 리스트](features/shopping-list.md).
+- [ ] **RLS 통합 테스트 미실행**: `tests/rls.test.ts` 에 새 쇼핑 컬럼 fixture 와 `save_trip` 저장 검증을 넣었지만, 로컬 Supabase/.env.local 준비가 없어 `npm run test:rls` 를 실행하지 못했다.
+- [ ] **운영 DB 마이그레이션 미적용**: `20261128130000_shopping_taxfree.sql` 은 저장소에만 추가했다. 호스팅 Supabase 에 `db push` 하지 않았다.
+- [ ] **면세 미지원 매장의 저장 필드 없음**: 매장 자체가 면세를 지원하는지를 별도 컬럼으로 기억하지 않는다. 상품별 `taxFree=false` 로 표현하고, 그 묶음에 면세 대상 상품이 하나도 없을 때만 `ineligible` 이 된다. 같은 매장의 다른 상품을 `true` 로 두면 매장 지원 여부와 무관하게 합산된다.
+- [ ] **2026-11-01 일반/소모품·50만 엔 상한 미확인**: 공식 관광청·세관 페이지에서 사후 환급·¥5,000 기준·소모품 특수 포장 폐지는 확인했지만, 일반/소모품 구분과 50만 엔 상한의 폐지 여부는 문구를 끝까지 확인하지 못했다. 앱은 자동 판정하지 않는다 → [일본 면세 계산](concepts/japan-tax-free-calculation.md).
+- [ ] **수수료 기준 차이**: 앱은 환급 수수료를 세액 기준으로만 계산한다. 매장·대행사가 세전가 기준 등을 쓰면 실제 금액과 다를 수 있다.
+- [ ] **영수증 단위 절사 차이**: 앱은 품목 단가마다 1엔 미만을 버린다. 국세청 No.6371 은 인보이스에서 세율별·영수증당 한 번 절사하므로 영수증 합계와 1엔 안팎 차이가 날 수 있다.
+- [ ] **환율 API 없음**: 100엔당 원화를 수동 입력해 `localStorage` 에만 저장한다. 자동 환율·캐시는 도입하지 않았다. 요구사항이 자동 환율을 필수로 해석하면 후속 작업이 필요하다.
 
 ## 코드와 스키마 불일치 가능성
 - [x] **해결(2026-11-28)**: `itinerary_items.visit_time`, `stay_minutes`를 일정 수정 시트의 `방문 시간`·`체류 시간` 입력과 동선 최적화의 고정 일정·기본 체류로 다시 사용한다. DB 스키마 변경은 없다.
@@ -39,6 +49,7 @@ sources: [README.md, docs/database.md, src/]
 - [ ] **브라우저 검증 범위**: 빌드·타입·단위 테스트는 통과했지만, 새 3모드 모달의 실제 브라우저 클릭·적용·되돌리기·모바일 레이아웃은 이번 러너 재시작 이후 재확인하지 않았다.
 
 ## 환경 설정
+- [ ] **ESLint 미도입**: 2026-11-28 기준 `package.json`에 lint script가 없고, ESLint는 TypeScript 7.0에 필요한 컴파일러 API가 없어 `eslint-config-next`가 시작하지 못한다. `AGENTS.md` Phase 4와 [개발 작업 절차](concepts/development-workflow.md)에 실행 불가를 명시했다. 필요해지면 TS 6 사이드카 구성을 별도로 결정한다.
 - [ ] **Google Maps Demo Key**: 지도·검색은 되지만 사용자 사진·후기는 API 응답에서 제외된다(2026-11-27 확인: 에펠탑 `photos:0`, `reviews:0`). 사진·후기까지 보려면 결제 계정을 연결한 표준 키가 필요하다. 상세 카드는 사진 대신 "Google 지도에서 사진 보기" 링크를 보여준다 → [Google 장소 데이터 규칙](concepts/google-places-policy.md).
 - [x] **GetPlace 100회/일 (부분 해결, 2026-11-27)**: Demo Key 프로젝트의 `GetPlaceRequestPerDayPerProject` 한도가 100회다. Supabase 원자 예약 + GetPlace 전용 차단 + 300ms 직렬화 + 보관함 지연 조회/상세 캐시로 호출을 줄였다 → [사용량 보호](concepts/google-api-usage-guard.md). 표준(결제) 키 없이 100회를 늘릴 수는 없고, 실제 Google 성공/429는 당일 소진으로 재검증하지 못했다.
 - [ ] **운영 Supabase 마이그레이션 미적용**: 로컬에는 `..._google_usage.sql`/`..._google_usage_grants.sql` 을 적용하고 RPC·권한을 검증했지만, 호스팅 DB에는 적용하지 않았다. 미적용 프로젝트는 모니터가 `로컬 폴백`으로 표시되고 전체/다중 기기 보호가 꺼진다.
@@ -59,3 +70,18 @@ sources: [README.md, docs/database.md, src/]
 - 2026-11-28 **포트폴리오 캡처 미완**: Google 일일 한도 때문에 장소 상세(사진 갤러리), 지도 검색 결과, 데스크톱 도시 상세는 정상 화면을 캡처하지 못했다. 일정 카드 캡처에는 "Google 한도" 안내문이 보인다. 한도가 풀린 뒤 `BASE=<개발 서버> node portfolio/capture.mjs trip search detail city` 로 다시 찍고 `build-deck.cjs` 를 다시 실행한다.
 - 2026-11-28 **폴더블/대화면 검증 한계**: 실제 Galaxy Z Fold 기기가 없어 힌지를 Chrome CDP `Emulation.setDisplayFeaturesOverride` 로만 주입했다. 물리 힌지 두께·접는 각도·자세 전환 애니메이션, 실제 Chrome Android 의 `env(viewport-segment-*)` 값, 세로 폴드의 실기기 렌더는 확인하지 못했다. Playwright 기본 스크린샷은 오버레이를 반영하지 않아 힌지 이미지는 `Page.captureScreenshot` 으로 따로 찍었다. 레이아웃 전환 시간(ms)과 React 커밋 횟수는 재지 않았고, 카테고리 칩 38px·카드 보조 버튼 40px은 48px 터치 목표에 못 미친다 → [적응형 레이아웃](concepts/adaptive-foldable-layout.md).
 - 2026-11-28 **Triple 대화면 사례 미확보**: Google Maps·Airbnb 는 공개 화면과 사례 글로 패턴을 확인했지만, Triple 의 넓은 화면 UI 를 설명하는 공식 문서는 찾지 못해 디자인 근거에서 제외했다.
+
+## 음식 종류 한글 라벨 (2026-11-28)
+- [ ] **실제 Google `types` 미확인**: 오사카·교토·나라 대표 상호는 공식 타입 fixture로만 검증했다. API 키·일일 할당량 때문에 실제 응답의 `primaryType`/`types` 조합을 확인하지 못했다. 실제 응답이 `japanese_restaurant`만 주는 장소는 라벨이 숨겨진다.
+- [ ] **메뉴 수준 정보 없음**: `一蘭`의 돈코츠, `美津の`의 오코노미야키처럼 Google 타입·상호명에 없는 조리법은 표시하지 않는다. 리뷰 요약을 파싱해 추측하지 않는다. 사용자 예시와 달리 `美津の`는 `japanese_restaurant`만 있으면 라벨을 숨기는 것이 정상 동작이다.
+- [ ] **브라우저 시각 검증 없음**: 검색 카드·지도 상세·보관함에서 새 라벨 줄의 320px 모바일·폴더블 힌지·태블릿 줄바꿈/높이를 실제 클릭으로 확인하지 않았다. `npm run check`(61/61)·`npm run build`만 통과했다.
+- [ ] **음식 종류 필터 미구현**: 기존 카테고리 칩만 유지한다. 세부 필터가 필요하면 라벨 문자열이 아니라 확인된 Google 타입 키를 클라이언트에서 거르는 방식으로 추가 검토한다(추가 API 0회).
+- [ ] **Hot Pepper 장르 한국어화 없음**: Hot Pepper 탭의 `genre`는 일본어 원문 그대로다. Google `cuisineLabelOf`와 별도 매핑이 필요하다.
+- [ ] **영구 분류 캐시 없음**: Google 콘텐츠 정책상 `cuisineLabel`을 DB/localStorage에 저장하지 않는다. 오프라인·할당량 소진 시 라벨은 보이지 않는다.
+
+## 여행 홈 (2026-11-28)
+- `curated_place_ids` 는 key 화이트리스트·형식 검사만 한다. 허용 key 에 틀린 place_id 를 먼저 쓰면 서버가 막지 못한다(Places API 서버 검증 미구현). 틀린 행은 수동 삭제.
+- 트리플 앱은 2026-11-03 종료(조사 에이전트 보고, 앱스토어·302 리다이렉트 확인). 레퍼런스는 과거 분석 글 기준이며 현재 화면은 미확인.
+- `docs/FEATURE_GUIDE.md`·`docs/PROJECT_ARCHITECTURE.md` 에 여행 홈 라우팅(`#/trip/<id>` = 홈, `/plan` = 지도)이 아직 없다. 다른 작업이 같은 문서를 수정 중이라 이번에는 위키만 갱신했다.
+- 검증 중 로컬 DB 에 다른 작업의 미적용 마이그레이션 `20261128130000_shopping_taxfree.sql` 을 적용했다(코드가 이미 그 컬럼을 조회해 앱 로딩이 실패했기 때문). 이후 그 파일이 다시 수정됐으므로 로컬 DB 와 파일이 다를 수 있다 — 그 작업 쪽에서 `supabase db reset` 또는 재적용 확인 필요.
+- 위키백과 `다코야키` 대표 이미지는 가로형 기준(`usable()`)에 맞지 않아 카드 사진이 숨는다(의도된 동작).

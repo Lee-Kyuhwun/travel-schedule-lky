@@ -238,3 +238,16 @@ Editor: trip.days[d] 교체 → 기존 0.4초 저장 → 한 번 되돌리기
   실제 provider와 약관 확인 전까지 추가하지 않는다.
 
 자세한 알고리즘 비교·비용식·정확도 표·한계는 [wiki/concepts/itinerary-optimization.md](../wiki/concepts/itinerary-optimization.md)에 있다. 재현: `npm run bench:optimizer`.
+
+## 13. 개발 규칙 (Ponytail Full)
+
+Ponytail **v5.3.3**(upstream `96608e07`, MIT) 원문을 `docs/ponytail/upstream/`에 그대로 두고,
+`AGENTS.md`·`CLAUDE.md`·`FREEBUFF.md`가 원문 `AGENTS.md`와 필요한 `skills/*/SKILL.md`를 읽도록 지시한다.
+Freebuff/Codebuff는 slash-command host가 아니므로 `/ponytail-*` 명령 대신 원문 절차를 직접 수행한다.
+
+- 적용·업데이트: `docs/ponytail/UPSTREAM.md`
+- 진단 결과·Before/After·측정 근거: `wiki/concepts/ponytail-development-rules.md`
+- 원칙: 새 코드 전 필요성 → 기존 재사용 → 언어/프레임워크 기본 기능 → 설치된 라이브러리 → 더 단순한 구현 순으로 검토한다.
+- 보안, 데이터·DB 스키마 호환성, 기존 기능, 접근성, Java 학습용 주석은 단순화 대상이 아니다.
+- 린트는 여전히 설정하지 않았다. TypeScript 7.0에는 `typescript-eslint`가 요구하는 컴파일러 API가 없어
+  `eslint-config-next`가 시작 시 실패한다. 도입하려면 TS 6 사이드카 구성을 별도로 결정해야 한다.

@@ -41,8 +41,3 @@ export function sharedRequest<T>(
   cache.set(key, { at: now, value })
   return value
 }
-
-/** 테스트/수동 초기화용. 운영에서는 모듈이 살아있는 동안만 캐시한다. */
-export function clearRequestCache<T>(cache: Map<string, CacheEntry<T>>) {
-  cache.clear()
-}

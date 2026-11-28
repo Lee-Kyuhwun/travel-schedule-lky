@@ -6,7 +6,7 @@
 
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { dayKeyPacific, decide, dedupeKey, nextPacificMidnight, parseLimit, usageLevel } from './usageLimits.ts'
+import { dayKeyPacific, decide, dedupeKey, isQuotaLike, nextPacificMidnight, parseLimit, quotaBlockUntil, usageLevel } from './usageLimits.ts'
 
 test('parseLimit: 잘못된 값은 fallback, 0은 제한 없음', () => {
   assert.equal(parseLimit(undefined), 0)
@@ -60,4 +60,18 @@ test('dedupeKey: 공백·대소문자·좌표 미세 차이 정규화', () => {
     dedupeKey('places-search-text', 'city', ['  Osaka   Station ', 34.12344, 135.50231]),
     dedupeKey('places-search-text', 'city', ['osaka station', 34.123, 135.502]),
   )
+})
+
+test('isQuotaLike: 문자열·Error·중첩 응답의 429를 모두 판별', () => {
+  assert.equal(isQuotaLike('429 Too Many Requests'), true)
+  assert.equal(isQuotaLike(new Error('RESOURCE_EXHAUSTED: quota exceeded')), true)
+  assert.equal(isQuotaLike({ code: 429 }), true)
+  assert.equal(isQuotaLike({ error: { code: 429 } }), true)
+  assert.equal(isQuotaLike(new Error('network timeout')), false)
+})
+
+test('quotaBlockUntil: 분당 제한은 1분, 일일 제한은 다음 태평양 자정', () => {
+  const now = Date.parse('2026-11-27T20:00:00Z') // 태평양 11/27 12:00
+  assert.equal(quotaBlockUntil('Rate limit per minute', now), now + 60_000)
+  assert.equal(quotaBlockUntil('Daily quota exceeded', now), nextPacificMidnight(new Date(now)))
 })

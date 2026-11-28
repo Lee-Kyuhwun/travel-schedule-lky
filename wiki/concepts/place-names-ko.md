@@ -21,7 +21,7 @@ sources: [src/placeName.tsx, src/translate.ts, src/places.ts, src/app/api/v1/tra
 - 서버 라우트는 1200자 제한·성공 시 `Cache-Control: private, max-age=3600`.
 
 ## 적용 범위
-지도 카드·탐색 결과·보관함 목록·도시 탐색 카드·일정 목록(`PlaceName`/`useKoName`). 사용자가 붙인 **별칭이 있으면 별칭이 항상 우선**이다.
+지도 카드·탐색 결과·보관함 목록·도시 탐색 카드·일정 목록(`useKoName`). 사용자가 붙인 **별칭이 있으면 별칭이 항상 우선**이다.
 
 ## 함정
 - gtx 는 비공식 엔드포인트라 막힐 수 있다 → 실패 시 원문 표시로 자연스럽게 후퇴한다([issues](../issues.md)).

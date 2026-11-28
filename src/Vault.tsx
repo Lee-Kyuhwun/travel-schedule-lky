@@ -12,7 +12,7 @@
 // 카테고리 필터, 지도 마커(확대 수준에 따라 클러스터), 목록 선택 시 지도 이동·강조,
 // 마커 클릭 시 상세 카드. 저장/삭제는 상태를 바꾸면 즉시 반영된다(낙관적 저장 경로 그대로).
 import { useEffect, useMemo, useState } from 'react'
-import { CATS, catOf, ratingLabel, type AppState, type Cat, type Collection, type PlaceInfo, type PlaceRef } from './logic'
+import { CATS, catOf, ratingLabel, type AppState, type Cat, type Collection, type PlaceRef } from './logic'
 import { ensure, infoOf, placeQuotaDead, retry, usePlaces, type Entry } from './places'
 import { GoogleMap } from './GoogleMap'
 import type { MapProps } from './MapView'
@@ -157,6 +157,7 @@ function VaultRow({ placeId, alias, note, entry, selected, onPick, onRemove }: {
         <span className="tile"><Icon d={iconOf(p ?? {})} /></span>
         <div>
           <b>{name}</b>
+          {p?.cuisineLabel && <small className="pcard-cuisine">{p.cuisineLabel}</small>}
           {p && <small>{catOf(p.cat)?.label ?? '장소'} · {p.address}</small>}
           {p && <small className={'rating' + (p.rating == null ? ' none' : '')}>{ratingLabel(p)}</small>}
           {note && <small className="note">{note}</small>}
@@ -168,14 +169,4 @@ function VaultRow({ placeId, alias, note, entry, selected, onPick, onRemove }: {
       <button type="button" className="btn" aria-label={`${name} 보관함에서 빼기`} onClick={onRemove}>빼기</button>
     </li>
   )
-}
-
-// 보관함에 담긴 장소 하나를 상세 카드로 보여줄 때 쓰는 헬퍼 (다른 화면에서 재사용)
-export function vaultPlace(vault: PlaceRef[], id: string): PlaceRef | undefined {
-  return vault.find(v => v.placeId === id)
-}
-
-// 상세 카드에 넘길 PlaceInfo 가 없으면 아무것도 그리지 않는다 (타입 좁히기용)
-export function detailOf(entry: Entry | undefined): PlaceInfo | null {
-  return infoOf(entry)
 }

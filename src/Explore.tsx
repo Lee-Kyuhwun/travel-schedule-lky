@@ -14,7 +14,7 @@
 // 평점·리뷰는 Google 이 준 값만 표시하고, 없는 값은 만들지 않는다.
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import {
-  CATS, addDays, catOf, ratingLabel, sortResults, uid,
+  addDays, catOf, ratingLabel, sortResults, uid,
   type AppState, type Cat, type PlaceInfo,
 } from './logic'
 import { remember, searchNearby, searchPopular, searchText, usePlaces, infoOf, placeQuotaDead, retry, type Entry, PLACE_QUOTA_MESSAGE } from './places'
@@ -36,7 +36,7 @@ function loadRecent(): string[] {
 }
 
 /** 도시를 최근 목록 맨 앞에 넣는다 (도시 상세를 열 때 호출). */
-export function recordRecentCity(id: string) {
+function recordRecentCity(id: string) {
   try {
     const next = [id, ...loadRecent().filter(x => x !== id)].slice(0, MAX_RECENT)
     localStorage.setItem(RECENT_KEY, JSON.stringify(next))
@@ -46,7 +46,7 @@ export function recordRecentCity(id: string) {
 // 저장/일정 추가는 홈과 도시 상세가 같은 규칙을 쓰도록 한 곳에 모은다.
 type Update = (fn: (d: AppState) => void) => void
 
-function toggleSave(update: Update, id: string, alias?: string) {
+export function toggleSave(update: Update, id: string, alias?: string) {
   update(s => {
     if (s.vault.some(v => v.placeId === id)) {
       s.vault = s.vault.filter(v => v.placeId !== id)
@@ -57,7 +57,7 @@ function toggleSave(update: Update, id: string, alias?: string) {
   })
 }
 
-function addPlace(update: Update, tripId: string, day: number, id: string, alias?: string) {
+export function addPlace(update: Update, tripId: string, day: number, id: string, alias?: string) {
   update(s => {
     const t = s.trips.find(t => t.id === tripId)
     if (t?.days[day]) t.days[day].push({ id: uid(), kind: 'place', placeId: id, ...(alias?.trim() ? { alias: alias.trim() } : {}) })
@@ -207,7 +207,7 @@ function CitySection({ title, list, onOpenCity }: { title: string; list: City[];
 // ───────────────────────── 도시 사진 ─────────────────────────
 // Wikipedia 대표 이미지(없으면 좌표 주변 Commons 사진)를 쓰고, 실패하면 기존 SVG 표지로 폴백한다.
 function CityCover({ city, hero = false }: { city: City; hero?: boolean }) {
-  const photo = useCityPhoto(city.name, city.lat, city.lng)
+  const photo = useCityPhoto(city.wiki ?? city.name, city.lat, city.lng)
   if (!photo) return <Cover seed={city.name + city.id} />
   // 작성자명이 길면 카드에서 잘리므로 줄임표 처리 (전체 이름은 링크 페이지에서 확인)
   const credit = photo.credit ?? photo.license ?? 'Wikimedia Commons'
@@ -472,6 +472,7 @@ function CityPlace({ place: p, trips, saved, onSave, onAdd, onOpen, entry }: {
         <b>{ko}</b>
         {/* 원문이 한국어와 다르면 함께 보여준다 */}
         {p.name !== ko && <small className="pd-native">{p.name}</small>}
+        {p.cuisineLabel && <small className="pcard-cuisine">{p.cuisineLabel}</small>}
         <small>{catOf(p.cat)?.label ?? '장소'} · {p.address}</small>
         <small className={'rating' + (p.rating == null ? ' none' : '')}>{ratingLabel(p)}</small>
         {p.openNow !== undefined && <small className={'popen ' + (p.openNow ? 'on' : 'off')}>{p.openNow ? '영업 중' : '영업 종료'}</small>}
@@ -536,6 +537,3 @@ function CityPlace({ place: p, trips, saved, onSave, onAdd, onOpen, entry }: {
     </li>
   )
 }
-
-// CATS 를 다른 화면에서 재사용할 수 있게 (숨김 카테고리 제외)
-export const EXPLORE_CATS = CATS.filter(c => !c.hidden)

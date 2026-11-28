@@ -129,7 +129,7 @@ export const CAT_ICON: Record<string, string> = {
 }
 
 /** 음식 종류별 아이콘: 같은 음식점이라도 파는 음식에 맞는 그림을 쓴다. */
-export const CUISINE_ICON: Record<Cuisine, string> = {
+const CUISINE_ICON: Record<Cuisine, string> = {
   // 라멘·국수: 그릇 + 김
   ramen: 'M3 12h18a9 9 0 0 1-18 0zM8 8c0-1.5 1-2 1-4M12 8c0-1.5 1-2 1-4M16 8c0-1.5 1-2 1-4',
   // 초밥: 밥 + 생선 토핑 + 김띠

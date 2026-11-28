@@ -12,8 +12,8 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react'
 // import: ./logic 모듈에서 유틸 함수와 타입(=DTO/interface)을 가져옴 (Java의 import static + 클래스)
 import {
-  addDays, CATS, catOf, fmtDay, placeUrl, ratingLabel, saveToVault, stayDayIndexes, tabelogLink, uid,
-  type AppState, type Cat, type Collection, type Flight, type Item, type PlaceInfo, type PlaceRef, type ShopItem, type Stay, type Trip,
+  addDays, CATS, catOf, fmtDay, placeUrl, ratingLabel, saveToVault, shopAmount, shopGroups, shopSummary, stayDayIndexes, tabelogLink, uid,
+  type AppState, type Cat, type Collection, type Flight, type Item, type PlaceInfo, type PlaceRef, type ShopGroup, type ShopItem, type ShopPriceMode, type Stay, type Trip,
 } from './logic'
 // import: 장소 캐시 모듈의 조회 함수와 Entry 타입
 import { ensure, infoOf, nativeOf, placeQuotaDead, retry, type Entry, PLACE_QUOTA_MESSAGE } from './places'
@@ -327,6 +327,8 @@ function PlaceCard({ c, id, selected, onSelect, inVault, picking, picked, onPick
         <b>{name}</b>
         {/* 현지 원문이 다르면 함께 보여준다 */}
         {p && p.name !== name && <small className="pd-native">{p.name}</small>}
+        {/* 확인된 음식 종류 (없으면 줄 자체를 숨긴다) */}
+        {p?.cuisineLabel && <small className="pcard-cuisine">{p.cuisineLabel}</small>}
         {/* 장소 정보가 있을 때만 카테고리·주소 출력 */}
         {p && <small>{catOf(p.cat)?.label ?? '장소'} · {p.address}</small>}
         {/* 평점 라벨 (평점이 없으면 'none' 클래스) */}
@@ -1040,6 +1042,8 @@ function ItemEdit({ c, day, id, close }: { c: Ctx; day: number; id: string; clos
           <div className="item-info">
             {/* 장소 이름 (한국어, 없으면 상태 문구) */}
             <b>{alias || ko || placeName(e, undefined, '저장된 장소')}</b>
+            {/* 확인된 음식 종류 */}
+            {p?.cuisineLabel && <small className="pcard-cuisine">{p.cuisineLabel}</small>}
             {/* 카테고리와 주소 */}
             {p && <small>{catOf(p.cat)?.label ?? '장소'} · {p.address}</small>}
             {/* 평점 */}
@@ -1151,27 +1155,84 @@ function Checklist({ c }: { c: Ctx }) {
 }
 
 // ---------- 사올 것 (쇼핑) ----------
-// Shopping: 사진과 함께 사올 것을 적어두고 담았는지 체크하는 목록
+// money: 금액을 통화 형식 문자열로 변환하는 함수 (NumberFormat = Java의 NumberFormat)
+const money = (n: number, currency: string) => {
+  // 지원하지 않는 통화 등 오류가 나면 단순 문자열로 대체 (try-catch)
+  try { return new Intl.NumberFormat('ko-KR', { style: 'currency', currency }).format(n) } catch { return `${n.toLocaleString('ko-KR')} ${currency}` }
+}
+// 직접 입력한 환율은 계정이 아니라 이 브라우저에만 저장한다 (민감정보 아님, DB 조회 0회).
+const FX_KEY = 'pinlog.fx.jpy100krw'
+// 1엔 단위 금액 표시. Intl 의 JPY 표기는 'JP¥'라서 여행 화면에서는 ¥로 통일한다.
+const yen = (n: number) => `¥${Math.round(n).toLocaleString('ko-KR')}`
+// 매장 묶음의 상태를 짧은 배지 문구로 바꾼다.
+const shopBadge = (g: ShopGroup) => {
+  if (g.status === 'met') return g.estimated ? '면세 예상' : '기준 충족'
+  if (g.status === 'short') return `${yen(g.shortfall)} 부족`
+  if (g.status === 'unknown') return g.pricedCount ? '확인 필요' : '가격 미입력'
+  return g.pricedCount ? '면세 제외' : '가격 미입력'
+}
+
+// Shopping: 상품·가격·면세·매장·메모를 한 화면에서 관리하는 목록
 function Shopping({ c }: { c: Ctx }) {
-  // 새 품목 이름 / 수량 / 사진(data URL) 상태
+  // 폼 상태: 새 상품 추가와 기존 상품 수정이 같은 폼을 쓴다.
   const [text, setText] = useState('')
   const [qty, setQty] = useState('1')
+  const [price, setPrice] = useState('')
+  const [priceMode, setPriceMode] = useState<ShopPriceMode>('included')
+  const [rateChoice, setRateChoice] = useState<'10' | '8' | 'custom'>('10')
+  const [rateValue, setRateValue] = useState('')
+  const [taxFree, setTaxFree] = useState<'unknown' | 'yes' | 'no'>('unknown')
+  const [taxFreeCounter, setTaxFreeCounter] = useState('')
+  const [store, setStore] = useState('')
+  // 구매 날짜는 비워 둔다. 날짜를 모르면 기본값으로 단정하지 않고 "확인 필요"로 계산한다.
+  const [purchasedOn, setPurchasedOn] = useState('')
+  const [memo, setMemo] = useState('')
+  const [feePct, setFeePct] = useState('')
+  const [done, setDone] = useState(false)
   const [image, setImage] = useState<string | undefined>(undefined)
+  // 수정 중인 상품 id (null 이면 새 상품)
+  const [editing, setEditing] = useState<string | null>(null)
   // 사진을 줄이는 동안 중복 입력을 막는다
   const [busy, setBusy] = useState(false)
-  // 사진 변환 실패 메시지
+  // 폼 오류 메시지
   const [err, setErr] = useState('')
   // 목록에서 이름으로 찾기 위한 검색어
   const [q, setQ] = useState('')
   // 크게 볼 사진 (null 이면 닫힘)
   const [zoom, setZoom] = useState<string | null>(null)
+  // 수동 환율(100엔당 원). localStorage 만 쓰고 외부 API 는 호출하지 않는다.
+  const [fx, setFx] = useState(() => {
+    try { return typeof window === 'undefined' ? '' : localStorage.getItem(FX_KEY) ?? '' } catch { return '' }
+  })
   // 현재 여행의 쇼핑 목록
   const list = c.trip.shopping
-  // 검색어가 있으면 이름에 포함된 것만 보여준다 (대소문자 무시)
-  const found = q.trim() ? list.filter(x => x.text.toLowerCase().includes(q.trim().toLowerCase())) : list
   // 수량 문자열 → 1~999 정수 (비었거나 잘못되면 1)
-  const amount = Number(qty)
-  const n = Number.isFinite(amount) ? Math.min(Math.max(Math.round(amount), 1), 999) : 1
+  const qtyNum = Number.isFinite(Number(qty)) ? Math.min(Math.max(Math.round(Number(qty)), 1), 999) : 1
+  // 가격은 선택값이다. 비어 있으면 금액 계산에서 빠지고, 잘못된 값은 저장 전에 막는다.
+  const priceNum = price.trim() === '' ? undefined : Number(price)
+  const priceOk = priceNum === undefined || (Number.isFinite(priceNum) && priceNum >= 0 && priceNum <= 100_000_000)
+  // 세율: 10/8 은 select, 직접 설정은 숫자 입력. 비어 있으면 오류로 막는다.
+  const rateNum = rateChoice === 'custom' ? Number(rateValue) : Number(rateChoice)
+  const rateOk = Number.isFinite(rateNum) && rateNum >= 0 && rateNum <= 100
+  // 수수료는 선택값. 비어 있으면 0%.
+  const feeNum = feePct.trim() === '' ? 0 : Number(feePct)
+  const feeOk = Number.isFinite(feeNum) && feeNum >= 0 && feeNum <= 100
+  // 파생 금액은 저장하지 않고 원본 목록에서 매번 계산한다.
+  const sum = shopSummary(list)
+  // 검색어가 있으면 이름에 포함된 상품만 보여준다. 그룹 소계는 전체 상품 기준을 유지한다.
+  const query = q.trim().toLowerCase()
+  const groups = shopGroups(list).map(g => ({
+    ...g,
+    shown: g.items.filter(x => !query || x.text.toLowerCase().includes(query)),
+  })).filter(g => g.shown.length)
+  // 100엔당 원 → 엔화 금액의 원화 환산. 환율이 없으면 null (원화 줄 숨김).
+  const fxRate = Number(fx)
+  const krwOf = (jpy: number) => Number.isFinite(fxRate) && fxRate > 0 ? Math.round((jpy * fxRate) / 100) : null
+  // 요약 카드에서 엔화와 원화를 함께 보여주는 작은 조각
+  const both = (jpy: number) => {
+    const krw = krwOf(jpy)
+    return <><b>{yen(jpy)}</b>{krw != null && <small>≈ {money(krw, 'KRW')}</small>}</>
+  }
 
   // 사진 선택: 고른 즉시 줄여서 미리보기에 넣는다
   const pick = async (ev: ChangeEvent<HTMLInputElement>) => {
@@ -1184,15 +1245,53 @@ function Shopping({ c }: { c: Ctx }) {
     catch (e) { setErr((e as Error).message) }
     finally { setBusy(false) }
   }
-  // 추가: 수량 1 은 저장하지 않는다 (기본값)
-  const add = (ev: FormEvent) => {
+  // 수동 환율 저장: 브라우저 저장소를 못 쓰는 환경(사생활 모드 등)에서는 상태만 바꾼다.
+  const setFxRate = (v: string) => {
+    setFx(v)
+    try { localStorage.setItem(FX_KEY, v) } catch { /* 저장소 사용 불가 */ }
+  }
+  // 폼 초기화: 새 상품 기본값으로 되돌린다.
+  const reset = () => {
+    setText(''); setQty('1'); setPrice(''); setPriceMode('included'); setRateChoice('10'); setRateValue('')
+    setTaxFree('unknown'); setTaxFreeCounter(''); setStore(''); setPurchasedOn(''); setMemo('')
+    setFeePct(''); setDone(false); setImage(undefined); setEditing(null); setErr('')
+  }
+  // 수정 시작: 기존 값을 폼에 채운다. 가격이 없던 예전 상품도 그대로 수정할 수 있다.
+  const beginEdit = (x: ShopItem) => {
+    setEditing(x.id)
+    setText(x.text); setQty(String(x.qty ?? 1)); setPrice(x.price != null ? String(x.price) : '')
+    setPriceMode(x.priceMode ?? 'included')
+    const rate = x.taxRate ?? 10
+    setRateChoice(rate === 10 ? '10' : rate === 8 ? '8' : 'custom')
+    setRateValue(rate === 10 || rate === 8 ? '' : String(rate))
+    setTaxFree(x.taxFree === true ? 'yes' : x.taxFree === false ? 'no' : 'unknown')
+    setTaxFreeCounter(x.taxFreeCounter ?? ''); setStore(x.store ?? ''); setPurchasedOn(x.purchasedOn ?? '')
+    setMemo(x.memo ?? ''); setFeePct(x.refundFeePct ? String(x.refundFeePct) : ''); setDone(x.done); setImage(x.image); setErr('')
+  }
+  // 추가/수정 저장. 빈 선택 필드는 키 자체를 만들지 않아 DB·백업이 깔끔하다.
+  const save = (ev: FormEvent) => {
     ev.preventDefault()
     const name = text.trim()
-    if (!name) return
-    const v: ShopItem = { id: uid(), text: name, done: false, ...(n > 1 ? { qty: n } : {}), ...(image ? { image } : {}) }
-    c.up(t => { t.shopping.push(v) })
-    setText(''); setQty('1'); setImage(undefined); setErr('')
-    c.say(`‘${name}’ 사올 것에 추가했어요`)
+    if (!name) { setErr('상품명을 입력해 주세요.'); return }
+    if (!priceOk) { setErr('가격은 0 이상 1억엔 이하 숫자로 입력해 주세요.'); return }
+    if (priceNum !== undefined && !rateOk) { setErr('소비세율은 0~100 사이 숫자로 입력해 주세요.'); return }
+    if (!feeOk) { setErr('환급 수수료는 0~100 사이 숫자로 입력해 주세요.'); return }
+    const v: ShopItem = { id: editing ?? uid(), text: name, done }
+    if (qtyNum > 1) v.qty = qtyNum
+    if (image) v.image = image
+    if (priceNum !== undefined) {
+      v.price = Math.round(priceNum); v.priceMode = priceMode; v.taxRate = rateNum
+      if (feeNum > 0) v.refundFeePct = feeNum
+    }
+    if (taxFree !== 'unknown') v.taxFree = taxFree === 'yes'
+    if (taxFreeCounter.trim()) v.taxFreeCounter = taxFreeCounter.trim()
+    if (store.trim()) v.store = store.trim()
+    if (purchasedOn) v.purchasedOn = purchasedOn
+    if (memo.trim()) v.memo = memo.trim()
+    if (editing) c.up(t => { t.shopping = t.shopping.map(y => y.id === editing ? v : y) })
+    else c.up(t => { t.shopping.push(v) })
+    c.say(editing ? `‘${name}’ 수정했어요` : `‘${name}’ 사올 것에 추가했어요`)
+    reset()
   }
   // 수량 변경: 1 이면 키를 지워 모델을 깔끔하게 유지한다
   const setQtyOf = (id: string, v: number) => c.up(t => {
@@ -1201,57 +1300,151 @@ function Shopping({ c }: { c: Ctx }) {
     const next = Math.min(Math.max(v, 1), 999)
     if (next > 1) y.qty = next; else delete y.qty
   })
+  // 상품 한 줄: 사진·이름·금액·메모·수정/삭제
+  const row = (x: ShopItem, g: ShopGroup) => {
+    const a = shopAmount(x)
+    return (
+      <li key={x.id} className={'shop-row' + (x.done ? ' done' : '')}>
+        {/* 사진이 있으면 썸네일 버튼, 없으면 아이콘 */}
+        {x.image
+          ? <button type="button" className="shop-thumb" onClick={() => setZoom(x.image!)} aria-label={`${x.text} 사진 크게 보기`}><img src={x.image} alt="" /></button>
+          : <span className="shop-thumb" aria-hidden="true"><Icon d={I.shopping} /></span>}
+        <div className="shop-body">
+          <div className="shop-line">
+            {/* 담았는지 체크 */}
+            <label className="check"><input type="checkbox" checked={x.done} onChange={() => c.up(t => { const y = t.shopping.find(y => y.id === x.id); if (y) y.done = !y.done })} /><b>{x.text}</b></label>
+            {/* 수량 조절 */}
+            <span className="shop-qty" aria-label={`${x.text} 수량`}>
+              <button type="button" aria-label="수량 줄이기" onClick={() => setQtyOf(x.id, (x.qty ?? 1) - 1)}>−</button>
+              <b>{x.qty ?? 1}</b>
+              <button type="button" aria-label="수량 늘리기" onClick={() => setQtyOf(x.id, (x.qty ?? 1) + 1)}>+</button>
+            </span>
+          </div>
+          {/* 가격이 없으면 금액 줄을 아예 만들지 않는다 */}
+          {a && (
+            <div className="shop-money">
+              <b>{yen(a.gross)}</b>
+              {a.gross !== a.net && <span>세전 {yen(a.net)}</span>}
+              {(x.qty ?? 1) > 1 && x.price != null && <small>단가 {yen(x.price)} × {x.qty}</small>}
+            </div>
+          )}
+          {x.memo && <p className="shop-memo">{x.memo}</p>}
+          {(x.taxFree !== undefined || (g.status === 'met' && a)) && (
+            <div className="shop-tags">
+              {x.taxFree === true && <span className="shop-tag on">면세 가능</span>}
+              {x.taxFree === false && <span className="shop-tag off">면세 제외</span>}
+              {g.status === 'met' && a && x.taxFree !== false && <span className="shop-tag">{g.estimated ? '환급 예상' : '환급'} {yen(a.refund)}</span>}
+            </div>
+          )}
+          <div className="shop-actions">
+            <button type="button" className="btn" onClick={() => beginEdit(x)}>수정</button>
+            <Del onDelete={() => c.up(t => { t.shopping = t.shopping.filter(y => y.id !== x.id) })} />
+          </div>
+        </div>
+      </li>
+    )
+  }
   return (
     <>
-      {/* 담은 개수 / 전체 개수 */}
-      <p className="hint">{list.filter(x => x.done).length} / {list.length} 담음 · 사진을 눌러 크게 볼 수 있어요</p>
-      {/* 품목 추가 폼 */}
-      <form className="form" onSubmit={add}>
-        <Field label="품목"><input value={text} onChange={e => setText(e.target.value)} maxLength={200} placeholder="예: 도톤보리 기념품, 약국 립밤" required /></Field>
-        <div className="grid2">
-          <Field label="수량"><input type="number" min="1" max="999" inputMode="numeric" value={qty} onChange={e => setQty(e.target.value)} /></Field>
-          <Field label="사진 (선택)">
-            <div className="shop-photo">
-              {/* accept=image/* 로 사진만 고르게 하고, 고르면 바로 압축한다 */}
-              <input type="file" accept="image/*" onChange={ev => void pick(ev)} aria-label="사진 선택" disabled={busy} />
-              {image && <img className="shop-preview" src={image} alt="선택한 사진 미리보기" />}
-              {image && <button type="button" className="btn" onClick={() => setImage(undefined)}>사진 빼기</button>}
-            </div>
-          </Field>
+      {/* 상단 예산 요약: 전체 수량·결제·환급·완료/예정 금액을 엔화·원화로 함께 보여준다. */}
+      <section className="shop-summary" aria-label="쇼핑 예산 요약">
+        <div className="shop-summary-grid">
+          <div><small>전체 수량</small><b>{sum.qty}개</b><small>{sum.kinds}종</small></div>
+          <div><small>전체 예상 결제</small>{both(sum.gross)}</div>
+          <div><small>예상 면세 환급</small>{both(sum.refund)}{sum.fee > 0 && <small>세액 {yen(sum.tax)} · 수수료 {yen(sum.fee)}</small>}</div>
+          <div><small>환급 후 예상 지출</small>{both(sum.afterRefund)}</div>
+          <div><small>구매 완료</small>{both(sum.done)}</div>
+          <div><small>구매 예정</small>{both(sum.planned)}</div>
         </div>
+        <div className="shop-fx">
+          <label htmlFor="shop-fx-rate">100엔 =</label>
+          <input id="shop-fx-rate" type="number" min="0" step="0.01" inputMode="decimal" value={fx} onChange={e => setFxRate(e.target.value)} aria-label="100엔당 원화 환율" />
+          <span>원</span>
+        </div>
+        {krwOf(100) == null && <p className="hint">환율을 입력하면 원화 환산도 함께 보여요. 직접 입력한 값은 이 브라우저에 저장돼요.</p>}
+        {sum.pendingRefund > 0 && <p className="hint">매장·구매 날짜를 확인하면 최대 {yen(sum.pendingRefund)} 환급 예상이 추가될 수 있어요.</p>}
+        {sum.estimated && <p className="hint">면세 가능 여부가 미확인인 상품은 예상으로 계산했어요.</p>}
+        {sum.gross === 0 && <p className="hint">가격을 입력하면 결제·환급 예산이 계산돼요.</p>}
+      </section>
+
+      {/* 상품 추가/수정 폼 */}
+      <form className="form shop-form" onSubmit={save}>
+        <p className="hint">{editing ? '수정 중 · 저장하면 목록에 반영돼요.' : '가격·메모는 선택이에요. 매장과 날짜를 넣으면 면세 기준을 계산해요.'}</p>
+        <Field label="상품명"><input value={text} onChange={e => setText(e.target.value)} maxLength={200} placeholder="예: 도톤보리 기념품, 약국 립밤" required /></Field>
+        <div className="grid2">
+          <Field label="가격 (JPY, 선택)"><input type="number" min="0" max="100000000" step="1" inputMode="numeric" value={price} onChange={e => setPrice(e.target.value)} placeholder="예: 11000" /></Field>
+          <Field label="수량"><input type="number" min="1" max="999" step="1" inputMode="numeric" value={qty} onChange={e => setQty(e.target.value)} /></Field>
+        </div>
+        <div className="grid2">
+          <Field label="가격 기준"><select value={priceMode} onChange={e => setPriceMode(e.target.value as ShopPriceMode)}><option value="included">세금 포함가</option><option value="excluded">세금 제외가</option></select></Field>
+          <Field label="소비세율"><select value={rateChoice} onChange={e => setRateChoice(e.target.value as '10' | '8' | 'custom')}><option value="10">10%</option><option value="8">8%</option><option value="custom">직접 설정</option></select></Field>
+        </div>
+        {rateChoice === 'custom' && <Field label="직접 세율 (%)"><input type="number" min="0" max="100" step="0.01" inputMode="decimal" value={rateValue} onChange={e => setRateValue(e.target.value)} placeholder="예: 8.5" /></Field>}
+        <div className="grid2">
+          <Field label="면세 가능 여부"><select value={taxFree} onChange={e => setTaxFree(e.target.value as 'unknown' | 'yes' | 'no')}><option value="unknown">미확인 (예상)</option><option value="yes">가능</option><option value="no">제외</option></select></Field>
+          <Field label="환급 수수료 (%, 선택)"><input type="number" min="0" max="100" step="0.01" inputMode="decimal" value={feePct} onChange={e => setFeePct(e.target.value)} placeholder="예: 15" /></Field>
+        </div>
+        <div className="grid2">
+          <Field label="구매 예정 매장"><input value={store} onChange={e => setStore(e.target.value)} maxLength={100} placeholder="예: 돈키호테 난바" /></Field>
+          <Field label="구매 날짜 (선택)"><input type="date" value={purchasedOn} onChange={e => setPurchasedOn(e.target.value)} /></Field>
+        </div>
+        <Field label="메모"><textarea rows={2} value={memo} onChange={e => setMemo(e.target.value)} maxLength={1000} placeholder="색상·사이즈·품번·구매 요청 사항" /></Field>
+        <details className="shop-advanced">
+          <summary>통합 면세 카운터 (선택)</summary>
+          <Field label="카운터 이름"><input value={taxFreeCounter} onChange={e => setTaxFreeCounter(e.target.value)} maxLength={100} placeholder="예: JTB 면세 카운터" /></Field>
+          <p className="hint">같은 카운터·같은 날짜라면 매장이 달라도 합산해요. 실제 적용 가능 여부는 매장에 확인해 주세요.</p>
+        </details>
+        <label className="check"><input type="checkbox" checked={done} onChange={() => setDone(!done)} /> 구매 완료</label>
+        <Field label="사진 (선택)">
+          <div className="shop-photo">
+            {/* accept=image/* 로 사진만 고르게 하고, 고르면 바로 압축한다 */}
+            <input type="file" accept="image/*" onChange={ev => void pick(ev)} aria-label="사진 선택" disabled={busy} />
+            {image && <img className="shop-preview" src={image} alt="선택한 사진 미리보기" />}
+            {image && <button type="button" className="btn" onClick={() => setImage(undefined)}>사진 빼기</button>}
+          </div>
+        </Field>
         {/* 사진 처리 상태/오류 */}
         {busy && <p className="hint" role="status">사진 줄이는 중…</p>}
         {err && <p className="error" role="alert">{err}</p>}
-        <div className="form-actions"><button className="btn primary" disabled={busy}>{busy ? '사진 처리 중…' : '추가'}</button></div>
+        <div className="form-actions">
+          <button className="btn primary" disabled={busy}>{busy ? '사진 처리 중…' : editing ? '수정 저장' : '추가'}</button>
+          {editing && <button type="button" className="btn" onClick={reset}>취소</button>}
+        </div>
       </form>
       {/* 항목이 많을 때만 찾기 입력을 보여준다 */}
       {list.length > 3 && (
         <input type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="목록에서 찾기" aria-label="사올 것 찾기" />
       )}
-      {/* 쇼핑 목록 */}
-      <ul className="list">
-        {found.map(x => (
-          <li key={x.id} className={'shop-row' + (x.done ? ' done' : '')}>
-            {/* 사진이 있으면 썸네일 버튼, 없으면 아이콘 */}
-            {x.image
-              ? <button type="button" className="shop-thumb" onClick={() => setZoom(x.image!)} aria-label={`${x.text} 사진 크게 보기`}><img src={x.image} alt="" /></button>
-              : <span className="shop-thumb" aria-hidden="true"><Icon d={I.shopping} /></span>}
-            {/* 담았는지 체크 */}
-            <label className="check"><input type="checkbox" checked={x.done} onChange={() => c.up(t => { const y = t.shopping.find(y => y.id === x.id); if (y) y.done = !y.done })} />{x.text}</label>
-            {/* 수량 조절 */}
-            <span className="shop-qty" aria-label="수량">
-              <button type="button" aria-label="수량 줄이기" onClick={() => setQtyOf(x.id, (x.qty ?? 1) - 1)}>−</button>
-              <b>{x.qty ?? 1}</b>
-              <button type="button" aria-label="수량 늘리기" onClick={() => setQtyOf(x.id, (x.qty ?? 1) + 1)}>+</button>
-            </span>
-            {/* 삭제 */}
-            <Del onDelete={() => c.up(t => { t.shopping = t.shopping.filter(y => y.id !== x.id) })} />
-          </li>
-        ))}
-      </ul>
+      {/* 매장·날짜별 그룹. 검색 중에도 그룹 소계는 전체 상품 기준이다. */}
+      {groups.map(g => {
+        const active = g.shown.filter(x => !x.done)
+        const bought = g.shown.filter(x => x.done)
+        return (
+          <section className="shop-group" key={g.key} aria-label={`${g.label} 쇼핑 묶음`}>
+            <header className="shop-group-head">
+              <div>
+                <b>{g.label}</b>
+                <small>{g.date ? fmtDay(g.date) : '구매 날짜 미지정'}{g.counter && g.storeNames.length ? ` · ${g.storeNames.join(' · ')}` : ''}</small>
+              </div>
+              <span className={`shop-badge ${g.status}`}>{shopBadge(g)}</span>
+            </header>
+            <div className="shop-subtotal">
+              <span>소계 <b>{yen(g.gross)}</b>{krwOf(g.gross) != null && <> · {money(krwOf(g.gross)!, 'KRW')}</>}</span>
+              {g.eligibleNet > 0 && <span>세전 <b>{yen(g.eligibleNet)}</b></span>}
+              {g.status === 'met' && <span>{g.estimated ? '예상 환급' : '환급'} <b>{yen(g.refund)}</b>{g.fee > 0 && <> · 세액 {yen(g.tax)} · 수수료 {yen(g.fee)}</>}</span>}
+              {g.status === 'unknown' && g.tax > 0 && <span>환급 예상 {yen(g.tax - g.fee)} · 확인 필요</span>}
+              {g.status === 'short' && <span>{yen(g.shortfall)} 부족</span>}
+              {g.status === 'ineligible' && g.pricedCount > 0 && <span>면세 제외</span>}
+            </div>
+            {g.excludedCount > 0 && g.status !== 'ineligible' && <p className="hint">면세 제외 상품 {g.excludedCount}개는 기준 합계에서 뺐어요.</p>}
+            <ul className="shop-items">{active.map(x => row(x, g))}</ul>
+            {bought.length > 0 && <><p className="shop-subhead">구매 완료</p><ul className="shop-items">{bought.map(x => row(x, g))}</ul></>}
+          </section>
+        )
+      })}
       {/* 빈 목록/검색 결과 없음 안내 */}
-      {!list.length && <p className="empty">사진과 함께 적어두면 매장에서 바로 찾기 쉬워요.</p>}
-      {list.length > 0 && !found.length && <p className="empty">‘{q}’와 맞는 품목이 없어요.</p>}
+      {!list.length && <p className="empty">상품·가격·매장을 적어두면 면세 기준과 예산을 함께 계산해요.</p>}
+      {list.length > 0 && !groups.length && <p className="empty">‘{q}’와 맞는 상품이 없어요.</p>}
       {/* 사진 크게 보기 */}
       {zoom && (
         <div className="lightbox" role="dialog" aria-modal="true" aria-label="사진 크게 보기" onClick={() => setZoom(null)}>
@@ -1266,11 +1459,6 @@ function Shopping({ c }: { c: Ctx }) {
 // ---------- 가계부 ----------
 // 통화 코드 상수 목록
 const CURRENCIES = ['KRW', 'JPY', 'USD', 'EUR', 'CNY', 'THB', 'VND']
-// money: 금액을 통화 형식 문자열로 변환하는 함수 (NumberFormat = Java의 NumberFormat)
-const money = (n: number, currency: string) => {
-  // 지원하지 않는 통화 등 오류가 나면 단순 문자열로 대체 (try-catch)
-  try { return new Intl.NumberFormat('ko-KR', { style: 'currency', currency }).format(n) } catch { return `${n.toLocaleString('ko-KR')} ${currency}` }
-}
 // Budget: 가계부 컴포넌트
 function Budget({ c }: { c: Ctx }) {
   // 날짜 상태

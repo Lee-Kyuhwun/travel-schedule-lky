@@ -20,6 +20,7 @@ sources: [src/PlaceDetail.tsx, src/places.ts, src/styles.css, src/Editor.tsx, sr
 - "사진 더 보기 / 후기 더 보기"는 Google 지도 탭 링크(`googleMapsLinks`)로 연결한다.
 
 ## 정보
+- 이름 아래에 확인된 음식 종류를 `pd-cuisine` 으로 표시한다(2026-11-28). `cuisineLabel` 이 없으면 줄을 렌더하지 않는다. 분류 방식은 [음식 종류별 아이콘·한글 라벨·대체 사진](cuisine-icons-and-photos.md).
 - 평점·평가 수는 `ratingLabel()` 그대로(출처 Google). **없는 값을 만들지 않는다.**
 - 소개(editorialSummary)·후기 요약(Gemini)은 영어로 오므로 `useKoText` 로 한국어만 보여준다 → [가게 설명 한국어화](korean-translation.md).
 - 현지 원문 이름은 상세 조회에서 국가별 언어(JP=ja, CN/TW/HK=zh, TH=th, VN=vi)로 한 번 더 받아 `pd-native` 로 함께 보여준다 → [장소명 한국어 표시](../concepts/place-names-ko.md).

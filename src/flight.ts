@@ -117,7 +117,7 @@ function localToUtc(date: string, time: string, tz: string): number | null {
 }
 
 /** 출발·도착 공항의 시간대를 반영한 비행 시간(분). 알 수 없으면 null. */
-export function flightMinutes(f: Flight): number | null {
+function flightMinutes(f: Flight): number | null {
   const from = AIRPORT_TZ[f.from.trim().toUpperCase()], to = AIRPORT_TZ[f.to.trim().toUpperCase()]
   if (!from || !to) return null
   const dep = localToUtc(f.depDate, f.depTime, from), arr = localToUtc(f.arrDate, f.arrTime, to)

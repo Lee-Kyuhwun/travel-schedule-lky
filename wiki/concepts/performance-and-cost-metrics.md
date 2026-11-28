@@ -332,3 +332,4 @@ npm run build && npm run bench:perf
 - [장소 상세 카드와 사진 갤러리](../features/place-detail-and-gallery.md) — 실패 사진 숨김
 - [낙관적 동기화와 인증](optimistic-sync.md) — 저장 RPC·롤백
 - [폴더블·대화면 적응형 레이아웃](adaptive-foldable-layout.md) — 레일·사이드 패널·지도 확장, 화면 전환 0 API
+- [Ponytail 개발 규칙과 코드베이스 정리](ponytail-development-rules.md) — 2026-11-28 중복 제거 전후 LOC·복잡도·번들·최적화 품질 측정과 한계

@@ -110,6 +110,24 @@ export function minuteKey(now: Date = new Date()): string {
   return `${dayKeyPacific(now)}T${String(now.getMinutes()).padStart(2, '0')}`
 }
 
+/** Google SDK가 던지는 429·할당량 오류를 문자열·Error·중첩 응답 모두에서 판별한다. */
+export function isQuotaLike(e: unknown): boolean {
+  if (typeof e === 'string') return /quota|too many requests|\b429\b/i.test(e)
+  const x = e as {
+    code?: number; status?: string; message?: string; name?: string
+    error?: { code?: number; status?: string; message?: string }
+  } | null
+  const text = [x?.message, x?.name, x?.status, x?.error?.message, x?.error?.status].filter(Boolean).join(' ')
+  return x?.code === 429 || x?.error?.code === 429 || /quota|too many requests|resource_exhausted|\b429\b/i.test(text)
+}
+
+/** 분당 제한이면 1분, 일일·알 수 없는 할당량이면 다음 태평양 자정까지 차단한다. */
+export function quotaBlockUntil(e: unknown, now: number = Date.now()): number {
+  const msg = typeof e === 'string' ? e : (e as { message?: string } | null)?.message ?? ''
+  const perMinute = /per minute|per second|rate limit/i.test(msg) && !/per day|daily/i.test(msg)
+  return perMinute ? now + 60_000 : nextPacificMidnight(new Date(now))
+}
+
 /**
  * 동일 검색 요청을 하나로 합칠 때 쓰는 키. Google 콘텐츠(장소명 등)는 키에 넣지 않는다.
  * 좌표는 소수 3자리(약 100m)로 반올림해 지도 이동에 따른 미세한 중복을 줄인다.
@@ -124,5 +142,3 @@ export function dedupeKey(api: string, feature: string, parts: (string | number)
 export const SEARCH_MIN_CHARS = 2
 /** 같은 검색 결과를 재사용하는 시간(ms). 런타임 메모리에만 두고 저장하지 않는다. */
 export const SEARCH_CACHE_MS = 60_000
-/** 향후 자동완성형 입력을 붙일 때 쓸 디바운스 기준(ms). 현재 검색은 제출형이라 입력마다 호출하지 않는다. */
-export const SEARCH_DEBOUNCE_MS = 500

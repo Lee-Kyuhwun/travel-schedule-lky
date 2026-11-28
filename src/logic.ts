@@ -21,11 +21,211 @@ export type View = { center: LatLng; radius: number; bounds: Bounds }
 
 // 사올 것 (쇼핑) 항목: 나중에 수량을 붙일 수 잇게 분리 
 // 타입선언 (컴파일 후 사라짐)
+export type ShopPriceMode = 'included' | 'excluded'
 export type ShopItem = {
   // id: 행 식별자, text: 품목 이름, done: 담았는지(샀는지) 여부
   id: string; text: string; done: boolean; qty?: number
   // image: 목록용으로 줄인 사진(data:image/... URL). 없으면 아이콘으로 표시
   image?: string
+  /** 1엔 단위 정수. priceMode 가 없으면 세금 포함가로 본다. */
+  price?: number
+  /** included = 세금 포함가, excluded = 세금 제외가 */
+  priceMode?: ShopPriceMode
+  /** 소비세율(%). 10·8 또는 직접 입력. 없으면 10%로 계산한다. */
+  taxRate?: number
+  /** true = 면세 가능, false = 면세 제외, 없으면 미확인(예상 계산) */
+  taxFree?: boolean
+  /** 통합 면세 카운터 이름. 같은 카운터·같은 날짜면 매장이 달라도 합산한다. */
+  taxFreeCounter?: string
+  /** 구매 예정 매장. 같은 매장·같은 날짜끼리 ¥5,000 기준을 판정한다. */
+  store?: string
+  /** 구매 날짜(YYYY-MM-DD). 없으면 같은 날짜 여부를 확인할 수 없어 예상으로 표시한다. */
+  purchasedOn?: string
+  /** 색상·사이즈·품번·요청 사항 등 자유 메모 */
+  memo?: string
+  /** 환급 대행 수수료(세액 기준 %). 없으면 0으로 계산한다. */
+  refundFeePct?: number
+}
+
+/** 일본 면세 기준: 동일 매장·동일 날짜의 세금 제외 합계 ¥5,000 이상. */
+export const TAX_FREE_MIN = 5000
+
+/** 한 쇼핑 항목의 금액. 모든 값은 1엔 단위 정수다. */
+export type ShopAmount = {
+  /** 세금 포함 판매가 × 수량 */
+  gross: number
+  /** 세금 제외가 × 수량 */
+  net: number
+  /** 소비세 상당액 × 수량 */
+  tax: number
+  /** 환급 수수료(세액 기준) */
+  fee: number
+  /** 수수료를 뺀 실수령 환급액 */
+  refund: number
+}
+
+// qty: 1~999 정수. 잘못된 값은 1로 본다.
+const shopQty = (v: number | undefined) =>
+  typeof v === 'number' && Number.isFinite(v) ? Math.min(Math.max(Math.round(v), 1), 999) : 1
+
+// rate: 0~100 사이로 제한. 없거나 잘못되면 10%.
+const shopRate = (v: number | undefined) =>
+  typeof v === 'number' && Number.isFinite(v) ? Math.min(Math.max(v, 0), 100) : 10
+
+/**
+ * 세금 포함가에서 세액을 역산한다 (세금 포함가 × 100/(100+세율)).
+ * 세금 포함가에서 10%를 그대로 빼면 안 된다. 1엔 미만은 버려 gross = net + tax 를 유지한다.
+ * 세금 제외가를 입력하면 세액 = 세전가 × 세율/100 을 버림해 gross 를 만든다.
+ */
+export function shopAmount(item: ShopItem): ShopAmount | null {
+  // 가격이 없거나 잘못된 값이면 금액 계산에서 제외한다 (목록에는 남는다).
+  if (typeof item.price !== 'number' || !Number.isFinite(item.price) || item.price < 0) return null
+  const unit = Math.round(item.price)
+  const qty = shopQty(item.qty)
+  const rate = shopRate(item.taxRate)
+  // 세금 제외가 입력: 세액을 먼저 버림한 뒤 포함가를 만든다.
+  const netUnit = item.priceMode === 'excluded' ? unit : Math.floor((unit * 100) / (100 + rate))
+  const grossUnit = item.priceMode === 'excluded' ? unit + Math.floor((unit * rate) / 100) : unit
+  const gross = grossUnit * qty
+  const net = netUnit * qty
+  const tax = gross - net
+  const feePct = typeof item.refundFeePct === 'number' && Number.isFinite(item.refundFeePct)
+    ? Math.min(Math.max(item.refundFeePct, 0), 100) : 0
+  // 수수료도 1엔 미만을 버려 실제 환급보다 커지지 않게 한다.
+  const fee = Math.floor((tax * feePct) / 100)
+  return { gross, net, tax, fee, refund: tax - fee }
+}
+
+/** 매장·날짜 묶음의 면세 판정 상태. unknown 은 매장/날짜/가격 정보가 부족한 경우. */
+export type ShopGroupStatus = 'met' | 'short' | 'unknown' | 'ineligible'
+
+/** 같은 매장·같은 날짜(또는 같은 통합 카운터)의 쇼핑 묶음. */
+export type ShopGroup = {
+  key: string
+  label: string
+  storeNames: string[]
+  counter?: string
+  date?: string
+  items: ShopItem[]
+  gross: number
+  net: number
+  /** 면세 대상(면세 제외가 아닌) 항목의 세액 합계. 기준 미달이어도 잠재 환급액으로 쓴다. */
+  tax: number
+  fee: number
+  /** 기준 충족 시에만 계산한 실수령 환급액. 미달·미확인이면 0. */
+  refund: number
+  /** 면세 판정에 쓰는 세전 합계 (면세 제외 상품은 빼고 계산) */
+  eligibleNet: number
+  shortfall: number
+  status: ShopGroupStatus
+  /** 매장과 날짜가 모두 확인되어 실제 기준을 적용할 수 있는지 */
+  canClaim: boolean
+  /** 면세 가능 여부가 미확인이라 예상치인지 */
+  estimated: boolean
+  excludedCount: number
+  /** 가격이 입력된 항목 수. 0이면 면세 제외가 아니라 가격 미입력이다. */
+  pricedCount: number
+}
+
+/** 쇼핑 전체 예산 요약. 파생 금액은 저장하지 않고 매번 원본에서 계산한다. */
+export type ShopSummary = {
+  qty: number
+  kinds: number
+  gross: number
+  net: number
+  /** 기준을 충족한 묶음의 세액 합계 (수수료 차감 전) */
+  tax: number
+  fee: number
+  /** 수수료를 뺀 실수령 환급액 */
+  refund: number
+  afterRefund: number
+  done: number
+  planned: number
+  /** 매장·날짜가 확인되지 않아 아직 합산하지 않은 잠재 환급액 */
+  pendingTax: number
+  /** 미확인 묶음의 잠재 환급액에서 수수료를 뺀 실수령 예상 */
+  pendingRefund: number
+  groups: ShopGroup[]
+  estimated: boolean
+}
+
+// 매장/카운터 이름 비교용 정규화 (대소문자·앞뒤 공백 무시)
+const shopKey = (s: string) => s.trim().toLocaleLowerCase()
+
+/**
+ * 쇼핑 목록을 매장·날짜별로 묶고 ¥5,000 기준을 판정한다.
+ * - 통합 면세 카운터가 있으면 매장이 달라도 같은 카운터·같은 날짜끼리 합산한다.
+ * - 매장이나 날짜가 없으면 실제 환급으로 단정하지 않고 unknown(예상·확인 필요)으로 둔다.
+ * - 여러 매장 금액을 임의로 합산하지 않는다.
+ */
+export function shopGroups(list: ShopItem[]): ShopGroup[] {
+  const map = new Map<string, ShopItem[]>()
+  for (const item of list) {
+    const counter = item.taxFreeCounter?.trim()
+    const store = item.store?.trim()
+    const date = item.purchasedOn
+    // 카운터 > 매장 > 매장 미지정 순으로 묶는다. 날짜가 다르면 항상 별도 묶음.
+    const key = counter
+      ? `counter:${shopKey(counter)}|${date ?? ''}`
+      : store ? `store:${shopKey(store)}|${date ?? ''}` : `none|${date ?? ''}`
+    const rows = map.get(key)
+    if (rows) rows.push(item)
+    else map.set(key, [item])
+  }
+
+  const groups: ShopGroup[] = []
+  for (const [key, items] of map) {
+    const counter = items.find(x => x.taxFreeCounter?.trim())?.taxFreeCounter?.trim()
+    const storeNames = [...new Set(items.map(x => x.store?.trim()).filter((x): x is string => !!x))]
+    const date = items.find(x => x.purchasedOn)?.purchasedOn
+    // 가격이 있는 항목만 금액을 더한다. 면세 제외 상품은 기준 합계에서 뺀다.
+    const amounts = items.map(x => ({ item: x, amount: shopAmount(x) })).filter((x): x is { item: ShopItem; amount: ShopAmount } => !!x.amount)
+    const eligible = amounts.filter(x => x.item.taxFree !== false)
+    const gross = amounts.reduce((s, x) => s + x.amount.gross, 0)
+    const net = amounts.reduce((s, x) => s + x.amount.net, 0)
+    const eligibleNet = eligible.reduce((s, x) => s + x.amount.net, 0)
+    const tax = eligible.reduce((s, x) => s + x.amount.tax, 0)
+    const fee = eligible.reduce((s, x) => s + x.amount.fee, 0)
+    const hasStore = !!counter || storeNames.length > 0
+    const hasEligible = eligible.length > 0
+    const status: ShopGroupStatus = !hasEligible ? 'ineligible'
+      : !hasStore || !date ? 'unknown'
+        : eligibleNet >= TAX_FREE_MIN ? 'met' : 'short'
+    const canClaim = status === 'met'
+    groups.push({
+      key, label: counter ? `통합 면세 카운터 · ${counter}` : storeNames[0] ?? '매장 미지정',
+      storeNames, ...(counter ? { counter } : {}), ...(date ? { date } : {}), items,
+      gross, net, tax, fee, refund: canClaim ? tax - fee : 0,
+      eligibleNet, shortfall: hasEligible ? Math.max(0, TAX_FREE_MIN - eligibleNet) : 0,
+      status, canClaim, estimated: eligible.some(x => x.item.taxFree === undefined),
+      excludedCount: items.filter(x => x.taxFree === false).length, pricedCount: amounts.length,
+    })
+  }
+
+  // 매장 묶음 → 통합 카운터 → 매장 미지정, 같은 순위에서는 이름·날짜순.
+  const rank = (g: ShopGroup) => g.key.startsWith('none|') ? 2 : g.counter ? 1 : 0
+  return groups.sort((a, b) => rank(a) - rank(b) || a.label.localeCompare(b.label, 'ko') || (a.date ?? '').localeCompare(b.date ?? ''))
+}
+
+/** 전체 수량·결제·환급·완료/예정 금액을 한 번에 계산한다. */
+export function shopSummary(list: ShopItem[]): ShopSummary {
+  const groups = shopGroups(list)
+  const gross = groups.reduce((s, g) => s + g.gross, 0)
+  const net = groups.reduce((s, g) => s + g.net, 0)
+  const met = groups.filter(g => g.status === 'met')
+  const tax = met.reduce((s, g) => s + g.tax, 0)
+  const fee = met.reduce((s, g) => s + g.fee, 0)
+  const refund = met.reduce((s, g) => s + g.refund, 0)
+  // 매장/날짜 미확인 묶음은 합산하지 않고 "확인 필요"로만 보여준다.
+  const unknown = groups.filter(g => g.status === 'unknown')
+  const pendingTax = unknown.reduce((s, g) => s + g.tax, 0)
+  const pendingRefund = unknown.reduce((s, g) => s + g.tax - g.fee, 0)
+  const done = list.reduce((s, x) => s + (x.done ? shopAmount(x)?.gross ?? 0 : 0), 0)
+  return {
+    qty: list.reduce((s, x) => s + shopQty(x.qty), 0), kinds: list.length, gross, net, tax, fee, refund,
+    afterRefund: gross - refund, done, planned: gross - done, pendingTax, pendingRefund, groups,
+    estimated: met.some(g => g.estimated),
+  }
 }
 
 // Cat: 문자열 유니온 타입 = Java enum (이 8개 값만 허용)
@@ -75,6 +275,8 @@ export type PlaceInfo = {
   cat?: Cat; rating?: number; ratingCount?: number
   // cuisine: 음식점·카페·술집·빵집일 때만 채우는 세부 음식 종류 (아이콘 선택에 쓴다)
   cuisine?: Cuisine
+  /** Google types·이름에서 확인된 음식 종류의 한국어 표시. 확인 불가면 넣지 않는다. */
+  cuisineLabel?: string
   // source는 문자열 리터럴 타입 (항상 "google"만 가능)
   source: 'google'; country?: string; area?: string
   // gist: 구글 Gemini 후기 요약 (지도 카드와 목록 카드에서 함께 보여준다)
@@ -321,19 +523,163 @@ export const placeUrl = (p: PlaceInfo) =>
  */
 export function cuisineOf(types: string[]): Cuisine | undefined {
   const has = (re: RegExp) => types.some(t => re.test(t))
-  if (has(/ramen|noodle/)) return 'ramen'
+  if (has(/ramen|noodle|udon|soba|tsukemen/)) return 'ramen'
   if (has(/sushi/)) return 'sushi'
   if (has(/dessert|ice_cream|candy|confectionery/)) return 'dessert'
   if (has(/bakery|bagel|donut|pastry|cake/)) return 'bread'
-  if (has(/^(cafe|coffee_shop|tea_house)$/)) return 'coffee'
-  if (has(/izakaya|^(bar|pub|wine_bar|brewery)$/)) return 'beer'
+  if (has(/^(cafe|coffee_shop|tea_house|cat_cafe|dog_cafe)$/)) return 'coffee'
+  if (has(/izakaya|^(bar|pub|wine_bar|cocktail_bar|sports_bar|beer_garden|brewpub|brewery)$/)) return 'beer'
   if (has(/burger|fast_food/)) return 'burger'
   if (has(/pizza|italian/)) return 'pizza'
   if (has(/seafood|fish/)) return 'fish'
-  if (has(/barbecue|steak|grill|yakiniku/)) return 'bbq'
-  if (has(/japanese|korean|chinese|thai|vietnamese|indian|asian|dim_sum/)) return 'rice'
+  if (has(/barbecue|steak|grill|yakiniku|yakitori/)) return 'bbq'
+  if (has(/japanese|korean|chinese|thai|vietnamese|indian|asian|dim_sum|hot_pot|tonkatsu/)) return 'rice'
   if (has(/restaurant|^food/)) return 'other'
   return undefined
+}
+
+/**
+ * Google types에서 확인되는 음식 종류만 한국어로 바꾼다. 공식 타입은 고정 표로,
+ * 그 밖의 세부 타입은 정확한 패턴으로만 읽고 포괄 타입은 표시하지 않는다.
+ */
+const FOOD_TYPE_LABELS: [string, string][] = [
+  ['ramen_restaurant', '라멘'],
+  ['sushi_restaurant', '스시'],
+  ['tonkatsu_restaurant', '돈카츠'],
+  ['yakiniku_restaurant', '야키니쿠'],
+  ['yakitori_restaurant', '야키토리'],
+  ['japanese_izakaya_restaurant', '이자카야'],
+  ['japanese_curry_restaurant', '일본 카레'],
+  ['hot_pot_restaurant', '냄비요리'],
+  ['noodle_shop', '국수'],
+  ['seafood_restaurant', '해산물'],
+  ['steak_house', '스테이크'],
+  ['barbecue_restaurant', '바비큐'],
+  ['hamburger_restaurant', '버거'],
+  ['pizza_restaurant', '피자'],
+  ['italian_restaurant', '이탈리안'],
+  ['chinese_noodle_restaurant', '중식 국수'],
+  ['dim_sum_restaurant', '딤섬'],
+  ['dessert_restaurant', '디저트'],
+  ['dessert_shop', '디저트'],
+  ['ice_cream_shop', '아이스크림'],
+  ['cake_shop', '케이크'],
+  ['donut_shop', '도넛'],
+  ['bagel_shop', '베이글'],
+  ['pastry_shop', '페이스트리'],
+  ['bakery', '빵'],
+  ['coffee_shop', '커피'],
+  ['tea_house', '찻집'],
+  ['cat_cafe', '고양이 카페'],
+  ['dog_cafe', '애견 카페'],
+  ['pub', '펍'],
+  ['wine_bar', '와인바'],
+  ['cocktail_bar', '칵테일바'],
+  ['sports_bar', '스포츠바'],
+  ['beer_garden', '비어가든'],
+  ['brewpub', '브루펍'],
+  ['korean_barbecue_restaurant', '한국식 고기구이'],
+  ['korean_restaurant', '한식'],
+  ['chinese_restaurant', '중식'],
+  ['thai_restaurant', '태국 음식'],
+  ['vietnamese_restaurant', '베트남 음식'],
+  ['indian_restaurant', '인도 음식'],
+  ['mexican_restaurant', '멕시칸'],
+  ['french_restaurant', '프렌치'],
+  ['spanish_restaurant', '스페인 음식'],
+  ['sandwich_shop', '샌드위치'],
+  ['soup_restaurant', '수프'],
+  ['salad_shop', '샐러드'],
+]
+
+/**
+ * 공식 목록에 없거나 나중에 추가될 수 있는 세부 타입도 정확히 일치할 때만 읽는다.
+ * 이름 기반 추측과 달리 API가 준 타입 자체가 근거다.
+ */
+const FOOD_TYPE_PATTERN_LABELS: [RegExp, string][] = [
+  [/^okonomiyaki(_restaurant)?$/, '오코노미야키'],
+  [/^takoyaki(_restaurant)?$/, '타코야키'],
+  [/^udon(_restaurant|_shop)?$/, '우동'],
+  [/^soba(_restaurant|_shop)?$/, '소바'],
+  [/^kaiten_sushi(_restaurant)?$/, '회전초밥'],
+  [/^tsukemen(_restaurant)?$/, '츠케멘'],
+  [/^tempura(_restaurant)?$/, '텐푸라'],
+  [/^tendon(_restaurant)?$/, '텐동'],
+  [/^shabu_shabu(_restaurant)?$/, '샤부샤부'],
+  [/^sukiyaki(_restaurant)?$/, '스키야키'],
+  [/^tonkotsu(_ramen)?(_restaurant)?$/, '돈코츠 라멘'],
+  [/^gyukatsu(_restaurant)?$/, '규카츠'],
+]
+
+/**
+ * 상호명에 명시된 음식만 보조 신호로 읽는다. 브랜드명이나 메뉴를 추측하지 않고,
+ * お好み焼き·たこ焼き처럼 Google 타입이 없는 음식은 이름에 적힌 경우에만 표시한다.
+ */
+const FOOD_NAME_LABELS: [RegExp, string][] = [
+  [/(돈코츠|豚骨|tonkotsu)/i, '돈코츠 라멘'],
+  [/(츠케멘|つけ麺|tsukemen)/i, '츠케멘'],
+  [/(회전초밥|回転寿司|回転ずし|kaiten)/i, '회전초밥'],
+  [/(규카츠|牛カツ|牛かつ|gyukatsu)/i, '규카츠'],
+  [/(돈카츠|돈가스|돈까스|とんかつ|トンカツ|豚カツ|tonkatsu)/i, '돈카츠'],
+  [/(오코노미야키|お好み焼き|okonomiyaki)/i, '오코노미야키'],
+  [/(타코야키|たこ焼き|takoyaki)/i, '타코야키'],
+  [/(스키야키|すき焼き|sukiyaki)/i, '스키야키'],
+  [/(샤부샤부|しゃぶしゃぶ|shabu)/i, '샤부샤부'],
+  [/(텐동|天丼|tendon)/i, '텐동'],
+  [/(텐푸라|天ぷら|tempura)/i, '텐푸라'],
+  [/(우동|うどん|udon)/i, '우동'],
+  [/(소바|蕎麦|そば|soba)/i, '소바'],
+  [/(야키토리|焼き鳥|焼鳥|yakitori)/i, '야키토리'],
+  [/(야키니쿠|焼肉|yakiniku)/i, '야키니쿠'],
+  [/(이자카야|居酒屋|izakaya)/i, '이자카야'],
+  [/(스시|초밥|寿司|すし|鮨|sushi)/i, '스시'],
+  [/(라멘|라면|ラーメン|らーめん|ramen)/i, '라멘'],
+  [/(우나기|うなぎ|鰻|unagi)/i, '장어'],
+  [/(카레|カレー|curry)/i, '카레'],
+  [/(규동|牛丼|gyudon)/i, '규동'],
+  [/(가츠동|カツ丼|katsudon)/i, '가츠동'],
+  [/(오야코동|親子丼|oyakodon)/i, '오야코동'],
+]
+
+/** 이름이 타입보다 더 구체적일 때만 상위 라벨을 대체한다 (예: 牛カツ → 규카츠). */
+const LABEL_PARENT: Record<string, string[]> = {
+  '돈코츠 라멘': ['라멘', '국수'],
+  츠케멘: ['라멘', '국수'],
+  회전초밥: ['스시'],
+  규카츠: ['돈카츠'],
+  오코노미야키: ['국수'],
+  텐동: ['텐푸라', '국수'],
+  우동: ['국수'],
+  소바: ['국수'],
+  샤부샤부: ['냄비요리'],
+  스키야키: ['냄비요리'],
+  가츠동: ['돈카츠'],
+  장어: ['해산물'],
+}
+
+/**
+ * 음식 종류의 한국어 표시. Google types가 우선이고, 이름은 타입보다 구체적일 때만
+ * 상위 라벨을 바꾼다. 확인할 수 없으면 undefined라서 호출자가 해당 줄을 숨긴다.
+ */
+export function cuisineLabelOf(types: string[], name = ''): string | undefined {
+  const typed = [
+    ...FOOD_TYPE_LABELS.filter(([type]) => types.includes(type)).map(([, label]) => label),
+    ...FOOD_TYPE_PATTERN_LABELS.filter(([re]) => types.some(type => re.test(type))).map(([, label]) => label),
+  ]
+  const named = FOOD_NAME_LABELS.find(([re]) => re.test(name))?.[1]
+  // 이름이 타입보다 구체적이면(예: 돈카츠 타입 + 牛カツ 이름) 이름을 쓰고 상위 라벨을 뺀다.
+  const parents = named ? LABEL_PARENT[named] ?? [] : []
+  const upgraded = !!named && parents.some(label => typed.includes(label))
+  const labels = named && upgraded
+    ? [named, ...typed.filter(label => !parents.includes(label))]
+    : typed.length ? typed : named ? [named] : []
+  const unique = [...new Set(labels)]
+  // 더 구체적인 라벨이 있으면 상위 라벨(라멘·스시·돈카츠·국수 등)을 뺀다.
+  const withoutParents = unique.filter(label => !unique.some(other => other !== label && (LABEL_PARENT[other] ?? []).includes(label)))
+  // 국수는 라멘·우동·소바 등 더 구체적인 라벨이 있으면 생략한다.
+  const specific = withoutParents.filter(label => label !== '국수')
+  const out = specific.length ? specific : withoutParents
+  return out.length ? out.slice(0, 2).join('·') : undefined
 }
 
 /** Google 장소 유형을 우리 카테고리로 매핑. */
@@ -346,9 +692,9 @@ export function catOfTypes(types: string[]): Cat | undefined {
   // 빵집 (베이커리·베이글·도넛·페이스트리·케이크·제과점)
   if (has(/bakery|bagel_shop|donut_shop|pastry_shop|cake_shop|confectionery/)) return 'bakery'
   // 카페
-  if (has(/^(cafe|coffee_shop|tea_house)$/)) return 'cafe'
+  if (has(/^(cafe|coffee_shop|tea_house|cat_cafe|dog_cafe)$/)) return 'cafe'
   // 술집
-  if (has(/izakaya|^(bar|pub|wine_bar)$/)) return 'bar'
+  if (has(/izakaya|^(bar|pub|wine_bar|cocktail_bar|sports_bar|beer_garden|brewpub)$/)) return 'bar'
   // 음식점
   if (has(/restaurant|^food/)) return 'restaurant'
   // 숙소
@@ -503,10 +849,36 @@ export function validateState(x: unknown): AppState {
         // 사진은 압축된 data URL 또는 https URL 만, 400KB 이하만 허용 (그 외는 버린다)
         const image = typeof p.image === 'string' && p.image.length <= 400_000 &&
           /^(data:image\/(png|jpeg|webp);base64,|https:\/\/)/.test(p.image) ? p.image : undefined
+        // 선택 문자열: 앞뒤 공백을 지우고 최대 길이를 넘는 값은 버린다 (DB CHECK 와 같은 규칙).
+        const text = (v: unknown, max: number) => {
+          if (typeof v !== 'string') return undefined
+          const s = v.trim()
+          return s && s.length <= max ? s : undefined
+        }
+        // 가격: 1엔 단위 정수, 0 이상 1억엔 이하만 허용한다. 잘못된 값은 필드 자체를 버린다.
+        const price = typeof p.price === 'number' && Number.isFinite(p.price) && p.price >= 0 && p.price <= 100_000_000
+          ? Math.round(p.price) : undefined
+        // 세율·수수료: 0~100 사이 소수 둘째 자리까지. 잘못된 값은 기본값(세율 10%, 수수료 0%)으로 계산된다.
+        const pct = (v: unknown) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 100
+          ? Math.round(v * 100) / 100 : undefined
+        const taxRate = pct(p.taxRate)
+        const refundFeePct = pct(p.refundFeePct)
+        const taxFreeCounter = text(p.taxFreeCounter, 100)
+        const store = text(p.store, 100)
+        const memo = text(p.memo, 1000)
         return {
           id: str(p.id, '쇼핑 항목 id 누락'), text: str(p.text, '쇼핑 항목 내용 누락'), done: !!p.done,
           ...(typeof p.qty === 'number' && p.qty >= 1 && p.qty <= 999 ? { qty: Math.round(p.qty) } : {}),
           ...(image ? { image } : {}),
+          ...(price !== undefined ? { price } : {}),
+          ...(p.priceMode === 'included' || p.priceMode === 'excluded' ? { priceMode: p.priceMode } : {}),
+          ...(taxRate !== undefined ? { taxRate } : {}),
+          ...(typeof p.taxFree === 'boolean' ? { taxFree: p.taxFree } : {}),
+          ...(taxFreeCounter ? { taxFreeCounter } : {}),
+          ...(store ? { store } : {}),
+          ...(isDate(p.purchasedOn) ? { purchasedOn: p.purchasedOn } : {}),
+          ...(memo ? { memo } : {}),
+          ...(refundFeePct ? { refundFeePct } : {}),
         }
       }),
     }

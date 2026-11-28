@@ -83,6 +83,20 @@ isOneToOne: false
                   Relationships: [
 
                   ]
+                },"curated_place_ids": {
+                  Row: {
+                    "place_id": string,"resolved_at": string,"spot_key": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "place_id": string,"resolved_at"?: string,"spot_key": string
+                  }
+                  Update: {
+                    "place_id"?: string,"resolved_at"?: string,"spot_key"?: string
+                  }
+                  Relationships: [
+
+                  ]
                 },"expenses": {
                   Row: {
                     "amount": number,"created_at": string,"currency": string,"id": string,"position": number,"spent_on": string,"title": string,"trip_id": string,"updated_at": string
@@ -289,14 +303,14 @@ isOneToOne: false
                   ]
                 },"shopping_items": {
                   Row: {
-                    "created_at": string,"done": boolean,"id": string,"image": string | null,"position": number,"qty": number | null,"text": string,"trip_id": string,"updated_at": string
+                    "created_at": string,"done": boolean,"id": string,"image": string | null,"memo": string | null,"position": number,"price_mode": string | null,"price_yen": number | null,"purchased_on": string | null,"qty": number | null,"refund_fee_pct": number | null,"store": string | null,"tax_free": boolean | null,"tax_free_counter": string | null,"tax_rate": number | null,"text": string,"trip_id": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"done"?: boolean,"id"?: string,"image"?: string | null,"position": number,"qty"?: number | null,"text": string,"trip_id": string,"updated_at"?: string
+                    "created_at"?: string,"done"?: boolean,"id"?: string,"image"?: string | null,"memo"?: string | null,"position": number,"price_mode"?: string | null,"price_yen"?: number | null,"purchased_on"?: string | null,"qty"?: number | null,"refund_fee_pct"?: number | null,"store"?: string | null,"tax_free"?: boolean | null,"tax_free_counter"?: string | null,"tax_rate"?: number | null,"text": string,"trip_id": string,"updated_at"?: string
                   }
                   Update: {
-                    "created_at"?: string,"done"?: boolean,"id"?: string,"image"?: string | null,"position"?: number,"qty"?: number | null,"text"?: string,"trip_id"?: string,"updated_at"?: string
+                    "created_at"?: string,"done"?: boolean,"id"?: string,"image"?: string | null,"memo"?: string | null,"position"?: number,"price_mode"?: string | null,"price_yen"?: number | null,"purchased_on"?: string | null,"qty"?: number | null,"refund_fee_pct"?: number | null,"store"?: string | null,"tax_free"?: boolean | null,"tax_free_counter"?: string | null,"tax_rate"?: number | null,"text"?: string,"trip_id"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -361,6 +375,9 @@ isOneToOne: false
                            },
 "prune_google_place_coords":
 { Args: { "p_limit"?: number }; Returns: number
+                           },
+"remember_curated_place":
+{ Args: { "p_key": string,"p_place_id": string }; Returns: boolean
                            },
 "reserve_google_api_call":
 { Args: { "p_api": string,"p_api_daily"?: number,"p_api_minute"?: number,"p_feature"?: string,"p_global_daily"?: number,"p_units"?: number,"p_user_daily"?: number,"p_user_minute"?: number }; Returns: Json

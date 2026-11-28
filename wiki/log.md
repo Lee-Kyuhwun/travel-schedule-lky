@@ -375,3 +375,10 @@ append-only. 항상 맨 아래에 추가한다. 형식은 [SCHEMA](SCHEMA.md#log
 - **한계**: 실제 중복 Place ID가 없어 중복 안내 UI는 단위 테스트로만 확인했고, 실제 포인터 드래그·모바일/폴더블 실기기는 재현하지 않았다. 실제 네트워크 단절·RLS 거부는 별도로 만들지 않았다. 검증 중 GetPlace 일일 한도 소진으로 새로고침 후 장소명이 `저장된 장소`로 표시됐으나 순서·Place ID는 유지됐다.
 - **갱신**: `wiki/features/itinerary-day-move.md`(신규), `wiki/index.md`, `wiki/overview.md`, `wiki/features/map-place-card-and-search.md`, `wiki/issues.md`.
 - 근거: `src/logic.ts`, `src/logic.test.ts`, `src/Editor.tsx`, `src/Sheet.tsx`, `src/Cover.tsx`, `src/styles.css`, `src/store.ts`, `src/lib/db.ts`.
+
+## [2026-11-28] ingest | 트리플 UI 패턴 이식: 장소 상세 재구성·도시 드롭다운·남은 날 안내
+- dev-team 4관점 합의: 공용 `PlaceDetail` 재구성을 최우선으로 했다(props 유지). 데이터 없는 필드(리뷰·저장 수·대표메뉴)는 만들지 않았다. 다른 세션이 수정 중이던 `Editor.tsx`·`places.ts` 는 건드리지 않았다. 지도 하단 카드 캐러셀은 보류했다.
+- 이식: 상세(머리 → 사진 → 입력 → 저장·일정 추가·공유 줄 → 소개 → 회색 기본정보 → 현지에서 길묻기·길찾기 → 이용 시간 → 후기), 여행 홈 목록 머리 도시 드롭다운, `n일 뒤 여행이 시작돼요`.
+- 코드 변경분은 다른 세션의 커밋 `bc9f693` 에 함께 들어갔고, 이 항목과 위키는 별도 커밋으로 남긴다.
+- 검증: tsc 0, `npm test` 97/97, `npm run build` 컴파일 성공. 브라우저: 여행 홈 모달·Editor 지도 카드 구조, 길묻기 패널, 이름 입력 전 버튼 비활성. GetPlace 일일 한도 소진(429) 상태라 상세 필드 일부는 미확인이다.
+- 갱신: `wiki/features/place-detail-and-gallery.md`, `wiki/features/trip-home.md`, `wiki/concepts/recommendation-data-sources.md`.

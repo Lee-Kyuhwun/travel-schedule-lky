@@ -214,3 +214,8 @@ append-only. 항상 맨 아래에 추가한다. 형식은 [SCHEMA](SCHEMA.md#log
 - 산출물: `portfolio/adaptive.mjs`, `portfolio/adaptive-check.mjs`, `portfolio/adaptive/check.json`, 비교 갤러리 `portfolio/adaptive/index.html`. Google Places 일일 한도 소진으로 검색 결과·핀 갱신은 빈 상태로만 확인했다.
 - 한계: 실제 Galaxy Z Fold 기기 없음. 힌지는 CDP `Emulation.setDisplayFeaturesOverride` 로 주입했고 Playwright 기본 스크린샷이 오버레이를 반영하지 않아 `Page.captureScreenshot` 으로 다시 찍었다. 물리 힌지 두께·자세 전환·실제 Chrome Android env, 레이아웃 전환 ms, React 커밋 횟수, 칩 38px의 48px 터치 목표는 미검증/미달이다.
 - 갱신: index, issues, performance-and-cost-metrics(4.11), docs/PROJECT_ARCHITECTURE §11, docs/FEATURE_GUIDE §11. 새 페이지: concepts/adaptive-foldable-layout.
+
+## [2026-11-28] test | 최종 CSS 기준 힌지·상태 보존 재측정
+- 일차 탭 줄바꿈·간격을 최종 반영한 뒤 `node portfolio/adaptive-check.mjs` 를 다시 실행했다. 세로 폴드 800×800 는 rail 0–56, 목록 56–400, 지도 400–800 그대로였고, 가로 폴드의 목록 상단이 215 → **211px**, 목록 높이가 189px 로 바뀌었다(탭이 한 줄 줄어 4px 감소). 지도는 400–800 로 힌지에 걸치지 않는다.
+- 700×850 → 840×720 전환은 시트 280·지도 492, 입력 `라멘`, 스크롤 240→240, 지도 객체·카메라 동일, Google 호출 0, React 영역 DOM 변경 0, CLS 0 으로 이전 측정과 같았다.
+- `portfolio/adaptive/after/check.json` 과 state 스크린샷·썸네일을 최종 CSS 기준으로 갱신하고, 위키의 215 표기를 211 로 고쳤다.

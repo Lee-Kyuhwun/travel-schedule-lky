@@ -1,5 +1,5 @@
 /**
- * @file placeName.tsx — 장소명을 한국어로 보여주는 훅/컴포넌트
+ * @file placeName.tsx — 장소명을 한국어로 보여주는 훅
  *
  * 역할: Google 한국어 응답이 한자·로마자면 서버 번역으로 음역하고, 실패하면 원문을 그대로 쓴다.
  * 의존성: `translate.ts` 의 `translateKo`(캐시·대기열 재사용).
@@ -25,7 +25,7 @@ const hasCjk = (s: string) => /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff]/.test(s
 const isLatin = (s: string) => /^[\p{Script=Latin}\p{N}\p{P}\s]+$/u.test(s)
 
 /** 이 이름을 번역할 가치가 있는지. 한국어면 그대로 쓰고, 그 외 문자는 한국어 표기를 만들어 준다. */
-export function needsKorean(raw: string) {
+function needsKorean(raw: string) {
   if (!raw.trim() || hasKo(raw)) return false
   return hasCjk(raw) || isLatin(raw)
 }
@@ -64,11 +64,6 @@ function koName(raw: string): Promise<string> {
   })
 }
 
-/** 캐시에 이미 있는 한국어 이름 (없으면 undefined). */
-export function koNameOf(raw?: string): string | undefined {
-  return raw ? cache.get(raw) : undefined
-}
-
 /**
  * 화면에 보여줄 한국어 이름.
  * 처음에는 원래 이름을 그대로 보여주고(레이아웃이 비지 않게), 번역이 오면 바꾼다.
@@ -87,10 +82,4 @@ export function useKoName(raw?: string): string {
     return () => { alive = false }
   }, [raw])
   return ko
-}
-
-/** 이름을 한국어로 그려주는 컴포넌트. 별칭이 있으면 별칭을 우선한다. */
-export function PlaceName({ name, alias }: { name?: string; alias?: string }) {
-  const ko = useKoName(name)
-  return <>{alias ?? ko}</>
 }

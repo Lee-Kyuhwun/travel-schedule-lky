@@ -29,7 +29,6 @@
  */
 
 import {
-  catOf,
   distance,
   type Cat,
   type Item,
@@ -921,12 +920,4 @@ export function optimizeItinerary(input: OptimizeInput): OptimizerResult {
       ...(endpoints.end ? { end: endpoints.end } : {}),
     },
   }
-}
-
-export const optimizerMeta = {
-  exactLimitWithoutFixed: 14,
-  exactLimitWithFixed: 10,
-  bruteForceLimit: 8,
-  description: '8곳 이하 Brute Force · 9~14곳 Held-Karp · 고정 10곳 이하 Brute Force · 그 외 NN+2-opt+relocate+swap+SA',
-  catLabel: (cat?: Cat) => catOf(cat)?.label ?? '장소',
 }

@@ -39,3 +39,6 @@ sources: [src/Explore.tsx, src/cities.ts, src/App.tsx, src/places.ts, src/google
 - `#/explore` 진입 후 브라우저 네트워크에 Google Maps/Places 요청이 없음을 확인(도시 사진은 Wikimedia). 인기 장소 버튼은 실제 Google 호출을 만들지 않도록 누르지 않았다.
 - 도시 사진 수동 확인: 오사카(오사카성, CC BY 2.5), 홍콩(국기 이미지 제외→주변 사진, CC BY 2.0), 다낭(한강 다리, CC BY 2.0), 서울(광화문, CC BY-SA 4.0). 연속 호출 시 Wikimedia 429 가 날 수 있어 동시성 제한을 둠.
 - 브라우저에서 로그인 후 화면 렌더는 확인하지 않음.
+
+## 나라 추가 (2026-11-28)
+- 카탈로그에 `나라` 를 추가했다(여행 홈 오사카·교토·나라 기준). 위키백과 `나라` 는 동음이의 문서라 `City.wiki = '나라시'` 로 사진을 찾는다. `CityCover` 도 `city.wiki ?? city.name` 을 쓴다. 인기 여행 도시(앞 8개)에 나라가 들어가며 바르셀로나가 밀려났다. → [여행 홈](trip-home.md)

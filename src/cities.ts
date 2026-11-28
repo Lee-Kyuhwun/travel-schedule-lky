@@ -1,7 +1,7 @@
 /**
  * @file cities.ts — 여행 탐색용 도시 카탈로그와 계절 계산
  *
- * 역할: 도시 16곳의 좌표·소개·여행 적기(월)·태그를 제공하고, "지금/계절" 추천과 주변 검색 View 를 만든다.
+ * 역할: 도시 17곳의 좌표·소개·여행 적기(월)·태그를 제공하고, "지금/계절" 추천과 주변 검색 View 를 만든다.
  * 의존성: 없음(순수 데이터 + 함수). 장소 목록 자체는 `places.ts` 가 Google 에서 실시간으로 가져온다.
  * 데이터 흐름: ExploreHome → goodNow()/inSeason() → CityCard → CityPage → cityView() → searchNearby().
  * Java 대응: enum/설정 데이터 + 정적 팩토리. 평점·리뷰 같은 평가 값은 넣지 않는다(임의 생성 금지).
@@ -29,11 +29,14 @@ export type City = {
   bestMonths: number[]
   // 검색·필터용 태그
   tags: string[]
+  // 대표 사진용 한국어 위키백과 문서명 (도시 이름이 동음이의 문서일 때만. 예: '나라' → '나라시')
+  wiki?: string
 }
 
 export const CITIES: City[] = [
   { id: 'osaka', name: '오사카', country: '일본', code: 'JP', lat: 34.6937, lng: 135.5023, blurb: '도톤보리 야경과 먹거리, 하루면 닿는 교토·나라', bestMonths: [3, 4, 5, 9, 10, 11], tags: ['맛집', '야경', '쇼핑'] },
   { id: 'kyoto', name: '교토', country: '일본', code: 'JP', lat: 35.0116, lng: 135.7681, blurb: '천 년 고도, 사찰과 골목의 계절', bestMonths: [3, 4, 5, 10, 11], tags: ['관광', '산책', '카페'] },
+  { id: 'nara', name: '나라', country: '일본', code: 'JP', lat: 34.6851, lng: 135.8049, blurb: '사슴이 걷는 공원과 천삼백 년 된 대불', bestMonths: [3, 4, 5, 10, 11], tags: ['관광', '사찰', '당일치기'], wiki: '나라시' },
   { id: 'tokyo', name: '도쿄', country: '일본', code: 'JP', lat: 35.6812, lng: 139.7671, blurb: '무엇이든 있는 도시, 동네마다 다른 표정', bestMonths: [3, 4, 5, 10, 11, 12], tags: ['쇼핑', '맛집', '전시'] },
   { id: 'fukuoka', name: '후쿠오카', country: '일본', code: 'JP', lat: 33.5904, lng: 130.4017, blurb: '하카타 라멘과 야타이, 짧은 비행', bestMonths: [3, 4, 5, 9, 10, 11], tags: ['맛집', '야시장'] },
   { id: 'sapporo', name: '삿포로', country: '일본', code: 'JP', lat: 43.0618, lng: 141.3545, blurb: '겨울 설경과 해산물, 여름은 서늘하다', bestMonths: [1, 2, 6, 7, 8, 12], tags: ['겨울', '해산물'] },

@@ -15,7 +15,7 @@
 
 import { getSupabase } from './lib/supabase/client'
 import {
-  dayKeyPacific, decide, minuteKey, nextPacificMidnight, parseLimit, usageLevel,
+  dayKeyPacific, decide, isQuotaLike, minuteKey, nextPacificMidnight, parseLimit, quotaBlockUntil, usageLevel,
   type GoogleApi, type UsageLevel, type UsageLimits, type UsageReason,
 } from './usageLimits'
 
@@ -205,20 +205,6 @@ export class GoogleUsageError extends Error {
 }
 
 function sleep(ms: number) { return new Promise(r => setTimeout(r, ms)) }
-
-// 429가 분당 제한이면 1분만, 일일/알 수 없는 할당량이면 태평양 자정까지 차단한다.
-function quotaBlockUntil(e: unknown): number {
-  const msg = typeof e === 'string' ? e : (e as { message?: string } | null)?.message ?? ''
-  const perMinute = /per minute|per second|rate limit/i.test(msg) && !/per day|daily/i.test(msg)
-  return perMinute ? Date.now() + 60_000 : nextPacificMidnight()
-}
-
-function isQuotaLike(e: unknown): boolean {
-  if (typeof e === 'string') return /quota|too many requests|\b429\b/i.test(e)
-  const x = e as { code?: number; status?: string; message?: string; name?: string } | null
-  const text = [x?.message, x?.status, x?.name].filter(Boolean).join(' ')
-  return x?.code === 429 || /quota|too many requests|resource_exhausted|\b429\b/i.test(text)
-}
 
 // 일시적 네트워크/5xx만 1회 재시도한다. 400·401·403·429는 재시도하지 않는다.
 function isTransient(e: unknown): boolean {

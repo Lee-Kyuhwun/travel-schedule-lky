@@ -289,3 +289,46 @@ append-only. 항상 맨 아래에 추가한다. 형식은 [SCHEMA](SCHEMA.md#log
 ## [2026-11-28] ingest | 프로젝트 문서·포트폴리오 산출물·위키 갱신
 - 프로젝트 아키텍처/기능 가이드, 포트폴리오 빌드 스크립트, 적응형 캡처 산출물, 위키 artifact/source 페이지를 갱신·보관했다.
 - 커밋 시점 기준 `npm run check` 58/58 통과.
+
+## [2026-11-28] refactor | Ponytail Full 적용 — 할당량·필터·상태 매핑 중복 제거
+- Ponytail v5.3.3(`96608e07`, MIT) 원문을 유지한 채 `AGENTS.md`·`CLAUDE.md`·`FREEBUFF.md`에 Full 모드 참조를 통합하고 `docs/ponytail/UPSTREAM.md`에 버전·설치·업데이트 절차를 기록했다. 새 페이지 `wiki/concepts/ponytail-development-rules.md`에 진단·Before/After·측정·한계를 정리했다.
+- `usageLimits.ts`에 `isQuotaLike`·`quotaBlockUntil`을 추가해 `places.ts`·`googleUsage.ts`의 429/할당량 판정과 태평양 자정 계산 중복을 제거했다. `places.ts`의 음식 카테고리 필터 3벌을 `fitsFoodCat` 하나로, `HotPepperTab`의 성공/오류 상태 매핑 2벌을 `toState`/`toError`로 합쳤다. `Editor.Query`는 `MoreQuery` 별칭으로 바꿨다.
+- 참조 0인 `vaultPlace`, `detailOf`, `clearRequestCache`, `SEARCH_DEBOUNCE_MS`, `optimizerMeta`, `PlaceName`, `koNameOf`, `EXPLORE_CATS`를 제거하고 내부 전용 4개 심볼의 export를 정리했다. `MapView.tsx`, `optimizer.legacy.ts`, `database.types.ts`는 의도적으로 유지했다.
+- 측정: 전체 12,658→12,599줄, 실행 코드 11,303→11,230줄, 함수 493→486, 평균 CCN 3.0 유지, 테스트 58→60, `.next` 288,112→281,652KB(캐시 영향), 빌드 1.67→2.10초(단일 실행). 최적화 163케이스 품질은 정확 54행 100%·Gap 0%, n=10 휴리스틱 88.9%·0.03%로 동일하며 성능·번들 개선은 주장하지 않는다.
+- 검증: `npm run check`(tsc+60/60), `npm run build`, `npm run bench:optimizer`, `npm run wiki:check`. ESLint는 TS 7.0에 컴파일러 API가 없어 `eslint-config-next`가 시작 실패해 도입하지 않았다(의존성·설정 제거). 실제 Google/Hot Pepper 호출과 브라우저 수동 클릭은 미검증.
+- 근거: `src/usageLimits.ts`, `src/places.ts`, `src/googleUsage.ts`, `src/HotPepperTab.tsx`, `src/Editor.tsx`, `src/usage.test.ts`, `docs/ponytail/UPSTREAM.md`.
+
+## [2026-11-28] ingest | 개발 에이전트 작업 절차 통합
+- `AGENTS.md`에 적용 범위·충돌 우선순위, Phase 1~5, 도구·서브에이전트 원칙, 코드 품질, 성능·비용, 완료 기준과 최종 응답 6항목을 추가했다. Ponytail v5.3.3 Full과 Wiki 규칙은 유지했다.
+- `CLAUDE.md`·`FREEBUFF.md`는 같은 절차를 요약 참조하고, `README.md` 개발 규칙에 Phase 1~5와 최종 응답 원칙을 안내한다. 절차의 canonical은 `AGENTS.md`다.
+- Lint는 2026-11-28 기준 `package.json`에 script가 없고 ESLint는 TypeScript 7.0 호환 문제로 실행할 수 없음을 `AGENTS.md`와 위키에 명시했다. 실행하지 않은 검사를 통과로 보고하지 않는 규칙을 추가했다.
+- 갱신: `wiki/concepts/development-workflow.md`(신규), `wiki/index.md`, `wiki/overview.md`, `wiki/concepts/ponytail-development-rules.md`, `wiki/issues.md`.
+- 검증: `npm run check`(tsc + 60/60), `npm run build`, `npm run wiki:check`, `git diff --check`. E2E는 실행하지 않았다.
+- 근거: `AGENTS.md`, `CLAUDE.md`, `FREEBUFF.md`, `README.md`, `package.json`.
+
+## [2026-11-28] feat | 음식점 세부 종류 한국어 라벨
+- **변경**: 검색 카드·도시 탐색 카드·지도 상세·보관함·일정 항목에 `cuisineLabel` 을 표시한다. `logic.ts` 의 정적 매핑이 Google `primaryType`/`types` 를 우선 해석하고, 공식 목록에 없는 세부 타입 패턴(`okonomiyaki_restaurant` 등)과 상호명의 명시적 음식 단어만 보조로 쓴다. `japanese_restaurant`/`restaurant` 같은 포괄 타입은 숨긴다. `places.ts` `toInfo()` 가 검색 응답에서 라벨을 계산하고, `Sheet.tsx`·`Explore.tsx`·`Vault.tsx`·`PlaceDetail.tsx`·`styles.css` 가 같은 필드를 쓴다.
+- **API 비용**: `FIELDS` 에 이미 있는 `primaryType`·`types` 만 사용해 HTTP 호출 0회. 추가 필드·번역 API·DB 저장 없음. `cuisineLabel` 은 런타임 `PlaceInfo` 에만 두고 localStorage/Supabase 에 저장하지 않는다. 기존 저장 장소는 열 때 `ensure()`/`useDetail()` 로 점진 보완하며 일괄 조회하지 않는다. 20만 회 분류 139.9ms(0.70µs/회, 단일 측정).
+- **데이터 조사**: Google 공식 일본 음식 타입은 `japanese_restaurant`, `japanese_izakaya_restaurant`, `japanese_curry_restaurant`, `ramen_restaurant`, `sushi_restaurant`, `tonkatsu_restaurant`, `yakiniku_restaurant`, `yakitori_restaurant`, `noodle_shop`, `hot_pot_restaurant` 등으로 제한적이다. OSM `cuisine` 은 커버리지·ODbL·공용 Overpass 약관 문제, Hot Pepper 는 키·24시간 캐시·재배포 제한, Tabelog 는 API/약관상 부적합해 이번에 도입하지 않았다. 이름 기반은 보조 수단으로만 썼다.
+- **검증**: `npm run check`(tsc 0, 61/61), `npm run build`, `git diff --check`. 대표 fixture: 一蘭→라멘, 焼肉ライク→야키니쿠, 鳥貴族→야키토리·이자카야, 牛カツ京都勝牛→규카츠, 美津の/志津香/中谷堂→표시 안 함, 麺闘庵(noodle_shop)→국수. 실제 Google 응답·브라우저 클릭은 미확인.
+- **갱신**: `wiki/features/cuisine-icons-and-photos.md`, `wiki/features/map-place-card-and-search.md`, `wiki/features/place-detail-and-gallery.md`, `wiki/features/hotpepper-live.md`, `wiki/concepts/google-places-policy.md`, `wiki/index.md`, `wiki/issues.md`, `docs/FEATURE_GUIDE.md`, `docs/GOOGLE_MAPS_API_OPTIMIZATION.md`.
+- **한계**: 메뉴 수준(돈코츠·오코노미야키)은 API 타입에 없으면 숨긴다. 음식 종류 필터·Hot Pepper 장르 한국어화·영구 분류 캐시는 구현하지 않았다.
+- 근거: `src/logic.ts`, `src/places.ts`, `src/Sheet.tsx`, `src/Explore.tsx`, `src/Vault.tsx`, `src/PlaceDetail.tsx`, `src/styles.css`, `src/logic.test.ts`.
+
+## [2026-11-28] feat | 사올 것 가격·면세·매장별 쇼핑 예산
+- **변경**: `ShopItem` 에 가격(1엔 정수)·세금 포함/제외·세율(10/8/직접)·면세 가능/제외/미확인·통합 면세 카운터·매장·구매일·메모·환급 수수료를 추가했다. `shopAmount`·`shopGroups`·`shopSummary` 가 세전가·세액·실수령 환급·부족액·완료/예정 금액을 원본에서 계산한다. 같은 매장·같은 날짜의 세전 ¥5,000 이상만 `met`, 다른 매장·날짜는 합산하지 않으며 매장/날짜가 없으면 `unknown` 으로 둔다.
+- **공식 기준**: 2026-11-01 구매분부터 세금 포함 결제 → 출국 시 세관 확인 → 소비세 환급. 동일 매장·동일 날짜 세전 ¥5,000, 금·백금 지금/화폐·비과세 물품 제외, 소모품 특수 포장 폐지(일본 내 사용분 환급 불가). 세금 포함가 역산은 `100/(100+세율)`, 1엔 미만 절사. 일반/소모품 구분·50만 엔 상한의 폐지 여부는 **미확인**. 출처: 관광청·일본 세관·국세청 No.6371.
+- **DB**: `20261128130000_shopping_taxfree.sql` 로 `price_yen`(integer), `price_mode`, `tax_rate`, `tax_free`, `tax_free_counter`, `store`, `purchased_on`, `memo`, `refund_fee_pct` 와 CHECK 를 추가하고 `save_trip` 을 `create or replace` 로 재정의했다. 기존 행은 NULL 로 호환되며 파생 금액은 저장하지 않는다. `stays.day_indexes` 저장도 유지한다. RLS 변경 없음.
+- **UI**: `Sheet.tsx` Shopping 에 예산 요약 6종, 추가/수정 공용 폼, 수량 −/+, 매장·카운터/날짜 그룹 소계·부족액·배지, 완료/미구매 분리, 메모, 100엔당 원화 수동 환율(`localStorage`), 통합 카운터 접이식 입력을 넣었다. `styles.css` 는 auto-fit 요약 카드와 30×32px 수량·32px 수정 버튼으로 작은 화면 터치를 보완했다. 환율 API·추가 DB 조회는 없다.
+- **수정 리뷰**: 수수료가 있을 때 상단·그룹이 세액을 환급액처럼 보여 주던 문제를 실수령액(`tax - fee`) 기준으로 고쳤다. 미확인 잠재 환급도 `pendingRefund` 로 수수료를 반영하고, 면세 미확인 묶음은 `예상 환급`/`환급 예상`으로 표시한다.
+- **검증**: `npm run check`(tsc 0, 74/74), `npm run build`(Next.js 16.4.6, 11 pages), `npm run wiki:check`, `git diff --check`. `npm run test:rls` 는 로컬 Supabase/.env.local 준비가 없어 미실행. 브라우저 일정 편집 화면의 미리보기 탭이 응답하지 않아 실제 시트 렌더링·320px/폴더블 배치는 미확인. 추가 API 호출 0회, 추가 DB 조회 0회, 저장 RPC 1회.
+- **갱신**: `wiki/features/shopping-list.md`, `wiki/concepts/japan-tax-free-calculation.md`(신규), `wiki/concepts/data-model-and-rls.md`, `wiki/index.md`, `wiki/issues.md`, `docs/database.md`.
+- 근거: `src/logic.ts`, `src/Sheet.tsx`, `src/styles.css`, `src/logic.test.ts`, `src/lib/db.ts`, `src/lib/db.test.ts`, `tests/rls.test.ts`, `supabase/migrations/20261128130000_shopping_taxfree.sql`.
+
+## [2026-11-28] ingest | 여행 홈과 편집 추천 콘텐츠(오사카·교토·나라)
+- **변경**: 여행을 고르면 지도 대신 `TripHome` 이 열린다(`#/trip/<id>`, 지도는 `#/trip/<id>/plan|explore|tools`). 히어로·D-Day·도시 탭·카테고리·대표 음식·편집 추천·테마 코스·지역별 추천·Google 실시간 목록. 카드 탭 시에만 `resolveSpot()` 이 Text Search 1회로 place_id 를 연결해 Supabase `curated_place_ids` 에 캐시. 코스 일괄 추가 → 동선 최적화 연동. 하단 내비 5칸(저장 추가). 카탈로그에 나라 추가.
+- **방식**: dev-team 4관점(PM·Arch·Dev·QA) 병렬 검토 → deep-research 하위 에이전트로 트리플 UI·데이터 약관 조사 → 구현 → 코드 리뷰 하위 에이전트(HIGH 1·MEDIUM 4 반영: key 화이트리스트·place_id 형식, 늦은 응답 무시, 네이티브 dialog, 캐시 후 재렌더, 오류 시 재시도).
+- **측정**(로컬 dev, 1024px): 진입 Google 요청 48–63건 → 0건, LCP 중앙값 2,604ms → 572ms, Supabase 15/41 → 11건, 장소 등록 7단계(입력 2) → 4단계(입력 0), 코스 5곳 3단계.
+- **검증**: `npm run check`(tsc + 74/74), `npm run build`, 브라우저(여행 선택·도시 전환·카테고리·저장 상태·일정 추가·지도에서 보기·코스 추가·동선 최적화·Esc 닫기·375/690/1024px), DB RPC 거부 케이스(unknown key, bad place id, 중복 기록 false). E2E·실기기 폴더블은 미실행. 검증으로 추가한 일정 5곳과 테스트 여행은 삭제해 원복.
+- **갱신**: `wiki/features/trip-home.md`(신규), `wiki/concepts/recommendation-data-sources.md`(신규), `wiki/concepts/data-model-and-rls.md`, `wiki/features/explore-home.md`, `wiki/issues.md`, `wiki/index.md`.
+- 근거: `src/TripHome.tsx`, `src/curation.ts`, `src/curation.test.ts`, `src/lib/curatedPlace.ts`, `supabase/migrations/20261128120000_curated_place_ids.sql`, `src/App.tsx`, `src/Editor.tsx`, `src/cities.ts`, `src/Explore.tsx`, `src/styles.css`, `src/lib/database.types.ts`, `package.json`.

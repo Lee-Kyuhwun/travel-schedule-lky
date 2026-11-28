@@ -1,7 +1,7 @@
 /**
  * @file App.tsx — 앱 최상위 컴포넌트: 해시 라우팅 + 내 여행 홈 + 여행 생성/수정 다이얼로그
  *
- * 역할: `#/trip/<id>`, `#/explore`, `#/city/<id>`, `#/vault`, `#/usage`, 그 외(홈) 를 골라 화면을 스위칭한다.
+ * 역할: `#/trip/<id>`(여행 홈), `#/trip/<id>/plan|explore|tools`(지도), `#/explore`, `#/city/<id>`, `#/vault`, `#/usage`, 그 외(홈) 를 골라 화면을 스위칭한다.
  * 의존성: `store.ts`(상태), `Editor`, `Explore`, `Vault`, `cities`, `Cover`.
  * 데이터 흐름: location.hash → hashchange 이벤트 → useState(hash) → 화면 선택. 여행 생성/수정은 update() 로 상태 변경.
  * Java 대응: @Controller + 뷰 리졸버. Next.js 의 파일 라우팅과 별개로, 이 앱은 해시로 화면을 나눈다(SPA 내부 라우팅).
@@ -16,6 +16,8 @@ import { addDays, dayCount, fmtPeriod, isDate, resizeDays, uid, validateState, t
 import { useStore } from './store'
 // 여행 편집 화면 컴포넌트
 import { Editor } from './Editor'
+// 여행 홈 (여행을 고르면 지도보다 먼저 보이는 콘텐츠 화면)
+import { TripHome, type MapScreen } from './TripHome'
 // 삭제 버튼 컴포넌트
 import { Del } from './Sheet'
 // 표지/아이콘/로고 컴포넌트와 아이콘 상수
@@ -42,6 +44,8 @@ export default function App() {
   const [dialog, setDialog] = useState<{ trip?: Trip } | null>(null)
   // 가져오기 결과 알림 메시지 상태
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null)
+  // 여행 홈에서 '지도에서 보기'로 넘긴 장소 id (지도 화면이 처음 열릴 때 한 번 읽는다)
+  const showPlace = useRef<string | undefined>(undefined)
 
   // 마운트 시 1회 실행되는 콜백 (@PostConstruct)
   useEffect(() => {
@@ -54,7 +58,10 @@ export default function App() {
   }, [])
 
   // 해시 라우팅: #/trip/<id> · #/explore · #/city/<id> · #/vault · #/usage · 그 외는 내 여행 홈
-  const trip = state.trips.find(t => t.id === hash.match(/^#\/trip\/(.+)$/)?.[1])
+  // #/trip/<id> = 여행 홈, #/trip/<id>/plan|explore|tools = 지도 화면(Editor)의 하위 화면
+  const tripMatch = hash.match(/^#\/trip\/([^/]+)(?:\/(plan|explore|tools))?$/)
+  const trip = state.trips.find(t => t.id === tripMatch?.[1])
+  const mapScreen = tripMatch?.[2] as MapScreen | undefined
   // 도시 상세 (#/city/osaka)
   const city = cityOf(hash.match(/^#\/city\/(.+)$/)?.[1] ?? '')
   // 여행 탐색 홈 / 보관함
@@ -143,8 +150,13 @@ export default function App() {
         // 여행 탐색 홈
         ? <ExploreHome state={state} update={update} onOpenCity={id => { location.hash = '#/city/' + id }} onOpenTrip={open}
             onOpenVault={() => { location.hash = '#/vault' }} onBack={() => { location.hash = '' }} />
+        : trip && mapScreen
+        ? <Editor key={trip.id} trip={trip} state={state} update={update} initialScreen={mapScreen} showPlaceId={showPlace.current}
+            onBack={() => { location.hash = '#/trip/' + trip.id }} onEditTrip={() => setDialog({ trip })} />
         : trip
-        ? <Editor key={trip.id} trip={trip} state={state} update={update} onBack={() => { location.hash = '' }} onEditTrip={() => setDialog({ trip })} />
+        ? <TripHome key={trip.id} trip={trip} state={state} update={update} onBack={() => { location.hash = '' }}
+            onOpenVault={() => { location.hash = '#/vault' }}
+            onOpenMap={(screen, placeId) => { showPlace.current = placeId; location.hash = `#/trip/${trip.id}/${screen}` }} />
         : <Home state={state} notice={notice} email={email} onSignOut={() => void signOut()} onOpen={open} onNew={() => setDialog({})} onEdit={t => setDialog({ trip: t })}
             onDelete={id => update(s => { s.trips = s.trips.filter(t => t.id !== id) })} onExport={exportJson} onImport={importJson}
             onExplore={() => { location.hash = '#/explore' }} onVault={() => { location.hash = '#/vault' }} onUsage={() => { location.hash = '#/usage' }} />}

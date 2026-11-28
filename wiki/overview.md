@@ -15,6 +15,8 @@ sources: [README.md, docs/adr-0001-nextjs-supabase.md, docs/database.md, package
 - Google Maps JavaScript API + Places API (New) → [Google 장소 데이터 규칙](concepts/google-places-policy.md) · [사용량 보호](concepts/google-api-usage-guard.md)
 - 서버 API 는 `src/app/api/v1/*` 두 개뿐: `health`, `translate` → [번역](features/korean-translation.md)
 - 외부 npm 의존성은 `next`, `react`, `@supabase/*` 뿐. 검증용으로 Zod 를 쓰지 않는다(`validateState` 와 DB 제약이 같은 일을 함)
+- 개발 규칙은 Ponytail v5.3.3 Full 모드 → [규칙과 코드베이스 정리](concepts/ponytail-development-rules.md)
+- 모든 개발 작업은 Phase 1~5(분석·설계·구현·검증·리뷰)와 Wiki 기록 규칙을 따른다 → [개발 작업 절차](concepts/development-workflow.md)
 - Google 장소 좌표는 정책상 허용된 필드만 L2 캐시 → [좌표 DB 캐시](concepts/google-place-cache.md)
 
 ## 실행·검증
@@ -23,7 +25,7 @@ sources: [README.md, docs/adr-0001-nextjs-supabase.md, docs/database.md, package
 | `npm run dev` | 개발 서버 (포트 3000) |
 | `npm run db:start` | 로컬 Supabase (Docker). `storage-api` 등은 끄고 띄운다 |
 | `npm run check` | `tsc --noEmit` + 단위 테스트 |
-| `npm test` | `node --test` : logic·optimizer·flight·db + usage·requestCache·placeCoordCache (58개) |
+| `npm test` | `node --test` : logic·optimizer·flight·db + usage·requestCache·placeCoordCache (60개) |
 | `npm run bench:optimizer` | 4/5/10/20/30/50/100곳·9시나리오 동선 최적화 정확성/성능 벤치마크 |
 | `npm run test:rls` | 실제 DB 에 사용자 A·B 를 만들어 RLS 검증 (`tests/rls.test.ts`) |
 | `npm run test:e2e` | Playwright 데스크톱+모바일 (`tests/e2e/flow.spec.ts`) |

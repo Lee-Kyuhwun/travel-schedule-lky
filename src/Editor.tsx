@@ -16,7 +16,7 @@ import {
   type AppState, type Cat, type Item, type LatLng, type PlaceInfo, type Stop, type Trip, type View,
 } from './logic'
 // 장소 정보 조회/캐시/검색 관련 함수들 (서비스 계층과 유사)
-import { MORE_PAGES, ensure, infoOf, placeQuotaDead, remember, retryFailed, searchMore, searchNearby, searchText, usePlaces } from './places'
+import { MORE_PAGES, ensure, infoOf, placeQuotaDead, remember, retryFailed, searchMore, searchNearby, searchText, usePlaces, type MoreQuery } from './places'
 import { cachedPlaceCoord, loadPlaceCoords } from './lib/placeCoordCache'
 import type { PlaceCoord } from './lib/placeCoord'
 // 지도 props 타입과 핀 타입
@@ -52,11 +52,15 @@ type Props = {
   onBack: () => void
   // 여행 정보 수정 콜백
   onEditTrip: () => void
+  // 여행 홈에서 넘어올 때 처음 보여줄 하위 화면 (기본: 일정)
+  initialScreen?: 'plan' | 'explore' | 'tools'
+  // 여행 홈에서 '지도에서 보기'로 고른 장소 id (처음 한 번 지도 카드로 보여준다)
+  showPlaceId?: string
 }
 // 예약(항공/숙소) 한 줄 표시용 타입
 type Booking = { key: string; date: string; tag: string; text: string; sub?: string; open: SheetMode }
-// 검색 질의 타입: 텍스트 검색 또는 주변 검색 (유니온 = sealed interface)
-type Query = { kind: 'text'; q: string } | { kind: 'nearby'; cat: Cat }
+// 검색 질의 타입: places 의 MoreQuery 를 그대로 쓴다 (텍스트/주변 유니온 = sealed interface)
+type Query = MoreQuery
 
 // 일차 번호로 색상 선택 (배열 길이로 나눈 나머지로 순환)
 const color = (d: number) => DAY_COLORS[d % DAY_COLORS.length]
@@ -84,7 +88,7 @@ function viewAround(list: PlaceInfo[], fallback: View): View {
 }
 
 // 여행 편집 화면 컴포넌트. props 를 구조분해로 받음
-export function Editor({ trip, state, update, onBack, onEditTrip }: Props) {
+export function Editor({ trip, state, update, onBack, onEditTrip, initialScreen = 'plan', showPlaceId }: Props) {
   // 일차 수
   const n = trip.days.length
   // 선택된 탭 상태: 'all' 또는 일차 인덱스
@@ -97,7 +101,7 @@ export function Editor({ trip, state, update, onBack, onEditTrip }: Props) {
   const [picking, setPicking] = useState(false)
   const [picked, setPicked] = useState<string[]>([])
   // 열려 있는 바텀시트 모드 (null 이면 닫힘)
-  const [sheet, setSheet] = useState<SheetMode | null>(null)
+  const [sheet, setSheet] = useState<SheetMode | null>(initialScreen === 'explore' ? { type: 'add', tab: 'place' } : null)
   // 항목을 추가할 대상 일차
   const [addDay, setAddDay] = useState(0)
   // 거리순 정렬 제안 상태 (미리보기용)
@@ -131,7 +135,7 @@ export function Editor({ trip, state, update, onBack, onEditTrip }: Props) {
   // 지도가 움직였는지 여부 (이 지역 재검색 버튼 표시용)
   const [moved, setMoved] = useState(false)
   // 휴대폰 전용 하단 내비 뒤의 하위 화면 (넓은 화면에서는 모두 표시하므로 무시됨)
-  const [screen, setScreen] = useState<'plan' | 'explore' | 'tools'>('plan')
+  const [screen, setScreen] = useState<'plan' | 'explore' | 'tools'>(initialScreen)
   // 결과 목록을 아래로 접어 지도를 완전히 보이게 하는 상태
   const [peek, setPeek] = useState(false)
   // 넓은 화면에서 목록 패널을 접어 지도만 크게 보는 상태 (모바일에서는 CSS 가 무시한다)
@@ -165,6 +169,20 @@ export function Editor({ trip, state, update, onBack, onEditTrip }: Props) {
 
   // 장소 정보 캐시 조회 함수 획득 (커스텀 훅)
   const get = usePlaces()
+
+  // ---- 여행 홈에서 고른 장소를 지도에 바로 보여주기 (처음 한 번) ----
+  // 일정에 이미 있으면 그 항목을 선택하고, 아니면 탐색 결과 1건으로 띄워 상세 카드와 일차 추가를 그대로 쓴다.
+  const homeShown = useRef(false)
+  useEffect(() => {
+    if (homeShown.current || !showPlaceId) return
+    const p = infoOf(get(showPlaceId))
+    const it = trip.days.flat().find(x => x.kind === 'place' && x.placeId === showPlaceId)
+    if (!p) return // 정보가 아직 없으면 다음 렌더에서 다시 시도한다(여행 홈에서 이미 받아 둔 경우가 대부분)
+    homeShown.current = true; focused.current = true
+    if (it) setSel(it.id)
+    else { setExplore({ status: 'ok', title: '여행 홈에서 고른 장소', items: [p] }); setSelResult(p.id) }
+    setFocus({ points: [p], key: Date.now() })
+  }, [showPlaceId, get, trip.days])
   // 항목의 좌표 정보 반환: 상세가 없으면 허용된 L2 좌표로 폴백한다.
   // 이렇게 해야 Google 한도가 소진돼도 저장된 일정의 핀·동선이 사라지지 않는다.
   const coord = useCallback((it: Item) => {
@@ -551,7 +569,7 @@ export function Editor({ trip, state, update, onBack, onEditTrip }: Props) {
       <header className="e-head">
         <div className="e-top">
           {/* 뒤로가기 버튼 */}
-          <button type="button" className="icon" aria-label="내 여행으로" onClick={onBack}><Icon d={I.back} size={22} /></button>
+          <button type="button" className="icon" aria-label="여행 홈으로" onClick={onBack}><Icon d={I.back} size={22} /></button>
           {/* 여행 제목과 기간/도시 */}
           <div className="e-title">
             <h1>{trip.name}</h1>
@@ -873,6 +891,8 @@ export function Editor({ trip, state, update, onBack, onEditTrip }: Props) {
         <button type="button" className={screen === 'explore' ? 'on' : ''} onClick={() => { setMapOnly(false); setScreen('explore'); setPeek(false); setSheet({ type: 'add', tab: 'place' }) }}><Icon d={I.search} size={22} />장소 탐색</button>
         {/* 여행 도구 화면: 시트 닫기 */}
         <button type="button" className={screen === 'tools' ? 'on' : ''} onClick={() => { setMapOnly(false); setScreen('tools'); closeSheet() }}><Icon d={I.check} size={22} />여행 도구</button>
+        {/* 저장한 장소(보관함) */}
+        <button type="button" onClick={() => { location.hash = '#/vault' }}><Icon d={I.bookmark} size={22} />저장</button>
       </nav>
 
       {/* 동선 최적화: 사용자가 '적용'을 누르기 전에는 원본 일정을 바꾸지 않는다. */}

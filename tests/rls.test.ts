@@ -36,7 +36,11 @@ const trip = (over: Record<string, unknown> = {}) => ({
   ],
   flights: [{ id: crypto.randomUUID(), no: 'KE723', from: 'ICN', depDate: '2026-12-11', depTime: '09:35', to: 'KIX', arrDate: '2026-12-11', arrTime: '11:20' }],
   stays: [], checklist: [{ id: crypto.randomUUID(), text: '여권', done: true }],
-  shopping: [{ id: crypto.randomUUID(), text: '치약', done: false, qty: 2 }],
+  shopping: [{
+    id: crypto.randomUUID(), text: '치약', done: false, qty: 2,
+    price: 3300, priceMode: 'included', taxRate: 10, taxFree: true,
+    taxFreeCounter: 'JTB 카운터', store: '돈키호테', purchasedOn: '2026-12-11', memo: '민트', refundFeePct: 15,
+  }],
   expenses: [{ id: crypto.randomUUID(), date: '2026-12-11', title: '패스', amount: 5600, currency: 'JPY' }],
   ...over,
 })
@@ -64,12 +68,13 @@ test('가입하면 프로필이 자동으로 만들어지고 본인 것만 보�
 test('A 가 여행을 저장하면 일정·항공·준비물·사올 것·가계부가 함께 저장된다', async () => {
   const r = await a.rpc('save_trip', { p: trip() })
   assert.equal(r.error, null, r.error?.message)
-  const t = await a.from('trips').select('user_id, name, itinerary_items(id, day_index, position, visit_time, stay_minutes), flights(id), checklist_items(id), shopping_items(id, text, qty), expenses(amount)').eq('id', tripId).single()
+  const t = await a.from('trips').select('user_id, name, itinerary_items(id, day_index, position, visit_time, stay_minutes), flights(id), checklist_items(id), shopping_items(id, text, qty, price_yen, price_mode, tax_rate, tax_free, tax_free_counter, store, purchased_on, memo, refund_fee_pct), expenses(amount)').eq('id', tripId).single()
   assert.equal(t.data?.user_id, aId)
   assert.equal(t.data?.itinerary_items.length, 3)
   assert.equal(t.data?.flights.length, 1)
   assert.equal(t.data?.checklist_items.length, 1)
-  assert.deepEqual(t.data?.shopping_items.map(s => [s.text, s.qty]), [['치약', 2]])
+  assert.deepEqual(t.data?.shopping_items.map(s => [s.text, s.qty, s.price_yen, s.price_mode, Number(s.tax_rate), s.tax_free, s.tax_free_counter, s.store, s.purchased_on, s.memo, Number(s.refund_fee_pct)]),
+    [['치약', 2, 3300, 'included', 10, true, 'JTB 카운터', '돈키호테', '2026-12-11', '민트', 15]])
   assert.equal(Number(t.data?.expenses[0].amount), 5600)
   const first = t.data!.itinerary_items.find(i => i.id === itemIds[0])!
   assert.deepEqual([first.day_index, first.position, first.visit_time, first.stay_minutes], [0, 0, '12:30:00', 60])
@@ -197,7 +202,7 @@ test('숙소를 여러 일차에 표시하는 day_indexes 가 RPC 로 저장된�
 
 test('여행을 지우면 딸린 행도 함께 지워진다', async () => {
   assert.equal((await a.from('trips').delete().eq('id', tripId)).error, null)
-  for (const table of ['itinerary_items', 'flights', 'stays', 'checklist_items', 'expenses'] as const) {
+  for (const table of ['itinerary_items', 'flights', 'stays', 'checklist_items', 'shopping_items', 'expenses'] as const) {
     assert.equal((await a.from(table).select('id', { count: 'exact', head: true }).eq('trip_id', tripId)).count, 0, table)
   }
 })

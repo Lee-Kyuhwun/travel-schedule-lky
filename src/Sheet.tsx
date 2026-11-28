@@ -33,6 +33,8 @@ import { toThumbnail } from './image'
 import { airlineName, flightDuration } from './flight'
 // import: Hot Pepper 실시간 맛집 탭과 그 조회 결과 타입 (저장하지 않는 읽기 전용)
 import { HotPepperTab } from './HotPepperTab'
+// import: 넓은 화면에서 지도 위 검색을 왼쪽 패널로 옮기는 공통 검색 조각
+import { CategoryChips, CategorySelect, PlaceSearchForm } from './SearchControls'
 import type { HotPepperResult } from './hotpepper'
 
 // type: 문자열 리터럴 유니온 (Java enum과 유사) - 추가 화면의 탭 종류
@@ -84,6 +86,12 @@ type Props = {
   more: 'idle' | 'loading' | 'error' | 'done'
   // 목록 바닥에 가까워지면 다음 칸을 요청하는 콜백
   onLoadMore: () => void
+  // 장소 검색어·카테고리: 지도 오버레이와 넓은 화면 좌측 패널이 같은 상태를 공유한다
+  query: string
+  setQuery: (value: string) => void
+  onSearch: () => void
+  cat: Cat
+  onCat: (cat: Cat) => void
   // 현재 영업중인 장소만 목록/지도에 표시할지 여부
   openOnly: boolean
   setOpenOnly: (v: boolean) => void
@@ -176,7 +184,7 @@ export function Sheet(p: Props) {
       {mode.type === 'add' && (
         <>
           {/* 탭 버튼 묶음 */}
-          <div className="tabs seg" role="tablist" aria-label="추가할 항목">
+          <div className="tabs seg add-tabs" role="tablist" aria-label="추가할 항목">
             {/* ADD_TABS 배열을 map으로 순회해 버튼 생성 (Stream.map) */}
             {ADD_TABS.map(([k, label]) => (
               // 각 탭 버튼: key는 리스트 항목의 식별자, 선택된 탭이면 'on' 클래스
@@ -184,6 +192,20 @@ export function Sheet(p: Props) {
                 onClick={() => { setMsg(''); p.setMode({ type: 'add', tab: k }) }}>{label}</button>
             ))}
           </div>
+          {/* 넓은 화면의 장소 탐색: 검색·카테고리를 결과 목록과 같은 왼쪽 패널에 둔다.
+              좁은 화면에서는 CSS 가 숨기고 지도 위 검색을 그대로 쓴다. */}
+          {mode.tab === 'place' && (
+            <div className="pane-filters">
+              <PlaceSearchForm
+                value={p.query}
+                onChange={p.setQuery}
+                onSubmit={p.onSearch}
+                placeholder="장소·주소 검색"
+              />
+              <CategoryChips cat={p.cat} onPick={p.onCat} className="pane-chips" />
+              <CategorySelect cat={p.cat} onPick={p.onCat} />
+            </div>
+          )}
           {/* 메모 탭에서만 날짜 선택 표시 (숙소는 폼 안에서 여러 일차를 고른다) */}
           {mode.tab === 'memo' && (
             // Field: 라벨 + 입력을 감싸는 컴포넌트. 태그 사이 내용은 children으로 전달됨
@@ -511,7 +533,7 @@ function PlaceTab({ c, explore, more, onLoadMore, openOnly, setOpenOnly, selecte
             {openOnly && <span className="hint">{visible.length}곳만 표시</span>}
           </div>
           {/* idle: 안내 문구 */}
-          {explore.status === 'idle' && <p className="empty">지도 위 검색창에서 가게·관광지·주소를 검색하거나, 지도를 움직인 뒤 <b>이 지역 찾기</b> 버튼을 눌러보세요.</p>}
+          {explore.status === 'idle' && <p className="empty">검색창에서 가게·관광지·주소를 검색하거나, 지도를 움직인 뒤 <b>이 지역 찾기</b> 버튼을 눌러보세요.</p>}
           {/* loading: 로딩 문구 */}
           {explore.status === 'loading' && <p className="empty" role="status">{explore.title} 찾는 중…</p>}
           {/* empty: 결과 없음 문구 */}
@@ -956,6 +978,9 @@ function ItemEdit({ c, day, id, close }: { c: Ctx; day: number; id: string; clos
   const [alias, setAlias] = useState(item?.kind === 'place' ? item.alias ?? '' : '')
   // 메모 상태: 장소면 memo, 메모 항목이면 text
   const [memo, setMemo] = useState(item ? (item.kind === 'place' ? item.memo ?? '' : item.text) : '')
+  // 방문 시간/체류 시간: 동선 최적화에서 Hard Constraint(시간)와 체류 기본값으로 쓰인다.
+  const [time, setTime] = useState(item?.kind === 'place' ? item.time ?? '' : '')
+  const [stay, setStay] = useState(item?.kind === 'place' && item.stay != null ? String(item.stay) : '')
   // 이동할 일차 상태 (기본은 현재 일차)
   const [to, setTo] = useState(day)
   // 항목이 없으면 안내 문구만 렌더링 (early return)
@@ -987,8 +1012,13 @@ function ItemEdit({ c, day, id, close }: { c: Ctx; day: number; id: string; clos
       if (it.kind === 'place') {
         // 가게 이름은 필수. 빈 값으로 저장해 이름을 지우지 않는다.
         it.alias = alias.trim()
-        // 방문 시간·체류 시간은 더 이상 쓰지 않는다 (예전에 저장된 값도 정리)
-        delete it.time; delete it.stay
+        // 방문 시간은 24시간 형식일 때만 저장한다. 비우면 고정이 해제된다.
+        if (/^([01]?\d|2[0-3]):[0-5]\d$/.test(time.trim())) it.time = time.trim()
+        else delete it.time
+        // 체류 시간은 1~1440분만 허용한다. 비우면 카테고리 기본값을 쓴다.
+        const stayMin = Number(stay)
+        if (stay.trim() && Number.isFinite(stayMin) && stayMin >= 1 && stayMin <= 1440) it.stay = Math.round(stayMin)
+        else delete it.stay
         // 메모도 동일하게 처리
         if (memo.trim()) it.memo = memo.trim(); else delete it.memo
       // 메모 항목이면 text만 갱신
@@ -1031,6 +1061,12 @@ function ItemEdit({ c, day, id, close }: { c: Ctx; day: number; id: string; clos
           </div>
           {/* 별칭 입력 */}
           <Field label="가게 이름 (필수)"><input value={alias} onChange={ev => setAlias(ev.target.value)} maxLength={80} placeholder="가게 이름을 입력하세요" required /></Field>
+          {/* 방문 시간·체류: 입력한 시간은 최적화에서 절대 순서를 바꾸지 않는 고정 일정이 된다. */}
+          <div className="field-row">
+            <Field label="방문 시간 (선택)"><input type="time" value={time} onChange={ev => setTime(ev.target.value)} /></Field>
+            <Field label="체류 시간 (분)"><input type="number" min={1} max={1440} step={5} value={stay} onChange={ev => setStay(ev.target.value)} placeholder="카테고리 기본" /></Field>
+          </div>
+          <p className="hint">방문 시간을 입력하면 예약으로 보고 동선 최적화에서 순서를 고정해요.</p>
           {/* 일정에 있는 장소를 보관함(즐겨찾기)에 저장 */}
           <button type="button" className={'btn' + (c.vault.some(v => v.placeId === item.placeId) ? ' on' : '')} disabled={c.vault.some(v => v.placeId === item.placeId) || !alias.trim()}
             onClick={() => { c.up((_, s) => saveToVault(s.vault, { placeId: item.placeId, alias: alias.trim() })); c.say('보관함에 저장했어요') }}>

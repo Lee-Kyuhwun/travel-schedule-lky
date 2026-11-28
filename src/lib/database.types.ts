@@ -2,7 +2,7 @@
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[]
 
 export type Database = {
-  
+
   "graphql_public": {
           Tables: {
             [_ in never]: never
@@ -81,7 +81,7 @@ isOneToOne: false
                     "created_at"?: string,"id"?: string,"name"?: string,"position"?: number,"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
-                    
+
                   ]
                 },"expenses": {
                   Row: {
@@ -123,6 +123,90 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"google_api_blocks": {
+                  Row: {
+                    "api": string,"blocked_until": string,"reason": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "api": string,"blocked_until": string,"reason"?: string,"updated_at"?: string
+                  }
+                  Update: {
+                    "api"?: string,"blocked_until"?: string,"reason"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+
+                  ]
+                },"google_api_events": {
+                  Row: {
+                    "api": string,"created_at": string,"day": string,"duration_ms": number | null,"error": string | null,"feature": string,"id": string,"outcome": string,"units": number,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "api": string,"created_at"?: string,"day": string,"duration_ms"?: number | null,"error"?: string | null,"feature"?: string,"id"?: string,"outcome"?: string,"units"?: number,"user_id"?: string
+                  }
+                  Update: {
+                    "api"?: string,"created_at"?: string,"day"?: string,"duration_ms"?: number | null,"error"?: string | null,"feature"?: string,"id"?: string,"outcome"?: string,"units"?: number,"user_id"?: string
+                  }
+                  Relationships: [
+
+                  ]
+                },"google_api_usage": {
+                  Row: {
+                    "api": string,"blocked": number,"calls": number,"day": string,"errors": number,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "api": string,"blocked"?: number,"calls"?: number,"day": string,"errors"?: number,"user_id"?: string
+                  }
+                  Update: {
+                    "api"?: string,"blocked"?: number,"calls"?: number,"day"?: string,"errors"?: number,"user_id"?: string
+                  }
+                  Relationships: [
+
+                  ]
+                },"google_api_usage_global": {
+                  Row: {
+                    "api": string,"blocked": number,"calls": number,"day": string,"errors": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "api": string,"blocked"?: number,"calls"?: number,"day": string,"errors"?: number
+                  }
+                  Update: {
+                    "api"?: string,"blocked"?: number,"calls"?: number,"day"?: string,"errors"?: number
+                  }
+                  Relationships: [
+
+                  ]
+                },"google_api_usage_minute": {
+                  Row: {
+                    "api": string,"calls": number,"minute": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "api": string,"calls"?: number,"minute": string,"user_id"?: string
+                  }
+                  Update: {
+                    "api"?: string,"calls"?: number,"minute"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+
+                  ]
+                },"google_place_coords": {
+                  Row: {
+                    "expires_at": string,"fetched_at": string,"lat": number,"lng": number,"place_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "expires_at": string,"fetched_at"?: string,"lat": number,"lng": number,"place_id": string
+                  }
+                  Update: {
+                    "expires_at"?: string,"fetched_at"?: string,"lat"?: number,"lng"?: number,"place_id"?: string
+                  }
+                  Relationships: [
+
+                  ]
                 },"itinerary_items": {
                   Row: {
                     "alias": string | null,"created_at": string,"day_index": number,"id": string,"kind": string,"memo": string | null,"place_id": string | null,"position": number,"stay_minutes": number | null,"trip_id": string,"updated_at": string,"visit_time": string | null
@@ -161,7 +245,7 @@ isOneToOne: false
                     "address"?: string | null,"category"?: string | null,"created_at"?: string,"id"?: string,"lat"?: number | null,"lng"?: number | null,"name"?: string | null,"owner_id"?: string | null,"provider"?: string,"provider_place_id"?: string | null,"updated_at"?: string
                   }
                   Relationships: [
-                    
+
                   ]
                 },"profiles": {
                   Row: {
@@ -261,7 +345,7 @@ isOneToOne: false
                     "city"?: string,"country"?: string | null,"created_at"?: string,"end_date"?: string,"id"?: string,"name"?: string,"start_date"?: string,"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
-                    
+
                   ]
                 }
           }
@@ -269,14 +353,26 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "ping":
+            "finish_google_api_event":
+{ Args: { "p_error"?: string,"p_event": string,"p_ms"?: number,"p_outcome": string }; Returns: undefined
+                           },
+"ping":
 { Args: Record<PropertyKey, never>; Returns: string
+                           },
+"prune_google_place_coords":
+{ Args: { "p_limit"?: number }; Returns: number
+                           },
+"reserve_google_api_call":
+{ Args: { "p_api": string,"p_api_daily"?: number,"p_api_minute"?: number,"p_feature"?: string,"p_global_daily"?: number,"p_units"?: number,"p_user_daily"?: number,"p_user_minute"?: number }; Returns: Json
                            },
 "save_library":
 { Args: { "p_collections": Json,"p_vault": Json }; Returns: undefined
                            },
 "save_trip":
 { Args: { "p": Json }; Returns: undefined
+                           },
+"upsert_google_place_coords":
+{ Args: { "p_items": Json }; Returns: number
                            }
           }
           Enums: {
@@ -396,11 +492,11 @@ export type CompositeTypes<
 export const Constants = {
   "graphql_public": {
           Enums: {
-            
+
           }
         },"public": {
           Enums: {
-            
+
           }
         }
 } as const

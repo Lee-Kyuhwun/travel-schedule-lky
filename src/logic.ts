@@ -79,9 +79,40 @@ export type PlaceInfo = {
   source: 'google'; country?: string; area?: string
   // gist: 구글 Gemini 후기 요약 (지도 카드와 목록 카드에서 함께 보여준다)
   gist?: { text: string; note?: string }
+  /** 검색 시점의 현재 영업 여부. Google 콘텐츠라 DB에 저장하지 않고 런타임 검색 캐시에만 둔다. */
+  openNow?: boolean
   /** 이 장소의 검증된 타베로그 페이지를 알 때만 설정. */
   // tabelogUrl: 검증된 타베로그 URL이 있을 때만 채움
   tabelogUrl?: string
+}
+
+/**
+ * Google currentOpeningHours.periods 중 지금 열려 있는지 계산한다.
+ * openNow 필드가 JS SDK 타입에 없어 periods·UTC 오프셋으로 로컬 계산한다.
+ * periods/offset 이 없으면 영업 여부를 알 수 없으므로 undefined 를 반환한다.
+ */
+export type OpenPeriod = {
+  open: { day: number; hour: number; minute: number }
+  close: { day: number; hour: number; minute: number } | null
+}
+export function isOpenNow(periods: OpenPeriod[] | null | undefined, utcOffsetMinutes: number | null | undefined, now = Date.now()): boolean | undefined {
+  if (!periods?.length || utcOffsetMinutes == null || !Number.isFinite(utcOffsetMinutes)) return undefined
+  // 장소 현지 시각(UTC 오프셋 적용)의 요일과 분
+  const local = new Date(now + utcOffsetMinutes * 60_000)
+  const weekMinute = local.getUTCDay() * 1440 + local.getUTCHours() * 60 + local.getUTCMinutes()
+  const atMinute = (p: { day: number; hour: number; minute: number }) => p.day * 1440 + p.hour * 60 + p.minute
+  for (const period of periods) {
+    const open = atMinute(period.open)
+    // close null은 24시간 영업으로 본다. close가 open보다 이르면 다음 주기로 넘어간다.
+    let close = period.close ? atMinute(period.close) : open + 1440
+    if (close <= open) close += 7 * 1440
+    // 주간 경계(일요일 0시)를 넘는 구간도 잡기 위해 인접 주를 함께 검사한다.
+    for (const shift of [-7 * 1440, 0, 7 * 1440]) {
+      const t = weekMinute + shift
+      if (t >= open && t < close) return true
+    }
+  }
+  return false
 }
 
 // ---- 저장 모델: place ID + 사용자가 입력한 것만, 그 외 없음 ----

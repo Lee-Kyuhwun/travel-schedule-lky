@@ -4,17 +4,22 @@
  * 역할: Google Maps JS SDK 로딩, 검색(텍스트/주변), 상세(사진·후기·영업시간), 장소 캐시와 구독.
  * 의존성: `logic.ts`(타입·카테고리 매핑), 구글 JS API(전역 `google`), React 훅 3종.
  * 데이터 흐름: 검색 → PlaceInfo 로 변환 → cache 저장 + remember() → usePlaces() 를 구독한 화면이 다시 렌더.
- *           저장되는 것은 Place ID 뿐이고, 이름·평점·사진은 열 때마다 API 로 다시 받는다(Google 약관).
+ *           저장되는 것은 Place ID와 정책상 허용된 30일 좌표뿐이고, 이름·평점·사진은 열 때마다 API 로 다시 받는다(Google 약관).
  * Java 대응: 외부 API 클라이언트 + 인메모리 캐시(ConcurrentHashMap) + 옵저버 패턴. SDK 로딩 Promise 는 CompletableFuture 캐시와 같다.
  * 학습 문법: 모듈 스코프 변수(=싱글톤), Promise 캐시, async/await, 제네릭 `Promise<void>`, 옵셔널 체이닝, 유니온 타입 `Entry`, useSyncExternalStore.
  */
 
 // 장소 제공자(Google Places 라이브러리) + 런타임 전용 장소 캐시.
-// 여기 데이터는 localStorage에 저장하지 않음: 저장된 여행은 place ID만 갖고 열 때 다시 조회.
+// 여기 데이터는 localStorage에 저장하지 않음: 저장된 여행은 place ID를 갖고 열 때 다시 조회.
+// 예외적으로 place_id/lat/lng만 Supabase 좌표 캐시(최대 30일)에 기록한다.
 // React 훅 import (useMemo = 계산 캐싱, useEffect = 라이프사이클, useSyncExternalStore = 외부 저장소 구독)
 import { useEffect, useMemo, useSyncExternalStore } from 'react'
 // logic.ts의 함수/타입 import (type = 타입 전용)
-import { catOf, catOfTypes, cuisineOf, type Cat, type PlaceInfo, type View } from './logic'
+import { catOf, catOfTypes, cuisineOf, distance, isOpenNow, type Bounds, type Cat, type LatLng, type PlaceInfo, type View } from './logic'
+import { noteDeduped, usageQuotaDead, withGoogleUsage } from './googleUsage'
+import { sharedRequest, type CacheEntry } from './lib/requestCache'
+import { rememberPlaceCoords } from './lib/placeCoordCache'
+import { dedupeKey, SEARCH_CACHE_MS, SEARCH_MIN_CHARS } from './usageLimits'
 
 // GOOGLE_KEY: 환경변수의 구글 지도 API 키 (|| undefined = 빈 문자열이면 null 처리), export = public static final
 export const GOOGLE_KEY: string | undefined = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || undefined
@@ -40,6 +45,8 @@ function writeQuotaUntil(until: number) {
 }
 /** GetPlace 일일 할당량이 소진되어 오늘은 상세를 요청할 수 없는지. */
 export function placeQuotaDead(): boolean {
+  // 앱 공통 사용량 계층이 일일/전체 한도로 막은 경우도 포함한다. GetPlace 한도가 검색까지 막지 않도록 API를 지정한다.
+  if (usageQuotaDead('places-get-place')) return true
   // 다른 탭에서 기록한 값도 반영한다
   const stored = readQuotaUntil()
   if (quotaUntil === null || stored > quotaUntil) quotaUntil = stored
@@ -110,7 +117,8 @@ let loading: Promise<void> | null = null
 // loadGoogle: 구글 지도 스크립트를 한 번만 로딩하는 비동기 함수
 export function loadGoogle(): Promise<void> {
   // ??= : 값이 없을 때만 대입 (computeIfAbsent), resolve/reject = future.complete/completeExceptionally
-  loading ??= new Promise<void>((resolve, reject) => {
+  // Maps JS는 스크립트 1회 로드도 Google 사용량으로 집계된다. 앱 공통 계층에 1회만 예약한다.
+  loading ??= withGoogleUsage('maps-js', 'map-load', () => new Promise<void>((resolve, reject) => {
     // window 객체를 키-값 맵처럼 다루기 위한 타입 변환 (캐스팅)
     const w = window as unknown as Record<string, unknown>
     // 이미 페이지에 있음(예: 모듈 핫리로드): 스크립트를 두 번 로드하면 API가 깨짐.
@@ -130,14 +138,14 @@ export function loadGoogle(): Promise<void> {
     s.onerror = () => reject(new Error('Google Maps 스크립트를 불러오지 못했어요. 네트워크를 확인해주세요.'))
     // 페이지 <head>에 스크립트 추가 → 실제 로딩 시작
     document.head.append(s)
-  })
+  }))
   // Promise(CompletableFuture) 반환
   return loading
 }
 
 // FIELDS: 구글 Places API에 요청할 필드 목록 (List<String> 상수)
 // reviewSummary: Gemini 후기 요약. 목록 카드에서도 ‘무슨 집인지’ 보여주려고 목록 조회에 포함한다
-const FIELDS = ['id', 'displayName', 'formattedAddress', 'location', 'rating', 'userRatingCount', 'primaryType', 'types', 'addressComponents', 'reviewSummary']
+const FIELDS = ['id', 'displayName', 'formattedAddress', 'location', 'rating', 'userRatingCount', 'primaryType', 'types', 'addressComponents', 'reviewSummary', 'currentOpeningHours', 'utcOffsetMinutes']
 // toInfo: 구글 Place → PlaceInfo 변환 (좌표 없으면 null, Mapper/변환기 역할)
 function toInfo(p: google.maps.places.Place): PlaceInfo | null {
   // 좌표가 없으면 변환 불가 → null
@@ -149,6 +157,8 @@ function toInfo(p: google.maps.places.Place): PlaceInfo | null {
   // cat: 대분류, cuisine: 음식 종류 (음식점·카페·술집·빵집만)
   const cat = catOfTypes(types)
   const cuisine = cat === 'restaurant' || cat === 'cafe' || cat === 'bar' || cat === 'bakery' ? cuisineOf(types) : undefined
+  // 현재 영업 여부 (Google 콘텐츠: DB 저장 금지, 런타임 캐시에만)
+  const openNow = isOpenNow(p.currentOpeningHours?.periods, p.utcOffsetMinutes)
   // 변환 결과 객체 반환 시작
   return {
     // id/이름/주소 (?? = Optional.orElse 기본값)
@@ -161,6 +171,8 @@ function toInfo(p: google.maps.places.Place): PlaceInfo | null {
     rating: p.rating ?? undefined, ratingCount: p.userRatingCount ?? undefined,
     // 출처 고정 + 국가 코드 (?. = null-safe)
     source: 'google', country: comp('country')?.shortText ?? undefined,
+    // 검색 시점의 현재 영업 여부 (Google 콘텐츠: DB 저장 금지, 런타임 캐시에만)
+    ...(openNow === undefined ? {} : { openNow }),
     // 지역명: 시/군 없으면 광역 단위 사용
     area: (comp('locality') ?? comp('administrative_area_level_1'))?.longText ?? undefined,
     // Gemini 후기 요약 (없으면 필드 자체를 넣지 않음)
@@ -172,82 +184,187 @@ function toInfo(p: google.maps.places.Place): PlaceInfo | null {
 // lib: 구글 places 라이브러리를 로딩 후 가져오는 async 함수 (await = future.get(), 블로킹 없이 대기)
 const lib = async () => { await loadGoogle(); return (await google.maps.importLibrary('places')) as google.maps.PlacesLibrary }
 // infos: Place 목록 → PlaceInfo 목록 (map + 타입가드 filter로 null 제거 = Stream.filter(Objects::nonNull))
-const infos = (places: google.maps.places.Place[]) => places.map(toInfo).filter((p): p is PlaceInfo => !!p)
+// Google 응답 중 정책상 DB 캐시가 허용된 place_id/lat/lng만 L2 캐시에 넘긴다.
+const infos = (places: google.maps.places.Place[]) => {
+  const list = places.map(toInfo).filter((p): p is PlaceInfo => !!p)
+  rememberPlaceCoords(list)
+  return list
+}
 
 /** 이름/주소/키워드 검색. 보이는 지도에 가중치만 주고 제한하지 않아 오사카에서도 "교토 니시키시장" 검색 가능. */
+// 런타임 검색 캐시: 같은 검색어·같은 지도 영역은 60초 동안 재사용한다. localStorage에 저장하지 않는다.
+const searchCache = new Map<string, CacheEntry<PlaceInfo[]>>()
 // searchText: 키워드 검색 (async = CompletableFuture 반환, 지도 범위에 가중치)
 export async function searchText(q: string, view: View): Promise<PlaceInfo[]> {
-  // 빈 검색어는 Google 이 400 을 주므로 요청하지 않는다
+  // 빈 검색어·1글자는 Google 이 400을 주거나 결과 품질이 낮아 요청하지 않는다 (최소 2자).
   const text = q.trim()
-  if (!text) return []
-  // places 라이브러리에서 Place 클래스 꺼냄 (구조분해 = 필드 추출)
-  const { Place } = await lib()
+  if (text.length < SEARCH_MIN_CHARS) return []
   // locationBias 사각형은 폭이 180°를 넘을 수 없다 (Google 400: "cannot be wider than 180").
   // 도시 이름으로 처음 위치를 잡을 때 쓰는 전 세계 범위는 bias 없이 검색한다.
   const b = view.bounds
   const bias = !!b && b.north > b.south && b.east > b.west && b.east - b.west <= 180
-  // 텍스트 검색 호출 (옵션 객체 = 요청 DTO), 결과의 places 추출
-  const { places } = await Place.searchByText({
-    textQuery: text, fields: FIELDS,
-    ...(bias ? { locationBias: b } : {}),
-    language: 'ko', maxResultCount: 20,
-  })
-  // 결과를 PlaceInfo 목록으로 변환해 반환
-  return infos(places)
+  // 같은 검색어·영역의 동시 요청은 하나로 병합하고, 60초 안의 재검색은 캐시를 쓴다.
+  const key = dedupeKey('places-search-text', 'text-search', [
+    text, view.center.lat, view.center.lng, view.radius,
+    ...(bias ? [b.north, b.south, b.east, b.west] : []),
+  ])
+  return sharedRequest(searchCache, key, SEARCH_CACHE_MS, async () => {
+    // places 라이브러리에서 Place 클래스 꺼냄 (구조분해 = 필드 추출)
+    const { Place } = await lib()
+    // 텍스트 검색 호출 (옵션 객체 = 요청 DTO), 결과의 places 추출
+    const { places } = await withGoogleUsage('places-search-text', 'text-search', () => Place.searchByText({
+      textQuery: text, fields: FIELDS,
+      ...(bias ? { locationBias: b } : {}),
+      language: 'ko', maxResultCount: 20,
+    }), { retry: true })
+    // 결과를 PlaceInfo 목록으로 변환해 반환
+    return infos(places)
+  }, () => noteDeduped('places-search-text', 'text-search'))
 }
 /**
  * 호출자가 보이는 지도에서 계산한 원 안에서 카테고리 검색.
  * 인기순 20곳만 받으면 백화점·대형 체인이 목록을 다 차지하고, 거리순만 받으면
  * 유명한 곳이 빠진다. 두 랭킹을 함께 받아 합쳐 최대 40곳을 보여준다.
  */
+// 주변 검색 캐시: 카테고리 탭을 오가거나 같은 도시를 다시 열 때 재사용한다.
+const nearbyCache = new Map<string, CacheEntry<PlaceInfo[]>>()
 // searchNearby: 카테고리별 주변 검색 (반경 안, 인기순 + 거리순 병합)
 export async function searchNearby(cat: Cat, view: View): Promise<PlaceInfo[]> {
-  // Place와 정렬 상수 enum 꺼냄
-  const { Place, SearchNearbyRankPreference } = await lib()
-  // 두 요청이 공통으로 쓰는 옵션 (요청 DTO)
-  const request = {
-    fields: FIELDS, locationRestriction: { center: view.center, radius: view.radius },
-    includedTypes: catOf(cat)!.types, maxResultCount: 20, language: 'ko',
-  }
-  // 인기순과 거리순을 동시에 요청 (Promise.all = CompletableFuture.allOf)
-  const [popular, near] = await Promise.all([
-    Place.searchNearby({ ...request, rankPreference: SearchNearbyRankPreference.POPULARITY }),
-    Place.searchNearby({ ...request, rankPreference: SearchNearbyRankPreference.DISTANCE }),
+  const b = view.bounds
+  const key = dedupeKey('places-search-nearby', 'nearby', [
+    cat, view.center.lat, view.center.lng, view.radius, b.north, b.south, b.east, b.west,
   ])
-  // 두 결과를 이어 붙이고 place ID 로 중복 제거 (인기순 결과를 앞에 둔다)
-  const seen = new Set<string>()
-  const places = [...(popular.places ?? []), ...(near.places ?? [])].filter(p => {
-    // 이미 본 장소면 버림
-    if (seen.has(p.id)) return false
-    // 처음 본 장소는 기록 후 통과
-    seen.add(p.id)
-    return true
-  })
-  // `includedTypes`는 식당/카페가 단지 안에 들어있는 호텔, 백화점, 영화관도 매칭함.
-  // 음식 칩에서는 주 유형이 해당 카테고리인 장소만 남김.
-  // fits: 음식 카테고리면 주 타입이 일치하는 장소만 통과시키는 필터 람다
-  const fits = (p: google.maps.places.Place) => !catOf(cat)!.food || !p.primaryType || catOfTypes([p.primaryType]) === cat
-  // 필터 적용 후 변환하고 각 항목에 cat을 덮어씀 ({...p, cat} = 객체 복사 후 필드 교체)
-  return infos(places.filter(fits)).map(p => ({ ...p, cat }))
+  return sharedRequest(nearbyCache, key, SEARCH_CACHE_MS, async () => {
+    // Place와 정렬 상수 enum 꺼냄
+    const { Place, SearchNearbyRankPreference } = await lib()
+    // 두 요청이 공통으로 쓰는 옵션 (요청 DTO)
+    const request = {
+      fields: FIELDS, locationRestriction: { center: view.center, radius: view.radius },
+      includedTypes: catOf(cat)!.types, maxResultCount: 20, language: 'ko',
+    }
+    // 인기순과 거리순을 실제 Google HTTP 요청 2회로 예약한다. 하나라도 실패하면 2회 모두 사용량에 남는다.
+    const [popular, near] = await withGoogleUsage('places-search-nearby', 'nearby', () => Promise.all([
+      Place.searchNearby({ ...request, rankPreference: SearchNearbyRankPreference.POPULARITY }),
+      Place.searchNearby({ ...request, rankPreference: SearchNearbyRankPreference.DISTANCE }),
+    ]), { units: 2, retry: true })
+    // 두 결과를 이어 붙이고 place ID 로 중복 제거 (인기순 결과를 앞에 둔다)
+    const seen = new Set<string>()
+    const places = [...(popular.places ?? []), ...(near.places ?? [])].filter(p => {
+      // 이미 본 장소면 버림
+      if (seen.has(p.id)) return false
+      // 처음 본 장소는 기록 후 통과
+      seen.add(p.id)
+      return true
+    })
+    // `includedTypes`는 식당/카페가 단지 안에 들어있는 호텔, 백화점, 영화관도 매칭함.
+    // 음식 칩에서는 주 유형이 해당 카테고리인 장소만 남김.
+    // fits: 음식 카테고리면 주 타입이 일치하는 장소만 통과시키는 필터 람다
+    const fits = (p: google.maps.places.Place) => !catOf(cat)!.food || !p.primaryType || catOfTypes([p.primaryType]) === cat
+    // 필터 적용 후 변환하고 각 항목에 cat을 덮어씀 ({...p, cat} = 객체 복사 후 필드 교체)
+    return infos(places.filter(fits)).map(p => ({ ...p, cat }))
+  }, () => noteDeduped('places-search-nearby', 'nearby'))
 }
 /**
  * 홈의 "인기 명소·맛집"처럼 소수만 필요할 때 쓰는 인기순 1회 조회.
  * searchNearby 는 인기순+거리순 2회를 호출하므로, 비용을 줄이려고 따로 둔다.
  */
+const popularCache = new Map<string, CacheEntry<PlaceInfo[]>>()
 export async function searchPopular(cat: Cat, view: View, max = 4): Promise<PlaceInfo[]> {
-  const { Place, SearchNearbyRankPreference } = await lib()
-  const { places } = await Place.searchNearby({
-    fields: FIELDS,
-    locationRestriction: { center: view.center, radius: view.radius },
-    includedTypes: catOf(cat)!.types,
-    maxResultCount: max,
-    language: 'ko',
-    rankPreference: SearchNearbyRankPreference.POPULARITY,
-  })
-  // 음식 카테고리는 주 타입이 일치하는 장소만 남긴다 (호텔·백화점 안 식당 제외)
-  const fits = (p: google.maps.places.Place) => !catOf(cat)!.food || !p.primaryType || catOfTypes([p.primaryType]) === cat
-  // 결과를 PlaceInfo 로 변환하고 카테고리를 덮어쓴다
-  return infos((places ?? []).filter(fits)).map(p => ({ ...p, cat }))
+  const b = view.bounds
+  const key = dedupeKey('places-search-nearby', 'popular', [
+    cat, max, view.center.lat, view.center.lng, view.radius, b.north, b.south, b.east, b.west,
+  ])
+  return sharedRequest(popularCache, key, SEARCH_CACHE_MS, async () => {
+    const { Place, SearchNearbyRankPreference } = await lib()
+    // 홈 추천은 비필수 기능이므로 90% 도달 시 계층에서 호출을 멈춘다.
+    const { places } = await withGoogleUsage('places-search-nearby', 'popular', () => Place.searchNearby({
+      fields: FIELDS,
+      locationRestriction: { center: view.center, radius: view.radius },
+      includedTypes: catOf(cat)!.types,
+      maxResultCount: max,
+      language: 'ko',
+      rankPreference: SearchNearbyRankPreference.POPULARITY,
+    }), { essential: false, retry: true })
+    // 음식 카테고리는 주 타입이 일치하는 장소만 남긴다 (호텔·백화점 안 식당 제외)
+    const fits = (p: google.maps.places.Place) => !catOf(cat)!.food || !p.primaryType || catOfTypes([p.primaryType]) === cat
+    // 결과를 PlaceInfo 로 변환하고 카테고리를 덮어쓴다
+    return infos((places ?? []).filter(fits)).map(p => ({ ...p, cat }))
+  }, () => noteDeduped('places-search-nearby', 'popular'))
+}
+
+// ---- 스크롤로 더 불러오기 (페이지 나누기) ----
+// Places API (New)의 JavaScript SDK(타입 3.66)는 Text/Nearby 검색에 pageToken·nextPageToken을
+// 노출하지 않는다. 그래서 현재 지도 영역을 3×3 칸으로 나누고, 이미 조회한 가운데 칸을 뺀
+// 나머지 칸을 한 번에 하나씩 조회해 겹치지 않는 새 장소를 이어 붙인다. 칸당 HTTP 1회만 쓴다.
+const MORE_TILES = [1, 5, 7, 3, 0, 2, 6, 8]
+/** 스크롤로 더 불러올 수 있는 최대 칸 수 (가운데 제외 8칸). */
+export const MORE_PAGES = MORE_TILES.length
+// 더 불러오기 결과 캐시: 같은 칸을 다시 스크롤해도 60초 안에는 같은 응답을 쓴다.
+const moreCache = new Map<string, CacheEntry<PlaceInfo[]>>()
+// MoreQuery: 첫 검색과 같은 질의 종류 (텍스트/주변)
+export type MoreQuery = { kind: 'text'; q: string } | { kind: 'nearby'; cat: Cat }
+type Tile = { center: LatLng; radius: number; bounds: Bounds }
+
+/** page(1..MORE_PAGES)에 해당하는 칸의 중심·반경·사각 범위. 범위가 없으면 null. */
+function tileOf(view: View, page: number): Tile | null {
+  const b = view.bounds
+  const idx = MORE_TILES[page - 1]
+  if (idx === undefined) return null
+  // 지도 범위가 없거나 뒤집혀 있으면 칸을 만들 수 없다
+  if (!(b.north > b.south) || !(b.east > b.west)) return null
+  const row = Math.floor(idx / 3), col = idx % 3
+  const latSpan = (b.north - b.south) / 3
+  const lngSpan = (b.east - b.west) / 3
+  const north = b.north - row * latSpan
+  const south = north - latSpan
+  const west = b.west + col * lngSpan
+  const east = west + lngSpan
+  const center = { lat: (north + south) / 2, lng: (west + east) / 2 }
+  // 칸을 덮는 원의 반지름(절반 대각선). 너무 작으면 결과가 없으므로 최소 150m, Places 상한 50km.
+  const radius = Math.min(50000, Math.max(150, distance(center, { lat: north, lng: east })))
+  return { center, radius, bounds: { north, south, east, west } }
+}
+
+/**
+ * 탐색 목록을 아래로 스크롤할 때 다음 칸의 장소를 조회한다.
+ * 이미 본 place ID는 빼고 돌려주므로 호출자는 그대로 목록 뒤에 붙이면 된다.
+ * 비필수 호출(essential: false)이라 사용량 90%에 도달하면 계층에서 멈춘다.
+ */
+export async function searchMore(query: MoreQuery, view: View, page: number, seen: string[]): Promise<PlaceInfo[]> {
+  const tile = tileOf(view, page)
+  if (!tile) return []
+  const known = new Set(seen)
+  const fresh = (list: PlaceInfo[]) => list.filter(p => !known.has(p.id))
+  const b = view.bounds
+  if (query.kind === 'text') {
+    const text = query.q.trim()
+    if (text.length < SEARCH_MIN_CHARS) return []
+    const key = dedupeKey('places-search-text', 'text-more', [text, page, b.north, b.south, b.east, b.west])
+    return sharedRequest(moreCache, key, SEARCH_CACHE_MS, async () => {
+      const { Place } = await lib()
+      // 같은 검색어를 칸 사각형 안으로 제한해 조회한다. 칸마다 범위가 달라 겹치지 않는 새 장소가 나온다.
+      const { places } = await withGoogleUsage('places-search-text', 'text-more', () => Place.searchByText({
+        textQuery: text, fields: FIELDS, locationRestriction: tile.bounds, language: 'ko', maxResultCount: 20,
+      }), { essential: false, retry: true })
+      return infos(places)
+    }, () => noteDeduped('places-search-text', 'text-more')).then(fresh)
+  }
+  const key = dedupeKey('places-search-nearby', 'nearby-more', [query.cat, page, b.north, b.south, b.east, b.west])
+  return sharedRequest(moreCache, key, SEARCH_CACHE_MS, async () => {
+    const { Place, SearchNearbyRankPreference } = await lib()
+    // 인기순 1회만 쓴다. 거리순까지 부르면 칸마다 2회가 되어 스크롤 비용이 커진다.
+    const { places } = await withGoogleUsage('places-search-nearby', 'nearby-more', () => Place.searchNearby({
+      fields: FIELDS,
+      locationRestriction: { center: tile.center, radius: tile.radius },
+      includedTypes: catOf(query.cat)!.types,
+      maxResultCount: 20,
+      language: 'ko',
+      rankPreference: SearchNearbyRankPreference.POPULARITY,
+    }), { essential: false, retry: true })
+    // 음식 카테고리는 주 타입이 일치하는 장소만 남긴다 (호텔·백화점 안 식당 제외)
+    const fits = (p: google.maps.places.Place) => !catOf(query.cat)!.food || !p.primaryType || catOfTypes([p.primaryType]) === query.cat
+    return infos((places ?? []).filter(fits)).map(p => ({ ...p, cat: query.cat }))
+  }, () => noteDeduped('places-search-nearby', 'nearby-more')).then(fresh)
 }
 // details: place ID로 상세정보를 가져오는 비동기 함수 (내부 전용 = private)
 async function details(id: string): Promise<PlaceInfo> {
@@ -258,11 +375,14 @@ async function details(id: string): Promise<PlaceInfo> {
   // ID로 Place 객체 생성 (new 는 Java와 동일)
   const place = new Place({ id, requestedLanguage: 'ko' })
   // 필요한 필드 서버에서 가져옴 (await로 완료 대기, GetPlace 큐로 직렬화)
-  await enqueuePlace(() => place.fetchFields({ fields: FIELDS }))
+  // GetPlace 호출 1회를 사용량 계층에 예약하고, 일시적 네트워크 오류만 1회 재시도한다.
+  await withGoogleUsage('places-get-place', 'details-basic', () => enqueuePlace(() => place.fetchFields({ fields: FIELDS })), { retry: true })
   // PlaceInfo로 변환
   const info = toInfo(place)
   // 좌표가 없으면 예외
   if (!info) throw new Error('장소 위치 정보가 없어요')
+  // 좌표는 30일 캐시가 허용된 필드라서 L2에 남긴다. 이름·평점은 저장하지 않는다.
+  rememberPlaceCoords([info])
   // 결과 반환
   return info
 }
@@ -281,7 +401,13 @@ const bump = () => { version++; subs.forEach(f => f()) }
 
 /** 검색 결과를 캐시에 채워 일정에 추가할 때 두 번째 요청이 필요 없음. */
 // remember: 검색 결과를 캐시에 넣고 구독자 알림
-export function remember(list: PlaceInfo[]) { list.forEach(p => cache.set(p.id, p)); bump() }
+export function remember(list: PlaceInfo[]) {
+  // 검색으로 이름을 얻었으면 실패 목록에서 뺀다 (자동 재조회가 중복 요청하지 않게)
+  list.forEach(p => { cache.set(p.id, p); failedIds.delete(p.id) })
+  // 검색 결과를 경유한 경우에도 좌표만 L2에 기록한다.
+  rememberPlaceCoords(list)
+  bump()
+}
 /** 아직 못 본 모든 ID의 상세정보를 조회 (여행을 열 때 호출). */
 // ensure: 아직 없는 ID만 상세정보를 가져옴 (캐시 미스 처리)
 export function ensure(ids: string[]) {
@@ -289,10 +415,11 @@ export function ensure(ids: string[]) {
   const missing = [...new Set(ids)].filter(id => !cache.has(id))
   // 가져올 게 없으면 종료
   if (!missing.length) return
-  // 오늘 GetPlace 할당량이 없으면 네트워크 없이 실패 상태로 둔다 (429 반복 방지)
+  // 오늘 GetPlace 할당량이 없으면 네트워크 없이 실패 상태로 두고, 한도가 풀리면 자동으로 다시 시도한다
   if (placeQuotaDead()) {
-    missing.forEach(id => cache.set(id, 'error'))
+    missing.forEach(id => { cache.set(id, 'error'); failedIds.add(id) })
     bump()
+    scheduleFailedRetry()
     return
   }
   // 모두 로딩으로 표시한 뒤 큐에 넣는다
@@ -301,21 +428,52 @@ export function ensure(ids: string[]) {
   // 각 ID마다 반복 (for-each). 성공/실패 즉시 알림
   const jobs = missing.map(id =>
     details(id).then(
-      p => { cache.set(id, p); bump(); return true },
-      () => { cache.set(id, 'error'); bump(); return false },
+      p => { cache.set(id, p); failedIds.delete(id); bump(); return true },
+      () => { cache.set(id, 'error'); failedIds.add(id); bump(); return false },
     )
   )
-  // 2곳 이상이 한꺼번에 실패하면 일일 GetPlace 할당량 소진으로 본다.
-  // SDK 가 429 를 어떤 형태로 던지든, 다음 새로고침에서 같은 요청을 반복하지 않게 하는 안전장치.
-  void Promise.all(jobs).then(done => {
-    const online = typeof navigator === 'undefined' || navigator.onLine !== false
-    if (done.length >= 2 && done.every(ok => !ok) && online) {
-      markQuota(new Error('every GetPlace request failed (assumed per day quota)'))
-    }
-  })
+  // 실패가 한도 때문이면(placeQuotaDead) 풀릴 때 자동 재조회를 예약한다.
+  // 예전에는 2곳 이상 동시 실패를 무조건 일일 소진으로 간주해, 400·네트워크 오류 한 번으로
+  // GetPlace 가 하루 종일 막히고 저장된 장소가 중립 라벨로만 보이는 원인이 됐다.
+  void Promise.all(jobs).then(done => { if (done.length && done.every(ok => !ok)) scheduleFailedRetry() })
 }
 // retry: 캐시를 지우고 다시 조회
-export function retry(id: string) { cache.delete(id); ensure([id]) }
+export function retry(id: string) { failedIds.delete(id); cache.delete(id); ensure([id]) }
+
+// ---- 실패한 장소 자동 재조회 ----
+// GetPlace 한도는 태평양 자정에 풀리고, 앱 쪽 차단도 만료 시각이 있다. 앱을 켜 둔 채
+// 시간이 지나거나 다른 탭에서 차단이 풀리면 사용자가 검색하지 않아도 이름이 다시 나타나야 한다.
+// 실패한 place ID만 기억하고, 한도 차단 중에는 네트워크 없이 1분마다 만료만 확인한다.
+const failedIds = new Set<string>()
+let retryTimer: number | null = null
+
+function scheduleFailedRetry() {
+  if (typeof window === 'undefined' || retryTimer || !failedIds.size) return
+  // 일반 오류(400·네트워크)는 카드의 '다시 시도' 버튼으로 남기고 자동 반복하지 않는다.
+  if (!placeQuotaDead()) return
+  retryTimer = window.setTimeout(() => { retryTimer = null; retryFailed() }, 60_000)
+}
+
+/** 이름을 못 받은 장소를 다시 조회한다. 한도가 아직 막혀 있으면 요청 없이 다음 확인만 예약한다. */
+export function retryFailed() {
+  const ids = [...failedIds].filter(id => cache.get(id) === 'error')
+  failedIds.clear()
+  if (!ids.length) return
+  if (placeQuotaDead()) {
+    ids.forEach(id => failedIds.add(id))
+    scheduleFailedRetry()
+    return
+  }
+  ids.forEach(id => cache.delete(id))
+  ensure(ids)
+}
+
+// 탭으로 돌아오거나 네트워크가 복구되면 바로 확인한다 (자정이 지난 경우를 놓치지 않게).
+if (typeof window !== 'undefined') {
+  const wake = () => { if (document.visibilityState === 'visible') retryFailed() }
+  window.addEventListener('online', wake)
+  document.addEventListener('visibilitychange', wake)
+}
 /** 컴포넌트를 캐시에 구독시키고 조회 함수를 반환. */
 // usePlaces: React 훅(use 로 시작하는 함수) - 캐시 변경 시 컴포넌트를 다시 그리게 하는 구독
 export function usePlaces(): (id: string) => Entry | undefined {
@@ -345,6 +503,8 @@ export type PlaceDetail = {
   type?: string
   // hours: 오늘 영업시간 한 줄
   hours?: string
+  // openNow: 상세 조회 시점의 현재 영업 여부
+  openNow?: boolean
   // website: 가게 홈페이지 (메뉴판이 있는 곳이 많다)
   website?: string
   // photosUrl / reviewsUrl: 구글 지도 사진·후기 탭 링크
@@ -359,7 +519,7 @@ export type PlaceDetail = {
 // DETAIL_FIELDS: 상세 카드용 필드 (사진·후기·요약·업종·영업시간·링크)
 // 주의: Google Maps "Demo Key" 는 사용자 사진·후기(googleMapsLinks 포함)를 응답에서 제외한다.
 //       필드는 정상 요청이라 오류가 아니라 빈 값으로 오고, 결제 계정을 연결한 표준 키에서만 채워진다.
-const DETAIL_FIELDS = ['id', 'photos', 'reviews', 'editorialSummary', 'reviewSummary', 'primaryTypeDisplayName', 'currentOpeningHours', 'websiteURI', 'googleMapsLinks', 'priceLevel']
+const DETAIL_FIELDS = ['id', 'photos', 'reviews', 'editorialSummary', 'reviewSummary', 'primaryTypeDisplayName', 'currentOpeningHours', 'utcOffsetMinutes', 'websiteURI', 'googleMapsLinks', 'priceLevel']
 // NATIVE_LANG: 현지 원문 이름을 조회할 국가별 언어 코드. 여기 없는 나라는 원문 조회를 건너뛴다.
 const NATIVE_LANG: Record<string, string> = {
   JP: 'ja', CN: 'zh-CN', TW: 'zh-TW', HK: 'zh-HK', MO: 'zh-TW', TH: 'th', VN: 'vi',
@@ -397,7 +557,7 @@ export function ensureDetail(id: string, country?: string) {
     const { Place } = await lib()
     // 한국어로 상세 필드 조회 (GetPlace 큐로 직렬화)
     const place = new Place({ id, requestedLanguage: 'ko' })
-    await enqueuePlace(() => place.fetchFields({ fields: DETAIL_FIELDS }))
+    await withGoogleUsage('places-get-place', 'details', () => enqueuePlace(() => place.fetchFields({ fields: DETAIL_FIELDS })), { retry: true })
     // 사진: 최대 6장, 480px URL 로 변환 (getURI 가 키를 포함한 URL 을 준다)
     const photos = (place.photos ?? []).slice(0, 6).map(p => {
       const credit = p.authorAttributions?.[0]?.displayName
@@ -411,6 +571,8 @@ export function ensureDetail(id: string, country?: string) {
     // 오늘 요일 영업시간 한 줄: weekdayDescriptions 는 언어마다 배열 순서가 달라 요일 이름으로 찾는다
     const today = ['일', '월', '화', '수', '목', '금', '토'][new Date().getDay()]
     const hours = place.currentOpeningHours?.weekdayDescriptions?.find(d => d.startsWith(`${today}요일`))
+    // JS SDK의 OpeningHours 에는 openNow getter가 없어 periods와 UTC 오프셋으로 계산한다.
+    const openNow = isOpenNow(place.currentOpeningHours?.periods, place.utcOffsetMinutes)
     // Gemini 후기 요약 (구글 고지문 포함)
     const gist = place.reviewSummary?.text
       ? { text: place.reviewSummary.text, note: place.reviewSummary.disclosureText ?? undefined }
@@ -426,9 +588,9 @@ export function ensureDetail(id: string, country?: string) {
     const nativeLang = country ? NATIVE_LANG[country] : undefined
     if (nativeLang && !placeQuotaDead()) {
       try {
-        // 같은 장소를 현지 언어로 한 번 더 조회 (이름·주소만)
+        // 같은 장소를 현지 언어로 한 번 더 조회 (이름·주소만). 비필수라 90% 도달 시 생략된다.
         const native = new Place({ id, requestedLanguage: nativeLang })
-        await enqueuePlace(() => native.fetchFields({ fields: ['id', 'displayName', 'addressComponents'] }))
+        await withGoogleUsage('places-get-place', 'native-name', () => enqueuePlace(() => native.fetchFields({ fields: ['id', 'displayName', 'addressComponents'] })), { essential: false })
         // comp: 주소 구성요소 longText (예: 大阪府, 大阪市)
         const comp = (type: string) => native.addressComponents?.find(c => c.types.includes(type))?.longText
         // 타베로그 지역명은 '大阪' 처럼 짧은 형태: 都/道/府/県 접미사를 떼어낸다
@@ -450,6 +612,7 @@ export function ensureDetail(id: string, country?: string) {
       ...(gist ? { reviewSummary: gist } : {}),
       ...(place.primaryTypeDisplayName ? { type: place.primaryTypeDisplayName } : {}),
       ...(hours ? { hours } : {}),
+      ...(openNow !== undefined ? { openNow } : {}),
       ...(place.websiteURI ? { website: place.websiteURI } : {}),
       ...(photosUrl ? { photosUrl } : {}),
       ...(reviewsUrl ? { reviewsUrl } : {}),

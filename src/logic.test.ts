@@ -14,7 +14,7 @@ import assert from 'node:assert/strict'
 // 테스트 대상 함수/타입 import (Java의 static import, type = 타입 전용 import)
 import {
   addDays, catOfTypes, cuisineOf, dayCount, placeUrl, dirUrl, distance, fmtDist, legs, ratingLabel, resizeDays, saveToVault, sortResults,
-  freshIds, stayDayIndexes, suggestOrder, tabelogLink, validateState, viewOf, type AppState, type Item, type LatLng, type PlaceInfo,
+  freshIds, stayDayIndexes, suggestOrder, tabelogLink, validateState, viewOf, isOpenNow, type AppState, type Item, type LatLng, type OpenPeriod, type PlaceInfo,
 } from './logic.ts'
 
 // at: 장소 id → 좌표 테스트용 고정 데이터 (Map<String, LatLng>)
@@ -40,6 +40,28 @@ test('음식 종류는 Google 세부 타입에서 판정한다', () => {
   assert.equal(cuisineOf(['seafood_restaurant']), 'fish')
   // 음식점이 아니면 분류하지 않는다 (아이콘은 카테고리 아이콘을 쓴다)
   assert.equal(cuisineOf(['shopping_mall']), undefined)
+})
+
+// 현재 영업 여부: Google currentOpeningHours.periods 를 장소 현지 시각으로 계산
+ test('영업 여부: 같은 날 영업 구간', () => {
+  const periods: OpenPeriod[] = [{ open: { day: 1, hour: 9, minute: 0 }, close: { day: 1, hour: 17, minute: 0 } }]
+  // 2026-01-05는 월요일. UTC 오프셋 0 기준 10시/18시.
+  assert.equal(isOpenNow(periods, 0, Date.UTC(2026, 0, 5, 10, 0)), true)
+  assert.equal(isOpenNow(periods, 0, Date.UTC(2026, 0, 5, 18, 0)), false)
+  // 장소 시간대가 UTC-8이면 UTC 18시는 현지 10시라 영업 중이다.
+  assert.equal(isOpenNow(periods, -480, Date.UTC(2026, 0, 5, 18, 0)), true)
+})
+
+ test('영업 여부: 자정을 넘는 영업 구간', () => {
+  const periods: OpenPeriod[] = [{ open: { day: 1, hour: 22, minute: 0 }, close: { day: 2, hour: 2, minute: 0 } }]
+  assert.equal(isOpenNow(periods, 0, Date.UTC(2026, 0, 5, 23, 0)), true)
+  assert.equal(isOpenNow(periods, 0, Date.UTC(2026, 0, 6, 1, 0)), true)
+  assert.equal(isOpenNow(periods, 0, Date.UTC(2026, 0, 6, 3, 0)), false)
+})
+
+ test('영업 여부: 영업시간이 없으면 확인 불가', () => {
+  assert.equal(isOpenNow([], 0), undefined)
+  assert.equal(isOpenNow([{ open: { day: 1, hour: 9, minute: 0 }, close: null }], null), undefined)
 })
 
 // test(이름, 람다) = JUnit @Test 메서드

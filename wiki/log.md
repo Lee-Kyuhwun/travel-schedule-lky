@@ -59,3 +59,158 @@ append-only. 항상 맨 아래에 추가한다. 형식은 [SCHEMA](SCHEMA.md#log
 - `src/Sheet.tsx`: `placeName()` 에 중립 fallback 인자 추가. 실패 시 `장소`, 숙소는 `숙소`; 할당량 안내는 `hint` 로. `src/Vault.tsx`, `src/Explore.tsx`, `src/PlaceDetail.tsx` 도 같은 원칙.
 - `src/places.ts`: `isQuotaError` 가 문자열/중첩 error/code 429 를 모두 인식. `ensure()` 에서 2곳 이상이 동시에 실패하면 SDK 오류 형태와 무관하게 일일 소진으로 간주하는 안전장치 추가.
 - 검증: `npx tsc --noEmit` 0, `npm test` 22/22, `npm run build` 성공, `npm run wiki:check`. 브라우저 로그인 후 첫 진입 화면은 미확인(할당량이 이미 소진되어 이름은 내일까지 복구 불가).
+
+## [2026-11-27] feat | Google API 호출 최적화·원자 사용량 보호
+- 중앙 계층: `src/usageLimits.ts`(70/90/100 판정·태평양 날짜), `src/googleUsage.ts`(예약/차단/로컬 폴백/스냅샷), `src/lib/requestCache.ts`(동시 요청 병합·60초 TTL), `src/places.ts`(모든 Google 호출을 `withGoogleUsage`로 감쌈, 검색 2자·캐시, GetPlace 직렬화·캐시).
+- Supabase: `20261127130000_google_usage.sql`(4개 테이블 + `reserve_google_api_call`/`finish_google_api_event`, RLS), `20261127131000_google_usage_grants.sql`(authenticated 쓰기 권한 회수), `20261127132000_google_usage_api_minute.sql`(API별 분당 8인자 RPC), `20261127133000_google_usage_blocks.sql`(429 API 차단 공유 테이블·reserve 차단 검사). 로컬 DB 적용·타입 재생성.
+- 화면: 홈 인기 장소를 자동 2회→사용자 버튼·명소→맛집 순차로 변경, 보관함은 화면/탭을 열 때만 조회, `#/usage` 개발자 모니터(API별/잔여/차단/오류/병합/최근).
+- 문서: `docs/GOOGLE_MAPS_API_OPTIMIZATION.md`, README/.env.example. 새 위키 페이지 concepts/google-api-usage-guard.
+- 검증: `npx tsc --noEmit` 0, `npm test` 33/33, `npm run build` 성공, `#/usage`가 `Supabase 원자 카운터`로 렌더, `#/explore` 진입 네트워크에 Google Maps/Places 요청 0. 로컬 RPC를 authenticated 역할·트랜잭션 롤백으로 호출해 일일 1번째 allowed·2번째 `api-daily`, API별 분당 1번째 allowed·2번째 `api-minute`, 직접 insert `permission denied`, 두 사용자 RLS select가 자기 행만 반환함을 확인. 공유 차단 행이 reserve를 `quota-block`으로 거부하고 finish quota가 차단을 저장하는 것도 롤백으로 확인.
+- 실제 호출 관측: 검증 중 앱 활동으로 Nearby Search 성공 12 units, GetPlace `RESOURCE_EXHAUSTED` 1건, Maps JS 1건이 `google_api_events`/모니터에 기록되고 GetPlace 차단이 태평양 자정으로 표시됐다. 통제된 429 재현은 하지 않았다.
+- 한계: 운영 Supabase에는 마이그레이션 미적용. 브라우저 개발자도구 직접 호출은 앱 카운터를 우회한다. 실제 청구서 기준 절감률은 주장하지 않는다.
+
+## [2026-11-27] ingest | Google 장소 좌표 DB 캐시 (정책 준수 L2)
+- Google Service Specific Terms 15.3 확인: Places API는 `lat/lng`만 최대 30일 캐시 가능, `place_id`는 기간 제한 없음. 이름·주소·평점·리뷰·검색 결과 전체 응답 DB 캐시는 구현하지 않았다.
+- 추가: `google_place_coords` 테이블, `upsert_google_place_coords(jsonb)`/`prune_google_place_coords(int)` RPC, 30일 CHECK·만료 RLS·직접 쓰기 거부. `src/lib/placeCoord.ts`(순수 검증), `src/lib/placeCoordCache.ts`(L1 메모리 + 50개 batch read + 80ms write coalescing), `src/places.ts`·`src/Editor.tsx` 연동.
+- 검증: `npx tsc --noEmit` 0, `npm test` 37/37, `npm run build` 성공, `npm run wiki:check`. 로컬 RPC 롤백으로 유효 1건만 저장·30일 이내·31일 CHECK 위반·만료 행 0건·직접 INSERT `permission denied` 확인. 실제 Google 호출은 추가하지 않았다.
+- 추가 수정: 이전 버전이 GetPlace 429를 `pinlog.googleUsage.blockedUntil` 전역 키에 남겨 지도까지 막던 상태를, 같은 시각의 `pinlog.placeQuotaUntil`과 일치할 때 GetPlace 전용 키로 옮기는 `migrateLegacyGetPlaceBlock()` 추가. 여행 화면에서 지도가 정상 로드되고 GetPlace 상세만 차단되는 것을 확인.
+- 한계: 좌표 캐시는 이름/평점을 대체하지 않아 GetPlace 호출을 직접 줄이지 않는다. 실제 캐시 hit/miss 비율과 운영 다중 기기 검증은 미확인.
+
+## [2026-11-27] feat | 한도 소진 시 저장된 일정 표시
+- GetPlace 한도 소진 뒤 저장된 일정 행이 `정보를 불러오지 못한 장소`/로딩 문구로 보이던 문제를 수정. `placeName()`은 alias → 실시간 이름 → `장소`/`숙소` 중립 라벨 순으로 항상 표시한다.
+- `src/Editor.tsx`: 상세가 없어도 `google_place_coords` L2 좌표로 핀·직선거리·길찾기 링크를 만들고, 일정 행의 부제를 `저장된 장소`로 표시. 상단에는 저장 일정 유지 안내만 표시.
+- `src/Sheet.tsx`, `src/Explore.tsx`, `src/Vault.tsx`: 장소·숙소·보관함 추가/수정 폼에 사용자 별칭 입력 추가. Google 이름을 자동 저장하지 않고 사용자가 입력한 alias만 DB에 남긴다.
+- 검증: `npx tsc --noEmit` 0, `npm test` 37/37, 실제 여행 화면에서 저장 행이 `장소 / 저장된 장소`로 표시되고 지도가 로드되는 것을 확인. Google 호출은 추가하지 않았다.
+- 한계: 기존 저장 항목에 alias가 없으면 중립 라벨로 보인다. Google 이름을 DB에 저장하는 방식은 약관상 사용하지 않았다.
+
+## [2026-11-27] feat | 지도 검색 현재 영업중 배지·필터
+- `src/places.ts`: 검색/상세 field mask에 `currentOpeningHours`와 `utcOffsetMinutes` 추가. JS Places SDK `OpeningHours`에 `openNow` getter가 없어 `src/logic.ts`의 `isOpenNow()`가 `periods`·UTC 오프셋으로 현지 시각 영업 여부를 계산. `PlaceInfo.openNow`는 런타임 캐시에만 둔다(DB/localStorage 저장 금지).
+- `src/Sheet.tsx`, `src/Editor.tsx`: 주변 검색 결과에 `영업 중`/`영업 종료` 배지, `현재 영업중` 버튼, 목록·지도 결과 핀 동시 필터. 확인 불가 항목은 필터에서 제외하고 빈 결과에 수를 안내.
+- `src/PlaceDetail.tsx`, `src/Explore.tsx`: 상세 카드·도시 결과에도 현재 영업 상태 표시.
+- `src/logic.test.ts`: 같은 날/자정 넘김/영업시간 없음 3개 테스트 추가.
+- 검증: `npx tsc --noEmit` 0, `npm test` **40/40**, `npm run build` 성공, `npm run wiki:check`. 실제 오사카 주변 음식점 26곳 조회에서 `영업 중` 1곳·`영업 종료` 다수·미확인 일부를 확인했고, `현재 영업중` 클릭 후 목록과 지도 핀이 1곳으로 줄었다.
+- 정책/비용: `currentOpeningHours`는 Google Place Data Fields 기준 Nearby Search·Place Details Enterprise SKU 트리거이며 Text Search도 Enterprise/Pro 범주다. 기존 검색이 이미 `rating` 등을 요청해 HTTP 호출은 늘지 않았다. 영업 상태는 Google 콘텐츠라 DB 캐시하지 않는다.
+
+## [2026-11-27] feat | 이메일 비밀번호 찾기
+- `src/app/login/page.tsx`: `비밀번호를 잊으셨나요?` → 이메일만 입력하는 `비밀번호 찾기` 모드. `auth.resetPasswordForEmail(email, { redirectTo: location.origin + '/auth/reset-password' })` 로 메일을 보내고, 성공·속도 제한·이메일 오류를 한글 안내한다.
+- `src/app/auth/reset-password/page.tsx`: 메일 링크의 PKCE `code`(또는 implicit hash)를 `@supabase/ssr` 브라우저 클라이언트가 교환하게 두고 `getUser()` 로 복구 세션을 확인한다. 새 비밀번호·확인 입력을 검증한 뒤 `updateUser({ password })`, `signOut()`, `/login?reset=1` 순서로 처리한다. 잘못·만료된 링크는 새 비밀번호 폼 대신 안내와 로그인 링크를 보여준다.
+- `src/styles.css`: `.auth-forgot`, `.auth-links`. `README.md`, `docs/PROJECT_ARCHITECTURE.md`, `wiki/concepts/optimistic-sync.md`, `wiki/index.md` 갱신.
+- 검증: `npx tsc --noEmit` 0, `npm run build` 성공(`/auth/reset-password` 정적 페이지), `npm run wiki:check`. 로컬 Supabase·Mailpit에서 테스트 계정으로 재설정 메일 요청 → 메일 링크 클릭 → 새 비밀번호 저장 → `/login?reset=1` 안내 → 새 비밀번호 로그인까지 실제 브라우저로 확인했다. Google API 호출·DB 스키마 변경은 없다.
+- 배포 주의: Supabase Authentication > URL Configuration 의 Redirect URLs 에 `https://<도메인>/auth/reset-password` 를 추가해야 한다. PKCE verifier 쿠키 때문에 재설정 링크는 요청한 브라우저에서 열어야 한다.
+
+## [2026-11-27] feat | 장소 스크롤 더 불러오기·한도 소진 후 이름 자동 복구
+- `src/places.ts`: JS Places SDK 3.66 에는 검색 `pageToken` 이 없어 `searchMore()` 가 검색 영역을 3×3 칸으로 나누고 가운데를 뺀 8칸을 칸당 1회씩 조회한다. 텍스트는 결과 중심(`viewAround`)의 칸 사각형 `locationRestriction`, 주변은 칸 중심·반경 인기순 1회. 이미 본 place ID 제외, 60초 캐시, `essential: false`(90% 중지).
+- `src/places.ts`: 실패한 place ID 를 `failedIds` 로 추적하고 `retryFailed()` 가 한도 차단 해제·탭 복귀·온라인 복구에 자동 재조회한다. "2곳 이상 동시 실패 = 일일 소진" 휴리스틱을 제거해 400·네트워크 오류 한 번으로 GetPlace 가 하루 종일 막히던 문제를 없앴다.
+- `src/Editor.tsx`, `src/Sheet.tsx`, `src/styles.css`: 시트 스크롤이 바닥 240px 안이면 다음 칸을 요청한다(한 제스처 최대 2칸, 800ms 잠금). 목록과 지도 핀에 중복 없이 이어 붙이고 `더 불러오는 중/없음/실패` 안내를 표시. 일정 상단 안내에 `지금 다시 시도` 추가.
+- 문서: `wiki/features/map-place-card-and-search.md`, `wiki/concepts/{google-places-policy,google-api-usage-guard,google-place-cache}.md`, `wiki/issues.md`, `wiki/index.md`, `docs/GOOGLE_MAPS_API_OPTIMIZATION.md`.
+- 검증: `npx tsc --noEmit` 0, `npm test` 40/40, `npm run build` 성공, `npm run wiki:check`, `git diff --check`.
+- 미확인: 실제 Google 응답으로 스크롤 추가 조회와 한도 만료 후 자동 복구를 재현하지 못했다(할당량 소진·통제된 429 재현 불가). 실제 소진 중에는 정책상 이름 대신 alias/중립 라벨이 유지된다.
+
+## [2026-11-28] query | 무료 지도·장소 API 대안 검토
+- 새 페이지: concepts/map-api-alternatives.md, index.md 갱신
+- 결론: Google Places 데이터는 비 Google 지도에 표시 불가 → 지도만 교체 불가. 즉시 쓸 수 있는 건 이미 쓰는 Google Maps URLs·Haversine·DB 캐시, 보조 후보는 Hot Pepper, 전면 전환 후보는 MapLibre+OpenFreeMap+Geoapify
+- 근거: 웹 검색(Google Places 정책, Geoapify pricing, MapTiler terms, Nominatim policy, OpenFreeMap, YOLP 공지). Hot Pepper 할당량·Geoapify 저장 조건은 공식 문서 미확인
+
+## [2026-11-28] query | API 대안 재판정 (개인·비상업 용도)
+- concepts/map-api-alternatives.md 에 "개인·비상업 용도일 때" 절 추가: MapTiler 무료 ✅, Nominatim ⚠️(제출형 검색이면 가능), Google 비 Google 지도 금지는 그대로
+- 근거: 사용자 확인(본인 여행용 비영리 앱), MapTiler Cloud terms, Nominatim usage policy
+
+## [2026-11-28] feat | 가게 이름(사용자 입력) 필수 저장
+- Google Places 이름 자동 저장은 약관상 불가. 사용자가 직접 입력한 가게 이름만 `itinerary_items.alias`/`saved_places.alias`로 저장하도록 일정 추가·보관함 저장·일정 수정 폼을 필수화했다. 입력 필드에 Google 이름을 자동으로 채우지 않는다.
+- `src/Sheet.tsx`: 장소 카드 일정 추가 폼, 보관함 이름 입력 폼, 일정 항목 수정 이름 필수, 보관함 저장에 alias 전달. `src/Explore.tsx`: 도시 결과 일정 추가·보관함 저장 이름 폼. `src/PlaceDetail.tsx`: 보관함 저장·일정 추가 공통 이름 입력. `src/Editor.tsx`: `addFromMap(id, alias)`, 보관함 저장에 alias. `src/styles.css`: `.pd-name`.
+- 검증: `npx tsc --noEmit` 0, `npm test` 40/40, `npm run build` 성공, `npm run wiki:check`, `git diff --check`.
+- 한계: 기존 alias 없는 행은 수정 전까지 중립 라벨. 브라우저에서 각 저장 경로 클릭은 미확인. DB 스키마 변경 없음.
+- 갱신: features/map-place-card-and-search, features/place-detail-and-gallery, concepts/google-places-policy, issues, index
+
+## [2026-11-28] query | 비공개 개인 앱에서 Google 장소명 저장 가능 여부
+- concepts/google-places-policy.md 에 "개인·비공개·비상업 앱도 같은 약관" 절 추가
+- 결론: 개인용 예외 없음. 자동 저장은 위반, 사용자 입력 alias 또는 결제 계정 연결 후 실시간 조회가 대안
+- 근거: Google Places 정책(캐싱 제한, place_id 예외), Maps Service Terms 검색. 약관 조항 번호는 확인 못 함
+
+## [2026-11-28] feat | Hot Pepper 실시간 맛집 탭
+- 장소 탐색 시트에 `Hot Pepper` 탭을 추가했다. 지도 중심 주변을 키워드 없이 한 번 조회하고, 일본어 키워드로 다시 찾을 수 있다. 결과는 최대 20곳이며 이름·장르·예산·주소·소개·영업시간·사진·외부 링크만 보여준다.
+- `src/app/api/v1/hotpepper/route.ts`: Supabase 로그인 확인, `HOTPEPPER_API_KEY` 서버 전용 사용, 좌표·범위 검증, 응답 정규화, 5분·최대 100개 메모리 캐시. Hot Pepper의 HTTP 200 오류 본문(`results.error`)을 502로 변환한다. DB 저장 없음.
+- `src/hotpepper.ts`: 클라이언트 타입·조회, 일본 경계, 지도 반경→`range` 매핑. `src/HotPepperTab.tsx`: 탭 UI, 설정·오류·빈 결과 상태, 출처 표기. `src/Sheet.tsx`·`src/Editor.tsx` 연결, `src/styles.css`, `.env.example` 갱신.
+- 정책: Hot Pepper 데이터는 라이브 조회 전용으로 일정·보관함·localStorage에 저장하지 않는다. 캐시는 5분(24시간 이내), `Powered by ホットペッパーグルメ Webサービス`와 사진 사용 시 `画像提供：ホットペッパー グルメ`를 표시한다. 평점·리뷰는 표시하지 않는다.
+- 검증: `npx tsc --noEmit` 0, `npm test` 40/40, `npm run build` 성공(`/api/v1/hotpepper` 생성), `npm run wiki:check`, `git diff --check`.
+- 한계: 실제 `HOTPEPPER_API_KEY`가 없어 실데이터 응답·사진·키워드 결과를 확인하지 못했다. 로그인 세션으로 브라우저 탭을 클릭해 확인하지 않았고, 미로그인 API 요청이 proxy에서 `/login`으로 307 리다이렉트되는 것만 확인했다.
+- 갱신: features/hotpepper-live, index, issues, README, .env.example
+
+## [2026-11-28] fix | 영업중 필터의 짧은 목록 자동 더 불러오기
+- 증상: `현재 영업중` 필터로 2곳만 남으면 시트 목록이 화면보다 짧아 `.sheet-body`의 scroll 이벤트가 발생하지 않았다. `more`가 `idle`에 머물러 "스크롤하면 장소를 더 불러와요" 안내만 보이고 다음 칸을 요청하지 않았다.
+- 수정: `src/Sheet.tsx` `PlaceTab`이 목록 끝 sentinel을 결과 0개일 때도 렌더링하고, sentinel이 `.sheet-body` 안(아래 40px 포함)에 있거나 영업중 필터 결과가 4곳 미만이면 `loadMoreRef.current()`로 다음 칸을 자동 요청한다. `peek` 상태에서는 쉬고, 최신 `onLoadMore`는 ref로 유지한다. `more=error`에는 `다시 시도` 버튼을 추가했다.
+- 기존 스크롤 경로(바닥 240px 전)와 `src/Editor.tsx`의 `moreBusy`·`MORE_PAGES`(최대 8칸) 제한은 유지한다. Google API 추가 호출은 자동 요청한 칸만큼이며, 기존 `withGoogleUsage` 보호를 그대로 탄다.
+- 검증: `npx tsc --noEmit` 0, `npm test` 40/40, `npm run build` 성공, `npm run wiki:check`, `git diff --check`.
+- 한계: 로그인 세션으로 브라우저에서 `현재 영업중` 필터 후 스크롤 없이 결과가 자동으로 늘어나는지 확인하지 못했다.
+- 갱신: features/map-place-card-and-search, index, issues
+
+## [2026-11-28] fix | 영업중 자동 더 불러오기 실브라우저 검증·과호출 제한
+- 실브라우저(로그인 세션, 실제 Google 응답)에서 `현재 영업중` 자동 더 불러오기를 확인했다. 우메다 음식점 26곳 중 필터 후 15곳으로 목록이 길어 자동 조회는 0회였고, 목록 끝 스크롤은 1칸 조회로 36곳·24곳까지 늘었다.
+- `十皿 西天満` 검색 3곳(영업 중 2곳)에서 필터를 켜자 스크롤 없이 2칸을 자동 조회했고, 표시가 2곳 그대로라 멈춰 `더 찾기` 버튼을 보였다. 버튼으로 2칸을 더 조회한 뒤 "더 불러올 장소가 없어요."로 끝났다.
+- `src/Sheet.tsx`: "영업중 결과 4곳 미만이면 무조건 조회" 규칙을 제거하고 sentinel 가시성만 쓴다. 자동 조회는 직전 자동 조회보다 표시 목록이 늘었을 때만 이어가고(`autoFrom`·`stalled`), 아니면 목록 끝 `더 찾기` 버튼으로 사용자가 요청한다. 새 검색·필터 변경 때 자동 조회를 다시 시도한다. `idle` 안내에 `더 찾기` 버튼을 넣고, 빈 결과 문구는 실제로 조회 중일 때만 "더 찾는 중…"을 보인다.
+- 계기: 목록 끝을 화면 안에 고정한 실험에서 자동 조회가 `MORE_PAGES` 8칸까지 연달아 나가 사용자 조작 없이 검색 8회가 발생했다.
+- 검증: `npx tsc --noEmit` 0, `npm test` 40/40, `npm run build` 성공, `npm run wiki:check`, `git diff --check`.
+- 갱신: features/map-place-card-and-search, issues
+
+## [2026-11-28] fix | 지도 카메라 상태 유지·장소 이미지 영역 숨김
+- 증상: 카테고리 칩(음식점·카페…)을 누르면 지도가 도시 전체로 초기화됐다.
+- 원인: `src/Editor.tsx` `fitKey` 에 시트 열림 여부(`:sheet`)가 들어 있었다. 카테고리 선택이 결과 시트를 열면서 `fitKey` 가 바뀌고, `GoogleMap` 의 `useEffect(fit(pins), [ready, fitKey, pins.length])` 가 일정 핀 전체에 `fitBounds`/`setCenter`/`setZoom` 을 걸어 도시 전체로 축소됐다. 핀이 없으면 `fit` 이 일찍 반환해 증상이 드러나지 않는다.
+- 수정: `fitKey={trip.id + ':' + tab}`. 카메라는 일정 탭/핀 변경(`fit`)과 명시적 이동(`focus`: 텍스트 검색 결과·내 위치·보관함 선택)에서만 움직인다. 카테고리 검색은 현재 지도 영역(`view.current`)을 쓰고, 결과가 없어도 `focus` 를 설정하지 않는다.
+- 최적화: `GoogleMap` 에 `memo`, 부모 콜백에 `useCallback` 을 적용해 검색어 입력·시트 토글로 지도 컴포넌트가 다시 렌더되지 않게 했다. 같은 카테고리 재탭은 시트만 열고 재조회하지 않고, 연속 변경은 250ms 디바운스로 마지막 것만 조회한다. 이전 응답은 기존 `req.current` 가 버린다. 지도 이동·확대 자체는 API 호출이 없어 이동 디바운스는 두지 않았다.
+- 이미지: `src/PlaceDetail.tsx` 는 사진이 없거나 모두 로딩 실패하면 갤러리 영역을 렌더하지 않는다. `<img onError>` 는 실패 URL 을 모듈 Set(`brokenPhotos`)에 기록해 재요청하지 않는다. 기본 이미지(`.pd-fallback`)와 CSS 를 삭제했다. `src/HotPepperTab.tsx` 도 사진 없음/실패 시 이미지 영역을 렌더하지 않는다.
+- 검증: `npx tsc --noEmit` 0, `npm test` 40/40, `npm run build` 성공, `npm run wiki:check`, `git diff --check`. 브라우저 모바일 390×844 에서 중심 34.7031/135.4952·줌 17 을 유지한 채 카테고리 변경, 카메라 호출(`fitBounds`/`setCenter`/`setZoom`/`panTo`) 0회, 새 `google.maps.Map` 0회, `fitKey` 가 시트 열림/닫힘 모두 `...:all` 임을 React fiber 로 확인. 임시 하네스로 사진 3장 → 1장 실패 시 2장 유지, 모두 실패 시 갤러리·출처 제거와 카드 상단 정렬을 확인한 뒤 하네스(`src/app/dev-photo`)는 삭제.
+- 한계: 검증 중 Google 검색 일일 한도를 소진해(태평양시 자정 해제) 카테고리 검색 결과·핀 갱신은 당일 확인하지 못했다. 좌표 핀이 있는 여행에서의 튐 재현도 이 여행에 핀이 없어 직접 하지 못했고, 키 문자열로 원인을 확인했다.
+- 갱신: features/map-place-card-and-search, features/place-detail-and-gallery, index, issues, docs/GOOGLE_MAPS_API_OPTIMIZATION, docs/PROJECT_ARCHITECTURE
+
+## [2026-11-28] ingest | 성능·비용 성과 지표 측정·문서화
+- 새 페이지 concepts/performance-and-cost-metrics: 13개 지표 비교 표 + 개선 사례 10건(문제/원인/해결/전후 수치/개선율/측정 근거/성과/한계) + 무료 할당량 수용 세션 계산 + 미측정 목록 + 포트폴리오·면접 요약 + 재측정 절차.
+- 측정(오프라인, 새 Google 호출 0): 기준 `c731aa9` vs 작업 트리를 각각 프로덕션 빌드(같은 node_modules, Next 16.4.6 Turbopack). 번들 gzip 291,945 B → 306,076 B(+4.8%), 원본 1,010,848 → 1,060,498 B(+4.9%, 14→15개 파일). 시트 토글 6회에서 `MapCanvas` 렌더 12 → 0(개발 모드 StrictMode, 임시 카운터 후 제거). 브라우저에서 카메라 호출 0회·`fitKey` 불변. 단위 테스트 40/40(duration 117.5ms).
+- 계산(코드 경로): GetPlace 20 → 10(일정 10+보관함 10), 같은 카테고리 재탭 2 → 0, 5연타 10 → 2, 홈 진입 2 → 0, 동일 검색 5 → 1, 깨진 사진 15 → 3. 가정(콜드 캐시·장소 수)은 페이지에 명시.
+- 새 스크립트 `scripts/bench.mjs` + `npm run bench:perf`: 번들 크기와 성능 불변식 8개 검사(실패 시 exit 1), 네트워크/Google 호출 없음.
+- 갱신: concepts/performance-and-cost-metrics, index, issues, docs/PORTFOLIO_GUIDE, package.json
+- 한계: API 응답 시간·Lighthouse/LCP·DB 실행 시간·캐시 적중률·동시성·금액 기준 비용은 미측정(이유는 페이지 §6). 운영 Supabase 마이그레이션은 여전히 미적용.
+
+## [2026-11-28] ingest | 포트폴리오 PPT (16:9, 13장) 와 화면 캡처 스크립트
+- 산출물: `portfolio/PINLOG_portfolio.pptx` 를 만들었다. 구성은 표지 → 만든 계기 → 핵심 화면 3 → 스택 → 아키텍처 → 문제 해결 3(자동 저장·Google 약관·사용량 보호) → 검증 → 한계 → 마무리다.
+- 만든 계기는 사용자가 말한 사실이다. 일본 여행 때 자주 쓰던 일정 앱이 사라져서, 직접 쓰려고 만들었다.
+- 방법: 인스타에서 흔한 AI PPT 방식(Gamma·Genspark·NotebookLM 프롬프트 생성)은 쓰지 않았다. 코드형으로 `pptxgenjs` 스크립트(`portfolio/build-deck.cjs`)를 짜서 텍스트를 편집할 수 있는 PPTX 를 만들었다. 캡처는 노트북·휴대폰 목업 프레임에 넣었다.
+- 데모 데이터: `portfolio/seed.mjs` 가 로컬 Supabase 에 테스트 계정을 만든다.
+  - Google `searchByText` 로 장소 place ID 18개를 찾는다.
+  - 오사카 3박 4일 여행과 보관함 4곳을 앱의 JSON 가져오기(`validateState`)로 넣는다.
+  - DB 가 여행 id 를 UUID 로 바꾸므로, `portfolio/capture.mjs` 는 홈 카드를 눌러 실제 해시를 얻는다.
+  - 캡처할 때 계정 이메일은 `demo@pinlog` 로 바꿔 찍는다.
+- 캡처는 데스크톱 1440×900@2x 와 iPhone 13 두 크기다. `sips` 로 JPEG 로 줄여 `portfolio/img/` 에 둔다.
+- 검증:
+  - `validate.py` 통과
+  - Keynote 로 슬라이드 이미지를 내보내 육안 점검
+  - `npm test` 40/40
+  - `npx tsc --noEmit` 0
+  - 슬라이드 11 의 RLS 13 시나리오 수치는 `docs/PORTFOLIO_GUIDE.md` 값이고, 이번에 다시 실행하지는 않았다.
+- 한계: 캡처하던 중 Google Places 일일 한도에 걸렸다. 그래서 장소 상세, 검색 결과, 데스크톱 도시 상세 화면은 오류 상태라 쓰지 못했다. 일정 카드는 별칭만 보이고 "Google 한도" 안내문이 함께 찍혔다. 한도가 풀린 뒤 `capture.mjs` 로 다시 찍으면 된다.
+- 폰트: Apple SD Gothic Neo 를 썼다. Windows PowerPoint 에서는 다른 글꼴로 대체되므로 제출할 때는 PDF 로 내보내는 것이 안전하다.
+- 갱신: index, issues
+
+## [2026-11-28] ingest | 포트폴리오 PPT v2 — 문구·수치·디자인 전면 개정
+- `portfolio/PINLOG_portfolio.pptx` 를 v2(11장)로 다시 만들었다. v1은 `portfolio/PINLOG_portfolio_v1.pptx` 로 남겼다. 출처, 차이, 수치 검토는 `portfolio/REVISION_NOTES.md` 에 정리했다.
+- **구성**: 표지(검증된 수치 3개) → 요약(만든 이유·맡은 범위·판단 3가지) → 서비스 화면 2 → 구조와 기술 선택(대안·대가 표) → 문제 해결 1·2·3 → 검증 표 → 회고.
+  - 문제 해결 1은 Google API 한도다. 상황·원인·검토 방법을 다루는 쪽과 구현·전후 비교를 다루는 쪽, 두 쪽으로 나눴다.
+- **수치 원칙**:
+  - 실측은 실행 날짜와 함께 적었다. RLS 13/13(2026-11-28 `npm run test:rls` 재실행), 단위 40/40, tsc 0.
+  - 호출 수 전후 비교는 "계산값"이라고 밝혔다. GetPlace 10→0, Nearby 2→0, 상세 6→2, Text 2→1이다.
+  - 응답 시간, 비용 절감액, 사용자 수는 측정한 적이 없어 쓰지 않았다. 0.4초는 설계값이라 성과로 쓰지 않았다.
+- **디자인**: 둥근 카드, 그림자, 영문 eyebrow 라벨, 슬로건 페이지를 뺐다. 흰 바탕에 가는 선, 2단 그리드, 실제 캡처, 다이어그램, 전후 막대를 썼다.
+- **수정한 결함**: v1의 모바일 캡처는 비율을 0.462로 잘못 넣어 세로로 늘어나 있었다. 실제 비율은 822×1400(≈0.587)이다.
+- **사례 조사**: 서브에이전트가 토스 공고, 개발자H, 요즘IT, 인프런, Orosz, Stack Overflow, Plus AI를 조사했다. 네카라쿠배 공식 기준과 Reddit 원문은 찾지 못했다(미확인).
+- **검증**: `validate.py` 통과. Keynote로 11장을 렌더해 육안 점검했다. 금지 표현(효율적·극대화·혁신·성공적·확장 가능한·데이터 기반·향상)은 0건이다.
+- **갱신**: index
+
+## [2026-11-28] ingest | 폴더블·대화면 적응형 레이아웃
+- 편집 화면을 600/840/1200 기준으로 다시 짰다. <600 은 기존 모바일(하단 내비·바텀시트·지도 위 목록) 그대로, 600+ 는 56/68/72px 레일 + 목록 32–34% + 지도, 1440 은 레일을 포함한 2단으로 유지.
+- 장소 탐색 시트를 넓은 화면에서 목록 자리의 사이드 패널로 바꿨다. 모바일 `.sheet` DOM 을 재사용하고 `with-sheet` 에서 목록 열을 0px 로 만든다. 1440 은 시트+지도 2열(지도 936px).
+- `mapOnly` 상태와 `.map-expand` 로 목록을 접고 지도를 492→772px(840)로 확장한다. 내비게이션은 기존 `.bnav` DOM 을 레일로 재사용하고, 840+ 에서 여행 도구 진입을 열었다(이전에는 경로 없음).
+- 힌지는 `horizontal-viewport-segments: 2` / `vertical-viewport-segments: 2` 에서만 배치를 바꾼다. 세로 폴드 800×800: rail 0–56, 목록 56–400, 지도 400–800. 가로 폴드: 헤더·탭·목록 215–400, 지도 400–800. 미지원 브라우저는 일반 미디어 쿼리로 폴백.
+- 지도 컨테이너 크기는 `ResizeObserver` + rAF 로 합쳐 `resize` 만 호출한다. 지도 객체·중심·줌·핀을 유지하고 API 를 다시 부르지 않는다. 목록 카드가 좁은 열에서 세로로 쪼개지던 문제는 `.e-list` container query(≤360px)로 동작 버튼을 아래 줄로 내렸다.
+- 검증(측정): 700×850→840×720 전환에서 시트 280·지도 492, 입력 `라멘`, 스크롤 240→240, 지도 객체 동일, 카메라 34.66842/135.50322 zoom 15, Google 호출 0, React 영역 DOM 변경 0, CLS 0. 지도 확장 시 492→772, 스크롤 240 복원, 카메라 동일. 9개 뷰포트 전후 스크린샷·치수는 `portfolio/adaptive/{before,after}/metrics.json` 에 있다.
+- 산출물: `portfolio/adaptive.mjs`, `portfolio/adaptive-check.mjs`, `portfolio/adaptive/check.json`, 비교 갤러리 `portfolio/adaptive/index.html`. Google Places 일일 한도 소진으로 검색 결과·핀 갱신은 빈 상태로만 확인했다.
+- 한계: 실제 Galaxy Z Fold 기기 없음. 힌지는 CDP `Emulation.setDisplayFeaturesOverride` 로 주입했고 Playwright 기본 스크린샷이 오버레이를 반영하지 않아 `Page.captureScreenshot` 으로 다시 찍었다. 물리 힌지 두께·자세 전환·실제 Chrome Android env, 레이아웃 전환 ms, React 커밋 횟수, 칩 38px의 48px 터치 목표는 미검증/미달이다.
+- 갱신: index, issues, performance-and-cost-metrics(4.11), docs/PROJECT_ARCHITECTURE §11, docs/FEATURE_GUIDE §11. 새 페이지: concepts/adaptive-foldable-layout.

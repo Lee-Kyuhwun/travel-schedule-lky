@@ -100,6 +100,8 @@ export function Cover({ seed }: { seed: string }) {
 export const I = {
   back: 'M15 5l-7 7 7 7', home: 'M4 11l8-7 8 7v9H4z', cal: 'M5 6h14v14H5zM5 10h14M9 3v4M15 3v4', arrow: 'M5 12h14M13 6l6 6-6 6', close: 'M6 6l12 12M18 6L6 18', up: 'M6 15l6-6 6 6', down: 'M6 9l6 6 6-6',
   edit: 'M4 20h4L19 9l-4-4L4 16z', plus: 'M12 5v14M5 12h14', check: 'M5 12l5 5 9-10',
+  // 더보기: 가로 점 세 개
+  more: 'M6 12h.01M12 12h.01M18 12h.01',
   plane: 'M3 13l18-8-6 16-3-7z', bed: 'M3 18v-8m0 5h18m0 3v-6a3 3 0 0 0-3-3h-7v6',
   wallet: 'M4 7h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4zM4 7V6a2 2 0 0 1 2-2h10M16 13h.01',
   search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4', locate: 'M12 3v3M12 18v3M3 12h3M18 12h3M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10z',

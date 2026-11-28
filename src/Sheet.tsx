@@ -19,6 +19,8 @@ import {
 import { ensure, infoOf, nativeOf, placeQuotaDead, retry, type Entry, PLACE_QUOTA_MESSAGE } from './places'
 // import: 일정을 PNG 이미지로 그려주는 함수
 import { renderTripImage } from './exportImage'
+// import: Google 지도 공유 링크 분석·미리보기·일차 추가 UI
+import { LinkImport } from './LinkImport'
 // import: 아이콘 상수와 Icon 컴포넌트(=재사용 뷰 조각)
 import { I, Icon, iconOf } from './Cover'
 // import: 꾹 누르면 선택 모드로 들어가는 목록 행 컴포넌트
@@ -113,7 +115,10 @@ type Props = {
   hotPepperSearch: (keyword: string) => Promise<HotPepperResult>
   // 항목이 추가된 뒤 부모에게 알리는 콜백
   onAdded: (day: number, id: string) => void
-// 항목이 추가된 뒤 부모에게 알리는 콜백
+  // 모바일 공유로 받은 링크: 장소 탭이 열릴 때 자동 분석한다.
+  initialLink?: string
+  // 공유 링크를 한 번 전달한 뒤 부모 상태를 비운다.
+  onInitialLinkConsumed?: () => void
 }
 // Ctx: Props에서 필요한 필드만 골라낸(Pick) 타입에 두 메서드를 더한 공유 컨텍스트
 type Ctx = Pick<Props, 'trip' | 'vault' | 'collections' | 'up' | 'get' | 'day' | 'search' | 'nearbyStays' | 'hotPepperSearch'> & {
@@ -221,7 +226,7 @@ export function Sheet(p: Props) {
       <div className="sheet-body">
         {/* 장소 탭이면 PlaceTab 표시 */}
         {mode.type === 'add' && mode.tab === 'place' && (
-          <PlaceTab c={c} explore={p.explore} more={p.more} onLoadMore={p.onLoadMore} openOnly={p.openOnly} setOpenOnly={p.setOpenOnly} selectedId={p.selectedResultId} onSelect={p.onSelectResult} onRetry={p.onRetrySearch} peek={p.peek} />
+          <PlaceTab c={c} explore={p.explore} more={p.more} onLoadMore={p.onLoadMore} openOnly={p.openOnly} setOpenOnly={p.setOpenOnly} selectedId={p.selectedResultId} onSelect={p.onSelectResult} onRetry={p.onRetrySearch} peek={p.peek} initialLink={p.initialLink} onInitialLinkConsumed={p.onInitialLinkConsumed} />
         )}
         {/* 메모 탭이면 MemoForm 표시 */}
         {mode.type === 'add' && mode.tab === 'memo' && <MemoForm c={c} />}
@@ -451,7 +456,7 @@ function PlaceCard({ c, id, selected, onSelect, inVault, picking, picked, onPick
 }
 
 // PlaceTab: 탐색 결과 / 보관함 전환 탭 컴포넌트
-function PlaceTab({ c, explore, more, onLoadMore, openOnly, setOpenOnly, selectedId, onSelect, onRetry, peek }: { c: Ctx; explore: Explore; more: 'idle' | 'loading' | 'error' | 'done'; onLoadMore: () => void; openOnly: boolean; setOpenOnly: (v: boolean) => void; selectedId: string | null; onSelect: (id: string) => void; onRetry: () => void; peek: boolean }) {
+function PlaceTab({ c, explore, more, onLoadMore, openOnly, setOpenOnly, selectedId, onSelect, onRetry, peek, initialLink, onInitialLinkConsumed }: { c: Ctx; explore: Explore; more: 'idle' | 'loading' | 'error' | 'done'; onLoadMore: () => void; openOnly: boolean; setOpenOnly: (v: boolean) => void; selectedId: string | null; onSelect: (id: string) => void; onRetry: () => void; peek: boolean; initialLink?: string; onInitialLinkConsumed?: () => void }) {
   // 현재 보는 목록 상태 ('results' | 'hotpepper' | 'vault')
   const [view, setView] = useState<'results' | 'hotpepper' | 'vault'>('results')
   // 목록 끝 안내 요소: 이 요소로 실제 스크롤 컨테이너(.sheet-body)를 찾는다
@@ -516,6 +521,10 @@ function PlaceTab({ c, explore, more, onLoadMore, openOnly, setOpenOnly, selecte
   useEffect(() => setView('results'), [explore]) // 새 검색이 오면 항상 결과 탭을 앞으로 보여줌
   return (
     <>
+      {/* 구글 지도 공유 링크: 현재 선택된 일차를 기본값으로 바로 추가한다. */}
+      <LinkImport trip={c.trip} day={c.day} search={c.search} initialUrl={initialLink} onInitialConsumed={onInitialLinkConsumed} add={(place, d, alias) => {
+        c.addItem({ id: uid(), kind: 'place', placeId: place.id, ...(alias ? { alias } : {}) }, d, alias ?? place.name)
+      }} />
       {/* 서브 탭 버튼 묶음 */}
       <div className="tabs sub" role="tablist" aria-label="장소 목록">
         {/* 탐색 결과 탭 버튼 */}
@@ -985,6 +994,8 @@ function ItemEdit({ c, day, id, close }: { c: Ctx; day: number; id: string; clos
   const [stay, setStay] = useState(item?.kind === 'place' && item.stay != null ? String(item.stay) : '')
   // 이동할 일차 상태 (기본은 현재 일차)
   const [to, setTo] = useState(day)
+  // 대상 일차에 같은 장소가 있을 때 저장을 막고 보여줄 안내
+  const [dayError, setDayError] = useState('')
   // 항목이 없으면 안내 문구만 렌더링 (early return)
   if (!item) return <p className="empty">이 항목은 더 이상 없어요.</p>
   // 장소 항목이면 캐시 조회
@@ -1000,6 +1011,11 @@ function ItemEdit({ c, day, id, close }: { c: Ctx; day: number; id: string; clos
     ev.preventDefault()
     // 가게 이름은 필수. 폼 검증과 별개로 한 번 더 막는다.
     if (item.kind === 'place' && !alias.trim()) return
+    // 다른 일차로 옮기는데 같은 Place ID 가 이미 있으면 저장하지 않고 이유를 보여준다.
+    if (item.kind === 'place' && to !== day && c.trip.days[to]?.some(x => x.kind === 'place' && x.placeId === item.placeId)) {
+      setDayError(`${to + 1}일차에 같은 장소가 이미 있어요. 다른 일차를 선택해 주세요.`)
+      return
+    }
     // 상태 수정 콜백 (이 안에서 직접 수정해도 되는 mutable 초안)
     c.up(t => {
       // 해당 일차의 항목 리스트
@@ -1081,7 +1097,8 @@ function ItemEdit({ c, day, id, close }: { c: Ctx; day: number; id: string; clos
       {/* 메모 입력 (메모 항목이면 필수) */}
       <Field label="메모"><textarea rows={4} value={memo} onChange={ev => setMemo(ev.target.value)} required={item.kind === 'memo'} /></Field>
       {/* 일차 변경 선택 */}
-      <Field label="일차 (바꾸면 그날 맨 끝으로 이동)"><DaySelect trip={c.trip} value={to} onChange={setTo} /></Field>
+      <Field label="일차 (바꾸면 그날 맨 끝으로 이동)"><DaySelect trip={c.trip} value={to} onChange={d => { setTo(d); setDayError('') }} /></Field>
+      {dayError && <p className="error" role="alert">{dayError}</p>}
       {/* 폼 버튼 영역 */}
       <div className="form-actions">
         {/* 삭제 버튼: 해당 항목 제거 후 시트 닫기 */}

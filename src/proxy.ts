@@ -15,7 +15,7 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { supabaseEnv } from './lib/supabase/env'
 
 // 로그인 없이 열 수 있는 경로
-const PUBLIC = ['/login', '/auth', '/api/v1/health']
+const PUBLIC = ['/login', '/auth', '/api/v1/health', '/share', '/manifest.webmanifest', '/sw.js', '/icons']
 
 export async function proxy(request: NextRequest) {
   // 기본 응답: 요청을 그대로 다음 단계로 전달

@@ -264,6 +264,47 @@ export async function searchPopular(cat: Cat, view: View, max = 4): Promise<Plac
   }, () => noteDeduped('places-search-nearby', 'popular'))
 }
 
+// ---- 공유 링크로 찾은 장소 확인 ----
+// 링크에 Place ID가 있으면 GetPlace 1회로 이름·주소·카테고리를 확인한다.
+// 이미 검색/상세 캐시에 있으면 네트워크를 쓰지 않는다.
+const linkSearchCache = new Map<string, CacheEntry<PlaceInfo[]>>()
+/** 링크 분석 UI가 API 호출 횟수를 추정할 때 쓰는 읽기 전용 캐시 확인. */
+export function hasCachedPlace(id: string): boolean {
+  const hit = cache.get(id)
+  return !!hit && typeof hit === 'object'
+}
+/** Place ID 하나를 기존 GetPlace 캐시·한도 계층을 통해 확인한다. */
+export async function fetchPlaceById(id: string): Promise<PlaceInfo> {
+  const hit = cache.get(id)
+  if (hit && typeof hit === 'object') return hit
+  const info = await details(id)
+  cache.set(id, info)
+  failedIds.delete(id)
+  bump()
+  return info
+}
+/** 장소명과 좌표 주변으로 후보를 찾는다. 실제 장소 좌표와 지도 중심을 섞지 않기 위해 반경을 좁게 둔다. */
+export async function searchLinkCandidates(name: string, center: LatLng, radius = 500): Promise<PlaceInfo[]> {
+  const text = name.trim()
+  if (text.length < SEARCH_MIN_CHARS) return []
+  const r = Math.max(50, Math.min(50_000, radius))
+  const key = dedupeKey('places-search-text', 'link-place', [text, center.lat, center.lng, r])
+  return sharedRequest(linkSearchCache, key, SEARCH_CACHE_MS, async () => {
+    const { Place } = await lib()
+    const { places } = await withGoogleUsage('places-search-text', 'link-place', () => Place.searchByText({
+      textQuery: text,
+      fields: FIELDS,
+      // Text Search 의 locationRestriction 은 사각형만 받는다. 원형 반경은 bias 로 주고,
+      // 결과는 호출부에서 500m 안인지 다시 확인한다.
+      locationBias: { center, radius: r },
+      language: 'ko',
+      maxResultCount: 10,
+    }), { retry: true })
+    // 가까운 순으로 정렬해 동일 이름의 다른 지점을 사용자가 구분할 수 있게 한다.
+    return infos(places).sort((a, b) => distance(a, center) - distance(b, center))
+  }, () => noteDeduped('places-search-text', 'link-place'))
+}
+
 // ---- 스크롤로 더 불러오기 (페이지 나누기) ----
 // Places API (New)의 JavaScript SDK(타입 3.66)는 Text/Nearby 검색에 pageToken·nextPageToken을
 // 노출하지 않는다. 그래서 현재 지도 영역을 3×3 칸으로 나누고, 이미 조회한 가운데 칸을 뺀

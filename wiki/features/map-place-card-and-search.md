@@ -13,6 +13,10 @@ sources: [1fed483, 6173ae3, src/Editor.tsx, src/Sheet.tsx, src/SearchControls.ts
 ## 일정에 바로 추가 (6173ae3)
 예전에는 카드 → 시트 → 추가로 두 번 눌러야 했다. 지금은 카드에서 **일차를 골라 한 번에** 넣는다.
 
+## 등록한 장소의 일차 이동 (2026-11-28)
+- 카드의 `더보기` → `다른 일차로 이동`, 수정 시트의 `일차`, 선택 모드의 일괄 이동 바로 이미 등록한 장소를 삭제·재검색 없이 옮긴다. `전체` 보기에서는 일차 카드 간 드래그도 된다. 날짜·요일을 함께 보여 주고 현재 일차는 비활성이다.
+- 기존 Item 객체를 `days` 사이에서 옮기고 `save_trip`이 `day_index`·`position`만 다시 쓰므로 별칭·메모·시간·Place ID가 유지된다. 대상 일차에 같은 Place ID가 있으면 이동하지 않고 안내하며, 실행 취소 스냅샷을 제공한다. 상세는 [일정 장소 일차 이동](itinerary-day-move.md).
+
 ## 검색 범위 (1fed483)
 - 빵집·마트 카테고리 추가, 쇼핑 매장 유형 확대.
 - 인기순·거리순 결과를 합쳐 동네 상점이 빠지지 않게 한다.
@@ -87,5 +91,10 @@ sources: [1fed483, 6173ae3, src/Editor.tsx, src/Sheet.tsx, src/SearchControls.ts
 - `src/styles.css` `.pd-name`.
 - 한계: 기존에 alias 없이 저장된 행은 여전히 중립 라벨이다. 수정·추가 시 가게 이름을 입력해야 한다. Google 이름 자동 저장은 하지 않는다.
 - 검증: `npx tsc --noEmit` 0, `npm test` 40/40, `npm run build` 성공, `npm run wiki:check`. 브라우저에서 폼 동작은 미확인.
+
+## 구글 지도 링크로 장소 추가 (2026-11-28)
+- 장소 시트 상단 `LinkImport` 에 Google Maps 공유 링크를 붙여넣으면 URL을 분석해 장소 미리보기와 일차 선택 폼을 보여 준다. Place ID가 있으면 검색 없이 GetPlace 1회, 이름+실제 좌표면 500m 검색 후 150m 안 단일 후보만 자동 확정, 이름만/지도 중심만이면 후보 선택 또는 수동 검색으로 간다.
+- 정확히 식별되면 장소 검색 목록을 거치지 않고 바로 추가할 수 있고, 현재 일차가 기본값이다. 같은 일차의 같은 Place ID는 중복 안내로 추가를 막는다.
+- 상세·비용·보안·실측과 한계는 [구글 지도 공유 링크로 장소 추가](maps-link-import.md).
 
 구현 위치: `src/Editor.tsx`(카드·편집), `src/places.ts`(제공자·캐시·할당량 차단), `src/GoogleMap.tsx`(지도).

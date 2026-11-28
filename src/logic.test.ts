@@ -13,7 +13,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 // 테스트 대상 함수/타입 import (Java의 static import, type = 타입 전용 import)
 import {
-  addDays, catOfTypes, cuisineLabelOf, cuisineOf, dayCount, placeUrl, dirUrl, distance, fmtDist, legs, ratingLabel, resizeDays, saveToVault, sortResults,
+  addDays, catOfTypes, cuisineLabelOf, cuisineOf, dayCount, placeUrl, dirUrl, distance, fmtDist, legs, ratingLabel, resizeDays, moveItemsToDay, saveToVault, sortResults,
   freshIds, shopAmount, shopGroups, shopSummary, stayDayIndexes, suggestOrder, tabelogLink, validateState, viewOf, isOpenNow, type AppState, type Item, type LatLng, type OpenPeriod, type PlaceInfo, type ShopItem,
 } from './logic.ts'
 
@@ -233,6 +233,46 @@ test('기간 축소 시 넘치는 일정은 선택한 날로 이동', () => {
   assert.deepEqual(resizeDays(days, 2, 0).map(d => d.map(i => i.id)), [['i-a', 'i-c', 'm'], ['i-b']])
   // 5일로 늘리면 길이 5
   assert.equal(resizeDays(days, 5).length, 5)
+})
+
+// @Test: 1일차 → 2일차, 3일차 → 1일차처럼 양방향으로 옮기고 대상 일차 끝에 붙인다.
+test('일차 간 장소 이동은 원래 일차에서 제거하고 대상 일차 끝에 붙인다', () => {
+  const days = [[place('a'), place('b')], [place('c')], [place('d')]]
+
+  const down = moveItemsToDay(days, ['i-a'], 1)
+  assert.deepEqual(down.days.map(d => d.map(i => i.id)), [['i-b'], ['i-c', 'i-a'], ['i-d']])
+  assert.deepEqual(down.moved.map(i => i.id), ['i-a'])
+  assert.deepEqual(down.conflicts, [])
+
+  const up = moveItemsToDay(down.days, ['i-d'], 0)
+  assert.deepEqual(up.days.map(d => d.map(i => i.id)), [['i-b', 'i-d'], ['i-c', 'i-a'], []])
+})
+
+// @Test: 빈 일차로의 이동과 여러 장소 일괄 이동을 한 번에 계산한다.
+test('빈 일차로 이동하고 여러 장소를 원래 순서대로 한 번에 옮긴다', () => {
+  const days = [[place('a'), memo('m'), place('b')], [], [place('c')]]
+  const all = moveItemsToDay(days, ['i-a', 'm', 'i-c'], 1)
+  assert.deepEqual(all.days.map(d => d.map(i => i.id)), [['i-b'], ['i-a', 'm', 'i-c'], []])
+  assert.equal(all.moved.length, 3)
+})
+
+// @Test: 같은 Place ID 가 대상 일차에 있으면 전체 이동을 막고 충돌을 반환한다.
+test('대상 일차에 같은 장소가 있으면 이동하지 않고 중복을 알린다', () => {
+  const days = [[place('a'), place('b')], [place('a')]]
+  const result = moveItemsToDay(days, ['i-a', 'i-b'], 1)
+
+  assert.deepEqual(result.days.map(d => d.map(i => i.id)), [['i-a', 'i-b'], ['i-a']])
+  assert.deepEqual(result.moved, [])
+  assert.deepEqual(result.conflicts.map(i => i.id), ['i-a'])
+})
+
+// @Test: 이동해도 메모·별칭·방문 시간·체류 시간 등 사용자 입력이 유지된다.
+test('이동해도 장소 객체의 사용자 입력이 그대로 유지된다', () => {
+  const item: Item = { id: 'keep', kind: 'place', placeId: 'p1', alias: '내 별칭', time: '10:30', stay: 90, memo: '예약 메모' }
+  const result = moveItemsToDay([[item], []], ['keep'], 1)
+
+  assert.equal(result.days[0].length, 0)
+  assert.deepEqual(result.days[1][0], item)
 })
 
 // @Test: 저장/백업에는 ID와 사용자 입력만 남음

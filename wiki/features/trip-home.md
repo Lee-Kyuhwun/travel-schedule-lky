@@ -2,7 +2,7 @@
 title: 여행 홈 (여행 선택 후 첫 화면)
 type: feature
 updated: 2026-11-28
-sources: [src/TripHome.tsx, src/curation.ts, src/curation.test.ts, src/lib/curatedPlace.ts, supabase/migrations/20261128120000_curated_place_ids.sql, src/App.tsx, src/Editor.tsx, src/cities.ts, src/Explore.tsx, src/styles.css]
+sources: [src/TripHome.tsx, src/hotpepper.ts, src/hotpepper.test.ts, src/curation.ts, src/curation.test.ts, src/lib/curatedPlace.ts, supabase/migrations/20261128120000_curated_place_ids.sql, src/App.tsx, src/Editor.tsx, src/cities.ts, src/Explore.tsx, src/styles.css]
 ---
 
 # 여행 홈 (여행 선택 후 첫 화면)
@@ -42,6 +42,53 @@ sources: [src/TripHome.tsx, src/curation.ts, src/curation.test.ts, src/lib/curat
 - 상세 창은 네이티브 `<dialog>` + `showModal()` 이다. Esc 로 닫히고, 포커스가 창 안에 갇히며, 배경은 inert 가 된다. 요청 번호(`pickReq`)로 닫은 뒤나 다른 카드·도시로 바꾼 뒤 늦게 도착한 응답을 버린다.
 - 테마 코스 `코스 n곳 추가`: 정류장을 순서대로 연결해 한 일차에 넣는다. 같은 일차에 이미 있는 장소는 건너뛰고, 화면을 떠나면 루프를 멈춘다. 넣은 뒤에는 Editor 의 `동선 최적화` 가 그대로 순서를 정리한다(브라우저 확인: 5곳, 직선 1.8km → 1.2km, 외부 API 0회).
 - 추가가 끝나면 하단 고정 토스트를 띄운다. 토스트에서 `지도에서 보기` 또는 `일정·동선 최적화 보기` 로 이어진다.
+
+## 맛집 목록: 트리플식 행 + Google·Hot Pepper 조합 (2026-11-28 추가)
+- **행 UI** (`SpotRow`, `MixedRow`):
+  - 레이아웃: 트리플 공식 목업 기준으로 텍스트는 왼쪽, 88px 정사각 썸네일은 오른쪽에 둔다. 저장 버튼은 썸네일 우상단에 겹치고, 사진이 없는 타일에서는 회색으로 바꾼다.
+  - 텍스트 순서: 이름(한국어) → 원문 → 회색 2줄 소개 → `분류 · 지역` → `★ 평점 · 평가 n · Google` → 칩(예산·영업 중·출처). 근거는 [데이터 소스와 UI 레퍼런스](../concepts/recommendation-data-sources.md).
+  - 확인되지 않은 값은 줄째로 숨긴다. 사진이 깨지면 아이콘 타일로 바꾼다.
+  - 840px 이상에서는 2열로 보인다.
+  - PINLOG 추천 맛집과 카페·디저트는 세로 목록 4개를 먼저 보여주고 `전체보기`로 펼친다. 관광·쇼핑은 사진 카드를 유지한다.
+- **현지 맛집 API = Hot Pepper Gourmet** (기존 서버 프록시 `/api/v1/hotpepper` 재사용, 5분 메모리 캐시, DB 저장 없음):
+  - 맛집 칩, 카페 칩(키워드 `カフェ`), 음식 카드, `맛집 불러오기` 버튼을 누를 때만 Google 과 함께 부른다(`Promise.allSettled`).
+  - 검색 범위는 도시 중심 3km(range 5)다.
+- **조합 규칙** (`mixShops`, `src/hotpepper.ts`, 테스트 `hotpepper.test.ts`):
+  - Google 목록 순서(평점순)를 유지하면서 Hot Pepper 가게의 사진·장르·예산·소개를 덧입히고, 짝이 없는 가게는 뒤에 붙인다.
+  - 다음 두 경우에만 같은 가게로 합친다.
+    1. 이름이 같고(`nameKey` 정규화 후 포함 관계 또는 2글자 조각 Dice 계수 0.6 이상) 80m 이내.
+    2. 이름 표기가 달라도(한국어↔일본어) 30m 안에서 서로 하나뿐인 후보.
+  - 같은 건물에 후보가 둘 이상이면 합치지 않는다. 오병합(다른 가게에 평점이 붙음)이 중복 노출보다 해롭기 때문이다.
+- **필드 우선순위**:
+  - 평점과 place_id 는 Google 값만 쓴다.
+  - 분류는 Hot Pepper 장르(번역 → 원문)를 먼저 쓴다. Google `cuisineLabel` 이 일본 가게에서 부정확했기 때문이다(예: 美津の → `중식`).
+  - 소개는 Hot Pepper catch(번역)를 먼저 쓰고, 없으면 Google 후기 요약(번역)을 쓴다.
+- **Hot Pepper 단독 가게**: 누르면 `findNear(이름, 좌표, 150m)` 로 Google 장소를 찾아 상세와 일정 추가를 연다(Text Search 1회). 못 찾으면 일정 추가 불가 안내와 Hot Pepper 링크를 보여준다. `findNear` 는 편집 추천 연결(`resolveSpot`, 1.5km)과 같은 함수다.
+- **실패 격리**:
+  - 키 미설정(503 `not_configured`)은 정상 상태로 보고 조용히 Google 만 보여준다.
+  - Hot Pepper 의 다른 오류는 `Hot Pepper 정보를 불러오지 못해 Google 결과만 보여요` 로 안내한다.
+  - Google 이 실패해도 Hot Pepper 결과가 있으면 그것만 보여준다.
+- **필터 칩** (`arrangeMixed`, 트리플의 `추천순 ▾ / 영업중` 칩에 대응):
+  - 정렬: 추천순(받은 순서) / 평점순 / 리뷰 많은순. 정렬 기준은 Google 평점·평가 수이고, 값이 없는 Hot Pepper 단독 가게는 원래 순서로 뒤에 둔다(안정 정렬).
+  - `영업중`: Google 이 지금 영업 중이라고 확인한 곳만 보인다. 영업 여부를 모르는 곳은 숨기고 그렇다고 안내한다.
+  - 결과가 0곳이면 `필터 해제` 를 보여준다.
+  - 예약 가능 칩은 두 API 모두 데이터를 주지 않아 만들지 않았다.
+  - 브라우저 확인: 오사카 맛집 24곳 → 영업중 4곳. 정렬 순서는 평점·평가 수 값과 일치한다.
+- **출처 표기** (약관): Hot Pepper 데이터가 하나라도 보이면 목록과 상세에 `Powered by ホットペッパーグルメ Webサービス` 링크를 넣는다. 사진이 있으면 `画像提供：ホットペッパー グルメ` 도 넣는다.
+- **검증** (2026-11-28):
+  - **실데이터 확인 (키 설정 후, 2026-11-28)**:
+    - 프록시 200, 도톤보리 3km 안 2,081곳.
+    - `‘오코노미야키’ 맛집` 은 38행이다: Google 18 + Hot Pepper 18 + 합침 2. 합친 2건(ぼんくら家+ PLUS 中座くいだおれビル店, 粉もん太郎 大阪梅田店)은 모두 같은 가게가 맞았다. 같은 체인의 다른 지점(ぼんくら家 道頓堀店)은 따로 남았다(의도대로). 두 목록 사이에 놓친 중복은 눈으로 대조해 찾지 못했다.
+    - Hot Pepper 단독 가게 2곳(ぼんくら家 道頓堀店 → `본쿠라야 도톤보리점` ★4.0, かんろ 天六店 → ★4.0)은 Text Search 1회씩으로 Google 장소에 연결됐고 일차 추가 폼이 열렸다.
+    - 맛집 칩은 Google 4 + Hot Pepper 20 = 24행(이전 4행), 카페 칩은 28행이다. 실제 Hot Pepper 사진·예산·번역 소개가 표시된다.
+    - 기계 번역 한계: 가게명 음역이 틀릴 수 있다(예: ぼんくら家 → `혼쿠라가`). 원문을 아래에 함께 보여준다.
+  - 키 설정 전에는 실제 Hot Pepper 응답을 쓸 수 없었다. 브라우저에서 `/api/v1/hotpepper` 응답만 mock 2건으로 바꾸고 Google 은 실데이터로 확인했다.
+    - 美津の mock(실제 Google 좌표 +5m) → `오코노미야키 미즈노` 행에 합쳐짐(Google ★3.8 + 예산 + 번역된 소개, 출처 배지 2개).
+    - きじ mock(짝 없음) → 단독 행 → 탭하면 Google `오코노미야키 키지 우메다스카이빌딩점`(★4.2)으로 연결, SearchText 1회.
+    - 깨진 사진 URL → 아이콘 타일로 대체.
+  - 키 없는 실제 상태: 프록시 503 → Google 목록만 표시, 크레딧과 오류 안내 숨김.
+  - 375px·1024px 에서 가로 넘침이 없다.
+- **함께 고친 것**: 맛집 칩의 Google 인기순은 호텔·백화점 안 식당을 걸러 내서(`fitsFoodCat`) 10곳을 받아도 1곳만 남았다. 받는 수를 20(Nearby 최대치, 비용은 1회 그대로)으로 올렸고, 오사카 중심 기준 4곳이 남는다.
 
 ## 데이터 원칙 (src/curation.ts)
 - 오사카 17곳, 교토 14곳, 나라 5곳(총 36곳)과 코스 7개, 지역 가이드 3도시를 담았다. 소개 문구는 직접 썼고, 다른 서비스의 리뷰·순위를 옮기지 않았다.

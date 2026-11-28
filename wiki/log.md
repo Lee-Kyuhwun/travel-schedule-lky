@@ -285,3 +285,7 @@ append-only. 항상 맨 아래에 추가한다. 형식은 [SCHEMA](SCHEMA.md#log
 ## [2026-11-28] ingest | Ponytail 공식 규칙 v5.3.3 vendoring
 - `docs/ponytail/upstream/`에 공식 `AGENTS.md`, `LICENSE`, `README.md`, `INSTALL.md`, 6개 스킬 원문을 보관했다.
 - 기존 프로젝트 규칙 파일은 덮어쓰지 않고 참조 섹션 통합 방향을 유지했다.
+
+## [2026-11-28] ingest | 프로젝트 문서·포트폴리오 산출물·위키 갱신
+- 프로젝트 아키텍처/기능 가이드, 포트폴리오 빌드 스크립트, 적응형 캡처 산출물, 위키 artifact/source 페이지를 갱신·보관했다.
+- 커밋 시점 기준 `npm run check` 58/58 통과.

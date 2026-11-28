@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PINLOG 적응형 레이아웃 — Wiki 아카이브</title>
+<style>
+  :root { --line: #e6e8ec; --muted: #6b7280; --mint: #26cec2; --ink: #1f2329; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 32px; background: #f6f7f9; color: var(--ink); font: 14px/1.55 system-ui, -apple-system, 'Apple SD Gothic Neo', sans-serif; }
+  h1 { margin: 0 0 6px; font-size: 26px; letter-spacing: -0.02em; }
+  h2 { margin: 38px 0 12px; font-size: 18px; }
+  h3 { margin: 26px 0 6px; font-size: 15px; }
+  p.lead { margin: 0 0 20px; color: var(--muted); max-width: 82ch; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); gap: 10px; margin: 18px 0 8px; }
+  .stat { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+  .stat b { display: block; font-size: 20px; color: #0a8f86; }
+  .stat span { color: var(--muted); font-size: 12px; }
+  table { border-collapse: collapse; width: 100%; background: #fff; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; font-size: 13px; }
+  th, td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: right; }
+  th:first-child, td:first-child { text-align: left; }
+  th { background: #fafbfc; color: var(--muted); font-weight: 600; }
+  .pair, .quad, .hinge { display: grid; gap: 14px; }
+  .pair, .hinge { grid-template-columns: 1fr 1fr; }
+  .quad { grid-template-columns: 1fr 1fr; }
+  .shot { margin: 0; background: #fff; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .shot img { display: block; width: 100%; height: auto; }
+  .shot a { display: block; }
+  .shot figcaption { padding: 8px 12px; font-size: 12px; color: var(--muted); border-top: 1px solid var(--line); }
+  .shot figcaption b { color: var(--ink); }
+  .tag { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; font-size: 11px; background: #eef1f4; color: var(--muted); }
+  .tag.after { background: rgba(38,206,194,.14); color: #0a8f86; }
+  .note { color: var(--muted); font-size: 12px; max-width: 92ch; }
+  .callout { margin: 18px 0; padding: 12px 14px; border-left: 3px solid #f0b429; background: #fffaf0; color: #6b4b00; font-size: 12px; border-radius: 0 8px 8px 0; }
+  @media (max-width: 720px) { body { padding: 16px; } .pair, .quad, .hinge { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<h1>PINLOG 적응형 레이아웃 <span style="font-size:14px;color:#6b7280;font-weight:500">Wiki 아카이브</span></h1>
+<p class="lead"><b>이 페이지는 2026-11-28 작업의 Wiki 스냅샷이다.</b> 미리보기는 560px로 저장했고, 각 이미지의 전체 해상도 원본은 링크로 연다. 원본 갤러리는 <code>portfolio/adaptive/index.html</code>.</p>
+<p class="lead">2026-11-28, 마지막 커밋 <code>c731aa9</code> 이전(before)과 작업 트리(after)를 같은 데모 계정·같은 데이터로 캡처했다. Viewport는 사용자가 지정한 CSS px 기준이며 실제 기기 해상도가 아니다. 폴더블 힌지는 Chrome CDP <code>Emulation.setDisplayFeaturesOverride</code>로 주입했다.</p>
+
+<div class="stats">
+  <div class="stat"><b>0</b><span>화면 전환 시 Google API 재호출 (측정)</span></div>
+  <div class="stat"><b>0</b><span>지도 인스턴스 재생성 (측정)</span></div>
+  <div class="stat"><b>0</b><span>React 커밋·CLS (접기/펼치기, 측정)</span></div>
+  <div class="stat"><b>+59%</b><span>600×800 지도 면적 (측정)</span></div>
+  <div class="stat"><b>34.6–40.4ms</b><span>레이아웃 전환 상한, 2회 (측정)</span></div>
+  <div class="stat"><b>1클릭</b><span>넓은 화면 여행 도구 진입</span></div>
+</div>
+
+<h2>Viewport별 지도 면적과 내비게이션</h2>
+<table>
+  <thead><tr><th>Viewport</th><th>지도 before</th><th>지도 after</th><th>면적 변화</th><th>내비게이션</th></tr></thead>
+  <tbody id="matrix"></tbody>
+</table>
+<p class="note">면적은 지도 DOM의 가로×세로다. 600×800 이전은 단일 컬럼(지도 272px 높이), 이후는 좌우 2단. 1440은 레일(72px)이 생겨 이전보다 9.4% 줄었지만 화면의 61.7%를 유지한다. 600~839의 목록은 220~276px, 지도는 324~451px로 레일을 제외한 영역의 59.6~63.3%다.</p>
+
+<h2>설계 요약</h2>
+<table>
+  <thead><tr><th>구간</th><th>레이아웃</th><th>목록/시트</th><th>지도</th><th>이유</th></tr></thead>
+  <tbody>
+    <tr><td>&lt;600</td><td>세로 스택 + 하단 내비 + 바텀시트</td><td>전체 폭</td><td>44dvh</td><td>기존 모바일 동작 유지</td></tr>
+    <tr><td>600–839</td><td>56px 레일 + 목록 | 지도</td><td>220–276px (36.7–40.4%)</td><td>324–451px (59.6–63.3%)</td><td>펼친 폴더블에서 목록과 지도를 동시에, Google attribution을 가리지 않는 레일</td></tr>
+    <tr><td>840–1199</td><td>68px 레일 + 목록 | 지도</td><td>33.5%, 281–343px</td><td>491–613px</td><td>태블릿 멀티 패널, 지도 60% 이상</td></tr>
+    <tr><td>≥1200</td><td>72px 레일 + 목록 | 지도</td><td>최대 480px</td><td>1440에서 888px</td><td>데스크톱에서 지도 비중과 가독성 균형</td></tr>
+  </tbody>
+</table>
+
+<h2>전후 비교</h2>
+<div id="pairs"></div>
+
+<h2>넓은 화면의 장소 탐색 — Bottom Sheet → Side Panel</h2>
+<p class="note">600px부터 검색어·카테고리를 지도 위가 아니라 실제 왼쪽 패널로 옮겼다. 600~999는 공간을 아끼는 <code>&lt;select&gt;</code>, ≥1000은 한눈에 보이는 칩을 쓴다. 결과 목록과 지도가 같은 화면에 있고, 목록을 누르면 같은 카드·마커가 선택된다.</p>
+<div class="quad">
+  <figure class="shot"><a href="../../../portfolio/adaptive/after/explore-600x800.png"><img loading="lazy" src="thumbs/explore-600x800.png" alt="600px 장소 탐색"></a><figcaption><b>600×800</b> — 시트 240 / 지도 304, 카테고리 select</figcaption></figure>
+  <figure class="shot"><a href="../../../portfolio/adaptive/after/explore-840x720.png"><img loading="lazy" src="thumbs/explore-840x720.png" alt="840px 장소 탐색"></a><figcaption><b>840×720</b> — 시트 280 / 지도 492, 칩 2줄</figcaption></figure>
+  <figure class="shot"><a href="../../../portfolio/adaptive/after/explore-1024x768.png"><img loading="lazy" src="thumbs/explore-1024x768.png" alt="1024px 장소 탐색"></a><figcaption><b>1024×768</b> — 시트 307 / 지도 649</figcaption></figure>
+  <figure class="shot"><a href="../../../portfolio/adaptive/after/explore-1440x900.png"><img loading="lazy" src="thumbs/explore-1440x900.png" alt="1440px 장소 탐색"></a><figcaption><b>1440×900</b> — 시트 432 / 지도 936</figcaption></figure>
+</div>
+
+<h2>보관함 List–Detail</h2>
+<div class="pair">
+  <figure class="shot"><a href="../../../portfolio/adaptive/after/vault-840x720.png"><img loading="lazy" src="thumbs/vault-840x720.png" alt="840px 보관함 2단"></a><figcaption><b>840×720</b> — 왼쪽 필터·저장 목록 300px, 오른쪽 지도 496px</figcaption></figure>
+  <figure class="shot"><a href="../../../portfolio/adaptive/after/vault-390x844.png"><img loading="lazy" src="thumbs/vault-390x844.png" alt="390px 보관함"></a><figcaption><b>390×844</b> — 기존 모바일 목록·지도·바텀시트 유지</figcaption></figure>
+</div>
+
+<h2>접기·펼치기와 상태 보존</h2>
+<div class="hinge">
+  <figure class="shot"><a href="../../../portfolio/adaptive/after/state-390.png"><img loading="lazy" src="thumbs/state-390.png" alt="390px 접힌 상태"></a><figcaption><b>390×844</b> — 접힌 폰: 검색어 <code>라멘</code>, 카테고리 음식점, 시트 열림</figcaption></figure>
+  <figure class="shot"><a href="../../../portfolio/adaptive/after/state-700-after-unfold.png"><img loading="lazy" src="thumbs/state-700-after-unfold.png" alt="390에서 700으로 재펼침"></a><figcaption><b>390 → 700 재펼침</b> — 시트·검색어·카테고리·스크롤·지도 카메라 유지, API 0·React 커밋 0</figcaption></figure>
+  <figure class="shot"><a href="../../../portfolio/adaptive/after/state-840-sheet.png"><img loading="lazy" src="thumbs/state-840-sheet.png" alt="840px 사이드 패널"></a><figcaption><b>840×720</b> — 목록 자리를 덮는 사이드 패널, 지도 492px 유지</figcaption></figure>
+  <figure class="shot"><a href="../../../portfolio/adaptive/after/state-map-only-840.png"><img loading="lazy" src="thumbs/state-map-only-840.png" alt="지도만 크게 보기"></a><figcaption><b>지도만 크게</b> — 492 → 772px, 목록 스크롤·검색어 유지</figcaption></figure>
+  <figure class="shot"><a href="../../../portfolio/adaptive/after/state-hinge-800.png"><img loading="lazy" src="thumbs/state-hinge-800.png" alt="수직 폴드 에뮬레이션"></a><figcaption><b>수직 폴드 2 segment</b> — 경계 x=400: 레일 0–56, 목록/시트 56–400, 지도 400–800</figcaption></figure>
+  <figure class="shot"><a href="../../../portfolio/adaptive/after/state-vertical-hinge-800.png"><img loading="lazy" src="thumbs/state-vertical-hinge-800.png" alt="수평 폴드 에뮬레이션"></a><figcaption><b>수평 폴드(북 자세)</b> — 목록 167–400, 지도 400–800, 힌지에 주요 콘텐츠 없음</figcaption></figure>
+  <figure class="shot"><a href="../../../portfolio/adaptive/after/state-tools-840.png"><img loading="lazy" src="thumbs/state-tools-840.png" alt="840px 여행 도구"></a><figcaption><b>여행 도구</b> — 넓은 화면에 진입 경로가 없던 숙소·항공·보관함·메모를 레일에서 1탭</figcaption></figure>
+  <figure class="shot"><a href="../../../portfolio/adaptive/after/trip-390x844.png"><img loading="lazy" src="thumbs/trip-390x844-after.png" alt="390px 모바일 유지"></a><figcaption><b>390×844</b> — 하단 내비·바텀시트·44dvh 지도 유지</figcaption></figure>
+</div>
+
+<div class="callout"><b>검증 한계 — Google Maps 일일 할당량</b><br>마지막 재검증 중 Maps JavaScript 2D Demo Key의 일일 할당량이 소진되어, 지도가 아래쪽 타일을 그리지 못한 뒤 오류 상태로 전환됐다(콘솔: <code>Maps Demo Key limit reached</code>). 600×800의 정상 지도 after 캡처는 소진 전에 찍었고, 나머지 레이아웃 치수·오버플로·상태 보존 측정은 지도 타일과 무관하게 DOM에서 확인했다. 이는 레이아웃 결함이 아니라 키 사용량 한계이며, 표준 결제 키로 교체하면 해소된다.</div>
+
+<p class="note">실제 Galaxy Z Fold 기기는 없다. 힌지는 CDP 오버레이로만 검증했고, 물리 힌지 두께·접는 각도·자세 전환 애니메이션·Chrome Android의 실제 <code>env()</code> 값은 확인하지 못했다. Playwright 기본 스크린샷은 힌지 오버레이를 반영하지 않아 힌지 이미지는 <code>Page.captureScreenshot</code>으로 다시 찍었다. 44px 미만 보조 요소도 일부 남아 있으므로 “모든 터치 영역 48px”라고 주장하지 않는다.</p>
+
+<script>
+  const sizes = [[320,720],[360,800],[390,844],[600,800],[700,850],[768,1024],[840,720],[1024,768],[1440,900]];
+  const before = {
+    '320x720': '320×272', '360x800': '360×272', '390x844': '390×287',
+    '600x800': '600×272', '700x850': '350×850', '768x1024': '384×1024',
+    '840x720': '420×720', '1024x768': '512×768', '1440x900': '980×900',
+  };
+  const after = {
+    '320x720': '320×272', '360x800': '360×272', '390x844': '390×287',
+    '600x800': '324×800', '700x850': '406×850', '768x1024': '451×1024',
+    '840x720': '491×720', '1024x768': '613×768', '1440x900': '888×900',
+  };
+  const area = s => { const [w,h] = s.split('×').map(Number); return w * h; };
+  document.getElementById('matrix').innerHTML = sizes.map(([w,h]) => {
+    const k = `${w}x${h}`;
+    const b = area(before[k]), a = area(after[k]);
+    const delta = Math.round((a - b) / b * 100);
+    const nav = w >= 700 ? 'none → rail' : (w >= 600 ? 'bottom → rail' : 'bottom → bottom');
+    return `<tr><td>${k}</td><td>${before[k]}</td><td>${after[k]}</td><td>${delta > 0 ? '+' : ''}${delta}%</td><td>${nav}</td></tr>`;
+  }).join('');
+
+  const labels = {"320x720":"작은 폰","360x800":"일반 폰","390x844":"모바일 (변화 없음)","600x800":"폴더블 내부·태블릿 최소","700x850":"Galaxy Z Fold 내부 추정","768x1024":"태블릿 세로","840x720":"Expanded 경계","1024x768":"태블릿 가로","1440x900":"데스크톱"};
+  document.getElementById('pairs').innerHTML = Object.entries(labels).map(([k, label]) => `
+    <h3>${k} <span class="tag">${label}</span></h3>
+    <div class="pair">
+      <figure class="shot"><a href="../../../portfolio/adaptive/before/trip-${k}.png"><img loading="lazy" src="thumbs/trip-${k}-before.png" alt="before ${k}"></a><figcaption><b>Before</b>${k === '390x844' ? ' — 기존 모바일' : ''}<span class="tag">이전</span></figcaption></figure>
+      <figure class="shot"><a href="../../../portfolio/adaptive/after/trip-${k}.png"><img loading="lazy" src="thumbs/trip-${k}-after.png" alt="after ${k}"></a><figcaption><b>After</b>${k === '600x800' ? ' — 정상 지도 캡처는 Maps 할당량 소진 전' : ''}<span class="tag after">적응형</span></figcaption></figure>
+    </div>`).join('');
+</script>
+</body>
+</html>

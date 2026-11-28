@@ -13,10 +13,12 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type CSSPr
 // 도메인 로직 유틸 함수/상수와 타입들 (Java의 static 유틸 + DTO import)
 import {
   CATS, DAY_COLORS, addDays, catOf, dayCount, dirUrl, distance, fmtDay, fmtDist, fmtPeriod, legs, routeLength, saveToVault, sortResults, stayDayIndexes, suggestOrder, uid,
-  type AppState, type Cat, type Item, type LatLng, type Stop, type Trip, type View,
+  type AppState, type Cat, type Item, type LatLng, type PlaceInfo, type Stop, type Trip, type View,
 } from './logic'
 // 장소 정보 조회/캐시/검색 관련 함수들 (서비스 계층과 유사)
-import { ensure, infoOf, placeQuotaDead, remember, searchNearby, searchText, usePlaces, PLACE_QUOTA_MESSAGE } from './places'
+import { MORE_PAGES, ensure, infoOf, placeQuotaDead, remember, retryFailed, searchMore, searchNearby, searchText, usePlaces } from './places'
+import { cachedPlaceCoord, loadPlaceCoords } from './lib/placeCoordCache'
+import type { PlaceCoord } from './lib/placeCoord'
 // 지도 props 타입과 핀 타입
 import type { MapProps, Pin } from './MapView'
 // 구글 지도 컴포넌트
@@ -31,6 +33,8 @@ import { Hold } from './Hold'
 import { PlaceDetail } from './PlaceDetail'
 // 편명으로 항공사 이름을 찾고 공항 시간대로 비행 시간을 계산하는 함수
 import { airlineName, flightDuration } from './flight'
+// Hot Pepper 실시간 조회: 지도 중심이 일본일 때만 서버 프록시를 호출한다.
+import { inJapan, rangeForRadius, searchHotPepper } from './hotpepper'
 
 // Editor 컴포넌트의 props 타입 (생성자 인자 DTO)
 type Props = {
@@ -59,6 +63,21 @@ const scrollToEl = (id: string, block: ScrollLogicalPosition) =>
   requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ block, behavior: smooth() }))
 // 탐색 상태의 초기값 (대기 상태 상수)
 const IDLE: Explore = { status: 'idle', title: '', items: [] }
+/**
+ * 텍스트 검색 결과가 지도 밖(다른 도시)일 수 있으므로, 스크롤로 더 불러올 때는
+ * 결과들의 중심을 기준으로 칸을 나눈다. 결과가 한곳에 몰려 있으면 약 1km 폭으로 넓힌다.
+ */
+function viewAround(list: PlaceInfo[], fallback: View): View {
+  if (list.length < 2) return fallback
+  const lat = list.map(p => p.lat), lng = list.map(p => p.lng)
+  const south = Math.min(...lat), north = Math.max(...lat)
+  const west = Math.min(...lng), east = Math.max(...lng)
+  // 0.0045도 ≈ 위도 500m. 결과 범위의 20% 또는 최소 500m를 여백으로 둔다.
+  const padLat = Math.max((north - south) * 0.2, 0.0045)
+  const padLng = Math.max((east - west) * 0.2, 0.0045)
+  const bounds = { north: north + padLat, south: south - padLat, east: east + padLng, west: west - padLng }
+  return { center: { lat: (bounds.north + bounds.south) / 2, lng: (bounds.east + bounds.west) / 2 }, bounds, radius: fallback.radius }
+}
 
 // 여행 편집 화면 컴포넌트. props 를 구조분해로 받음
 export function Editor({ trip, state, update, onBack, onEditTrip }: Props) {
@@ -89,6 +108,16 @@ export function Editor({ trip, state, update, onBack, onEditTrip }: Props) {
   const [cat, setCat] = useState<Cat>('restaurant')
   // 탐색 결과 상태
   const [explore, setExplore] = useState<Explore>(IDLE)
+  // 스크롤로 더 불러오기 상태: idle(더 있음) / loading / error(다시 스크롤 가능) / done(마지막 칸까지 봄)
+  const [more, setMore] = useState<'idle' | 'loading' | 'error' | 'done'>('idle')
+  // 마지막 검색이 사용한 지도 영역 (지도를 옮겨도 더 불러오기는 같은 영역의 칸을 쓴다)
+  const lastView = useRef<View | null>(null)
+  // 다음에 조회할 칸 번호 (1..MORE_PAGES)
+  const morePage = useRef(0)
+  // 더 불러오기 동시 요청 방지 (스크롤 이벤트가 연달아 와도 1회만)
+  const moreBusy = useRef(false)
+  // 현재 영업중인 검색 결과만 지도와 목록에 표시할지 여부
+  const [openOnly, setOpenOnly] = useState(false)
   // 선택된 검색 결과 id
   const [selResult, setSelResult] = useState<string | null>(null)
   // 지도가 움직였는지 여부 (이 지역 재검색 버튼 표시용)
@@ -97,6 +126,8 @@ export function Editor({ trip, state, update, onBack, onEditTrip }: Props) {
   const [screen, setScreen] = useState<'plan' | 'explore' | 'tools'>('plan')
   // 결과 목록을 아래로 접어 지도를 완전히 보이게 하는 상태
   const [peek, setPeek] = useState(false)
+  // 넓은 화면에서 목록 패널을 접어 지도만 크게 보는 상태 (모바일에서는 CSS 가 무시한다)
+  const [mapOnly, setMapOnly] = useState(false)
   // 지도 카메라 이동 요청 상태 (props 타입을 재사용)
   const [focus, setFocus] = useState<MapProps['focus']>(null)
   // 내 위치 좌표 상태
@@ -105,6 +136,12 @@ export function Editor({ trip, state, update, onBack, onEditTrip }: Props) {
   const [geo, setGeo] = useState<{ busy?: boolean; msg?: string }>({})
   // 현재 지도의 보이는 영역 (ref 라서 바뀌어도 재렌더링 없음)
   const view = useRef<View | null>(null)
+  // Hot Pepper는 저장하지 않는 실시간 조회. 지도 중심이 일본일 때만 호출한다.
+  const hotPepperSearch = useCallback(async (keyword: string) => {
+    const v = view.current
+    if (!v || !inJapan(v.center.lat, v.center.lng)) return { shops: [], total: 0, start: 1 }
+    return searchHotPepper({ lat: v.center.lat, lng: v.center.lng, range: rangeForRadius(v.radius), keyword })
+  }, [])
   // 요청 번호 카운터 (오래된 응답 무시용)
   const req = useRef(0)
   // 마지막 검색 질의 (재시도용)
@@ -113,19 +150,42 @@ export function Editor({ trip, state, update, onBack, onEditTrip }: Props) {
   const focused = useRef(false)
   // 도시 이름으로 중심을 찾았는지
   const cityTried = useRef(false)
+  // DB L2에서 읽은 장소 좌표(정책상 30일 허용). 지도 초기 위치 폴백에만 쓴다.
+  const savedCoords = useRef(new Map<string, PlaceCoord>())
+  // L2 읽기가 끝났을 때 초기 위치 effect를 한 번 더 실행하기 위한 버전
+  const [coordTick, setCoordTick] = useState(0)
 
   // 장소 정보 캐시 조회 함수 획득 (커스텀 훅)
   const get = usePlaces()
-  // 항목의 좌표 정보 반환: 장소면 캐시에서 조회, 메모면 null (함수를 메모이제이션)
-  const coord = useCallback((it: Item) => (it.kind === 'place' ? infoOf(get(it.placeId)) : null), [get])
+  // 항목의 좌표 정보 반환: 상세가 없으면 허용된 L2 좌표로 폴백한다.
+  // 이렇게 해야 Google 한도가 소진돼도 저장된 일정의 핀·동선이 사라지지 않는다.
+  const coord = useCallback((it: Item) => {
+    if (it.kind !== 'place') return null
+    const p = infoOf(get(it.placeId))
+    if (p) return p
+    const c = savedCoords.current.get(it.placeId) ?? cachedPlaceCoord(it.placeId)
+    return c ? { lat: c.lat, lng: c.lng } : null
+  }, [get, coordTick])
   // 저장된 여행은 장소 ID 만 보관하므로, 여행을 열 때마다 다시 조회한다.
-  // 일정/숙소/보관함의 모든 장소 id 를 모음 (flatMap = Stream.flatMap, 스프레드로 배열 합침)
-  const ids = [...trip.days.flat().flatMap(it => (it.kind === 'place' ? [it.placeId] : [])), ...trip.stays.map(s => s.placeId), ...state.vault.map(v => v.placeId)]
+  // 일정/숙소의 장소 id 만 모음. 보관함은 VaultView/보관함 화면을 열 때 그때 조회한다
+  // (여행만 열어도 보관함 전체 GetPlace 가 발생하던 낭비 제거).
+  const ids = [...trip.days.flat().flatMap(it => (it.kind === 'place' ? [it.placeId] : [])), ...trip.stays.map(s => s.placeId)]
   // id 목록을 문자열 키로 만들어 변경 감지에 사용
   const idsKey = ids.join('|')
   // eslint-disable-next-line react-hooks/exhaustive-deps
   // id 목록이 바뀔 때마다 장소 정보를 확보 (라이프사이클 콜백)
   useEffect(() => ensure(ids), [idsKey])
+
+  // 저장된 장소 좌표를 한 번의 batch로 읽는다. 실패해도 Google 경로는 그대로 동작한다.
+  useEffect(() => {
+    let alive = true
+    void loadPlaceCoords(ids).then(map => {
+      if (!alive) return
+      savedCoords.current = map
+      setCoordTick(v => v + 1)
+    })
+    return () => { alive = false }
+  }, [idsKey])
 
   // ---- 첫 진입 지도 위치 ----
   // ① 여행 지역 안에 있으면 내 위치, ② 아니면 첫 일정 장소, ③ 숙소, ④ 도시 이름 검색, ⑤ 그래도 없으면 지도 기본값.
@@ -139,6 +199,16 @@ export function Editor({ trip, state, update, onBack, onEditTrip }: Props) {
     const first = trip.days.flat().find(it => it.kind === 'place' && infoOf(get(it.placeId)))
     let base = first && first.kind === 'place' ? infoOf(get(first.placeId)) : null
     if (!base) for (const s of trip.stays) { base = infoOf(get(s.placeId)); if (base) break }
+    // 기준점이 없으면 DB에 허용된 좌표만 먼저 사용한다. 이름·평점을 저장하지 않으므로
+    // 상세 조회는 그대로 필요하지만, 상세 실패 시 불필요한 도시 Text Search를 줄일 수 있다.
+    if (!base) {
+      const cached = ids.map(id => savedCoords.current.get(id) ?? cachedPlaceCoord(id)).find((c): c is PlaceCoord => !!c)
+      if (cached) {
+        focused.current = true
+        setFocus({ points: [{ lat: cached.lat, lng: cached.lng }], key: Date.now() })
+        return
+      }
+    }
     // 기준점이 없으면 도시 이름으로 한 번만 찾는다
     if (!base) {
       if (cityTried.current || !trip.city.trim()) return
@@ -165,7 +235,7 @@ export function Editor({ trip, state, update, onBack, onEditTrip }: Props) {
       () => setFocus({ points: [base!], key: Date.now() }),
       { timeout: 8000, maximumAge: 300_000 },
     )
-  }, [trip.id, trip.days, trip.stays, trip.city, idsKey, get])
+  }, [trip.id, trip.days, trip.stays, trip.city, idsKey, get, coordTick])
 
   // 여행이 바뀌면 진입 위치를 다시 잡는다
   useEffect(() => { focused.current = false; cityTried.current = false }, [trip.id])
@@ -194,15 +264,18 @@ export function Editor({ trip, state, update, onBack, onEditTrip }: Props) {
         if (it.kind !== 'place') return []
         // 장소 번호 증가
         k++
-        // 좌표 정보 조회
+        // 좌표 정보 조회 (상세가 없으면 L2 좌표 폴백)
         const p = coord(it)
-        // 좌표가 있으면 핀 객체 생성 (별칭 우선, 없으면 장소명), 없으면 제외
-        return p ? [{ lat: p.lat, lng: p.lng, id: it.id, n: k, day: d, color: color(d), name: it.alias ?? p.name }] : []
+        // 상세 이름이 없어도 저장된 별칭 또는 중립 라벨로 핀을 표시한다.
+        const info = infoOf(get(it.placeId))
+        return p ? [{ lat: p.lat, lng: p.lng, id: it.id, n: k, day: d, color: color(d), name: it.alias ?? info?.name ?? '저장된 장소' }] : []
       })
     // 의존 배열: 이 값들이 바뀔 때만 재계산
     }), [trip.days, tab, coord])
-  // 탐색 결과를 지도용 핀 형태로 변환 (캐시)
-  const results = useMemo(() => explore.items.map(p => ({ lat: p.lat, lng: p.lng, id: p.id, cat: p.cat, cuisine: p.cuisine, name: p.name })), [explore.items])
+  // 탐색 결과를 지도용 핀 형태로 변환 (캐시). 필터가 켜지면 영업 중인 곳만 남긴다.
+  const results = useMemo(() => explore.items
+    .filter(p => !openOnly || p.openNow === true)
+    .map(p => ({ lat: p.lat, lng: p.lng, id: p.id, cat: p.cat, cuisine: p.cuisine, name: p.name })), [explore.items, openOnly])
   // 조회에 실패한 장소 id 목록 (Set 으로 중복 제거 후 필터)
   const failed = [...new Set(ids)].filter(id => get(id) === 'error')
   // 지도에서 누른 장소의 상세 카드: 방금 고른 탐색 결과를 먼저, 없으면 선택한 일정 항목을 보여준다.
@@ -262,7 +335,7 @@ export function Editor({ trip, state, update, onBack, onEditTrip }: Props) {
   // 탭 선택: 일차 탭이면 추가 대상 일차도 같이 변경
   const pickTab = (t: 'all' | number) => { setTabRaw(t); if (t !== 'all') setAddDay(t) }
   // 시트 열기: 접힘 해제, 장소 추가면 탐색 화면으로 전환
-  const openSheet = (m: SheetMode) => { setPeek(false); if (m.type === 'add' && m.tab === 'place') setScreen('explore'); setSheet(m) }
+  const openSheet = (m: SheetMode) => { setMapOnly(false); setPeek(false); if (m.type === 'add' && m.tab === 'place') setScreen('explore'); setSheet(m) }
   // 시트 닫기 (참조가 바뀌지 않도록 캐시한 함수)
   const closeSheet = useCallback(() => setSheet(null), [])
   // 일정 항목 순서 이동 (from → to)
@@ -296,8 +369,12 @@ export function Editor({ trip, state, update, onBack, onEditTrip }: Props) {
     // 지도가 아직 없으면 에러 상태를 표시하고 종료
     if (!v) { setExplore({ status: 'error', title: '', items: [], message: '지도가 아직 준비되지 않았어요.' }); openSheet({ type: 'add', tab: 'place' }); return }
     const my = ++req.current // 더 새로운 요청이 생기면 이전 응답은 모두 무효(stale)가 된다
-    // 재시도를 위해 마지막 질의 저장
+    // 재시도를 위해 마지막 질의와 그때의 지도 영역 저장
     lastQuery.current = query
+    lastView.current = v
+    // 새 검색은 더 불러오기를 처음 칸부터 다시 시작한다
+    morePage.current = 0
+    setMore('idle')
     // 결과 제목: 텍스트 검색이면 검색어, 주변 검색이면 카테고리 문구
     const title = query.kind === 'text' ? `‘${query.q}’ 검색` : `이 지역 ${catOf(query.cat)!.find}`
     // 로딩 상태로 전환
@@ -312,6 +389,8 @@ export function Editor({ trip, state, update, onBack, onEditTrip }: Props) {
       const list = query.kind === 'text' ? await searchText(query.q, v) : sortResults(await searchNearby(query.cat, v), query.cat)
       // 그 사이 새 요청이 있었다면 이 응답은 버림
       if (my !== req.current) return
+      // 텍스트 검색은 결과 주변을, 주변 검색은 지도 영역을 칸으로 나눠 더 불러온다
+      lastView.current = query.kind === 'text' ? viewAround(list, v) : v
       // 결과를 장소 캐시에 기억
       remember(list)
       // 결과 상태 반영 (비었으면 empty)
@@ -324,10 +403,62 @@ export function Editor({ trip, state, update, onBack, onEditTrip }: Props) {
       if (my === req.current) setExplore({ status: 'error', title, items: [], message: (e as Error).message })
     }
   }
+  // ---- 스크롤로 장소 더 불러오기 ----
+  // 마지막 검색 영역을 3×3 칸으로 나눠 다음 칸을 조회하고 목록 뒤에 붙인다.
+  // 빈 칸(이미 본 장소만 나온 칸)은 한 번에 최대 2칸까지 건너뛴다.
+  const loadMore = useCallback(async () => {
+    const query = lastQuery.current
+    const v = lastView.current
+    if (!query || !v || moreBusy.current || more === 'done' || explore.status !== 'ok') return
+    moreBusy.current = true
+    setMore('loading')
+    const my = req.current
+    try {
+      let page = morePage.current
+      let added: PlaceInfo[] = []
+      for (let tries = 0; tries < 2 && page < MORE_PAGES; tries++) {
+        page += 1
+        const list = await searchMore(query, v, page, explore.items.map(p => p.id))
+        // 그 사이 새 검색이 시작됐으면 이 응답은 버린다
+        if (my !== req.current) return
+        if (list.length) { added = list; break }
+      }
+      morePage.current = page
+      if (!added.length) { setMore(page >= MORE_PAGES ? 'done' : 'idle'); return }
+      remember(added)
+      // 캐시와 지도 핀이 같이 늘어나도록 목록에 중복 없이 이어 붙인다
+      setExplore(e => {
+        if (e.status !== 'ok') return e
+        const seen = new Set(e.items.map(p => p.id))
+        return { ...e, items: [...e.items, ...added.filter(p => !seen.has(p.id))] }
+      })
+      setMore(page >= MORE_PAGES ? 'done' : 'idle')
+    } catch {
+      // 한도 보호(90%)·네트워크 오류는 done 으로 끝내지 않고, 다시 스크롤하면 재시도한다
+      if (my === req.current) setMore('error')
+    } finally {
+      moreBusy.current = false
+    }
+  }, [explore.status, explore.items, more])
   // 검색 폼 제출: 기본 동작을 막고 검색어가 있으면 텍스트 검색 실행 (void = 결과 Promise 무시)
   const submitSearch = (e: FormEvent) => { e.preventDefault(); if (q.trim()) void run({ kind: 'text', q: q.trim() }) }
+  // 카테고리 검색 디바운스 타이머 (칩을 빠르게 연달아 눌러도 마지막 것만 조회)
+  const catTimer = useRef<number | null>(null)
+  // 화면을 떠날 때 예약된 타이머를 지운다 (언마운트 후 setState 방지)
+  useEffect(() => () => { if (catTimer.current) window.clearTimeout(catTimer.current) }, [])
   // 카테고리 선택: 상태 갱신 후 주변 검색
-  const pickCat = (c: Cat) => { setCat(c); void run({ kind: 'nearby', cat: c }) }
+  const pickCat = (c: Cat) => {
+    setCat(c)
+    // 같은 카테고리를 다시 누른 경우: 지도도 결과도 그대로이므로 API 를 다시 부르지 않고
+    // 시트만 연다 (필요한 새로고침은 '이 지역 찾기' 버튼으로 한다).
+    if (c === cat && !q && explore.status === 'ok') { openSheet({ type: 'add', tab: 'place' }); return }
+    // 시트는 즉시 열어 반응을 보여 주고, 조회만 잠시 늦춘다.
+    openSheet({ type: 'add', tab: 'place' })
+    // 지도 이동·확대는 API 를 부르지 않는다. 호출이 몰리는 곳은 연속 카테고리 변경뿐이라
+    // 250ms 안의 중간 선택은 버리고 마지막 카테고리만 조회한다 (디바운스).
+    if (catTimer.current) window.clearTimeout(catTimer.current)
+    catTimer.current = window.setTimeout(() => { void run({ kind: 'nearby', cat: c }) }, 250)
+  }
   // 내 위치 찾기
   const locate = () => {
     // 브라우저가 위치 기능을 지원하지 않으면 안내 후 종료
@@ -345,13 +476,23 @@ export function Editor({ trip, state, update, onBack, onEditTrip }: Props) {
     )
   }
   // 검색 결과 선택: 지도에 상세 카드를 띄우고 목록 카드를 강조한다.
-  const selectResult = (id: string) => setSelResult(id)
+  // useCallback 으로 참조를 고정해야 memo 로 감싼 지도 컴포넌트가 검색어 입력 같은
+  // 무관한 상태 변경에서 다시 렌더되지 않는다.
+  const selectResult = useCallback((id: string) => setSelResult(id), [])
+  // 지도 핀 클릭: 항목을 선택하고 그 일정 행으로 스크롤한다.
+  const onMapPin = useCallback((id: string) => { setSel(id); scrollToEl('it-' + id, 'center') }, [])
+  // 지도가 멈출 때(idle) 보이는 영역을 ref 에만 저장한다 → 렌더링 없음.
+  // '이 지역 찾기' 버튼을 켜는 상태 변경만 한 번 일어난다(이미 true 면 React 가 무시).
+  const onMapView = useCallback((v: View) => { view.current = v; setMoved(true) }, [])
   // 상세 카드에서 '일정에 추가': 시트를 거치지 않고 카드에서 고른 일차 맨 끝에 바로 넣는다
-  const addFromMap = (id: string) => {
+  const addFromMap = (id: string, alias: string) => {
     // 카드에서 고른 일차 (일차 수를 넘지 않게 보정)
     const d = Math.min(addDay, n - 1)
+    // 사용자가 입력한 가게 이름만 저장한다 (Google 이름 자동 복사 금지)
+    const name = alias.trim()
+    if (!name) return
     // 해당 일차 끝에 장소 항목 추가
-    up(t => { t.days[d].push({ id: uid(), kind: 'place', placeId: id }) })
+    up(t => { t.days[d].push({ id: uid(), kind: 'place', placeId: id, alias: name }) })
     // 카드를 닫고 추가한 일차를 열어 바로 확인할 수 있게 한다
     setSelResult(null); setSel(null); setTabRaw(d); setScreen('plan')
   }
@@ -360,8 +501,9 @@ export function Editor({ trip, state, update, onBack, onEditTrip }: Props) {
   const stopOf = (it: Item): Stop => {
     // 좌표 정보 (! 는 null 아님 단언)
     const p = coord(it)!
-    // 구글 장소면 이름/placeId 를 덧붙여 반환 (스프레드로 객체 병합)
-    return { lat: p.lat, lng: p.lng, ...(p.source === 'google' && it.kind === 'place' ? { name: p.name, placeId: it.placeId } : {}) }
+    // 상세 정보가 있으면 구글 장소 이름/placeId를 덧붙인다. 좌표-only 폴백에는 이름이 없다.
+    const info = it.kind === 'place' ? infoOf(get(it.placeId)) : null
+    return { lat: p.lat, lng: p.lng, ...(info?.source === 'google' && it.kind === 'place' ? { name: info.name, placeId: it.placeId } : {}) }
   }
   // 예약 한 줄을 그리는 함수 (JSX 를 반환하는 헬퍼)
   const bookingRow = (b: Booking, withDate = false) => (
@@ -378,7 +520,7 @@ export function Editor({ trip, state, update, onBack, onEditTrip }: Props) {
 
   // 화면 렌더링 (JSX = 템플릿). 상태에 따라 CSS 클래스를 조합
   return (
-    <div className={'editor v-' + screen + (sheet ? ' with-sheet' : '') + (sheet && peek ? ' peek' : '')}>
+    <div className={'editor v-' + screen + (sheet ? ' with-sheet' : '') + (sheet && peek ? ' peek' : '') + (mapOnly ? ' map-only' : '')}>
       {/* 상단 헤더 */}
       <header className="e-head">
         <div className="e-top">
@@ -414,11 +556,14 @@ export function Editor({ trip, state, update, onBack, onEditTrip }: Props) {
       {/* 지도 영역 */}
       <div className="e-map">
         {/* 지도 컴포넌트: 핀/결과/선택/카메라/내 위치를 props 로 전달하고 콜백으로 이벤트 수신 */}
-        <MapImpl pins={pins} results={results} selectedId={sel} selectedResultId={selResult} fitKey={trip.id + ':' + tab + (sheet ? ':sheet' : '')}
+        {/* fitKey 는 여행·일차 탭만 반영한다. 예전에는 시트 열림 여부(':sheet')까지 넣어
+            카테고리를 누를 때마다(시트가 열리며) fit(pins) 가 실행돼 지도가 일정 핀 전체로
+            튀었다. 시트는 지도 카메라와 무관하므로 키에서 뺀다. */}
+        <MapImpl pins={pins} results={results} selectedId={sel} selectedResultId={selResult} fitKey={trip.id + ':' + tab}
           focus={focus} me={me}
-          onPin={id => { setSel(id); scrollToEl('it-' + id, 'center') }}
+          onPin={onMapPin}
           onResult={selectResult}
-          onView={v => { view.current = v; setMoved(true) }} />
+          onView={onMapView} />
         {/* 지도 위에 얹는 UI */}
         <div className="map-ui">
           <div className="map-row">
@@ -430,7 +575,11 @@ export function Editor({ trip, state, update, onBack, onEditTrip }: Props) {
               <button className="icon" aria-label="검색"><Icon d={I.search} /></button>
             </form>
             {/* 내 위치 버튼 (조회 중에는 비활성) */}
-            <button type="button" className="map-btn" onClick={locate} disabled={geo.busy} aria-label="내 위치"><Icon d={I.locate} size={16} />{geo.busy ? '확인 중…' : '내 위치'}</button>
+            <button type="button" className="map-btn" onClick={locate} disabled={geo.busy} aria-label="내 위치"><Icon d={I.locate} size={16} /><span>{geo.busy ? '확인 중…' : '내 위치'}</span></button>
+            {/* 넓은 화면 전용: 목록 패널을 접어 지도를 전체 폭으로 본다 (모바일 CSS 에서는 숨김) */}
+            <button type="button" className="map-btn map-expand" onClick={() => setMapOnly(v => !v)} aria-pressed={mapOnly} aria-label={mapOnly ? '목록 펼치기' : '지도 크게 보기'}>
+              <Icon d={I.expand} size={16} /><span>{mapOnly ? '목록' : '지도 크게'}</span>
+            </button>
           </div>
           {/* 카테고리 칩 목록 */}
           <div className="map-chips" role="group" aria-label="카테고리">
@@ -455,20 +604,20 @@ export function Editor({ trip, state, update, onBack, onEditTrip }: Props) {
               saved={saved}
               onClose={() => { setSelResult(null); setSel(null) }}
               // 보관함 저장/해제 (컬렉션에서도 함께 정리)
-              onToggleSave={() => up((_, s) => {
+              onToggleSave={alias => up((_, s) => {
                 if (saved) {
                   s.vault = s.vault.filter(v => v.placeId !== detail.p.id)
                   s.collections.forEach(k => { k.placeIds = k.placeIds.filter(x => x !== detail.p.id) })
                   return
                 }
-                saveToVault(s.vault, { placeId: detail.p.id })
+                saveToVault(s.vault, { placeId: detail.p.id, ...(alias ? { alias } : {}) })
               })}
               inPlan={detail.inPlan}
               // 일정 항목이 아닌 탐색 결과만 일차를 골라 바로 넣을 수 있다
               add={!detail.inPlan ? {
                 value: Math.min(addDay, n - 1),
                 onChange: setAddDay,
-                onSubmit: () => addFromMap(detail.p.id),
+                onSubmit: alias => addFromMap(detail.p.id, alias),
                 options: trip.days.map((_, i) => ({ value: i, label: `${i + 1}일차 · ${fmtDay(dates[i])}` })),
               } : undefined}
             />
@@ -509,7 +658,10 @@ export function Editor({ trip, state, update, onBack, onEditTrip }: Props) {
       <main className="e-list" key={tab}>
         {/* 첫 진입에 빨간 오류를 띄우지 않는다. 할당량 소진일 때만 중립 안내를 보여준다. */}
         {failed.length > 0 && placeQuotaDead() && (
-          <p className="hint">{PLACE_QUOTA_MESSAGE}</p>
+          <p className="hint">
+            저장한 일정은 그대로 표시돼요. 장소 이름은 Google 한도가 풀리면 자동으로 다시 불러와요.{' '}
+            <button type="button" className="link" onClick={() => retryFailed()}>지금 다시 시도</button>
+          </p>
         )}
         {/* 보여줄 일차마다 섹션 렌더링 */}
         {shown.map(d => {
@@ -567,7 +719,7 @@ export function Editor({ trip, state, update, onBack, onEditTrip }: Props) {
                 <button key={'stay-' + s.id} type="button" className="day-stay"
                   onClick={() => openSheet({ type: 'add', tab: 'stay', editId: s.id })}>
                   <Icon d={I.bed} size={14} />
-                  <b>{placeName(get(s.placeId), s.alias, '숙소')}</b>
+                  <b>{placeName(get(s.placeId), s.alias ?? state.vault.find(v => v.placeId === s.placeId)?.alias, '저장된 숙소')}</b>
                   <small>{s.checkIn === dates[d] ? '체크인' : s.checkOut === dates[d] ? '체크아웃' : '숙박'}</small>
                 </button>
               ))}
@@ -617,10 +769,10 @@ export function Editor({ trip, state, update, onBack, onEditTrip }: Props) {
                               {/* 카테고리 아이콘 */}
                               <span className="tile"><Icon d={iconOf(p ?? {})} /></span>
                               {/* 장소 이름 */}
-                              <b>{placeName(e, it.alias)}</b>
+                              <b>{placeName(e, it.alias ?? state.vault.find(v => v.placeId === it.placeId)?.alias, '저장된 장소')}</b>
                               {/* 카테고리/원래 이름, 실패 또는 로딩 상태 문구 */}
                               <small>
-                                {p ? `${catOf(p.cat)?.label ?? '장소'}${it.alias ? ` · ${p.name}` : ''}` : e === 'error' ? '장소' : '불러오는 중…'}
+                                {p ? `${catOf(p.cat)?.label ?? '장소'}${it.alias ? ` · ${p.name}` : ''}` : '일정에 저장됨'}
                               </small>
                               {/* 메모가 있으면 표시 */}
                               {it.memo && <span className="note">{it.memo}</span>}
@@ -685,21 +837,23 @@ export function Editor({ trip, state, update, onBack, onEditTrip }: Props) {
         {/* 여행 홈으로 */}
         <button type="button" onClick={onBack}><Icon d={I.home} size={22} />여행 홈</button>
         {/* 일정 화면: 시트 닫고 맨 위로 스크롤 */}
-        <button type="button" className={screen === 'plan' ? 'on' : ''} onClick={() => { setScreen('plan'); closeSheet(); scrollTo({ top: 0, behavior: smooth() }) }}><Icon d={I.cal} size={22} />일정</button>
+        <button type="button" className={screen === 'plan' ? 'on' : ''} onClick={() => { setMapOnly(false); setScreen('plan'); closeSheet(); scrollTo({ top: 0, behavior: smooth() }) }}><Icon d={I.cal} size={22} />일정</button>
         {/* 장소 탐색 화면: 결과가 있으면 시트를 연다 */}
-        <button type="button" className={screen === 'explore' ? 'on' : ''} onClick={() => { setScreen('explore'); setPeek(false); setSheet(explore.status === 'idle' ? null : { type: 'add', tab: 'place' }) }}><Icon d={I.search} size={22} />장소 탐색</button>
+        {/* 장소 탐색은 넓은 화면에서도 왼쪽 검색 패널을 항상 연다 (모바일은 기존 하단 시트). */}
+        <button type="button" className={screen === 'explore' ? 'on' : ''} onClick={() => { setMapOnly(false); setScreen('explore'); setPeek(false); setSheet({ type: 'add', tab: 'place' }) }}><Icon d={I.search} size={22} />장소 탐색</button>
         {/* 여행 도구 화면: 시트 닫기 */}
-        <button type="button" className={screen === 'tools' ? 'on' : ''} onClick={() => { setScreen('tools'); closeSheet() }}><Icon d={I.check} size={22} />여행 도구</button>
+        <button type="button" className={screen === 'tools' ? 'on' : ''} onClick={() => { setMapOnly(false); setScreen('tools'); closeSheet() }}><Icon d={I.check} size={22} />여행 도구</button>
       </nav>
 
       {/* 시트가 열려 있을 때만 Sheet 컴포넌트 렌더링 (많은 props 와 콜백 전달) */}
       {sheet && (
         <Sheet trip={trip} vault={state.vault} collections={state.collections} up={up} mode={sheet} setMode={setSheet} close={closeSheet} peek={peek} onPeek={() => setPeek(p => !p)}
           day={Math.min(addDay, n - 1)} setDay={setAddDay} get={get}
-          explore={explore} selectedResultId={selResult} onSelectResult={selectResult}
+          explore={explore} more={more} onLoadMore={() => void loadMore()} openOnly={openOnly} setOpenOnly={setOpenOnly} selectedResultId={selResult} onSelectResult={selectResult}
           onRetrySearch={() => { if (lastQuery.current) void run(lastQuery.current) }}
           nearbyStays={async () => { const list = view.current ? await searchNearby('lodging', view.current) : []; remember(list); return list }}
           search={async text => { const list = view.current ? await searchText(text, view.current) : []; remember(list); return list }}
+          hotPepperSearch={hotPepperSearch}
           onAdded={(day, id) => { setSel(id); if (tab !== 'all' && tab !== day) setTabRaw(day); scrollToEl('it-' + id, 'nearest') }} />
       )}
     </div>

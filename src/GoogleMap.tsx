@@ -10,7 +10,7 @@
 
 // 지도: Google Maps JavaScript API + Advanced Markers.
 // React 훅 import: useEffect(라이프사이클 콜백), useRef(변경 가능한 멤버 필드), useState(상태 필드+setter)
-import { useEffect, useRef, useState } from 'react'
+import { memo, useEffect, useRef, useState } from 'react'
 // viewOf: 지도 영역 변환 함수, LatLng: 위경도 타입
 import { viewOf, type LatLng } from './logic'
 // 구글 지도 ID 상수와 SDK 로더 함수
@@ -22,7 +22,9 @@ import { ME_HTML, clusterHtml, pinHtml, rpinHtml, type MapProps, type Pin, type 
 type Drawn = { marker: google.maps.marker.AdvancedMarkerElement } | { line: google.maps.Polyline }
 
 // 지도 컴포넌트 (함수 = 클래스, props = 생성자 인자 DTO)
-export function GoogleMap(props: MapProps) {
+// memo: props 가 같으면 다시 렌더하지 않는다. 지도 객체는 useRef 에 살아 있으므로
+// 부모가 검색어를 입력하거나 시트를 열어도 지도 DOM·마커를 다시 계산하지 않는다.
+function MapCanvas(props: MapProps) {
   // 지도를 붙일 DOM 요소 참조 (렌더링 후 채워지는 필드)
   const el = useRef<HTMLDivElement>(null)
   // 생성된 지도 객체 보관 (값이 바뀌어도 재렌더링 안 함)
@@ -167,11 +169,35 @@ export function GoogleMap(props: MapProps) {
     google.maps.event.addListenerOnce(m, 'idle', () => { if ((m.getZoom() ?? 0) > 16) m.setZoom(16) })
   }
   // eslint-disable-next-line react-hooks/exhaustive-deps -- 탭/여행 변경, 핀 추가/삭제 시에만 다시 맞춤(순서 변경은 제외)
-  // 준비/탭 변경/핀 개수 변경 시 일정 핀에 맞춰 지도 이동
+  // 준비/탭 변경/핀 개수 변경 시에만 일정 핀에 맞춘다.
+  // 카테고리 변경·시트 열림은 fitKey 에 포함되지 않으므로 지도 카메라를 건드리지 않는다.
   useEffect(() => fit(pins), [ready, fitKey, pins.length])
   // eslint-disable-next-line react-hooks/exhaustive-deps
   // focus 요청(key 변경)이 오면 해당 좌표들로 이동
   useEffect(() => { if (focus) fit(focus.points) }, [ready, focus?.key])
+
+  // 컨테이너 크기 변화(시트 열기·접기, 폴더블 펼치기)에 지도를 다시 맞춘다.
+  // Google Maps 는 window resize 만 듣기 때문에, 사이드 패널로 폭이 바뀌면 타일이 잘린다.
+  // 여기서는 크기만 알리고 중심·줌은 건드리지 않으므로 카메라 상태가 유지된다.
+  useEffect(() => {
+    // 아직 지도가 생성되지 않았으면 붙일 대상이 없다
+    const node = el.current
+    if (!ready || !node) return
+    // 한 프레임에 여러 번 발생하는 리사이즈를 합친다
+    let raf = 0
+    const ro = new ResizeObserver(() => {
+      cancelAnimationFrame(raf)
+      raf = requestAnimationFrame(() => {
+        const m = map.current
+        if (m) google.maps.event.trigger(m, 'resize')
+      })
+    })
+    ro.observe(node)
+    return () => {
+      cancelAnimationFrame(raf)
+      ro.disconnect()
+    }
+  }, [ready])
 
   // 선택 항목이 바뀔 때 실행
   useEffect(() => {
@@ -203,3 +229,6 @@ export function GoogleMap(props: MapProps) {
     </div>
   )
 }
+
+// memo 로 감싼 실제 export. props 는 부모에서 useMemo/useCallback 으로 안정화해 넘긴다.
+export const GoogleMap = memo(MapCanvas)

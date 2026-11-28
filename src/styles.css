@@ -144,7 +144,7 @@ input[type='checkbox'] { width: 18px; min-height: 18px; height: 18px; padding: 0
 .e-top { display: flex; align-items: center; gap: var(--s-1); padding: var(--s-2) var(--s-2) 0; }
 .e-title { flex: 1; min-width: 0; }
 .e-title h1 { font-size: var(--fs-lg); line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.e-title p { font-size: var(--fs-xs); color: var(--muted); }
+.e-title p { font-size: var(--fs-xs); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .shortcuts { display: flex; gap: var(--s-2); padding: var(--s-3) var(--s-4); overflow-x: auto; scrollbar-width: none; }
 .shortcuts button { display: inline-flex; align-items: center; gap: 6px; flex: none; height: 32px; padding: 0 var(--s-3); border: 1px solid var(--line); border-radius: var(--r-pill); font-size: var(--fs-xs); color: #d5d7da; transition: border-color var(--dur) var(--ease); }
 .shortcuts button:hover { border-color: var(--line-strong); }
@@ -175,10 +175,10 @@ input[type='checkbox'] { width: 18px; min-height: 18px; height: 18px; padding: 0
 
 /* ---------- timeline ---------- */
 .day { padding-top: var(--s-4); }
-.day-head { display: flex; align-items: baseline; gap: var(--s-2); padding-bottom: var(--s-2); }
+.day-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s-2); padding-bottom: var(--s-2); }
 .day-head h2 { font-size: var(--fs-sm); font-weight: 500; color: var(--muted); text-transform: none; display: flex; gap: var(--s-2); align-items: baseline; }
 .day-head h2 b { font-size: var(--fs-md); color: var(--c, var(--text)); }
-.day-head .link { margin-left: auto; }
+.day-head .link { margin-left: auto; white-space: nowrap; }
 .booking { display: flex; align-items: center; gap: var(--s-3); width: 100%; margin-bottom: var(--s-2); padding: var(--s-2) var(--s-3); text-align: left; border: 1px dashed var(--line-strong); border-radius: var(--r-sm); font-size: var(--fs-sm); transition: background var(--dur) var(--ease); }
 .booking:hover { background: var(--surface); }
 .booking-text { display: grid; min-width: 0; }
@@ -221,6 +221,8 @@ input[type='checkbox'] { width: 18px; min-height: 18px; height: 18px; padding: 0
 .sheet-msg { min-height: 18px; font-size: var(--fs-xs); color: var(--accent); }
 .sheet-msg:empty { display: none; }
 .list { display: grid; }
+/* 스크롤로 장소 더 불러오기: 목록 끝의 상태 안내 */
+.list-more { padding: var(--s-3) 0 var(--s-1); text-align: center; }
 .place-row { display: flex; align-items: center; gap: var(--s-2); padding: var(--s-2) 0; border-bottom: 1px solid var(--line); }
 .place-row.wrap { flex-wrap: wrap; }
 .place-row.wrap > div { flex-basis: 100%; }
@@ -253,15 +255,34 @@ input[type='checkbox'] { width: 18px; min-height: 18px; height: 18px; padding: 0
 .lightbox img { max-width: min(92vw, 720px); max-height: 86dvh; border-radius: var(--r-md); }
 .lightbox-close { position: absolute; top: var(--s-3); right: var(--s-3); background: var(--surface); }
 
-@media (min-width: 680px) {
-  .editor { display: grid; grid-template-columns: var(--list-w) 1fr; grid-template-rows: auto auto 1fr; grid-template-areas: 'head map' 'tabs map' 'list map'; height: 100dvh; }
-  .editor.with-sheet { grid-template-columns: var(--list-w) var(--sheet-w) 1fr; grid-template-areas: 'head sheet map' 'tabs sheet map' 'list sheet map'; }
+/* ---------- ≥600px: foldable inner / tablet — navigation rail + list | map ----------
+   하단 내비를 레일로 바꾸는 이유: 600px 폭에서 하단 바가 지도 하단의 Google 로고·저작권을 가린다.
+   레일은 지도 높이를 줄이지 않고, 손가락 목표도 52px 로 유지한다. */
+@media (min-width: 600px) {
+  .editor { --rail-w: 56px; display: grid; grid-template-columns: var(--rail-w) clamp(220px, 34%, 420px) minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); grid-template-areas: 'rail head map' 'rail tabs map' 'rail list map'; height: 100vh; height: 100dvh; }
+  /* 시트는 목록을 덮는 사이드 패널이 된다. 지도 폭을 뺏지 않도록 목록 열만 차지한다. */
+  .editor.with-sheet { grid-template-columns: var(--rail-w) minmax(240px, 36%) minmax(0, 1fr); }
   .e-map { height: auto; min-height: 0; }
   .e-tabs { position: static; }
   .e-list { overflow-y: auto; min-height: 0; padding-bottom: var(--s-6); }
-  .sheet { grid-area: sheet; position: static; max-height: none; min-height: 0; border-radius: 0; border-top: 0; border-left: 1px solid var(--line); animation: sheet-side 220ms var(--ease); }
+  .sheet { grid-area: 1 / 2 / -1 / 3; position: static; height: auto; max-height: none; min-height: 0; border-radius: 0; border-top: 0; border-right: 1px solid var(--line); box-shadow: none; animation: fade var(--dur) var(--ease); z-index: 20; }
+  .peek-btn { display: none; }
   .home { padding: var(--s-5); }
   .hero { min-height: 420px; }
+}
+
+/* ---------- ≥840px: expanded — 고정 레일 + 34% 목록 ---------- */
+@media (min-width: 840px) {
+  .editor { --rail-w: 68px; grid-template-columns: var(--rail-w) clamp(240px, 32%, 460px) minmax(0, 1fr); }
+  .editor.with-sheet { grid-template-columns: var(--rail-w) clamp(280px, 30%, 420px) minmax(0, 1fr); }
+  .e-head, .e-tabs, .e-list { border-right: 1px solid var(--line); }
+  .icon { width: 44px; height: 44px; }
+}
+
+/* ---------- ≥1200px: large — 목록 최소 300px, 지도 60% 이상 유지 ---------- */
+@media (min-width: 1200px) {
+  .editor { --rail-w: 72px; grid-template-columns: var(--rail-w) clamp(300px, 32%, 480px) minmax(0, 1fr); }
+  .editor.with-sheet { grid-template-columns: var(--rail-w) clamp(320px, 30%, 440px) minmax(0, 1fr); }
 }
 
 @keyframes sheet-up { from { transform: translateY(40%); opacity: 0; } }
@@ -336,6 +357,14 @@ input[type='checkbox'] { width: 18px; min-height: 18px; height: 18px; padding: 0
 .rating.none { color: var(--muted); font-weight: 400; }
 .pcard-acts { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--s-2); }
 .pcard-acts .link { margin-right: auto; }
+/* 검색 결과의 현재 영업 여부 배지 */
+.popen { display: inline-flex; width: max-content; padding: 1px 7px; border-radius: var(--r-pill); font-size: 11px; font-weight: 700; }
+.popen.on { color: var(--accent-deep); background: var(--accent-ghost); }
+.popen.off { color: var(--danger); background: var(--danger-ghost); }
+/* 현재 영업중 필터 줄 */
+.place-filter { display: flex; align-items: center; gap: var(--s-2); margin-bottom: var(--s-2); }
+.place-filter .btn { min-height: 30px; font-size: var(--fs-xs); }
+.place-filter .hint { margin: 0; }
 .pcard-acts .btn { min-height: 32px; font-size: var(--fs-xs); }
 .add-form { padding-top: var(--s-3); border-top: 1px solid var(--line); animation: fade var(--dur) var(--ease); }
 .pick { max-height: 200px; overflow-y: auto; }
@@ -418,7 +447,7 @@ input[type='checkbox'] { width: 18px; min-height: 18px; height: 18px; padding: 0
 .map-chips button { display: inline-flex; align-items: center; gap: 4px; }
 .booking, .suggest { border-radius: var(--r-md); }
 .sheet { border-radius: var(--r-xl) var(--r-xl) 0 0; }
-@media (min-width: 680px) { .sheet { border-radius: 0; } }
+@media (min-width: 600px) { .sheet { border-radius: 0; } }
 .pcard-links { display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-3); margin-right: auto; }
 .pcard-acts .pcard-links .link { margin-right: 0; }
 .item-info .pcard-links { margin-top: var(--s-2); }
@@ -484,10 +513,12 @@ input, select, textarea { background: #fff; border-color: var(--line-strong); }
 .bnav { position: fixed; z-index: 900; inset: auto 0 0 0; display: grid; grid-template-columns: repeat(4, 1fr); height: calc(56px + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); background: #fff; border-top: 1px solid var(--line); }
 .bnav button { display: grid; justify-items: center; align-content: center; gap: 2px; color: var(--muted); font-size: 10px; }
 .bnav button.on { color: var(--text); font-weight: 700; }
-@media (min-width: 680px) {
-  .bnav { display: none; }
+/* 넓은 화면: 하단 내비를 같은 DOM 그대로 세로 레일로 재배치한다 (중복 마크업 없음). */
+@media (min-width: 600px) {
+  .bnav { position: static; inset: auto; grid-area: rail; z-index: 30; display: flex; flex-direction: column; align-items: stretch; gap: 4px; height: 100%; padding: 8px 6px calc(8px + env(safe-area-inset-bottom)); border-top: 0; border-right: 1px solid var(--line); background: #fff; }
+  .bnav button { display: grid; justify-items: center; align-content: center; gap: 4px; min-height: 52px; padding: 6px 2px; border-radius: 12px; color: var(--muted); font-size: 10px; line-height: 1.15; text-align: center; }
+  .bnav button.on { color: var(--accent-deep); background: var(--accent-ghost); font-weight: 700; }
   .sheet { box-shadow: none; border-top: 0; }
-  .e-head, .e-tabs, .e-list { border-right: 1px solid var(--line); }
   .home-lead { padding: var(--s-6); }
 }
 
@@ -497,25 +528,10 @@ input, select, textarea { background: #fff; border-color: var(--line-strong); }
 /* ---------- unfolded foldables / small tablets (680–1099px, e.g. Galaxy Z Fold inner screen ≈ 750×830) ----------
    Two equal panes so the divider sits on the crease: itinerary left, map right.
    The add / explore panel covers the left pane instead of squeezing in a third column, so the map stays whole. */
-@media (min-width: 680px) and (max-width: 1099px) {
-  .editor, .editor.with-sheet { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: 'head map' 'tabs map' 'list map'; }
-  .sheet { grid-area: 1 / 1 / -1 / 2; z-index: 20; border-left: 0; border-right: 1px solid var(--line); animation-name: fade; }
-  .e-tabs { padding-inline: var(--s-3); }
-  .e-list { padding-inline: var(--s-3); }
-  .shortcuts { padding-inline: var(--s-3); }
-  .row { grid-template-columns: 28px 1fr auto; gap: 6px; }
-  .tl::before { left: 13px; }
-  .acts { grid-template-columns: repeat(3, 26px); }
-  .home { padding: var(--s-5); }
-  .hero { min-height: 340px; }
-  .cards { grid-template-columns: repeat(2, 1fr); }
-  .trip-card, .trip-new { aspect-ratio: 5 / 4; }
-}
-
 /* ---------- phone sub screens behind the bottom nav: 일정 / 장소 탐색 / 여행 도구 ---------- */
 .tools, .peek-btn { display: none; }
 .sheet-head h2 { margin-right: auto; }
-@media (max-width: 679px) {
+@media (max-width: 599px) {
   .shortcuts { display: none; } /* these live in 여행 도구 on phones */
   .e-top { padding-bottom: var(--s-2); }
 
@@ -547,6 +563,8 @@ input, select, textarea { background: #fff; border-color: var(--line-strong); }
 .auth { min-height: 100dvh; display: grid; place-items: center; padding: var(--s-4); background: var(--surface-2); }
 .auth-card { width: min(400px, 100%); padding: var(--s-5); border-radius: var(--r-xl); background: var(--surface); border: 1px solid var(--line); }
 .auth-card h1 { font-size: 24px; }
+.auth-forgot { justify-self: start; }
+.auth-links { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--s-2); }
 /* ── 계정 표시 · 저장 상태 ── */
 .who { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: var(--fs-xs); }
 .boot { min-height: 100dvh; display: grid; place-items: center; }
@@ -571,14 +589,7 @@ input, select, textarea { background: #fff; border-color: var(--line-strong); }
 .pd-photo { position: relative; flex: 0 0 100%; margin: 0; scroll-snap-align: center; background: var(--surface-2); }
 .pd-photo img { display: block; width: 100%; height: 172px; object-fit: cover; }
 .pd-photo figcaption { position: absolute; right: 6px; bottom: 6px; padding: 2px 6px; border-radius: var(--r-pill); background: rgba(0, 0, 0, 0.55); color: #fff; font-size: 10px; }
-/* 사진이 없는 장소: 카테고리 아이콘 + 안내 (외부 기본 이미지 파일을 추가하지 않는다) */
-.pd-fallback { display: grid; place-items: center; align-content: center; gap: 6px; height: 172px; color: #fff; font-size: var(--fs-xs); background: linear-gradient(135deg, #263238, #4b5563); }
-.pd-fallback[data-cat='restaurant'], .pd-fallback[data-cat='bar'] { background: linear-gradient(135deg, #7f1d1d, #e5484d); }
-.pd-fallback[data-cat='cafe'], .pd-fallback[data-cat='bakery'] { background: linear-gradient(135deg, #78350f, #d97706); }
-.pd-fallback[data-cat='sight'] { background: linear-gradient(135deg, #0f766e, #26cec2); }
-.pd-fallback[data-cat='shopping'], .pd-fallback[data-cat='supermarket'] { background: linear-gradient(135deg, #4c1d95, #8b5cf6); }
-.pd-fallback[data-cat='lodging'] { background: linear-gradient(135deg, #1e3a8a, #3b82f6); }
-.pd-fallback .link { color: #fff; font-size: var(--fs-xs); }
+/* 사진이 없거나 로딩에 실패한 장소: 갤러리 영역을 렌더하지 않으므로 기본 이미지 스타일도 두지 않는다 */
 /* 사진 출처(작성자·파일 페이지) 링크: 캡션 색을 유지하고 밑줄만 준다 */
 .pd-photo figcaption a, .pd-credit a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 .pd-credit { margin: 0 var(--s-3); color: var(--muted); font-size: 10px; }
@@ -593,6 +604,9 @@ input, select, textarea { background: #fff; border-color: var(--line-strong); }
 .pd-type { font-size: var(--fs-xs); color: var(--accent-deep); }
 .pd-summary { font-size: var(--fs-sm); }
 .pd-hours { font-size: var(--fs-xs); color: var(--muted); }
+.pd-open { width: max-content; padding: 2px 8px; border-radius: var(--r-pill); font-size: var(--fs-xs); font-weight: 700; }
+.pd-open.on { color: var(--accent-deep); background: var(--accent-ghost); }
+.pd-open.off { color: var(--danger); background: var(--danger-ghost); }
 .pd-gist { display: grid; gap: 2px; padding: var(--s-2); border-radius: var(--r-md); background: var(--inset); }
 .pd-gist p { font-size: var(--fs-sm); }
 .pd-gist small { font-size: 10px; }
@@ -604,6 +618,7 @@ input, select, textarea { background: #fff; border-color: var(--line-strong); }
 .pd-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); justify-content: flex-end; margin-top: var(--s-1); }
 .pd-acts .btn { min-height: 32px; font-size: var(--fs-xs); }
 .pd-day { width: auto; max-width: 46%; height: 32px; min-height: 32px; font-size: var(--fs-xs); }
+.pd-name { flex: 1 1 100%; height: 32px; min-height: 32px; font-size: var(--fs-xs); }
 
 /* ---------- 숙소 여러 일차 선택 ---------- */
 .day-picks { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -636,6 +651,26 @@ input, select, textarea { background: #fff; border-color: var(--line-strong); }
 .vault-row-main > div { display: grid; gap: 2px; min-width: 0; }
 .vault-row-main b { font-size: var(--fs-sm); overflow-wrap: anywhere; }
 .vault-row .note { color: var(--accent-deep); }
+
+/* ---------- Hot Pepper 실시간 맛집 탭 ---------- */
+.hp-head { display: grid; gap: var(--s-2); }
+.hp-head .hint { line-height: 1.45; }
+.hp-search { display: flex; gap: var(--s-2); }
+.hp-search input { flex: 1; min-width: 0; }
+.hp-search .btn { flex: none; }
+.hp-list { gap: var(--s-2); }
+.hp-card { display: flex; gap: var(--s-3); padding: var(--s-2); border: 1px solid var(--line); border-radius: var(--r-md); background: #fff; }
+.hp-photo { flex: 0 0 84px; width: 84px; height: 84px; border-radius: var(--r-sm); object-fit: cover; background: var(--surface-2); }
+.hp-body { display: grid; align-content: start; gap: 2px; min-width: 0; }
+.hp-body b { font-size: var(--fs-sm); line-height: 1.35; overflow-wrap: anywhere; }
+.hp-body small { line-height: 1.4; overflow-wrap: anywhere; }
+.hp-body small.hp-catch { color: var(--text); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.hp-body .pcard-links { margin-top: var(--s-1); }
+.hp-credit { display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-3); padding-top: var(--s-2); border-top: 1px solid var(--line); color: var(--muted); font-size: 10px; }
+.hp-credit a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+@media (max-width: 420px) {
+  .hp-photo { flex-basis: 68px; width: 68px; height: 68px; }
+}
 
 /* ---------- 여행 탐색 홈 ---------- */
 .explore { max-width: 1120px; margin: 0 auto; padding: var(--s-4) var(--s-4) var(--s-6); display: grid; gap: var(--s-5); }
@@ -703,4 +738,151 @@ input, select, textarea { background: #fff; border-color: var(--line-strong); }
   .city-card .cover, .city-card .city-photo-box { height: 104px; }
   .ex-hero h1 { font-size: 28px; }
   .pd-photo img, .pd-fallback { height: 148px; }
+}
+
+/* ---------- Google API 사용량 모니터 ---------- */
+.ex-pop-intro { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); flex-wrap: wrap; padding: var(--s-4); border: 1px dashed var(--line-strong); border-radius: var(--r-lg); background: var(--inset); }
+.ex-pop-intro .empty { margin: 0; }
+.usage { max-width: 980px; margin: 0 auto; padding: var(--s-4) var(--s-4) var(--s-6); display: grid; gap: var(--s-4); }
+.usage-head { display: flex; align-items: center; gap: var(--s-2); }
+.usage-head > div { flex: 1; }
+.usage-head h1 { font-size: var(--fs-xl); }
+.usage-note { max-width: 76ch; }
+.usage-status { display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap; }
+.usage-badge { display: inline-flex; align-items: center; min-height: 24px; padding: 0 9px; border-radius: var(--r-pill); background: var(--surface-2); color: var(--muted); font-size: var(--fs-xs); font-weight: 700; }
+.usage-badge.level-70 { background: #fff7e6; color: #8a5300; }
+.usage-badge.level-90 { background: #fff0e8; color: #a43a00; }
+.usage-badge.level-100 { background: #fde8e8; color: #a10f0f; }
+.usage-source { padding: 2px 8px; border-radius: var(--r-pill); font-size: var(--fs-xs); }
+.usage-source.db { background: #e8f6ee; color: #146c3a; }
+.usage-source.local { background: #fff3d6; color: #7a5200; }
+.usage-day, .usage-blocked { color: var(--muted); font-size: var(--fs-xs); }
+.usage-blocked { color: #a10f0f; }
+.usage-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: var(--s-2); }
+.usage-stats > div { display: grid; gap: 2px; padding: var(--s-3); border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); }
+.usage-stats span { color: var(--muted); font-size: var(--fs-xs); }
+.usage-stats b { font-size: var(--fs-lg); line-height: 1.2; }
+.usage-stats small { color: var(--muted); font-size: 11px; }
+.usage-section { display: grid; gap: var(--s-2); }
+.usage-section h2 { font-size: var(--fs-lg); }
+.usage-rows { display: grid; gap: var(--s-2); }
+.usage-row { display: grid; gap: 6px; padding: var(--s-3); border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); }
+.usage-row-top { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); }
+.usage-row-top b { font-size: var(--fs-sm); }
+.usage-bar { height: 7px; overflow: hidden; border-radius: var(--r-pill); background: var(--surface-2); }
+.usage-bar i { display: block; height: 100%; border-radius: inherit; background: var(--accent); transition: width 300ms var(--ease); }
+.usage-row-meta { display: flex; gap: var(--s-3); flex-wrap: wrap; color: var(--muted); font-size: var(--fs-xs); }
+.usage-features { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.usage-features > div { display: flex; align-items: baseline; gap: 6px; padding: 6px 10px; border: 1px solid var(--line); border-radius: var(--r-pill); background: var(--surface); color: var(--muted); font-size: var(--fs-xs); }
+.usage-features b { color: var(--text); font-size: var(--fs-sm); }
+.usage-table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); }
+.usage-table { width: 100%; border-collapse: collapse; font-size: var(--fs-xs); }
+.usage-table th, .usage-table td { padding: 9px 10px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
+.usage-table th { color: var(--muted); font-weight: 600; background: var(--inset); }
+.usage-table tr:last-child td { border-bottom: 0; }
+.usage-table td:nth-child(3) { white-space: normal; min-width: 120px; }
+.outcome { padding: 1px 7px; border-radius: var(--r-pill); background: var(--surface-2); color: var(--muted); }
+.outcome.ok { background: #e8f6ee; color: #146c3a; }
+.outcome.error, .outcome.quota { background: #fde8e8; color: #a10f0f; }
+.outcome.blocked { background: #fff3d6; color: #7a5200; }
+.usage-help p { max-width: 76ch; }
+.usage-help code { padding: 1px 5px; border-radius: 4px; background: var(--surface-2); font-size: 0.92em; }
+.usage-foot { color: var(--muted); font-size: var(--fs-xs); }
+@media (max-width: 720px) { .usage { padding: var(--s-3); } .usage-head { flex-wrap: wrap; } .usage-head h1 { font-size: var(--fs-lg); } }
+
+/* ---------- 지도만 크게 보기 (넓은 화면) ----------
+   목록 열을 0px 로 접고 지도를 남은 폭 전체로 넓힌다. display:none 을 쓰지 않아
+   목록 스크롤 위치와 입력 상태가 그대로 유지된다. */
+.map-expand { display: none; }
+@media (min-width: 600px) {
+  .editor { overflow: hidden; }
+  .map-expand { display: inline-flex; align-items: center; justify-content: center; gap: 4px; width: 44px; padding: 0; }
+  .map-expand span { display: none; }
+  .editor.map-only { grid-template-columns: var(--rail-w) 0 minmax(0, 1fr); }
+  .editor.map-only > .e-head,
+  .editor.map-only > .e-tabs,
+  .editor.map-only > .e-list,
+  .editor.map-only > .sheet { visibility: hidden; overflow: hidden; }
+}
+@media (min-width: 1000px) {
+  .map-expand { width: auto; padding: 0 var(--s-3); }
+  .map-expand span { display: inline; }
+}
+
+/* 좌우 노치·둥근 모서리 안쪽으로 지도 위 UI 를 밀어 넣는다 */
+.map-ui { inset: max(var(--s-2), env(safe-area-inset-top)) max(var(--s-2), env(safe-area-inset-right)) auto max(var(--s-2), env(safe-area-inset-left)); }
+.map-find { bottom: max(30px, calc(env(safe-area-inset-bottom) + 16px)); }
+
+/* 터치 목표: 넓은 화면에서도 칩·카드 버튼을 38~40px 로 키운다 */
+@media (min-width: 840px) {
+  .map-chips button { height: 38px; }
+  .acts button { height: 40px; }
+  .booking { min-height: 48px; }
+}
+
+/* ---------- 좁은 목록 열(600~999px)의 카드 재배치 ----------
+   목록이 220~330px 일 때 동작 버튼 3개가 가로를 다 먹어 장소명이 세로로 쪼개지던 문제를 고친다.
+   동작 버튼을 카드 아래 줄로 내려 이름·메모가 읽히게 한다. 모바일(<600)은 기존 배치를 유지한다. */
+@media (min-width: 600px) {
+  .e-list { container-type: inline-size; }
+}
+@media (min-width: 600px) {
+  @container (max-width: 360px) {
+    .e-list .row { grid-template-columns: 28px minmax(0, 1fr); row-gap: 2px; }
+    .e-list .row > .acts { grid-column: 2; grid-row: 2; justify-content: flex-end; }
+    .e-list .tl::before { left: 13px; }
+  }
+}
+
+@media (min-width: 600px) and (max-width: 999px) {
+  /* 탭이 좁으면 탭 줄과 선택/추가 버튼 줄을 나눈다 */
+  .e-tabs { flex-wrap: wrap; row-gap: 6px; }
+  /* 5개 일차 탭이 좁은 목록 열에서 가로로 잘리지 않도록 두 줄로 접는다 */
+  .e-tabs .tabs { flex: 1 1 100%; flex-wrap: wrap; overflow: visible; row-gap: 4px; }
+  .e-tabs > .btn { flex: 1 1 auto; min-height: 40px; }
+  /* 지도 폭이 640px 미만이면 칩을 여러 줄로 쌓지 않고 한 줄 스크롤로 둔다 (지도 가림 방지) */
+  .map-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  /* 내 위치 글자를 아이콘만으로 줄여 검색 입력 폭을 확보 */
+  .map-row .map-btn > span { display: none; }
+}
+
+/* 600~1199px 목록 열(220~380px)에서는 일차 탭의 날짜 줄을 숨기고 촘촘히 배치한다.
+   날짜는 선택한 일차의 day 헤더에 이미 있으므로 정보 손실이 작고, 가로 스크롤 없이 한두 줄에 들어간다. */
+@media (min-width: 600px) and (max-width: 1199px) {
+  .e-tabs .tabs { flex-wrap: wrap; overflow: visible; gap: 2px; }
+  .e-tabs .tabs button { height: 40px; padding: 0 6px; border-radius: 10px; font-size: 12px; }
+  .e-tabs .tabs button small { display: none; }
+}
+
+/* 1000~1199px도 탭과 선택/추가 버튼을 다른 줄에 둬 탭이 버튼 폭에 밀리지 않게 한다. */
+@media (min-width: 1000px) and (max-width: 1199px) {
+  .e-tabs { flex-wrap: wrap; row-gap: 6px; }
+  .e-tabs .tabs { flex: 1 1 100%; }
+  .e-tabs > .btn { flex: 1 1 auto; min-height: 40px; }
+}
+
+/* ---------- 넓은 화면의 여행 도구: 목록-상세의 목록 패널로 재사용 ----------
+   하단 내비를 숨긴 680~1099 구간에서 여행 도구로 들어갈 길이 없던 문제도 레일이 해결한다. */
+@media (min-width: 600px) {
+  .v-tools .tools { display: block; grid-area: list; overflow-y: auto; min-height: 0; padding: 0 var(--s-4) var(--s-6); border-right: 1px solid var(--line); }
+  .v-tools .e-tabs, .v-tools .e-list { display: none; }
+  .tools h2 { padding: var(--s-3) 0; font-size: var(--fs-lg); }
+  .tool-row { display: flex; align-items: center; gap: var(--s-3); width: 100%; padding: var(--s-3) 0; border-bottom: 1px solid var(--line); text-align: left; font-weight: 600; color: var(--text); }
+  .tool-row small { margin-left: auto; }
+  .tool-row > svg { color: var(--muted); }
+}
+
+/* ---------- Viewport Segments: 힌지/폴드에 패널 경계를 맞춘다 ----------
+   Chrome 138+ 의 horizontal-viewport-segments. 미지원 브라우저에서는 위의
+   일반 미디어 쿼리 레이아웃이 그대로 동작한다. */
+@media (horizontal-viewport-segments: 2) and (min-width: 600px) {
+  .editor, .editor.with-sheet { grid-template-columns: var(--rail-w) minmax(0, calc(env(viewport-segment-width 0 0, 50vw) - var(--rail-w))) minmax(0, env(viewport-segment-width 1 0, 50vw)); }
+  .editor.map-only { grid-template-columns: var(--rail-w) 0 minmax(0, 1fr); }
+}
+
+/* 세로로 갈라지는 북/태블릿 자세: 좌우 분할 대신 위(목록)·아래(지도)로 쌓아 힌지를 가로지르지 않는다 */
+@media (vertical-viewport-segments: 2) and (min-width: 600px) {
+  .editor { grid-template-columns: var(--rail-w) minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) minmax(0, env(viewport-segment-height 1 0, 50dvh)); grid-template-areas: 'rail head' 'rail tabs' 'rail list' 'rail map'; }
+  .editor.with-sheet { grid-template-columns: var(--rail-w) minmax(0, 1fr); }
+  .sheet { grid-area: 3 / 2 / 4 / 3; }
 }

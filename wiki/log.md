@@ -281,3 +281,7 @@ append-only. 항상 맨 아래에 추가한다. 형식은 [SCHEMA](SCHEMA.md#log
 - 검증: `npx tsc --noEmit` 0, `npm test` 58/58, `npm run build`, `npm run bench:optimizer`, `npm run wiki:check`, `git diff --check`.
 - 한계: 실제 Google Routes/Distance Matrix 호출 없음(고정 행렬로 인덱스·방향·누락 검증), n>10은 정확해 보장 없음, 실제 브라우저 3모드 클릭·적용은 이번 러너 재시작 이후 미확인, UI는 숙소 경계만 제공.
 - 갱신: `wiki/concepts/itinerary-optimization.md`, `wiki/index.md`, `wiki/overview.md`, `wiki/issues.md`, `docs/PROJECT_ARCHITECTURE.md` §12, `docs/FEATURE_GUIDE.md` §12.
+
+## [2026-11-28] ingest | Ponytail 공식 규칙 v5.3.3 vendoring
+- `docs/ponytail/upstream/`에 공식 `AGENTS.md`, `LICENSE`, `README.md`, `INSTALL.md`, 6개 스킬 원문을 보관했다.
+- 기존 프로젝트 규칙 파일은 덮어쓰지 않고 참조 섹션 통합 방향을 유지했다.

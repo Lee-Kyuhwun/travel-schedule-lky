@@ -1,8 +1,8 @@
 ---
 title: 지도 장소 카드·검색
 type: feature
-updated: 2026-11-27
-sources: [1fed483, 6173ae3, src/Editor.tsx, src/places.ts, README.md]
+updated: 2026-11-28
+sources: [1fed483, 6173ae3, src/Editor.tsx, src/Sheet.tsx, src/places.ts, src/PlaceDetail.tsx, src/Explore.tsx, src/logic.ts, src/logic.test.ts, src/googleUsage.ts, src/lib/requestCache.ts, src/styles.css, README.md]
 ---
 
 # 지도 장소 카드·검색
@@ -22,10 +22,58 @@ sources: [1fed483, 6173ae3, src/Editor.tsx, src/places.ts, README.md]
 ## 그 외 지도 기능 (README 기준)
 검색창, `내 위치`, 카테고리 칩, `이 지역 ○○ 찾기`, 번호 핀·일차별 색상·점선 동선, 구간 거리 `직선 750m` 버튼(Google Maps 길찾기로 연결), 거리순 재정렬 미리보기(시간 지정 항목 고정).
 
+## 검색·중복 최적화 (2026-11-27)
+- 검색어 2자 미만은 요청하지 않고, 같은 검색어·영역의 동시 요청은 `sharedRequest` 로 하나로 합친다. 60초 동안 같은 결과를 재사용하며, 이 캐시는 메모리에만 둔다(Google 콘텐츠 영구 저장 금지).
+- 상세 카드는 열릴 때만 요청하고 `detailsCache` 로 같은 장소의 반복 호출을 막는다. 현지어 이름은 지원 국가에서만 1회 추가하며, 90% 사용량에서는 생략된다.
+- 전체 사용량·한도·모니터는 [Google API 사용량 보호](../concepts/google-api-usage-guard.md).
+
+## 현재 영업중 표시·필터 (2026-11-27)
+- 지도 주변 검색 결과에 `영업 중`/`영업 종료` 배지를 표시하고, 장소 시트의 **`현재 영업중`** 버튼으로 `openNow === true`인 항목만 목록과 지도 핀에 남긴다. 영업 여부가 확인되지 않은 항목은 필터에서 제외한다.
+- `src/places.ts`의 검색 field mask에 `currentOpeningHours`와 `utcOffsetMinutes`를 넣는다. JavaScript Places SDK의 `OpeningHours`에는 `openNow` getter가 없어 `src/logic.ts`의 `isOpenNow()`가 `periods`와 UTC 오프셋으로 장소 현지 시각을 계산한다. `openNow`는 검색 결과 런타임 캐시에만 있다.
+- Google 콘텐츠이므로 DB/localStorage에 저장하지 않는다. `currentOpeningHours`는 Nearby Search/Place Details의 Enterprise SKU 트리거지만, 검색은 이미 `rating` 등을 요청하므로 HTTP 호출을 추가하지 않는다. 자세한 정책은 [Google 장소 데이터 규칙](../concepts/google-places-policy.md).
+- 검증: 실제 오사카 주변 음식점 26곳 중 영업 중 1곳을 확인했고, 필터 후 목록과 지도 핀이 1곳으로 줄었다. `isOpenNow` 단위 테스트 3개 포함 `npm test` 40/40.
+
+## 스크롤로 더 불러오기·실패 자동 복구 (2026-11-27)
+- Places API (New) JavaScript SDK(타입 3.66)는 Text/Nearby 검색에 `pageToken`·`nextPageToken`을 노출하지 않는다. 대신 `src/places.ts`의 `searchMore()`가 마지막 검색 영역을 3×3 칸으로 나누고, 이미 조회한 가운데 칸을 뺀 8칸을 스크롤할 때 하나씩 조회한다. 칸당 HTTP 1회, 최대 8칸, 60초 `sharedRequest` 캐시.
+- 주변 검색은 칸 중심·반경의 인기순 1회(`places-search-nearby`), 텍스트 검색은 칸 사각형 `locationRestriction` 안에서 1회(`places-search-text`). 텍스트 결과가 지도 밖(다른 도시)이면 `viewAround()`가 결과들의 중심을 칸 영역으로 잡는다.
+- 이미 본 `place.id`는 빼고 목록·지도 핀에 이어 붙인다. 시트 본문 스크롤이 바닥에서 240px 안으로 들어오면 다음 칸을 요청하고(`src/Sheet.tsx`), 한 번에 최대 2칸·800ms 잠금으로 요청이 몰리지 않게 한다. `essential: false`라 사용량 90%에서 멈춘다.
+- GetPlace 실패는 `failedIds`에 남기고, 한도 차단 중에는 네트워크 없이 1분마다 만료를 확인하다가 풀리면 `retryFailed()`가 자동 재조회한다. 탭 복귀(`visibilitychange`)·네트워크 복구(`online`)에도 확인한다. 예전의 "2곳 이상 동시 실패 = 일일 소진" 휴리스틱은 400·네트워크 오류 한 번으로 GetPlace를 하루 종일 막을 수 있어 제거했다.
+- 한도가 실제로 소진된 동안에는 Google 콘텐츠를 저장하지 않는 정책 때문에 이름 자체를 표시할 수 없다. alias/중립 라벨을 쓰고, 한도가 풀리면 **검색하지 않아도** 이름이 자동으로 돌아온다. 일정 상단의 `지금 다시 시도`로 즉시 확인할 수 있다.
+
+## 영업중 필터의 짧은 목록 자동 더 불러오기 (2026-11-28)
+- 증상: `현재 영업중` 필터로 목록이 2곳만 남으면 목록이 화면보다 짧아져 `.sheet-body`의 scroll 이벤트가 발생하지 않았다. `more`는 `idle`에 머물고 "스크롤하면 장소를 더 불러와요" 안내만 보여 다음 칸을 요청하지 못했다.
+- 수정: `src/Sheet.tsx` `PlaceTab`이 목록 끝 sentinel을 결과 0개일 때도 렌더링하고, sentinel이 `.sheet-body` 안(아래 40px 포함)에 보이면 `loadMoreRef.current()`로 다음 칸을 자동 요청한다. `peek`(시트 접힘)일 때는 쉬고, 최신 `onLoadMore`는 ref로 유지해 effect 재실행과 오래된 콜백을 막는다. `more=error`에는 `다시 시도`, `idle`에는 `더 찾기` 버튼을 둔다.
+- 과호출 제한(2026-11-28): 자동 조회는 **표시 목록이 늘어날 때만** 이어간다. 직전 자동 조회의 표시 개수(`autoFrom`)와 현재 `visible.length`를 비교해 늘지 않았으면 `stalled`로 멈추고 남은 칸은 사용자가 `더 찾기`로 요청한다. 새 검색·필터 변경 때는 자동 조회를 다시 시도한다. 이전의 "영업중 결과 4곳 미만이면 무조건 조회" 규칙은 목록이 이미 스크롤 가능해도 칸을 조회해 제거했다.
+- 기존의 긴 목록 스크롤 경로(바닥 240px 전, 800ms 잠금)는 유지한다. 자동 요청도 `src/Editor.tsx`의 `moreBusy`와 `MORE_PAGES`(최대 8칸) 안에서 동작하고 `withGoogleUsage` 보호를 탄다.
+- 검증(2026-11-28, 로그인 세션·실제 Google 응답):
+  - 우메다 음식점 26곳 → 필터 후 15곳. 목록이 길어 자동 조회 0회. 목록 끝까지 스크롤하면 1칸 조회로 26→36곳·15→24곳.
+  - `十皿 西天満` 검색 3곳(영업 중 2곳)에서 필터를 켜자 스크롤 없이 2칸을 자동 조회해 4곳이 됐고, 표시가 2곳 그대로라 `stalled`로 멈춰 "더 찾을 장소가 남아 있다면 더 찾기…"를 보였다. `더 찾기`를 누르면 2칸을 더 조회하고 "더 불러올 장소가 없어요."로 끝났다.
+  - 목록 끝을 화면 안에 고정하도록 카드 3번째부터 임시로 숨긴 실험에서는 자동 조회가 8칸까지 연달아 나가 22→162곳이 됐다. 스크롤 없이 자동 조회가 동작함과 동시에 무제한 연쇄의 위험을 확인해 위 `stalled` 규칙을 넣었다.
+- 미확인: `peek`(접힌 시트) 상태의 자동 조회 중지, 영업 중 0곳인 지역의 빈 결과 문구는 클릭으로 확인하지 않았다.
+
+## 지도 카메라 상태·카테고리 전환 (2026-11-28)
+- 증상: 지도에서 음식점·카페 같은 카테고리 칩을 누르면 지도가 도시 전체(초기 뷰)로 튀었다.
+- 원인: `src/Editor.tsx` 의 `fitKey={trip.id + ':' + tab + (sheet ? ':sheet' : '')}`. 카테고리 선택은 결과 시트를 여는데, 그때 `sheet` 가 바뀌어 `fitKey` 가 달라지고 `GoogleMap` 의 `useEffect(fit(pins), [ready, fitKey, pins.length])` 가 실행돼 **일정 핀 전체에 맞춰 `fitBounds`/`setCenter`/`setZoom`** 했다. 핀이 도시 곳곳에 있으면 도시 전체로 축소돼 "초기화"처럼 보였다. 핀이 없으면 `fit` 이 일찍 반환해 증상이 드러나지 않는다.
+- 수정: `fitKey` 에서 시트 여부를 제거하고 `여행ID:일차탭` 만 남겼다. 카메라를 옮기는 경로는 `fit(pins)`(여행/탭/핀 수 변경)과 `focus`(텍스트 검색 결과·내 위치·보관함 선택)뿐이고, 카테고리 변경은 마커만 갱신한다.
+- 카테고리 주변 검색은 `onView` 가 저장한 현재 지도 영역(`view.current`)을 쓴다. 결과가 없어도 `focus` 를 설정하지 않으므로 지도가 움직이지 않는다. 텍스트 검색만 결과가 있을 때 카메라를 옮긴다(기존 동작 유지).
+- 중복 호출 방지: 같은 카테고리를 다시 누르면 API 를 재호출하지 않고 시트만 연다. 연속 변경은 250ms 디바운스로 마지막 선택만 조회하며, 이전 응답은 기존 `req.current` 요청 번호가 버린다. 같은 영역·카테고리의 60초 캐시(`searchNearby`)는 그대로 재사용한다.
+- 렌더 분리: `GoogleMap` 을 `memo` 로 감싸고 `onPin`/`onResult`/`onView` 를 `useCallback` 으로 고정했다. 검색어 입력·시트 토글로 지도 컴포넌트가 다시 렌더되지 않고, 지도 객체·마커는 ref 에 있어 재생성되지 않는다.
+- 검증(2026-11-28, 브라우저 모바일 390×844): 지도를 중심 34.7031/135.4952·줌 17 로 옮긴 뒤 `카페` 칩을 눌러도 중심·줌이 그대로였고, `fitBounds`/`setCenter`/`setZoom`/`panTo` 호출 0회, `new google.maps.Map` 0회였다. React fiber 로 읽은 `fitKey` 는 시트 열림/닫힘 모두 `...:all` 로 같았다(수정 전에는 `...:all:sheet`).
+- 미확인: 좌표 핀이 있는 여행에서의 재현은 이 여행에 좌표 핀이 없어 직접 재현하지 못했다(키 문자열로 원인 확인). 검증 중 Google 검색 일일 한도를 소진해 카테고리 검색 결과·핀 갱신은 당일 확인하지 못했다.
+
 ## 할당량·검색 오류 처리 (2026-11-27)
-- `GetPlace` 는 하루 100회(프로젝트 기준)라서, 저장된 장소를 한꺼번에 조회하거나 상세를 여러 번 열면 429 가 난다. 요청을 300ms 간격으로 직렬화하고, 429 후에는 그날 요청을 멈춘다.
+- `GetPlace` 는 하루 100회(프로젝트 기준)라서, 저장된 장소를 한꺼번에 조회하거나 상세를 여러 번 열면 429 가 난다. `withGoogleUsage()` 로 호출을 예약하고, 요청을 300ms 간격으로 직렬화하며, 429 후에는 **GetPlace만** 그날 요청을 멈춘다.
 - 첫 진입에서 빨간 오류 배너를 띄우지 않는다. 정보가 없으면 이름 대신 `장소`/`숙소` 중립 라벨을 쓰고, 할당량 소진 시에만 회색 안내를 보여준다. 편집 시트의 재시도는 유지한다.
 - 지도 첫 위치를 도시 이름으로 잡을 때 전 세계 범위를 `locationBias` 로 보내 400 이 났다. 폭 180° 초과 시 bias 를 생략하고 빈 검색어는 요청하지 않는다.
 - 원인·한계는 [Google 장소 데이터 규칙](../concepts/google-places-policy.md).
+
+## 가게 이름 필수 입력·저장 (2026-11-28)
+- Google Places 이름은 저장 금지(Place ID만 영구, 좌표 30일). 이 앱은 **사용자가 직접 입력한 가게 이름만** `itinerary_items.alias`/`saved_places.alias`로 저장한다. 입력 필드에 Google 이름을 자동으로 채우지 않는다.
+- `src/Sheet.tsx` 장소 카드: 일정 추가 폼과 보관함 저장 폼 모두 `가게 이름 (필수)`. 이름이 없으면 저장 버튼을 비활성화하고, 보관함 저장 시 이름 입력 폼을 연다.
+- `src/Explore.tsx` 도시 결과: 일정 추가·보관함 저장 모두 `가게 이름 (필수)`. `src/PlaceDetail.tsx`: 보관함 저장·일정 추가 공통 이름 입력.
+- `src/Editor.tsx` `addFromMap(id, alias)`가 `itinerary_items.alias`로 저장. `src/Sheet.tsx` 일정 항목 수정도 장소 항목은 이름 필수이며, 보관함 저장에 같은 alias를 넘긴다.
+- `src/styles.css` `.pd-name`.
+- 한계: 기존에 alias 없이 저장된 행은 여전히 중립 라벨이다. 수정·추가 시 가게 이름을 입력해야 한다. Google 이름 자동 저장은 하지 않는다.
+- 검증: `npx tsc --noEmit` 0, `npm test` 40/40, `npm run build` 성공, `npm run wiki:check`. 브라우저에서 폼 동작은 미확인.
 
 구현 위치: `src/Editor.tsx`(카드·편집), `src/places.ts`(제공자·캐시·할당량 차단), `src/GoogleMap.tsx`(지도).

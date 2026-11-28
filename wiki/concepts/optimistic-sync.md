@@ -2,7 +2,7 @@
 title: 낙관적 동기화와 인증
 type: concept
 updated: 2026-11-27
-sources: [src/store.ts, src/lib/db.ts, src/proxy.ts, docs/adr-0001-nextjs-supabase.md, 9512b63]
+sources: [src/store.ts, src/lib/db.ts, src/proxy.ts, src/app/login/page.tsx, src/app/auth/reset-password/page.tsx, docs/adr-0001-nextjs-supabase.md, 9512b63]
 ---
 
 # 낙관적 동기화와 인증
@@ -20,5 +20,7 @@ sources: [src/store.ts, src/lib/db.ts, src/proxy.ts, docs/adr-0001-nextjs-supaba
 
 ## 인증과 접근 차단
 - Supabase Auth 이메일+비밀번호. 이메일 인증·OAuth 콜백은 `src/app/auth/confirm/route.ts`.
+- 비밀번호 찾기: 로그인 화면의 `resetPasswordForEmail` 이 `redirectTo=/auth/reset-password` 로 메일을 보낸다. `@supabase/ssr` 의 브라우저 클라이언트는 PKCE flow라서 메일 링크의 `code` 를 자동 교환하고, 페이지는 복구 세션을 확인한 뒤 `updateUser({ password })` 로 새 비밀번호를 저장한다. 처리 후 세션을 지우고 `/login?reset=1` 로 보낸다.
+- 재설정 링크는 요청한 브라우저의 PKCE verifier 쿠키가 필요하다. 다른 기기에서 열면 만료로 보일 수 있으므로 같은 브라우저에서 연다.
 - `src/proxy.ts`(Next 16 에서 middleware 의 새 이름)가 모든 요청에서 만료 토큰을 갱신하고 비로그인을 `/login` 으로 보낸다. 공개 경로: `/login`, `/auth`, `/api/v1/health`.
-- 배포 시: Supabase Redirect URL 에 `https://<도메인>/auth/confirm` 추가, Google API 키 HTTP 리퍼러에 도메인 추가 (README 참고).
+- 배포 시: Supabase Redirect URL 에 `https://<도메인>/auth/confirm` 과 `https://<도메인>/auth/reset-password` 를 추가하고, Google API 키 HTTP 리퍼러에 도메인 추가 (README 참고).

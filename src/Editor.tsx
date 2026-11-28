@@ -9,10 +9,10 @@
  */
 
 // React 훅/타입 import: useState(상태 필드+setter), useEffect(라이프사이클 콜백), useRef(변경 가능한 멤버 필드), useMemo/useCallback(캐시된 계산/함수)
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 // 도메인 로직 유틸 함수/상수와 타입들 (Java의 static 유틸 + DTO import)
 import {
-  CATS, DAY_COLORS, addDays, catOf, dayCount, dirUrl, distance, fmtDay, fmtDist, fmtPeriod, legs, routeLength, saveToVault, sortResults, stayDayIndexes, suggestOrder, uid,
+  DAY_COLORS, addDays, catOf, dayCount, dirUrl, distance, fmtDay, fmtDist, fmtPeriod, legs, routeLength, saveToVault, sortResults, stayDayIndexes, suggestOrder, uid,
   type AppState, type Cat, type Item, type LatLng, type PlaceInfo, type Stop, type Trip, type View,
 } from './logic'
 // 장소 정보 조회/캐시/검색 관련 함수들 (서비스 계층과 유사)
@@ -25,12 +25,16 @@ import type { MapProps, Pin } from './MapView'
 import { GoogleMap } from './GoogleMap'
 // 바텀시트 컴포넌트와 관련 타입/함수
 import { Del, Sheet, placeName, type Explore, type SheetMode } from './Sheet'
-// 카테고리 아이콘/아이콘 상수와 아이콘 컴포넌트
-import { CAT_ICON, I, Icon, iconOf } from './Cover'
+// 아이콘 상수와 아이콘 컴포넌트
+import { I, Icon, iconOf } from './Cover'
+// 지도 오버레이와 넓은 화면 좌측 패널이 함께 쓰는 검색·카테고리 조각
+import { CategoryChips, PlaceSearchForm } from './SearchControls'
 // 꾹 누르면 선택 모드로 들어가는 목록 행 컴포넌트
 import { Hold } from './Hold'
 // 장소 상세 카드 (사진 갤러리·저장·일정 추가·길찾기)
 import { PlaceDetail } from './PlaceDetail'
+// 하루 일정 동선 최적화 모달 (순수 계산은 optimizer.ts)
+import { Optimizer } from './OptimizeDialog'
 // 편명으로 항공사 이름을 찾고 공항 시간대로 비행 시간을 계산하는 함수
 import { airlineName, flightDuration } from './flight'
 // Hot Pepper 실시간 조회: 지도 중심이 일본일 때만 서버 프록시를 호출한다.
@@ -98,6 +102,10 @@ export function Editor({ trip, state, update, onBack, onEditTrip }: Props) {
   const [addDay, setAddDay] = useState(0)
   // 거리순 정렬 제안 상태 (미리보기용)
   const [suggest, setSuggest] = useState<{ day: number; order: Item[] | null } | null>(null)
+  // 동선 최적화 모달을 연 일차 (null 이면 닫힘)
+  const [optDay, setOptDay] = useState<number | null>(null)
+  // 최적화 적용 직전 순서. 사용자가 확인 후 되돌릴 수 있게 한 번만 보관한다.
+  const [optUndo, setOptUndo] = useState<{ day: number; items: Item[] } | null>(null)
   // 드래그 중인 항목 위치 (렌더링과 무관한 변경 가능 필드)
   const drag = useRef<{ day: number; idx: number } | null>(null)
 
@@ -241,14 +249,24 @@ export function Editor({ trip, state, update, onBack, onEditTrip }: Props) {
   useEffect(() => { focused.current = false; cityTried.current = false }, [trip.id])
 
   // 현재 여행을 수정하는 헬퍼 (fn 에 여행과 상태를 넘겨줌)
-  const up = useCallback((fn: (t: Trip, s: AppState) => void) => {
+  const up = useCallback((fn: (t: Trip, s: AppState) => void, keepOptimizerUndo = false) => {
     setSuggest(null) // 어떤 수정이든 대기 중인 순서 제안을 무효화한다
+    // 최적화 적용 직후의 스냅샷은 그 적용 자체로는 지우지 않는다.
+    // 다른 수동 편집이 들어오면 스냅샷이 낡은 순서가 되므로 되돌리기를 무효화한다.
+    if (!keepOptimizerUndo) setOptUndo(null)
     // 상태 복사본에서 현재 여행을 찾아 있으면 fn 실행
     update(s => { const t = s.trips.find(t => t.id === trip.id); if (t) fn(t, s) })
   }, [update, trip.id])
 
   // 일차별 날짜 문자열 배열 (Stream.map)
   const dates = trip.days.map((_, i) => addDays(trip.start, i))
+  // 최적화 모달이 가리키는 일차. 여행 일차가 줄어들면 자동으로 닫힌 상태로 취급한다.
+  const optIndex = optDay != null && optDay < n ? optDay : null
+  const optStay = optIndex == null ? undefined : trip.stays.find(s => stayDayIndexes(n, trip.start, s).includes(optIndex))
+  const optStayPlace = optStay ? infoOf(get(optStay.placeId)) : null
+  const optLodging = optStay && optStayPlace
+    ? { name: placeName(get(optStay.placeId), optStay.alias, '숙소'), lat: optStayPlace.lat, lng: optStayPlace.lng }
+    : null
   // 화면에 보여줄 일차 인덱스 목록 ('all' 이면 전체)
   const shown = tab === 'all' ? trip.days.map((_, i) => i) : [tab]
 
@@ -342,6 +360,8 @@ export function Editor({ trip, state, update, onBack, onEditTrip }: Props) {
   const move = (day: number, from: number, to: number) => {
     // 범위를 벗어나거나 같은 위치면 중단
     if (to < 0 || to >= trip.days[day].length || from === to) return
+    // 수동으로 순서를 바꾸면 이전 최적화 스냅샷은 더 이상 안전하지 않으므로 버린다.
+    setOptUndo(null)
     // 배열에서 항목을 빼서 새 위치에 끼워 넣음 (splice = List.remove + add)
     up(t => { const l = t.days[day]; l.splice(to, 0, l.splice(from, 1)[0]) })
   }
@@ -354,6 +374,7 @@ export function Editor({ trip, state, update, onBack, onEditTrip }: Props) {
   const deletePicked = () => {
     // 고른 게 없으면 아무 것도 하지 않음
     if (!picked.length) return
+    setOptUndo(null)
     // 각 일차에서 고른 id 를 제외한 목록으로 교체
     up(t => { t.days = t.days.map(list => list.filter(it => !picked.includes(it.id))) })
     // 지운 항목이 선택돼 있었으면 선택도 해제
@@ -441,7 +462,7 @@ export function Editor({ trip, state, update, onBack, onEditTrip }: Props) {
     }
   }, [explore.status, explore.items, more])
   // 검색 폼 제출: 기본 동작을 막고 검색어가 있으면 텍스트 검색 실행 (void = 결과 Promise 무시)
-  const submitSearch = (e: FormEvent) => { e.preventDefault(); if (q.trim()) void run({ kind: 'text', q: q.trim() }) }
+  const submitSearch = () => { if (q.trim()) void run({ kind: 'text', q: q.trim() }) }
   // 카테고리 검색 디바운스 타이머 (칩을 빠르게 연달아 눌러도 마지막 것만 조회)
   const catTimer = useRef<number | null>(null)
   // 화면을 떠날 때 예약된 타이머를 지운다 (언마운트 후 setState 방지)
@@ -492,6 +513,7 @@ export function Editor({ trip, state, update, onBack, onEditTrip }: Props) {
     const name = alias.trim()
     if (!name) return
     // 해당 일차 끝에 장소 항목 추가
+    setOptUndo(null)
     up(t => { t.days[d].push({ id: uid(), kind: 'place', placeId: id, alias: name }) })
     // 카드를 닫고 추가한 일차를 열어 바로 확인할 수 있게 한다
     setSelResult(null); setSel(null); setTabRaw(d); setScreen('plan')
@@ -518,9 +540,13 @@ export function Editor({ trip, state, update, onBack, onEditTrip }: Props) {
   // 사용할 지도 구현체 (컴포넌트도 변수에 담을 수 있음)
   const MapImpl = GoogleMap
 
+  // 넓은 화면에서 장소 탐색 패널이 열려 있으면 검색·카테고리를 왼쪽으로 옮긴다.
+  // 지도만 크게 보는 중에는 패널이 숨겨지므로 지도 오버레이 검색을 그대로 쓴다.
+  const paneSearch = !mapOnly && screen === 'explore' && sheet?.type === 'add' && sheet.tab === 'place'
+
   // 화면 렌더링 (JSX = 템플릿). 상태에 따라 CSS 클래스를 조합
   return (
-    <div className={'editor v-' + screen + (sheet ? ' with-sheet' : '') + (sheet && peek ? ' peek' : '') + (mapOnly ? ' map-only' : '')}>
+    <div className={'editor v-' + screen + (sheet ? ' with-sheet' : '') + (sheet && peek ? ' peek' : '') + (mapOnly ? ' map-only' : '') + (paneSearch ? ' show-pane-search' : '')}>
       {/* 상단 헤더 */}
       <header className="e-head">
         <div className="e-top">
@@ -567,13 +593,8 @@ export function Editor({ trip, state, update, onBack, onEditTrip }: Props) {
         {/* 지도 위에 얹는 UI */}
         <div className="map-ui">
           <div className="map-row">
-            {/* 검색 폼 */}
-            <form className="map-search" role="search" onSubmit={submitSearch}>
-              {/* 검색어 입력 (value+onChange 로 상태와 동기화) */}
-              <input type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="가게 · 관광지 · 호텔 · 주소 (예: 난바 라멘)" aria-label="장소 검색" />
-              {/* 검색 버튼 */}
-              <button className="icon" aria-label="검색"><Icon d={I.search} /></button>
-            </form>
+            {/* 검색 폼 (넓은 탐색 화면에서는 같은 폼이 왼쪽 패널로 이동한다) */}
+            <PlaceSearchForm value={q} onChange={setQ} onSubmit={submitSearch} />
             {/* 내 위치 버튼 (조회 중에는 비활성) */}
             <button type="button" className="map-btn" onClick={locate} disabled={geo.busy} aria-label="내 위치"><Icon d={I.locate} size={16} /><span>{geo.busy ? '확인 중…' : '내 위치'}</span></button>
             {/* 넓은 화면 전용: 목록 패널을 접어 지도를 전체 폭으로 본다 (모바일 CSS 에서는 숨김) */}
@@ -582,12 +603,7 @@ export function Editor({ trip, state, update, onBack, onEditTrip }: Props) {
             </button>
           </div>
           {/* 카테고리 칩 목록 */}
-          <div className="map-chips" role="group" aria-label="카테고리">
-            {/* 숨김이 아닌 카테고리만 버튼으로 변환 (filter + map) */}
-            {CATS.filter(c => !c.hidden).map(c => (
-              <button key={c.id} type="button" className={cat === c.id ? 'on' : ''} aria-pressed={cat === c.id} onClick={() => pickCat(c.id)}><Icon d={CAT_ICON[c.id]} size={14} />{c.label}</button>
-            ))}
-          </div>
+          <CategoryChips cat={cat} onPick={pickCat} />
           {/* 위치 관련 안내 메시지 (있을 때만) */}
           {geo.msg && <p className="map-note" role="status">{geo.msg} <button type="button" className="link" onClick={() => setGeo({})}>닫기</button></p>}
         </div>
@@ -683,11 +699,25 @@ export function Editor({ trip, state, update, onBack, onEditTrip }: Props) {
                 <h2><b>day {d + 1}</b>{fmtDay(dates[d])}</h2>
                 {/* 장소 수와 총 거리 */}
                 <ul className="pills small"><li>{places}곳</li>{total > 0 && <li>{fmtDist(total)}</li>}</ul>
-                {/* 핀이 3개 이상이면 거리순 정렬 제안 버튼 */}
-                {pins.filter(p => p.day === d).length > 2 && (
-                  <button type="button" className="link" onClick={() => setSuggest({ day: d, order: suggestOrder(items, coord) })}><Icon d={I.sort} size={14} />거리순 정렬</button>
+                {/* 동선 최적화와 기존 거리순 정렬을 한 그룹으로 묶어 좁은 열에서도 줄바꿈되게 한다 */}
+                {items.filter(it => it.kind === 'place' && coord(it)).length >= 2 && (
+                  <div className="day-tools">
+                    <button type="button" className="link optimize-link" onClick={() => setOptDay(d)}><Icon d={I.spark} size={14} />동선 최적화</button>
+                    {pins.filter(p => p.day === d).length > 2 && (
+                      <button type="button" className="link" onClick={() => setSuggest({ day: d, order: suggestOrder(items, coord) })}><Icon d={I.sort} size={14} />거리순</button>
+                    )}
+                  </div>
                 )}
               </header>
+
+              {/* 적용 직후에만 이전 순서로 되돌릴 수 있다. 다른 수동 편집을 하면 스냅샷을 버린다. */}
+              {optUndo?.day === d && (
+                <div className="opt-undo" role="status">
+                  <Icon d={I.spark} size={14} />
+                  <span>동선 최적화를 적용했어요.</span>
+                  <button type="button" className="link" onClick={() => { const snap = optUndo.items; setOptUndo(null); up(t => { t.days[d] = snap }) }}>이전 순서로 되돌리기</button>
+                </div>
+              )}
 
               {/* 이 일차에 대한 정렬 제안이 있으면 미리보기 표시 (?. = null-safe) */}
               {suggest?.day === d && (
@@ -845,10 +875,32 @@ export function Editor({ trip, state, update, onBack, onEditTrip }: Props) {
         <button type="button" className={screen === 'tools' ? 'on' : ''} onClick={() => { setMapOnly(false); setScreen('tools'); closeSheet() }}><Icon d={I.check} size={22} />여행 도구</button>
       </nav>
 
+      {/* 동선 최적화: 사용자가 '적용'을 누르기 전에는 원본 일정을 바꾸지 않는다. */}
+      {optIndex != null && (
+        <Optimizer
+          day={optIndex}
+          date={dates[optIndex]}
+          items={trip.days[optIndex]}
+          coord={coord}
+          info={it => (it.kind === 'place' ? infoOf(get(it.placeId)) : null)}
+          nameOf={it => (it.kind === 'place' ? placeName(get(it.placeId), it.alias, '장소') : it.text)}
+          lodging={optLodging}
+          onClose={() => setOptDay(null)}
+          onApply={order => {
+            const d0 = optIndex
+            const snapshot = trip.days[d0].map(it => ({ ...it }))
+            setOptUndo({ day: d0, items: snapshot })
+            up(t => { t.days[d0] = order }, true)
+            setOptDay(null)
+          }}
+        />
+      )}
+
       {/* 시트가 열려 있을 때만 Sheet 컴포넌트 렌더링 (많은 props 와 콜백 전달) */}
       {sheet && (
         <Sheet trip={trip} vault={state.vault} collections={state.collections} up={up} mode={sheet} setMode={setSheet} close={closeSheet} peek={peek} onPeek={() => setPeek(p => !p)}
           day={Math.min(addDay, n - 1)} setDay={setAddDay} get={get}
+          query={q} setQuery={setQ} onSearch={submitSearch} cat={cat} onCat={pickCat}
           explore={explore} more={more} onLoadMore={() => void loadMore()} openOnly={openOnly} setOpenOnly={setOpenOnly} selectedResultId={selResult} onSelectResult={selectResult}
           onRetrySearch={() => { if (lastQuery.current) void run(lastQuery.current) }}
           nearbyStays={async () => { const list = view.current ? await searchNearby('lodging', view.current) : []; remember(list); return list }}

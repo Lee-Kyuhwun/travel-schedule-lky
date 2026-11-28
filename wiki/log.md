@@ -219,3 +219,65 @@ append-only. 항상 맨 아래에 추가한다. 형식은 [SCHEMA](SCHEMA.md#log
 - 일차 탭 줄바꿈·간격을 최종 반영한 뒤 `node portfolio/adaptive-check.mjs` 를 다시 실행했다. 세로 폴드 800×800 는 rail 0–56, 목록 56–400, 지도 400–800 그대로였고, 가로 폴드의 목록 상단이 215 → **211px**, 목록 높이가 189px 로 바뀌었다(탭이 한 줄 줄어 4px 감소). 지도는 400–800 로 힌지에 걸치지 않는다.
 - 700×850 → 840×720 전환은 시트 280·지도 492, 입력 `라멘`, 스크롤 240→240, 지도 객체·카메라 동일, Google 호출 0, React 영역 DOM 변경 0, CLS 0 으로 이전 측정과 같았다.
 - `portfolio/adaptive/after/check.json` 과 state 스크린샷·썸네일을 최종 CSS 기준으로 갱신하고, 위키의 215 표기를 211 로 고쳤다.
+
+## [2026-11-28] feat | 스마트 일정 최적화(동선 최적화)
+- `src/optimizer.ts`에 UI·DB·API와 분리된 순수 최적화 엔진을 추가했다. 좌표가 있는 자유 장소 8곳 이하는 모든 순열(exact), 9곳 이상은 원래 순서·Nearest Neighbor·권장 시간 정렬의 초기해 + 2-opt·relocate·swap + 결정론적 SA(seed 20261128)로 계산한다. 평가 예산은 80,000/15,000/6,000회.
+- 비용은 Hard(예약 지연·확인된 정규 영업시간 위반·종료 초과, 각 10,000 패널티)와 Soft(거리·이동시간·권장 시간대/대기·식사 흐름·지역/왕복·휴식)의 가중합이다. 모드 프리셋 4개와 6개 가중치 세부 조절 UI를 제공한다.
+- 카테고리 프로필(아침/점심·저녁/카페/관광/야경/쇼핑/술집/숙소), 음식 연속·식사 간격·지역 전환·300분 휴식 규칙을 넣었다. 일반 음식점은 점심/저녁만, 아침 키워드가 있을 때만 오전 창을 준다.
+- 거리는 Haversine 직선거리 × 이동수단 우회계수·속도·대기로 추정한다. 도보/지하철/버스/혼합, 15km 이상 광역 보정, 1.2km 혼합 임계값. 실제 경로 API 호출은 0회이고 `estimated: true`로 표시한다.
+- UI: 일차 헤더 `동선 최적화` → `src/OptimizeDialog.tsx`. 시작/종료·이동수단·숙소 출발·복귀·장소별 고정/방문/체류·전후 메트릭·예상 시간표·경고·적용/취소. 순서가 그대로여도 시간표를 표시하고, 적용 후 한 번 되돌리기. 다른 수동 편집은 되돌리기 스냅샷을 폐기한다.
+- `src/Sheet.tsx`에 방문 시간·체류 시간 입력을 복원했고, `src/places.ts`에 `regularOpeningHours` → `openingPeriods`와 새 호출 없는 `detailOf`를 추가했다. `src/Editor.tsx`는 상세 캐시·L2 좌표·숙소 좌표를 전달한다.
+- 벤치마크 `scripts/bench-optimizer.mjs` / `npm run bench:optimizer`: 5곳 141→96km(32.3%), 10곳 283→101km(64.4%), 20곳 565→107km(81.1%), 50곳 1,404→117km(91.7%), 100곳 2,821→147km(94.8%). 단순 거리순 대비 추가 22~33%, 실행 2/9/12/61/72ms, 행렬 캐시 95.9~99.7%, API 0회. 10곳 이상은 09:00~21:00 용량 초과로 종료 초과 Hard=1을 경고한다.
+- 실제 브라우저(로그인 세션, `http://127.0.0.1:3010`): 오사카성 추가 후 4곳 계산, 적용·되돌리기, 12:00 고정, 최단 거리 모드, 390px 모달을 확인했다. 좌표 없는 `저장된 장소`는 원래 슬롯에 남았다.
+- 검증: `npx tsc --noEmit` 0, `npm test` 50/50, `npm run bench:optimizer` 성공, `npm run build` 성공(11개 정적 페이지), `git diff --check`.
+- 한계: 실제 경로 provider 없음, 영업시간은 상세 캐시가 있는 장소만, 라스트오더/대기 시간 없음, 숙소 체크인·아웃 시각 없음, Hard는 큰 패널티이지 엄밀한 feasibility solver가 아님, 실제 폴더블 힌지 미검증.
+- 갱신: concepts/itinerary-optimization(새 페이지), index, overview, issues, docs/PROJECT_ARCHITECTURE §12, docs/FEATURE_GUIDE §12.
+
+## [2026-11-28] ingest | 포트폴리오 PPT v3 — 일정 최적화 벤치마크 검증과 현재 코드 기준 재구성
+- **덱**: `portfolio/PINLOG_portfolio.pptx` 를 v3(12장)로 다시 만들었다. hiring-panel 지적 가운데 사실만으로 고칠 수 있는 것을 반영했다.
+  - 백엔드는 "Postgres 안에 둔 정책·함수·제약"이라는 프레임으로 썼다.
+  - Spring 비유를 삭제했다.
+  - 되돌린 결정(일일 소진 휴리스틱 제거)을 넣었다.
+  - 한계는 "지금 동작 / 대응" 표로 정리했다.
+  - 일정 최적화 2쪽을 추가했다.
+- **벤치마크 판단** (`npm run bench:optimizer`): 3회 실행 모두 결과가 같았다. 결정론적 시드라 재현된다.
+  - 입력 순서 대비 32~95%: 쓰지 않는다. 5개 도시를 번갈아 넣은 입력이라 기준 자체가 나쁘다.
+  - 거리순 대비 22~33%: 쓰지 않는다. 하루에 교토·나라를 섞었고, 10곳 이상은 종료 시각을 넘는다.
+  - 캐시 적중률: 쓰지 않는다. 한 번 실행 안의 행렬 재사용률이다.
+- **현실 조건 재측정** (`portfolio/bench-realistic.mjs` 신규): 하루 4·6·8곳, 오사카 시내, 시드 100개로 측정했다.
+  - 기존 거리순 대비 거리 절감은 중앙값 0.8~5.1%로 작았다.
+  - 권장 시간대 이탈(중앙값)은 8곳 389→85분, 6곳 329→123분으로 줄었다.
+  - 8곳 일정의 종료 시각 초과는 100개 중 17→4건이 됐다.
+  - 권장 시간대는 코드 기본값이라 목적함수 자체 개선이다. 만족도 향상이라고 주장하지 않는다.
+- **재측정 (2026-11-28, 코드 변경 후)**: `npm test` 50/50, `npm run test:rls` 13/13, `tsc` 0.
+- **검증**: `validate.py` 통과. Keynote로 12장을 렌더해 슬라이드 3·6의 겹침을 수정했다.
+- **문서**: `portfolio/REVISION_NOTES.md` 에 v3 절을 추가했다.
+- **갱신**: index
+
+## [2026-11-28] ingest | 폴더블·대화면 적응형 레이아웃 (600/840/1200)
+- **조사**: Android Adaptive Apps·Foldables, Material 3, MDN Viewport Segments, Chrome Viewport Segments 글을 우선 읽고, Google Maps·Triple·Airbnb의 공개 대화면 사례를 비교했다. 공통 패턴은 “목록/검색 = 왼쪽, 지도 = 오른쪽, 좁은 화면에서는 같은 콘텐츠를 시트로”였다. Triple의 공식 대화면 스펙은 찾지 못해 공개 화면 기반으로만 참고했다. 조사·결정·제약은 `wiki/concepts/adaptive-foldable-layout.md` 에 정리했다.
+- **브레이크포인트**: 기존 600/840/1200을 유지하되 콘텐츠 높이와 실제 폭으로 보정했다. 600–839는 56px 레일 + 목록 220–276px(레일 제외 36.7–40.4%) / 지도 324–451px(59.6–63.3%), 840–1199는 목록 33.5%(281–343px) / 지도 491–613px, ≥1200은 목록 최대 480px를 둔다. 600에서 하단 내비를 유지하면 지도 하단의 Google attribution을 가리므로 레일로 바꿨고, 600–1199에서 잘리던 바로가기는 레일의 여행 도구로 합쳤다.
+- **구현**: `src/SearchControls.tsx`(공용 검색 폼·카테고리 칩/셀렉트), `src/Editor.tsx`(`show-pane-search`, Sheet에 `q`/`cat` 전달), `src/Sheet.tsx`(왼쪽 검색·카테고리·결과, 600–999용 select·2×2 탭·3등분 결과 탭), `src/Vault.tsx`(≥840 필터·목록/지도 2단), `src/styles.css`(그리드·레일·48px 주요 터치·칩 줄바꿈·보관함 2단·`dvh`/safe-area). 지도는 기존 `GoogleMap` 의 `ResizeObserver`·`fitKey`·memo를 그대로 재사용했고 새 라이브러리는 추가하지 않았다.
+- **상태 보존**: 390→700 재펼침에서 시트 열림·검색어 `라멘`·카테고리 `restaurant`·목록 스크롤 240·지도 중심 34.66865/135.50310 zoom 15가 유지됐다. 700→840 전환과 지도 확장(492→772)도 지도 객체·카메라 동일, Google API 호출 0, React 커밋 0, DOM 변경 0, CLS 0. 레이아웃 전환은 2회 측정 34.6–40.4ms(Playwright 왕복 포함 상한)였다.
+- **검증**: 9개 viewport(320×720, 360×800, 390×844, 600×800, 700×850, 768×1024, 840×720, 1024×768, 1440×900)에서 문서 overflow 0, 전후 캡처·metrics 저장. 600/700/768/840/1024/1440 탐색, 보관함 840/390, 390→700 재펼침, 힌지 가로/세로를 Playwright로 확인했다. 힌지는 실제 기기가 아니라 CDP `Emulation.setDisplayFeaturesOverride` 주입이다.
+- **한계**: 실제 Galaxy Z Fold 없음. 마지막 재검증 중 Google Maps JavaScript 2D Demo Key 일일 할당량이 소진되어 지도가 부분 타일 후 오류 상태가 됐다(600×800 정상 지도 캡처는 소진 전). Google Places 한도도 소진 상태라 실제 검색·장소 추가 흐름은 빈 결과/오류 상태로만 확인했다.
+- **갱신 문서**: `portfolio/adaptive/index.html`(새 after·explore·vault·재펼침·힌지 갤러리와 실제 491/613/888 지도 폭), `wiki/concepts/adaptive-foldable-layout.md`, `wiki/features/vault-map.md`, `wiki/features/map-place-card-and-search.md`, `wiki/overview.md`, `wiki/index.md`, `docs/PROJECT_ARCHITECTURE.md`, `docs/FEATURE_GUIDE.md`, `portfolio/adaptive.mjs`, `portfolio/adaptive-check.mjs`.
+
+## [2026-11-28] ingest | 적응형 레이아웃 산출물 Wiki 보관
+- `portfolio/adaptive/index.html`을 Wiki에서 열 수 있는 사본 `wiki/artifacts/adaptive/index.html`으로 저장했다. 전후 9개 viewport 전체(원본 갤러리는 6쌍)를 표시하도록 확장했고, 탐색·보관함·상태 전환·힌지 캡처도 포함한다.
+- 560px 미리보기 32장을 `wiki/artifacts/adaptive/thumbs/`에 저장했다. 전체 해상도 PNG 약 31MB는 `portfolio/adaptive/{before,after}/`에 그대로 두고, Wiki HTML의 각 이미지 링크가 원본을 연다. 측정 원본 `metrics.json`·`check.json`도 함께 보관했다.
+- 새 페이지 `wiki/sources/adaptive-gallery-snapshot.md`에 보관 위치·구성·핵심 수치·재생성 명령·한계를 정리했다. `wiki/index.md` 소스 목록과 `wiki/concepts/adaptive-foldable-layout.md` 관련 페이지에서 링크한다.
+- 검증: file:// 로 Wiki 갤러리를 열어 미리보기 32장 로드·페이지 오류 0, 원본 링크 대상 존재, `npm run wiki:check`, `git diff --check`.
+- 근거: `portfolio/adaptive/index.html`, `portfolio/adaptive/after/{metrics,check}.json`, `portfolio/adaptive.mjs`, `portfolio/adaptive-check.mjs`.
+
+## [2026-11-28] refactor | 동선 최적화 전면 재작성 — 순수 재배치·정확/휴리스틱 검증
+- 기존 엔진은 거리·시간·권장 시간대·식사·지역·휴식·Hard(예약/영업시간/종료 초과)·체류를 한 점수에 섞어, 4곳 샘플에서 `recommended/distance/time`이 같은 순서를 냈다. 이번에는 체류·대기·식사·휴식·하루 시작/종료·영업시간·체크인/아웃을 비용에서 제거하고, 사용자가 넣은 장소의 **순서만** 바꾸는 엔진으로 교체했다.
+- `src/optimizer.ts`: 3모드(`distance`=총 거리, `time`=총 시간, `recommended`=0.7×시간+0.3×(거리/250)), 고정 슬롯, 시작/도착 경계(open/roundTrip), 방향성 `TravelLeg`, 누락(null) 미대체. 고정 없음 2~8곳 전수·9~14곳 Held-Karp, 고정 포함 2~10곳 전수, 그 외 NN+2-opt/relocate/swap+SA. 카테고리는 음식점/술집 연속의 동점 패널티로만 사용.
+- `src/optimizerFixtures.ts`: 오사카·교토·나라 실제 장소 44개, 4/5/10/20/30/50/100곳, 9개 시나리오(무작위·이미 최적·왕복·다지역·밀집·혼합·출발/도착 고정·비대칭/시간 긴 경로·누락), seed 20261128(+무작위 0/1/2), 고정 행렬.
+- `src/optimizer.test.ts`: 18개 테스트. 독립 9! 전수 탐색과 Held-Karp 일치, 거리/시간 비악화, 모드별 다른 목적, 카테고리 동점, 고정, 순환/비순환, 누락, 비대칭, 메모/좌표 없음, 50·100곳, seed 재현.
+- UI `OptimizeDialog.tsx`는 3모드·이동수단·숙소 출발/복귀·고정만 남기고, 체류/방문 시간/가중치/시작·종료 입력을 제거했다. `Editor.tsx`의 영업시간 `opening` prop도 제거. 결과에는 알고리즘·평가 수·추정/제공 구간·누락 경고를 표시한다.
+- 벤치마크 `scripts/bench-optimizer.mjs` / `npm run bench:optimizer`: 163케이스(정상 입력 요약은 누락 제외), 신규 5회·기존 3회. 정확 엔진 54행 도달률 100%·평균 Gap 0%, n=10 휴리스틱 강제 9행 도달률 88.9%·평균 Gap 0.03%. 거리 모드 입력 대비 17.3/33.7/57.1/72.1/76.6/79.8/83.9%, 시간 모드 18.0/30.6/49.5/61.7/65.9/70.5/76.5%(4/5/10/20/30/50/100곳). 100곳 P95 약 41ms. 누락 케이스는 변경 없음·0 대체 금지, 중복 0.
+- 산출물: `portfolio/optimizer/bench.json`, `bench.csv`, `bench.html`(표+SVG). 비교 참고: 기존 4곳 엔진은 recommended/distance/time 모두 81,858m·182.7분, 신규는 81,846m·182.7분. 4곳은 순열 24개라 입력이 이미 최적에 가까우면 개선 폭이 작을 수 있음을 명시했다.
+- 검증: `npx tsc --noEmit` 0, `npm test` 58/58, `npm run build`, `npm run bench:optimizer`, `npm run wiki:check`, `git diff --check`.
+- 한계: 실제 Google Routes/Distance Matrix 호출 없음(고정 행렬로 인덱스·방향·누락 검증), n>10은 정확해 보장 없음, 실제 브라우저 3모드 클릭·적용은 이번 러너 재시작 이후 미확인, UI는 숙소 경계만 제공.
+- 갱신: `wiki/concepts/itinerary-optimization.md`, `wiki/index.md`, `wiki/overview.md`, `wiki/issues.md`, `docs/PROJECT_ARCHITECTURE.md` §12, `docs/FEATURE_GUIDE.md` §12.

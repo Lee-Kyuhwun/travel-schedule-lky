@@ -83,57 +83,62 @@ export function VaultScreen({ vault, collections, update, onBack }: Props) {
         <span className="pill">{vault.length}곳</span>
       </header>
 
-      {/* 카테고리 필터 */}
-      <div className="vault-chips" role="group" aria-label="카테고리 필터">
-        <button type="button" className={cat === '' ? 'on' : ''} aria-pressed={cat === ''} onClick={() => setCat('')}>전체</button>
-        {CATS.map(c => (
-          <button key={c.id} type="button" className={cat === c.id ? 'on' : ''} aria-pressed={cat === c.id} onClick={() => setCat(c.id)}>
-            <Icon d={CAT_ICON[c.id]} size={14} />{c.label}
-          </button>
-        ))}
-      </div>
-      {/* 컬렉션 필터 (있을 때만) */}
-      {collections.length > 0 && (
-        <div className="vault-chips" role="group" aria-label="컬렉션 필터">
-          <button type="button" className={col === '' ? 'on' : ''} aria-pressed={col === ''} onClick={() => setCol('')}>모든 컬렉션</button>
-          {collections.map(k => (
-            <button key={k.id} type="button" className={col === k.id ? 'on' : ''} aria-pressed={col === k.id} onClick={() => setCol(k.id)}>
-              {k.name} <small>{k.placeIds.length}</small>
-            </button>
-          ))}
-        </div>
-      )}
-
-      {/* 지도: 겹치는 마커는 묶어서 표시, 클릭하면 상세 */}
-      <div className="vault-map">
-        <GoogleMap
-          pins={[]} results={results} selectedId={null} selectedResultId={sel}
-          fitKey={'vault:' + cat + ':' + col + ':' + results.length} focus={focus} me={null} cluster
-          onPin={() => {}} onResult={id => setSel(id)} onView={() => {}}
-        />
-        {/* 선택한 장소 상세 */}
-        {detail && (
-          <div className="vault-detail">
-            <PlaceDetail place={detail.p} alias={detail.alias} saved
-              onToggleSave={() => { remove(detail.p.id); setSel(null) }}
-              onClose={() => setSel(null)} />
-          </div>
-        )}
-      </div>
-
-      {/* 목록 */}
-      {!vault.length
-        ? <p className="empty">보관함이 비어 있어요. 장소를 찾아 <b>보관함에 저장</b>을 눌러보세요.</p>
-        : !list.length
-          ? <p className="empty">조건에 맞는 저장 장소가 없어요.</p>
-          : (
-            <ul className="list vault-list">
-              {list.map(v => (
-                <VaultRow key={v.placeId} placeId={v.placeId} alias={v.alias} note={v.note} entry={get(v.placeId)}
-                  selected={sel === v.placeId} onPick={() => pick(v.placeId)} onRemove={() => remove(v.placeId)} />
-              ))}
-            </ul>
+      <div className="vault-body">
+        {/* 지도: 겹치는 마커는 묶어서 표시, 클릭하면 상세 */}
+        <div className="vault-map">
+          <GoogleMap
+            pins={[]} results={results} selectedId={null} selectedResultId={sel}
+            fitKey={'vault:' + cat + ':' + col + ':' + results.length} focus={focus} me={null} cluster
+            onPin={() => {}} onResult={id => setSel(id)} onView={() => {}}
+          />
+          {/* 선택한 장소 상세 */}
+          {detail && (
+            <div className="vault-detail">
+              <PlaceDetail place={detail.p} alias={detail.alias} saved
+                onToggleSave={() => { remove(detail.p.id); setSel(null) }}
+                onClose={() => setSel(null)} />
+            </div>
           )}
+        </div>
+
+        {/* 왼쪽(넓은 화면)/아래(모바일): 필터 + 목록 */}
+        <div className="vault-side">
+          {/* 카테고리 필터 */}
+          <div className="vault-chips" role="group" aria-label="카테고리 필터">
+            <button type="button" className={cat === '' ? 'on' : ''} aria-pressed={cat === ''} onClick={() => setCat('')}>전체</button>
+            {CATS.map(c => (
+              <button key={c.id} type="button" className={cat === c.id ? 'on' : ''} aria-pressed={cat === c.id} onClick={() => setCat(c.id)}>
+                <Icon d={CAT_ICON[c.id]} size={14} />{c.label}
+              </button>
+            ))}
+          </div>
+          {/* 컬렉션 필터 (있을 때만) */}
+          {collections.length > 0 && (
+            <div className="vault-chips" role="group" aria-label="컬렉션 필터">
+              <button type="button" className={col === '' ? 'on' : ''} aria-pressed={col === ''} onClick={() => setCol('')}>모든 컬렉션</button>
+              {collections.map(k => (
+                <button key={k.id} type="button" className={col === k.id ? 'on' : ''} aria-pressed={col === k.id} onClick={() => setCol(k.id)}>
+                  {k.name} <small>{k.placeIds.length}</small>
+                </button>
+              ))}
+            </div>
+          )}
+
+          {/* 목록 */}
+          {!vault.length
+            ? <p className="empty">보관함이 비어 있어요. 장소를 찾아 <b>보관함에 저장</b>을 눌러보세요.</p>
+            : !list.length
+              ? <p className="empty">조건에 맞는 저장 장소가 없어요.</p>
+              : (
+                <ul className="list vault-list">
+                  {list.map(v => (
+                    <VaultRow key={v.placeId} placeId={v.placeId} alias={v.alias} note={v.note} entry={get(v.placeId)}
+                      selected={sel === v.placeId} onPick={() => pick(v.placeId)} onRemove={() => remove(v.placeId)} />
+                  ))}
+                </ul>
+              )}
+        </div>
+      </div>
     </div>
   )
 }

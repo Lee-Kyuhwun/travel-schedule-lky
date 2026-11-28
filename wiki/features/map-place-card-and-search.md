@@ -2,7 +2,7 @@
 title: 지도 장소 카드·검색
 type: feature
 updated: 2026-11-28
-sources: [1fed483, 6173ae3, src/Editor.tsx, src/Sheet.tsx, src/places.ts, src/PlaceDetail.tsx, src/Explore.tsx, src/logic.ts, src/logic.test.ts, src/googleUsage.ts, src/lib/requestCache.ts, src/styles.css, README.md]
+sources: [1fed483, 6173ae3, src/Editor.tsx, src/Sheet.tsx, src/SearchControls.tsx, src/places.ts, src/PlaceDetail.tsx, src/Explore.tsx, src/logic.ts, src/logic.test.ts, src/googleUsage.ts, src/lib/requestCache.ts, src/styles.css, README.md]
 ---
 
 # 지도 장소 카드·검색
@@ -50,6 +50,12 @@ sources: [1fed483, 6173ae3, src/Editor.tsx, src/Sheet.tsx, src/places.ts, src/Pl
   - `十皿 西天満` 검색 3곳(영업 중 2곳)에서 필터를 켜자 스크롤 없이 2칸을 자동 조회해 4곳이 됐고, 표시가 2곳 그대로라 `stalled`로 멈춰 "더 찾을 장소가 남아 있다면 더 찾기…"를 보였다. `더 찾기`를 누르면 2칸을 더 조회하고 "더 불러올 장소가 없어요."로 끝났다.
   - 목록 끝을 화면 안에 고정하도록 카드 3번째부터 임시로 숨긴 실험에서는 자동 조회가 8칸까지 연달아 나가 22→162곳이 됐다. 스크롤 없이 자동 조회가 동작함과 동시에 무제한 연쇄의 위험을 확인해 위 `stalled` 규칙을 넣었다.
 - 미확인: `peek`(접힌 시트) 상태의 자동 조회 중지, 영업 중 0곳인 지역의 빈 결과 문구는 클릭으로 확인하지 않았다.
+
+## 넓은 화면 검색 패널 (2026-11-28)
+- 600px 이상에서 장소 탐색 패널이 열리면 `.show-pane-search`가 붙고, 지도 위 검색·카테고리 칩을 숨긴다. 같은 상태를 쓰는 `PlaceSearchForm`/`CategoryChips`가 결과 패널 위쪽으로 이동한다.
+- 600–999px는 좁은 왼쪽 열(240–343px)에서 카테고리를 `<select>` 한 줄로, ≥1000px는 칩으로 보여준다. 결과/Hot Pepper/보관함 탭은 600–999px에서 3등분, 추가 탭은 2×2로 접어 잘림을 없앤다.
+- 600–999px의 추가 탭이 4열일 때 `항공편`이 글자 단위로 쪼개지던 문제, 결과 탭 `Hot Pepper`가 패널 밖으로 잘리던 문제를 이 규칙으로 고쳤다.
+- 검색어·카테고리는 `Editor`의 `q`/`cat` 하나이므로 접기/펼치기에서 유지된다. 검증: `라멘`/`restaurant` 유지, 리사이즈 중 Google 호출 0.
 
 ## 지도 카메라 상태·카테고리 전환 (2026-11-28)
 - 증상: 지도에서 음식점·카페 같은 카테고리 칩을 누르면 지도가 도시 전체(초기 뷰)로 튀었다.

@@ -57,7 +57,7 @@ sources: [1fed483, 6173ae3, src/Editor.tsx, src/Sheet.tsx, src/SearchControls.ts
 
 ## 음식 종류 한글 라벨 (2026-11-28)
 - 검색 결과 카드 이름 아래에 `cuisineLabel` 을 표시한다. `PlaceCard`(`Sheet.tsx`)와 `CityPlace`(`Explore.tsx`)가 같은 필드를 쓰고, 카테고리·주소·평점·영업시간 줄은 그대로 둔다.
-- Google `FIELDS` 에 이미 있는 `primaryType`·`types` 만 사용하므로 검색 HTTP 호출·field mask·응답 크기를 늘리지 않는다. 상세·보관함도 기존 `ensure()`/`useDetail()` 응답으로 같은 라벨을 채운다.
+- Google `SEARCH_FIELDS` 에 이미 있는 `primaryType`·`types` 만 사용하므로 검색 HTTP 호출·field mask·응답 크기를 늘리지 않는다. 상세·보관함도 기존 `ensure()`/`useDetail()` 응답으로 같은 라벨을 채운다.
 - `japanese_restaurant`/`restaurant` 같은 포괄 타입만 있거나 이름에도 음식 단어가 없으면 줄을 숨긴다. 이름 기반은 명시적 음식 단어만 보조로 쓰고 추측하지 않는다. 분류표·검증·한계는 [음식 종류별 아이콘·한글 라벨·대체 사진](cuisine-icons-and-photos.md).
 - 음식 종류별 필터는 이번에 추가하지 않았다. 기존 카테고리 칩과 Google 주변 검색 구조를 유지하고, 필요하면 라벨 문자열이 아니라 확인된 Google 타입 키로 클라이언트 필터를 검토한다(추가 API 0회).
 

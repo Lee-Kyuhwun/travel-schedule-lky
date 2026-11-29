@@ -2,7 +2,9 @@
 
 > 대상: PINLOG (Next.js 16 App Router + React 19 + TypeScript + Supabase)
 > 범위: 앱이 브라우저에서 직접 호출하는 Google Maps Platform 호출 전체와, 그 호출을 감싸는 사용량 계층
-> 최종 수정: 2026-11-28
+> 최종 수정: 2026-11-29
+
+> **2026-11-29 갱신**: 저장 별칭·PINLOG/OSM 이름·30일 좌표로 먼저 최소 카드를 만들고, Google 상세는 사용자가 `Google 정보 불러오기`를 눌렀을 때만 호출하는 DB First 경로를 추가했다. 월간 API/사용자/전체 예산과 11인자 `reserve_google_api_call`도 추가했다. 최신 구조·호출 전수표·한계는 [Wiki: Google Maps DB First](../wiki/concepts/google-db-first.md)를 우선한다.
 
 ---
 
@@ -55,7 +57,7 @@
 | API / SDK | 코드 위치 | 실행 조건 | 호출 빈도(코드 경로) | 중복 방지 | 과금·집계 기준 | Demo Key |
 |---|---|---|---|---|---|---|
 | Maps JavaScript API | `places.ts` `loadGoogle()` | 지도/Places 라이브러리 최초 사용 | 페이지 생애 1회 (`loading` Promise + `importLibrary` 존재 검사) | 모듈 Promise 싱글톤 | Maps JS 지도 로드(동적 지도) SKU, 스크립트 로드 1회를 앱에서 1 unit으로 예약 | 지원 |
-| Places API (New) Text Search | `places.ts` `searchText()` | 도시 페이지 검색 제출, 여행 도시명으로 중심 찾기 | 검색 1회당 1요청, 최대 20결과 | 최소 2자, 동일 요청 병합, 60초 캐시 | Text Search 요청 1회. SKU는 요청 필드/제품에 따라 달라질 수 있음 | 지원(사진·후기 필드 제외) |
+| Places API (New) Text Search | `places.ts` `searchText()` | 도시 페이지 검색 제출, 여행 도시명으로 중심 찾기 | 검색 1회당 1요청, 최대 20결과 | 최소 2자, 동일 요청 병합, 60초 캐시, `SEARCH_FIELDS` | Text Search 요청 1회. 검색은 목록 필드만, 상세에서 사진·후기·요약 추가 | 지원(사진·후기 필드 제외) |
 | Places API (New) Nearby Search | `places.ts` `searchNearby()` | 도시 카테고리 선택, 숙소 주변 검색 | 호출 1회당 **2요청**(인기순+거리순) | 동일 카테고리·영역 병합, 60초 캐시, 단일 예약에 2 units | Nearby Search 요청 수 기준 | 지원 |
 | Places API (New) Nearby Search(인기) | `places.ts` `searchPopular()` | 홈 인기 장소 버튼 | 카테고리 1회당 1요청, 사용자 클릭 시 명소→맛집 순차 | 60초 런타임 캐시, 90%에서 중지 | Nearby Search 요청 1회 | 지원 |
 | Places API (New) GetPlace | `places.ts` `details()`, `ensureDetail()` | 검색 결과 캐시 미스, 상세 카드 열기, 현지어 이름 | 기본 1 + 상세 1 + 현지어 1(국가별) | `cache`/`detailsCache`, `ensure` 중복 제거, 300ms 직렬화 | GetPlace 요청 수. **실제 확인: `GetPlaceRequest per day` 100/프로젝트(Demo Key)** | 지원(사진·후기·`googleMapsLinks`는 제외) |
@@ -136,7 +138,7 @@ Google Maps Platform Service Specific Terms 15.3은 **Places API의 latitude/lon
 - 쓰기: `upsert_google_place_coords(jsonb)` security definer RPC, 최대 100개 batch. 앱은 검색·상세 성공 시 80ms 동안 모아서 한 번만 쓴다.
 - 읽기: 메모리 L1 → Supabase L2 cache-aside. L2는 50개씩 `.in()` batch SELECT라 장소 수가 늘어도 N+1 쿼리가 생기지 않는다. 만료 행은 RLS SELECT 정책에서도 숨긴다.
 - 정리: `prune_google_place_coords()`가 만료된 행을 한 번에 최대 500개 지운다. 오래된 행을 읽지도 않으므로 TTL이 지나면 Google 호출에 영향을 주지 않는다.
-- **효과의 한계**: 이름·평점이 없으므로 이 캐시만으로 GetPlace 호출을 대체할 수 없다. 지도 초기 위치의 좌표 폴백과 상세 실패 시 불필요한 도시 Text Search 방지에 쓴다. 상세 정보는 사용자가 열 때 Google에서 새로 받는다.
+- **효과의 한계**: 이름·평점 자체는 캐시할 수 없다. 다만 2026-11-29부터 저장 별칭/PINLOG 이름과 좌표를 결합한 최소 카드로 반복 GetPlace를 생략하고, 사용자가 `Google 정보 불러오기`를 눌렀을 때만 상세를 새로 받는다. 좌표가 없는 장소는 최초 1회 GetPlace가 필요하다.
 
 ---
 
@@ -183,8 +185,8 @@ Google Maps Platform Service Specific Terms 15.3은 **Places API의 latitude/lon
 
 ### 6.3 장소 상세
 
-- 목록 조회는 `FIELDS`(id·이름·주소·좌표·평점·타입·리뷰 요약)만 요청한다.
-- 상세 카드를 열 때만 `DETAIL_FIELDS`(사진·후기·영업시간·웹사이트·링크·가격대)를 요청한다.
+- 목록 조회는 `SEARCH_FIELDS`(id·이름·주소·좌표·평점·타입·현재 영업시간·영업상태)만 요청한다.
+- 상세 카드를 열 때만 `DETAIL_FIELDS`(사진·후기·리뷰 요약·정규 영업시간·웹사이트·링크·가격대)를 요청한다.
 - `ensure()`/`ensureDetail()`이 캐시와 로딩 상태를 확인해 같은 장소의 동시 중복 요청을 막는다.
 - `enqueuePlace()`가 GetPlace를 300ms 간격으로 직렬화해 연속 호출 429를 줄인다.
 - 한국어 `requestedLanguage: 'ko'`를 우선 사용하고, 일본 등 지원 국가에서만 현지어 이름을 **추가 1회** 조회한다. 현지어 조회는 90%에서 생략된다.
@@ -192,7 +194,7 @@ Google Maps Platform Service Specific Terms 15.3은 **Places API의 latitude/lon
 
 ### 6.4 장소 이미지
 
-- 별도 Place Photos API 호출은 없다. GetPlace의 `photos` 필드를 상세 카드에서 최대 6장만 사용한다.
+- 별도 Place Photos API 호출은 없다. GetPlace의 `photos` 필드를 상세 카드에서 최대 4장만 사용한다.
 - `<img loading="lazy" decoding="async">`로 화면에 가까운 사진만 브라우저가 요청한다.
 - Demo Key에서 `photos`가 비면 Wikimedia Commons 폴백(서버 API `/api/v1/place-image`)을 쓴다. 그마저 없으면 **갤러리 영역 자체를 렌더하지 않는다**(2026-11-28). 기본 이미지·빈 영역·깨진 아이콘을 남기지 않고 이름·평점·주소가 바로 올라온다.
 - `<img onError>` 로 실패한 URL 은 모듈 스코프 `Set` 에 기록해 다시 `<img>` 로 걸지 않는다. 카드를 닫았다 다시 열어도 같은 URL 을 재요청하지 않는다. Hot Pepper 카드도 사진이 없거나 실패하면 이미지 영역을 렌더하지 않는다.
@@ -223,7 +225,7 @@ Google Maps Platform Service Specific Terms 15.3은 **Places API의 latitude/lon
 - 장소 목록의 `현재 영업중` 버튼은 `openNow === true`인 항목만 남기고, 지도 결과 핀도 같은 상태로 필터한다. 영업 여부가 `undefined`인 장소는 필터에서 제외하며 빈 결과 안내에 그 수를 표시한다.
 - Google 공식 Place Data Fields 기준 `currentOpeningHours`는 Nearby Search·Place Details의 Enterprise SKU 트리거다. 현재 Nearby/Text 검색은 이미 `rating` 등을 요청해 Enterprise/Pro 범주이며, 이번 필드는 **추가 HTTP 호출을 만들지 않는다**(과금 등급은 Google 콘솔·공식 SKU 문서가 최종 기준).
 - 실제 확인: 2026-11-27 오사카 주변 음식점 26곳을 조회했을 때 영업 중 1곳·영업 종료 다수·영업시간 미등록 일부가 표시됐고, `현재 영업중`을 누르자 목록과 지도 핀이 1곳으로 줄었다.
-- **음식 종류 한글 라벨(2026-11-28)**: 검색 `FIELDS` 에 이미 포함된 `primaryType`·`types` 만 `cuisineLabelOf()` 로 해석한다. 추가 HTTP 호출·field mask·응답 크기 변화는 없고, 검색 결과 1건당 정적 매핑 1회(20만 회 139.9ms·0.70µs/회, 단일 측정)다. 라벨은 런타임 `PlaceInfo` 에만 두고 DB/localStorage 에 저장하지 않는다.
+- **음식 종류 한글 라벨(2026-11-28)**: 검색 `SEARCH_FIELDS` 에 이미 포함된 `primaryType`·`types` 만 `cuisineLabelOf()` 로 해석한다. 추가 HTTP 호출·field mask·응답 크기 변화는 없고, 검색 결과 1건당 정적 매핑 1회(20만 회 139.9ms·0.70µs/회, 단일 측정)다. 라벨은 런타임 `PlaceInfo` 에만 두고 DB/localStorage 에 저장하지 않는다.
 
 ### 6.8 거리·길찾기
 
@@ -276,6 +278,10 @@ Google Maps Platform Service Specific Terms 15.3은 **Places API의 latitude/lon
 | 변수 | 기본 | 의미 |
 |---|---|---|
 | `NEXT_PUBLIC_GOOGLE_GET_PLACE_DAILY_LIMIT` | `100` | GetPlace 앱 일일 상한. Demo Key에서 확인한 100 |
+| `NEXT_PUBLIC_GOOGLE_GET_PLACE_MONTHLY_LIMIT` | `800` | GetPlace 월간 상한. Enterprise 무료 1,000의 80% 가정 |
+| `NEXT_PUBLIC_GOOGLE_SEARCH_TEXT_MONTHLY_LIMIT` | `4000` | Text Search 월간 상한. Pro 무료 5,000의 80% 가정 |
+| `NEXT_PUBLIC_GOOGLE_SEARCH_NEARBY_MONTHLY_LIMIT` | `4000` | Nearby 월간 상한. Pro 무료 5,000의 80% 가정 |
+| `NEXT_PUBLIC_GOOGLE_MAPS_JS_MONTHLY_LIMIT` | `8000` | Maps JS 월간 상한. Essentials 무료 10,000의 80% 가정 |
 | `NEXT_PUBLIC_GOOGLE_SEARCH_TEXT_DAILY_LIMIT` | `0` | Text Search 앱 일일 상한(0=제한 없음) |
 | `NEXT_PUBLIC_GOOGLE_SEARCH_NEARBY_DAILY_LIMIT` | `0` | Nearby 앱 일일 상한(0=제한 없음) |
 | `NEXT_PUBLIC_GOOGLE_MAPS_JS_DAILY_LIMIT` | `0` | Maps JS 로드 앱 일일 상한 |

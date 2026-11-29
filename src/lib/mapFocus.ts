@@ -69,5 +69,6 @@ export function placeInfoOfFocus(focus: MapFocusPlace): PlaceInfo {
     lat: focus.coord.lat,
     lng: focus.coord.lng,
     source: 'google',
+    minimal: true,
   }
 }

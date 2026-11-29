@@ -23,6 +23,7 @@ import { CITIES, SEASONS, cityOf, cityView, goodNow, inSeason, seasonOf, type Ci
 import { CAT_ICON, Cover, I, Icon, Logo, iconOf } from './Cover'
 import { PlaceDetail } from './PlaceDetail'
 import { useKoName } from './placeName'
+import { EmptyState, FilterChip, SearchInput } from './ui'
 
 // 최근 검색한 도시는 우리 카탈로그의 id 만 저장한다 (Google 장소 텍스트를 저장하지 않는 원칙 밖의 값)
 const RECENT_KEY = 'pinlog.recentCities'
@@ -124,18 +125,15 @@ export function ExploreHome({ state, update, onOpenCity, onOpenTrip, onOpenVault
       <section className="ex-hero">
         <p className="eyebrow">여행 탐색</p>
         <h1>어디로 떠날까요?</h1>
-        <form className="ex-search" role="search" onSubmit={submit}>
-          <Icon d={I.search} size={18} />
-          <input value={q} onChange={e => setQ(e.target.value)} placeholder="도시·나라·키워드 (예: 오사카, 온천, 야시장)" aria-label="여행지 검색" />
-          {q && <button type="button" className="icon" aria-label="검색어 지우기" onClick={() => setQ('')}><Icon d={I.close} size={16} /></button>}
-        </form>
+        <SearchInput wrapperClassName="ex-search" label="여행지 검색" value={q} onChange={e => setQ(e.target.value)} onSubmit={submit}
+          onClear={() => setQ('')} placeholder="도시·나라·키워드" />
       </section>
 
       {found ? (
         // 검색 중에는 결과만 보여준다
         found.length
           ? <CitySection title={`‘${q.trim()}’ 검색 결과`} list={found} onOpenCity={onOpenCity} />
-          : <p className="empty">맞는 도시가 없어요. 다른 도시나 키워드로 찾아보세요.</p>
+          : <EmptyState title="맞는 도시가 없어요. 다른 도시나 키워드로 찾아보세요." />
       ) : (
         <>
           <CitySection title="인기 여행 도시" list={CITIES.slice(0, 8)} onOpenCity={onOpenCity} />
@@ -147,7 +145,7 @@ export function ExploreHome({ state, update, onOpenCity, onOpenTrip, onOpenVault
               <h2>계절별 추천 여행지</h2>
               <div className="ex-season" role="group" aria-label="계절">
                 {SEASONS.map(s => (
-                  <button key={s.id} type="button" className={season === s.id ? 'on' : ''} aria-pressed={season === s.id} onClick={() => setSeason(s.id)}>{s.label}</button>
+                  <FilterChip key={s.id} active={season === s.id} onClick={() => setSeason(s.id)}>{s.label}</FilterChip>
                 ))}
               </div>
             </div>

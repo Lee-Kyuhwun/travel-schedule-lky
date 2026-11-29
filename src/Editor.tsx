@@ -16,7 +16,7 @@ import {
   type AppState, type Cat, type Item, type LatLng, type PlaceInfo, type Stop, type Trip, type View,
 } from './logic'
 // 장소 정보 조회/캐시/검색 관련 함수들 (서비스 계층과 유사)
-import { MORE_PAGES, ensure, infoOf, placeQuotaDead, remember, retryFailed, searchErrorMessage, searchMore, searchNearby, searchText, usePlaces, type MoreQuery } from './places'
+import { MORE_PAGES, ensure, infoOf, placeQuotaDead, remember, retryFailed, searchErrorMessage, searchMore, searchNearby, searchText, usePlaces, type MoreQuery, type PlaceSeed } from './places'
 import { curatedSpotForId } from './lib/curatedPlace'
 import { cachedPlaceCoord, loadPlaceCoords } from './lib/placeCoordCache'
 import type { PlaceCoord } from './lib/placeCoord'
@@ -29,6 +29,7 @@ import { GoogleMap } from './GoogleMap'
 import { Del, Sheet, placeName, type Explore, type SheetMode } from './Sheet'
 // 아이콘 상수와 아이콘 컴포넌트
 import { I, Icon, iconOf } from './Cover'
+import { BottomNavigation } from './ui'
 // 지도 오버레이와 넓은 화면 좌측 패널이 함께 쓰는 검색·카테고리 조각
 import { CategoryChips, PlaceSearchForm } from './SearchControls'
 // 꾹 누르면 선택 모드로 들어가는 목록 행 컴포넌트
@@ -227,7 +228,14 @@ export function Editor({ trip, state, update, onBack, onEditTrip, initialScreen 
       // 좌표가 없으면 L2 조회가 끝난 뒤 Place ID로 상세를 한 번 시도한다.
       // Place ID만 넘어온 장소도 기존 DB·Google 조회를 거쳐 좌표를 확보할 수 있게 한다.
       if (!coordsReady) return
-      if (entry === undefined) { ensure([focusTarget.id]); return }
+      if (entry === undefined) {
+        ensure([focusTarget.id], [{
+          id: focusTarget.id,
+          ...(focusTarget.name ? { name: focusTarget.name } : {}),
+          ...(focusTarget.lat != null && focusTarget.lng != null ? { lat: focusTarget.lat, lng: focusTarget.lng } : {}),
+        }])
+        return
+      }
       if (entry === 'loading') return
       homeShown.current = true
       setFocusNote('이 장소의 좌표를 확인할 수 없어 지도로 이동하지 않았어요. Google 장소 한도가 풀린 뒤 다시 시도하거나 장소 탐색에서 검색해 주세요.')
@@ -272,8 +280,30 @@ export function Editor({ trip, state, update, onBack, onEditTrip, initialScreen 
   const coordIds = focusTarget ? [...ids, focusTarget.id] : ids
   const coordIdsKey = idsKey + '|focus:' + (focusTarget?.id ?? '')
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  // id 목록이 바뀔 때마다 장소 정보를 확보 (라이프사이클 콜백)
-  useEffect(() => ensure(ids), [idsKey])
+  // 일정·숙소의 사용자 별칭과 PINLOG 추천 이름/좌표를 DB First 입력으로 넘긴다.
+  // 좌표가 없으면 ensure가 30일 좌표 캐시를 먼저 확인하고, 그래도 없을 때만 GetPlace를 쓴다.
+  const placeSeeds = useMemo<PlaceSeed[]>(() => {
+    const vaultAlias = new Map(state.vault.map(v => [v.placeId, v.alias]))
+    const one = (id: string, alias?: string): PlaceSeed => {
+      const spot = curatedSpotForId(id)
+      const cat = spot
+        ? (spot.kind === 'food' ? 'restaurant' : spot.kind === 'cafe' || spot.kind === 'dessert' ? 'cafe' : spot.kind === 'sight' ? 'sight' : spot.kind === 'shopping' ? 'shopping' : undefined)
+        : undefined
+      const name = alias ?? spot?.ko
+      return {
+        id,
+        ...(name ? { name } : {}),
+        ...(spot ? { lat: spot.lat, lng: spot.lng, country: 'JP', ...(cat ? { cat } : {}) } : {}),
+      }
+    }
+    return [
+      ...trip.days.flat().flatMap(it => (it.kind === 'place' ? [one(it.placeId, it.alias ?? vaultAlias.get(it.placeId))] : [])),
+      ...trip.stays.map(s => one(s.placeId, s.alias ?? vaultAlias.get(s.placeId))),
+    ]
+  }, [trip.days, trip.stays, state.vault])
+  const seedsKey = placeSeeds.map(s => `${s.id}:${s.name ?? ''}:${s.lat ?? ''}:${s.lng ?? ''}:${s.cat ?? ''}`).join('|')
+  // id/별칭/좌표가 바뀔 때 장소 정보를 보장한다. 이미 캐시된 장소는 추가 호출이 없다.
+  useEffect(() => ensure(ids, placeSeeds), [idsKey, seedsKey]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // 저장된 장소 좌표를 한 번의 batch로 읽는다. 실패해도 Google 경로는 그대로 동작한다.
   useEffect(() => {
@@ -1090,20 +1120,14 @@ export function Editor({ trip, state, update, onBack, onEditTrip, initialScreen 
         ))}
       </section>
 
-      {/* 하단 내비게이션 (휴대폰) */}
-      <nav className="bnav" aria-label="여행 메뉴">
-        {/* 여행 홈으로 */}
-        <button type="button" onClick={onBack}><Icon d={I.home} size={22} />여행 홈</button>
-        {/* 일정 화면: 시트 닫고 맨 위로 스크롤 */}
-        <button type="button" className={screen === 'plan' ? 'on' : ''} onClick={() => { setMapOnly(false); setScreen('plan'); closeSheet(); scrollTo({ top: 0, behavior: smooth() }) }}><Icon d={I.cal} size={22} />일정</button>
-        {/* 장소 탐색 화면: 결과가 있으면 시트를 연다 */}
-        {/* 장소 탐색은 넓은 화면에서도 왼쪽 검색 패널을 항상 연다 (모바일은 기존 하단 시트). */}
-        <button type="button" className={screen === 'explore' ? 'on' : ''} onClick={() => { setMapOnly(false); setScreen('explore'); setPeek(false); setSheet({ type: 'add', tab: 'place' }) }}><Icon d={I.search} size={22} />장소 탐색</button>
-        {/* 여행 도구 화면: 시트 닫기 */}
-        <button type="button" className={screen === 'tools' ? 'on' : ''} onClick={() => { setMapOnly(false); setScreen('tools'); closeSheet() }}><Icon d={I.check} size={22} />여행 도구</button>
-        {/* 저장한 장소(보관함) */}
-        <button type="button" onClick={() => { location.hash = '#/vault' }}><Icon d={I.bookmark} size={22} />저장</button>
-      </nav>
+      {/* 하단 내비게이션 (휴대폰) — 넓은 화면에서는 같은 DOM 이 왼쪽 레일이 된다 */}
+      <BottomNavigation label="여행 메뉴" items={[
+        { id: 'home', label: '여행 홈', icon: I.home, onClick: onBack },
+        { id: 'plan', label: '일정', icon: I.cal, active: screen === 'plan', onClick: () => { setMapOnly(false); setScreen('plan'); closeSheet(); scrollTo({ top: 0, behavior: smooth() }) } },
+        { id: 'explore', label: '장소 탐색', icon: I.search, active: screen === 'explore', onClick: () => { setMapOnly(false); setScreen('explore'); setPeek(false); setSheet({ type: 'add', tab: 'place' }) } },
+        { id: 'tools', label: '여행 도구', icon: I.check, active: screen === 'tools', onClick: () => { setMapOnly(false); setScreen('tools'); closeSheet() } },
+        { id: 'vault', label: '저장', icon: I.bookmark, onClick: () => { location.hash = '#/vault' } },
+      ]} />
 
       {/* 동선 최적화: 사용자가 '적용'을 누르기 전에는 원본 일정을 바꾸지 않는다. */}
       {optIndex != null && (

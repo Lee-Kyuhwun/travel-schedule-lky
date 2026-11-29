@@ -15,7 +15,7 @@
 
 import { getSupabase } from './lib/supabase/client'
 import {
-  dayKeyPacific, decide, isQuotaLike, minuteKey, nextPacificMidnight, parseLimit, quotaBlockUntil, usageLevel,
+  dayKeyPacific, decide, isQuotaLike, minuteKey, monthKeyPacific, nextPacificMidnight, parseLimit, quotaBlockUntil, usageLevel,
   type GoogleApi, type UsageLevel, type UsageLimits, type UsageReason,
 } from './usageLimits'
 
@@ -37,9 +37,22 @@ const API_MINUTE = parseLimit(process.env.NEXT_PUBLIC_GOOGLE_API_MINUTE_LIMIT)
 const USER_DAILY = parseLimit(process.env.NEXT_PUBLIC_GOOGLE_USER_DAILY_LIMIT)
 const USER_MINUTE = parseLimit(process.env.NEXT_PUBLIC_GOOGLE_USER_MINUTE_LIMIT)
 const GLOBAL_DAILY = parseLimit(process.env.NEXT_PUBLIC_GOOGLE_GLOBAL_DAILY_LIMIT)
+// 월간 안전 여유분. Google 무료 구간(가정: Maps JS Essentials 10,000 / Search Pro 5,000 /
+// GetPlace Enterprise 1,000)의 80%로 기본 상한을 둔다. 실제 키·플랜에 맞게 env로 조정한다.
+const API_MONTHLY: Record<GoogleApi, number> = {
+  'maps-js': parseLimit(process.env.NEXT_PUBLIC_GOOGLE_MAPS_JS_MONTHLY_LIMIT, 8_000),
+  'places-search-text': parseLimit(process.env.NEXT_PUBLIC_GOOGLE_SEARCH_TEXT_MONTHLY_LIMIT, 4_000),
+  'places-search-nearby': parseLimit(process.env.NEXT_PUBLIC_GOOGLE_SEARCH_NEARBY_MONTHLY_LIMIT, 4_000),
+  'places-get-place': parseLimit(process.env.NEXT_PUBLIC_GOOGLE_GET_PLACE_MONTHLY_LIMIT, 800),
+}
+const USER_MONTHLY = parseLimit(process.env.NEXT_PUBLIC_GOOGLE_USER_MONTHLY_LIMIT)
+const GLOBAL_MONTHLY = parseLimit(process.env.NEXT_PUBLIC_GOOGLE_GLOBAL_MONTHLY_LIMIT)
 
-const LIMITS: UsageLimits = { apiDaily: 0, apiMinute: API_MINUTE, userDaily: USER_DAILY, userMinute: USER_MINUTE, globalDaily: GLOBAL_DAILY }
-const limitsFor = (api: GoogleApi): UsageLimits => ({ ...LIMITS, apiDaily: API_DAILY[api] })
+const LIMITS: UsageLimits = {
+  apiDaily: 0, apiMinute: API_MINUTE, userDaily: USER_DAILY, userMinute: USER_MINUTE, globalDaily: GLOBAL_DAILY,
+  userMonthly: USER_MONTHLY, globalMonthly: GLOBAL_MONTHLY,
+}
+const limitsFor = (api: GoogleApi): UsageLimits => ({ ...LIMITS, apiDaily: API_DAILY[api], apiMonthly: API_MONTHLY[api] })
 
 // ───────────────────────── 로컬 폴백(마이그레이션 전·오프라인) ─────────────────────────
 type LocalApi = { calls: number; blocked: number; errors: number; deduped: number; minuteCalls: number }
@@ -181,11 +194,15 @@ type ReserveResponse = {
   eventId: string
   day: string
   resetAt: string
+  monthResetAt?: string
   apiCalls: number; apiLimit: number
   apiMinuteCalls?: number; apiMinuteLimit?: number
   userCalls: number; userLimit: number
   minuteCalls: number; minuteLimit: number
   globalCalls: number; globalLimit: number
+  apiMonthlyCalls?: number; apiMonthlyLimit?: number
+  userMonthlyCalls?: number; userMonthlyLimit?: number
+  globalMonthlyCalls?: number; globalMonthlyLimit?: number
 }
 type Reservation = { api: GoogleApi; feature: string; units: number; day: string; eventId?: string; localId?: number; local: boolean }
 
@@ -244,6 +261,8 @@ async function reserve(api: GoogleApi, feature: string, units: number, essential
         p_api_daily: limits.apiDaily, p_api_minute: limits.apiMinute,
         p_user_daily: limits.userDaily, p_user_minute: limits.userMinute,
         p_global_daily: limits.globalDaily,
+        p_api_monthly: limits.apiMonthly ?? 0, p_user_monthly: limits.userMonthly ?? 0,
+        p_global_monthly: limits.globalMonthly ?? 0,
       })
       if (error) markDbBroken(error.message)
       else {
@@ -254,6 +273,9 @@ async function reserve(api: GoogleApi, feature: string, units: number, essential
             usageLevel(r.apiCalls, r.apiLimit),
             usageLevel(r.userCalls, r.userLimit),
             usageLevel(r.globalCalls, r.globalLimit),
+            usageLevel(r.apiMonthlyCalls ?? 0, r.apiMonthlyLimit ?? 0),
+            usageLevel(r.userMonthlyCalls ?? 0, r.userMonthlyLimit ?? 0),
+            usageLevel(r.globalMonthlyCalls ?? 0, r.globalMonthlyLimit ?? 0),
           ) as UsageLevel
           markWarning(Math.max(
             dailyLevel,
@@ -263,12 +285,17 @@ async function reserve(api: GoogleApi, feature: string, units: number, essential
           if (!r.allowed) {
             const reason = (r.reason ?? 'user-daily') as UsageReason
             if (reason !== 'user-minute' && reason !== 'api-minute') {
-              const reset = Date.parse(r.resetAt)
-              const onlyApi = reason === 'api-daily' || reason === 'quota-block'
-              blockUntil(Number.isFinite(reset) ? reset : nextPacificMidnight(), onlyApi ? api : undefined)
+              const monthly = reason.endsWith('-monthly')
+              const reset = monthly ? Date.parse(r.monthResetAt ?? '') : Date.parse(r.resetAt)
+              const onlyApi = reason === 'api-daily' || reason === 'api-monthly' || reason === 'quota-block'
+              const fallback = monthly
+                ? Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth() + 1, 1)
+                : nextPacificMidnight()
+              blockUntil(Number.isFinite(reset) ? reset : fallback, onlyApi ? api : undefined)
             }
             const minute = reason === 'user-minute' || reason === 'api-minute'
-            throw new GoogleUsageError(reason, minute ? '요청이 너무 잦아요. 잠시 후 다시 시도해 주세요.' : '오늘 Google API 사용 한도에 도달했어요.')
+            const monthly = reason.endsWith('-monthly')
+            throw new GoogleUsageError(reason, minute ? '요청이 너무 잦아요. 잠시 후 다시 시도해 주세요.' : monthly ? '이번 달 Google API 예산에 도달했어요.' : '오늘 Google API 사용 한도에 도달했어요.')
           }
           return { api, feature, units, day, eventId: r.eventId, local: false }
         }
@@ -383,6 +410,8 @@ export type UsageApiRow = {
   remaining: number | null
   minuteCalls: number
   minuteLimit: number
+  monthlyCalls: number
+  monthlyLimit: number
   blocked: number
   errors: number
   deduped: number
@@ -404,6 +433,7 @@ function featureCounts(events: UsageEvent[]): UsageFeatureRow[] {
 }
 export type UsageSnapshot = {
   day: string
+  month: string
   persisted: boolean
   dbError: string
   userCalls: number
@@ -414,6 +444,9 @@ export type UsageSnapshot = {
   globalCalls: number | null
   globalLimit: number
   globalRemaining: number | null
+  globalMonthlyCalls: number | null
+  globalMonthlyLimit: number
+  globalMonthlyRemaining: number | null
   level: UsageLevel
   blockedUntil: number
   apis: UsageApiRow[]
@@ -436,6 +469,7 @@ function rowsByApi(rows: DbUsageRow[]) {
 /** 사용량 페이지용 스냅샷. Supabase가 없으면 로컬 폴백 값을 돌려주고 persisted=false 로 표시한다. */
 export async function fetchUsageSnapshot(): Promise<UsageSnapshot> {
   const day = dayKeyPacific()
+  const month = monthKeyPacific()
   const local = readLocal()
   const localDeduped = Object.values(local.apis).reduce((n, a) => n + a.deduped, 0)
 
@@ -446,33 +480,43 @@ export async function fetchUsageSnapshot(): Promise<UsageSnapshot> {
       const userRes = await db.from('google_api_usage').select('api,calls,blocked,errors').eq('day', day)
       const minuteRes = await db.from('google_api_usage_minute').select('api,calls').eq('minute', minuteAt.toISOString())
       const globalRes = await db.from('google_api_usage_global').select('api,calls,blocked,errors').eq('day', day)
+      const monthlyRes = await db.from('google_api_usage_monthly').select('api,calls,blocked,errors').eq('month', month + '-01')
+      const globalMonthlyRes = await db.from('google_api_usage_global_monthly').select('api,calls,blocked,errors').eq('month', month + '-01')
       const blockRes = await db.from('google_api_blocks').select('api,blocked_until').order('blocked_until', { ascending: false }).limit(20)
       const eventRes = await db.from('google_api_events').select('api,feature,outcome,duration_ms,created_at').order('created_at', { ascending: false }).limit(30)
       if (userRes.error) throw new Error(userRes.error.message)
       if (minuteRes.error) throw new Error(minuteRes.error.message)
       if (globalRes.error) throw new Error(globalRes.error.message)
+      if (monthlyRes.error) throw new Error(monthlyRes.error.message)
+      if (globalMonthlyRes.error) throw new Error(globalMonthlyRes.error.message)
       if (blockRes.error) throw new Error(blockRes.error.message)
       if (eventRes.error) throw new Error(eventRes.error.message)
 
       const userRows = rowsByApi((userRes.data ?? []) as DbUsageRow[])
       const minuteRows = rowsByApi((minuteRes.data ?? []) as DbUsageRow[])
       const globalRows = rowsByApi((globalRes.data ?? []) as DbUsageRow[])
+      const monthlyRows = rowsByApi((monthlyRes.data ?? []) as DbUsageRow[])
+      const globalMonthlyRows = rowsByApi((globalMonthlyRes.data ?? []) as DbUsageRow[])
       const apis: UsageApiRow[] = (Object.keys(API_LABEL) as GoogleApi[]).map(api => {
         const row = userRows.get(api)
         const calls = Number(row?.calls ?? 0)
         const minuteCalls = Number(minuteRows.get(api)?.calls ?? 0)
+        const monthlyCalls = Number(monthlyRows.get(api)?.calls ?? 0)
         const limit = API_DAILY[api]
+        const monthlyLimit = API_MONTHLY[api]
         return {
           api, label: API_LABEL[api], calls, limit,
           remaining: limit > 0 ? Math.max(0, limit - calls) : null,
           minuteCalls, minuteLimit: API_MINUTE,
+          monthlyCalls, monthlyLimit,
           blocked: Number(row?.blocked ?? 0), errors: Number(row?.errors ?? 0),
           deduped: local.apis[api]?.deduped ?? 0,
-          level: Math.max(usageLevel(calls, limit), usageLevel(minuteCalls, API_MINUTE)) as UsageLevel,
+          level: Math.max(usageLevel(calls, limit), usageLevel(minuteCalls, API_MINUTE), usageLevel(monthlyCalls, monthlyLimit)) as UsageLevel,
         }
       })
       const userCalls = apis.reduce((n, a) => n + a.calls, 0)
       const globalCalls = [...globalRows.values()].reduce((n, r) => n + Number(r.calls ?? 0), 0)
+      const globalMonthlyCalls = [...globalMonthlyRows.values()].reduce((n, r) => n + Number(r.calls ?? 0), 0)
       const recent: UsageEvent[] = ((eventRes.data ?? []) as DbEventRow[]).map(e => ({
         api: e.api ?? '', feature: e.feature ?? '', outcome: e.outcome ?? '',
         durationMs: e.duration_ms ?? undefined, at: e.created_at ?? '',
@@ -481,16 +525,19 @@ export async function fetchUsageSnapshot(): Promise<UsageSnapshot> {
         ...apis.map(a => a.level),
         usageLevel(userCalls, USER_DAILY),
         usageLevel(globalCalls, GLOBAL_DAILY),
+        usageLevel(globalMonthlyCalls, GLOBAL_MONTHLY),
       ) as UsageLevel
       const dbBlockUntil = ((blockRes.data ?? []) as { blocked_until?: string }[])
         .reduce((max, b) => Math.max(max, b.blocked_until ? Date.parse(b.blocked_until) || 0 : 0), 0)
       dbError = ''
       return {
-        day, persisted: true, dbError: '', userCalls, userLimit: USER_DAILY,
+        day, month, persisted: true, dbError: '', userCalls, userLimit: USER_DAILY,
         userRemaining: USER_DAILY > 0 ? Math.max(0, USER_DAILY - userCalls) : null,
         minuteCalls: ((minuteRes.data ?? []) as DbUsageRow[]).reduce((n, r) => n + Number(r.calls ?? 0), 0), minuteLimit: USER_MINUTE,
         globalCalls, globalLimit: GLOBAL_DAILY,
         globalRemaining: GLOBAL_DAILY > 0 ? Math.max(0, GLOBAL_DAILY - globalCalls) : null,
+        globalMonthlyCalls, globalMonthlyLimit: GLOBAL_MONTHLY,
+        globalMonthlyRemaining: GLOBAL_MONTHLY > 0 ? Math.max(0, GLOBAL_MONTHLY - globalMonthlyCalls) : null,
         level, blockedUntil: Math.max(maxBlockedUntil(), dbBlockUntil), apis, features: featureCounts(recent), recent,
         deduped: localDeduped,
         blocked: apis.reduce((n, a) => n + a.blocked, 0),
@@ -511,6 +558,7 @@ export async function fetchUsageSnapshot(): Promise<UsageSnapshot> {
       api, label: API_LABEL[api], calls, limit,
       remaining: limit > 0 ? Math.max(0, limit - calls) : null,
       minuteCalls, minuteLimit: API_MINUTE,
+      monthlyCalls: 0, monthlyLimit: API_MONTHLY[api],
       blocked: row?.blocked ?? 0, errors: row?.errors ?? 0, deduped: row?.deduped ?? 0,
       level: Math.max(usageLevel(calls, limit), usageLevel(minuteCalls, API_MINUTE)) as UsageLevel,
     }
@@ -520,10 +568,11 @@ export async function fetchUsageSnapshot(): Promise<UsageSnapshot> {
     api: e.api, feature: e.feature, outcome: e.outcome, durationMs: e.ms, at: new Date(e.at).toISOString(),
   }))
   return {
-    day, persisted: false, dbError, userCalls, userLimit: USER_DAILY,
+    day, month, persisted: false, dbError, userCalls, userLimit: USER_DAILY,
     userRemaining: USER_DAILY > 0 ? Math.max(0, USER_DAILY - userCalls) : null,
     minuteCalls: Object.values(local.apis).reduce((n, a) => n + a.minuteCalls, 0), minuteLimit: USER_MINUTE,
     globalCalls: null, globalLimit: GLOBAL_DAILY, globalRemaining: null,
+    globalMonthlyCalls: null, globalMonthlyLimit: GLOBAL_MONTHLY, globalMonthlyRemaining: null,
     level: Math.max(...apis.map(a => a.level), usageLevel(userCalls, USER_DAILY)) as UsageLevel,
     blockedUntil: maxBlockedUntil(), apis, features: featureCounts(recent), recent, deduped: localDeduped,
     blocked: apis.reduce((n, a) => n + a.blocked, 0), errors: apis.reduce((n, a) => n + a.errors, 0),

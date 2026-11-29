@@ -1,0 +1,25 @@
+{
+  "places": [
+    {
+      "key": "osaka:fukutaro",
+      "city": "osaka",
+      "evidenceOnly": true,
+      "evidence": [
+        {
+          "category": "award",
+          "label": "大阪観光局 공식 미식 가이드 (미슐랭 등재 언급)",
+          "url": "https://osaka-info.jp/en/discover-kansai/osaka-gourmet/",
+          "publisher": "大阪観光局 (Osaka Convention & Tourism Bureau)",
+          "kind": "official",
+          "platform": "web",
+          "publishedAt": null,
+          "checkedAt": "2026-11-29",
+          "placeName": "Fukutaro",
+          "mustContain": ["listed in the Michelin guide"],
+          "claim": "오사카 관광국 공식 가이드가 '미슐랭 가이드에 등재'라고 명시. 원문에 연도·부문 표기가 없어 연도는 기록하지 않음.",
+          "excerpt": "The restaurant is actually listed in the Michelin guide."
+        }
+      ]
+    }
+  ]
+}

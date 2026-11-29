@@ -18,8 +18,33 @@ npm run dev                  # http://localhost:3000
 | `npm run check` | 타입 검사 + 단위 테스트 |
 | `npm run test:rls` | 실제 DB 에 사용자 A·B 를 만들어 RLS 를 검증 |
 | `npm run test:e2e` | Playwright (데스크톱 + 모바일). 포트가 다르면 `E2E_BASE_URL=http://localhost:3001` |
+| `npm run design:check` | 디자인 토큰·임의 색상·공통 컴포넌트·문서 거버넌스 검사 |
+| `npm run design:visual` | Playwright 디자인 Visual Regression (로그인 8개 뷰포트) |
 | `npm run db:reset` | 로컬 DB 를 비우고 마이그레이션 재적용 |
 | `npm run db:types` | `src/lib/database.types.ts` 재생성 |
+| `npm run discovery:seed` | 정적 큐레이션 60곳·근거를 발견 카탈로그 seed 로 이관 |
+| `npm run discovery:collect` | OSM/Overpass 후보 수집 (`DISCOVERY_CITY=osaka` 등으로 도시 제한) |
+| `npm run discovery:derive` | DB 기반 table/budget 공개 근거 재계산 |
+| `npm run discovery:curate -- --file <json> [--apply]` | 수동 근거 URL 검증·등록 |
+| `npm run discovery:report` | 도시·카테고리·중복·빌드 시간·payload 리포트 |
+
+## 맛집 발견 데이터
+
+여행 홈의 `믿고 가는 맛집`은 `discovery_places`(OSM 후보)와 `discovery_evidence`(카테고리별 근거)를 읽습니다. 근거가 없는 장소는 추천하지 않으며, API 가 실패하면 기존 정적 큐레이션으로 폴백합니다.
+
+- 후보는 OpenStreetMap/Overpass 에서 수집합니다(`© OpenStreetMap contributors · ODbL 1.0`). `OVERPASS_URL` 을 지정하지 않으면 공개 인스턴스를 씁니다.
+- `SUPABASE_SERVICE_ROLE_KEY` 는 수집·큐레이션 스크립트와 GitHub Actions 전용입니다. 앱 런타임에 넣지 마세요.
+- 수동 근거는 `npm run discovery:curate -- --file data/curation/official-guides-2026-11.json --apply` 처럼 URL 확인 후 등록합니다. 기존 OSM 장소에는 `evidenceOnly: true` 로 근거만 붙일 수 있습니다.
+- `.github/workflows/discovery-collect.yml` 은 주 1회 OSM 후보를 갱신합니다. `SUPABASE_URL`·`SUPABASE_SERVICE_ROLE_KEY` secret 이 없으면 skip 합니다. 파생 근거는 `discovery:derive` 로 따로 실행합니다.
+- Google 은 place_id 만, Hot Pepper 는 24시간 이내 캐시만 쓰고 DB 에 복제하지 않습니다. Tabelog·SNS 대량 수집은 하지 않습니다. 구조와 제약은 `wiki/concepts/recommendation-pipeline.md`.
+
+## 디자인 시스템
+
+모든 UI 작업은 [`DESIGN.md`](DESIGN.md)를 단일 기준으로 삼는다. 색·타이포·간격·반경·그림자는
+`src/design-tokens.css`, 화면 공통 스타일은 `src/ui-system.css`, 공통 컴포넌트는 `src/ui/index.tsx`만
+사용한다. 새 색상·컴포넌트 규칙은 사용자 승인과 `DESIGN.md` 갱신 없이 추가하지 않는다.
+`npm run design:check`가 임의 색상·중복 컴포넌트·문서 규칙을 검사하고,
+`tests/e2e/design.spec.ts`가 320~2560px 레이아웃 회귀를 확인한다.
 
 ## 개발 규칙
 
@@ -47,7 +72,7 @@ DB 설계와 ERD 는 `docs/database.md`, 결정 배경은 `docs/adr-0001-nextjs-
 3. Vercel 프로젝트 환경변수(Production / Preview / Development): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY`, `NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID`, `HOTPEPPER_API_KEY`
 4. Google Cloud 의 API 키 HTTP 리퍼러에 배포 도메인 추가
 
-service role / secret 키는 이 앱에서 쓰지 않습니다. 넣지 마세요.
+service role 키는 앱 런타임에서 쓰지 않습니다. 발견 데이터 수집·큐레이션 스크립트와 GitHub Actions 에만 서버 환경변수로 넣고, `NEXT_PUBLIC_` 접두어를 붙이거나 클라이언트에 노출하지 마세요.
 
 ## Google Maps
 
@@ -102,5 +127,7 @@ src/placeName.tsx 장소명 한국어 표시(번역 캐시)
 src/MapView.tsx   데모 지도(Leaflet) + 지도 공통 props
 src/GoogleMap.tsx 실제 지도(Google Maps)
 src/Editor.tsx    일정 편집 화면   src/Sheet.tsx  하단 시트 / 사이드 패널
-src/App.tsx       홈·여행 다이얼로그 src/styles.css 디자인 토큰(CSS 변수)
+src/App.tsx       홈·여행 다이얼로그
+src/design-tokens.css 디자인 토큰(CSS Variables)   src/ui-system.css 화면 공통 스타일
+src/ui/index.tsx  Button·Header·BottomNavigation·PlaceCard 등 공통 컴포넌트
 ```

@@ -1,0 +1,255 @@
+{
+ "source": "https://osaka-info.jp/en/special/universal/gourmet",
+ "license": "오사카 관광국 배리어프리 미식 가이드",
+ "retrieved_at": "2026-11-29",
+ "method": "공개 목록 HTML/API/PDF에서 이름·주소·좌표·선정 정보를 직접 파싱",
+ "records": [
+  {
+   "name": "梅蘭　阪急三番街",
+   "fullName": "Bairan Hankyu Third Avenue",
+   "address": "大阪市北区芝田1-1-3　阪急三番街南館B2F",
+   "lat": 34.70414,
+   "lng": 135.499008,
+   "geo_title": "大阪府大阪市北区芝田一丁目１番３号",
+   "url": "https://osaka-info.jp/en/special/universal/gourmet/%e6%a2%85%e8%98%ad%e3%80%80%e9%98%aa%e6%80%a5%e4%b8%89%e7%95%aa%e8%a1%97/"
+  },
+  {
+   "name": "うめだフードホール",
+   "fullName": "Umeda Food Hall",
+   "address": "大阪市北区芝田1-1-3",
+   "lat": 34.70414,
+   "lng": 135.499008,
+   "geo_title": "大阪府大阪市北区芝田一丁目１番３号",
+   "url": "https://osaka-info.jp/en/special/universal/gourmet/%e3%81%86%e3%82%81%e3%81%a0%e3%83%95%e3%83%bc%e3%83%89%e3%83%9b%e3%83%bc%e3%83%ab/"
+  },
+  {
+   "name": "こなな　阪急三番街店",
+   "fullName": "Konana (Hankyu Sanban-gai store)",
+   "address": "大阪市北区芝田1-1-3 阪急三番街 南館 B2F",
+   "lat": 34.70414,
+   "lng": 135.499008,
+   "geo_title": "大阪府大阪市北区芝田一丁目１番３号",
+   "url": "https://osaka-info.jp/en/special/universal/gourmet/%e3%81%93%e3%81%aa%e3%81%aa%e3%80%80%e9%98%aa%e6%80%a5%e4%b8%89%e7%95%aa%e8%a1%97%e5%ba%97/"
+  },
+  {
+   "name": "ごはん処 司 阪急三番街店",
+   "fullName": "Gohandokoro Tsukasa Hankyu Sanban-gai Branch",
+   "address": "大阪市北区芝田1-1-3 阪急三番街 南館 B2F",
+   "lat": 34.70414,
+   "lng": 135.499008,
+   "geo_title": "大阪府大阪市北区芝田一丁目１番３号",
+   "url": "https://osaka-info.jp/en/special/universal/gourmet/%e3%81%94%e3%81%af%e3%82%93%e5%87%a6-%e5%8f%b8-%e9%98%aa%e6%80%a5%e4%b8%89%e7%95%aa%e8%a1%97%e5%ba%97/"
+  },
+  {
+   "name": "シルクレーム",
+   "fullName": "Silcream",
+   "address": "大阪市北区芝田1-1-3",
+   "lat": 34.70414,
+   "lng": 135.499008,
+   "geo_title": "大阪府大阪市北区芝田一丁目１番３号",
+   "url": "https://osaka-info.jp/en/special/universal/gourmet/%e3%82%b7%e3%83%ab%e3%82%af%e3%83%ac%e3%83%bc%e3%83%a0/"
+  },
+  {
+   "name": "はまぐり庵-吉祥別邸-",
+   "fullName": "Hamaguri-an -Kissho Bettei-",
+   "address": "大阪市北区芝田1-1-3",
+   "lat": 34.70414,
+   "lng": 135.499008,
+   "geo_title": "大阪府大阪市北区芝田一丁目１番３号",
+   "url": "https://osaka-info.jp/en/special/universal/gourmet/%e3%81%af%e3%81%be%e3%81%90%e3%82%8a%e5%ba%b5-%e5%90%89%e7%a5%a5%e5%88%a5%e9%82%b8/"
+  },
+  {
+   "name": "宇治園　喫茶去　阪急三番街店",
+   "fullName": "Ujien Cafe Go (Hankyu Sanban-gai Branch)",
+   "address": "大阪府大阪市北区芝田1-1-3 阪急三番街 (南館B2F)",
+   "lat": 34.70414,
+   "lng": 135.499008,
+   "geo_title": "大阪府大阪市北区芝田一丁目１番３号",
+   "url": "https://osaka-info.jp/en/special/universal/gourmet/%e5%ae%87%e6%b2%bb%e5%9c%92%e3%80%80%e5%96%ab%e8%8c%b6%e5%8e%bb%e3%80%80%e9%98%aa%e6%80%a5%e4%b8%89%e7%95%aa%e8%a1%97%e5%ba%97/"
+  },
+  {
+   "name": "焼きスパローマ軒",
+   "fullName": "Grilled Spa Romaken",
+   "address": "大阪市北区芝田1-1-3　阪急三番街南館B2F",
+   "lat": 34.70414,
+   "lng": 135.499008,
+   "geo_title": "大阪府大阪市北区芝田一丁目１番３号",
+   "url": "https://osaka-info.jp/en/special/universal/gourmet/%e7%84%bc%e3%81%8d%e3%82%b9%e3%83%91%e3%83%ad%e3%83%bc%e3%83%9e%e8%bb%92/"
+  },
+  {
+   "name": "#OOTテラヲ",
+   "fullName": "#OOTterawo",
+   "address": "大阪市福島区海老江1-1-23　ウイステ4階",
+   "lat": 34.694946,
+   "lng": 135.474945,
+   "geo_title": "大阪府大阪市福島区海老江一丁目１番２３号",
+   "url": "https://osaka-info.jp/en/special/universal/gourmet/oot%e3%83%86%e3%83%a9%e3%83%b2/"
+  },
+  {
+   "name": "ホテルグランヴィア大阪 日本料理　大阪 浮橋",
+   "fullName": "Hotel Granvia Osaka Japanese Restaurant Osaka Ukihashi",
+   "address": "大阪市北区梅田3-1-1 ホテルグランヴィア大阪19F",
+   "lat": 34.701881,
+   "lng": 135.496338,
+   "geo_title": "大阪府大阪市北区梅田三丁目１番",
+   "url": "https://osaka-info.jp/en/special/universal/gourmet/%e3%83%9b%e3%83%86%e3%83%ab%e3%82%b0%e3%83%a9%e3%83%b3%e3%83%b4%e3%82%a3%e3%82%a2%e5%a4%a7%e9%98%aa-%e6%97%a5%e6%9c%ac%e6%96%99%e7%90%86%e3%80%80%e5%a4%a7%e9%98%aa-%e6%b5%ae%e6%a9%8b/"
+  },
+  {
+   "name": "ホテルグランヴィア大阪 ラウンジ リバーヘッド",
+   "fullName": "Hotel Granvia Osaka Lounge Riverhead",
+   "address": "大阪市北区梅田3-1-1 ホテルグランヴィア大阪19F",
+   "lat": 34.701881,
+   "lng": 135.496338,
+   "geo_title": "大阪府大阪市北区梅田三丁目１番",
+   "url": "https://osaka-info.jp/en/special/universal/gourmet/%e3%83%9b%e3%83%86%e3%83%ab%e3%82%b0%e3%83%a9%e3%83%b3%e3%83%b4%e3%82%a3%e3%82%a2%e5%a4%a7%e9%98%aa-%e3%83%a9%e3%82%a6%e3%83%b3%e3%82%b8-%e3%83%aa%e3%83%90%e3%83%bc%e3%83%98%e3%83%83%e3%83%89/"
+  },
+  {
+   "name": "ホテルグランヴィア大阪 フレンチレストラン フルーヴ",
+   "fullName": "Hotel Granvia Osaka French Restaurant Fleur",
+   "address": "大阪市北区梅田3-1-1 ホテルグランヴィア大阪19F",
+   "lat": 34.701881,
+   "lng": 135.496338,
+   "geo_title": "大阪府大阪市北区梅田三丁目１番",
+   "url": "https://osaka-info.jp/en/special/universal/gourmet/%e3%83%9b%e3%83%86%e3%83%ab%e3%82%b0%e3%83%a9%e3%83%b3%e3%83%b4%e3%82%a3%e3%82%a2%e5%a4%a7%e9%98%aa-%e3%83%95%e3%83%ac%e3%83%b3%e3%83%81%e3%83%ac%e3%82%b9%e3%83%88%e3%83%a9%e3%83%b3-%e3%83%95%e3%83%ab/"
+  },
+  {
+   "name": "ホテルグランヴィア大阪 なにわ食彩しずく",
+   "fullName": "Hotel Granvia Osaka Naniwa Shokusai Shizuku",
+   "address": "大阪市北区梅田3-1-1 ホテルグランヴィア大阪19F",
+   "lat": 34.701881,
+   "lng": 135.496338,
+   "geo_title": "大阪府大阪市北区梅田三丁目１番",
+   "url": "https://osaka-info.jp/en/special/universal/gourmet/%e3%83%9b%e3%83%86%e3%83%ab%e3%82%b0%e3%83%a9%e3%83%b3%e3%83%b4%e3%82%a3%e3%82%a2%e5%a4%a7%e9%98%aa-%e3%81%aa%e3%81%ab%e3%82%8f%e9%a3%9f%e5%bd%a9%e3%81%97%e3%81%9a%e3%81%8f/"
+  },
+  {
+   "name": "うなぎ・和食 江戸川　心斎橋PARCO店（13F）",
+   "fullName": "Eel and Japanese Cuisine Edogawa Shinsaibashi PARCO Store (13F)",
+   "address": "大阪府大阪市中央区心斎橋筋1丁目8-3（13F）",
+   "lat": 34.674038,
+   "lng": 135.501312,
+   "geo_title": "大阪府大阪市中央区心斎橋筋一丁目８番３号",
+   "url": "https://osaka-info.jp/en/special/universal/gourmet/%e3%81%86%e3%81%aa%e3%81%8e%e3%83%bb%e5%92%8c%e9%a3%9f-%e6%b1%9f%e6%88%b8%e5%b7%9d%e3%80%80%e5%bf%83%e6%96%8e%e6%a9%8bparco%e5%ba%97%ef%bc%8813f%ef%bc%89/"
+  },
+  {
+   "name": "ザ・ニューワールド　心斎橋PARCO（B2F）",
+   "fullName": "The New World Shinsaibashi PARCO (B2F)",
+   "address": "大阪府大阪市中央区心斎橋筋1丁目8-3（B2F）",
+   "lat": 34.674038,
+   "lng": 135.501312,
+   "geo_title": "大阪府大阪市中央区心斎橋筋一丁目８番３号",
+   "url": "https://osaka-info.jp/en/special/universal/gourmet/%e3%82%b6%e3%83%bb%e3%83%8b%e3%83%a5%e3%83%bc%e3%83%af%e3%83%bc%e3%83%ab%e3%83%89%e3%80%80%e5%bf%83%e6%96%8e%e6%a9%8bparco%ef%bc%88b2f%ef%bc%89/"
+  },
+  {
+   "name": "やきとり正や　心斎橋PARCO店（B2F）",
+   "fullName": "Yakitori Masaya Shinsaibashi PARCO store (B2F)",
+   "address": "大阪府大阪市中央区心斎橋筋1丁目8-3（B2F）",
+   "lat": 34.674038,
+   "lng": 135.501312,
+   "geo_title": "大阪府大阪市中央区心斎橋筋一丁目８番３号",
+   "url": "https://osaka-info.jp/en/special/universal/gourmet/%e3%82%84%e3%81%8d%e3%81%a8%e3%82%8a%e6%ad%a3%e3%82%84%e3%80%80%e5%bf%83%e6%96%8e%e6%a9%8bparco%e5%ba%97%ef%bc%88b2f%ef%bc%89/"
+  },
+  {
+   "name": "ワインとビュッフェと肉 BUTCHER＆WINE　心斎橋PARCO（B2F）",
+   "fullName": "Wine, Buffet and Meat BUTCHER & WINE Shinsaibashi PARCO (B2F)",
+   "address": "大阪府大阪市中央区心斎橋筋1丁目8-3（B2F）",
+   "lat": 34.674038,
+   "lng": 135.501312,
+   "geo_title": "大阪府大阪市中央区心斎橋筋一丁目８番３号",
+   "url": "https://osaka-info.jp/en/special/universal/gourmet/%e3%83%af%e3%82%a4%e3%83%b3%e3%81%a8%e3%83%93%e3%83%a5%e3%83%83%e3%83%95%e3%82%a7%e3%81%a8%e8%82%89-butcher%ef%bc%86wine%e3%80%80%e5%bf%83%e6%96%8e%e6%a9%8bparco%ef%bc%88b2f%ef%bc%89/"
+  },
+  {
+   "name": "三田屋本店 やすらぎの郷　心斎橋PARCO店（13F）",
+   "fullName": "Mitaya Honten Yasuragi no Sato Shinsaibashi PARCO store (13F)",
+   "address": "大阪府大阪市中央区心斎橋筋1丁目8-3（13F）",
+   "lat": 34.674038,
+   "lng": 135.501312,
+   "geo_title": "大阪府大阪市中央区心斎橋筋一丁目８番３号",
+   "url": "https://osaka-info.jp/en/special/universal/gourmet/%e4%b8%89%e7%94%b0%e5%b1%8b%e6%9c%ac%e5%ba%97-%e3%82%84%e3%81%99%e3%82%89%e3%81%8e%e3%81%ae%e9%83%b7%e3%80%80%e5%bf%83%e6%96%8e%e6%a9%8bparco%e5%ba%97%ef%bc%8813f%ef%bc%89/"
+  },
+  {
+   "name": "中国料理 大成閣",
+   "fullName": "Chinese Restaurant Taiseikaku",
+   "address": "大阪府大阪市中央区東心斎橋1-18-12",
+   "lat": 34.673595,
+   "lng": 135.502914,
+   "geo_title": "大阪府大阪市中央区東心斎橋一丁目１８番１２号",
+   "url": "https://osaka-info.jp/en/special/universal/gourmet/%e4%b8%ad%e5%9b%bd%e6%96%99%e7%90%86-%e5%a4%a7%e6%88%90%e9%96%a3/"
+  },
+  {
+   "name": "踊りだこ　心斎橋PARCO（B2F）",
+   "fullName": "Odoridaco Shinsaibashi PARCO (B2F)",
+   "address": "大阪府大阪市中央区心斎橋筋1丁目8-3（B2F）",
+   "lat": 34.674038,
+   "lng": 135.501312,
+   "geo_title": "大阪府大阪市中央区心斎橋筋一丁目８番３号",
+   "url": "https://osaka-info.jp/en/special/universal/gourmet/%e8%b8%8a%e3%82%8a%e3%81%a0%e3%81%93%e3%80%80%e5%bf%83%e6%96%8e%e6%a9%8bparco%ef%bc%88b2f%ef%bc%89/"
+  },
+  {
+   "name": "大衆食堂スタンドそのだ　心斎橋PARCO（B2F）",
+   "fullName": "Sonoda Shokudo Stand, Shinsaibashi PARCO (B2F)",
+   "address": "大阪府大阪市中央区心斎橋筋1丁目8-3（B2F）",
+   "lat": 34.674038,
+   "lng": 135.501312,
+   "geo_title": "大阪府大阪市中央区心斎橋筋一丁目８番３号",
+   "url": "https://osaka-info.jp/en/special/universal/gourmet/%e5%a4%a7%e8%a1%86%e9%a3%9f%e5%a0%82%e3%82%b9%e3%82%bf%e3%83%b3%e3%83%89%e3%81%9d%e3%81%ae%e3%81%a0%e3%80%80%e5%bf%83%e6%96%8e%e6%a9%8bparco%ef%bc%88b2f%ef%bc%89/"
+  },
+  {
+   "name": "心斎橋 松屋 心斎橋PARCO店（13F）",
+   "fullName": "Matsuya Shinsaibashi PARCO store (13F)",
+   "address": "大阪府大阪市中央区心斎橋筋1丁目8-3（13F）",
+   "lat": 34.674038,
+   "lng": 135.501312,
+   "geo_title": "大阪府大阪市中央区心斎橋筋一丁目８番３号",
+   "url": "https://osaka-info.jp/en/special/universal/gourmet/%e5%bf%83%e6%96%8e%e6%a9%8b-%e6%9d%be%e5%b1%8b-%e5%bf%83%e6%96%8e%e6%a9%8bparco%e5%ba%97%ef%bc%8813f%ef%bc%89/"
+  },
+  {
+   "name": "心斎橋 かつ喜　心斎橋PARCO店（13F）",
+   "fullName": "Shinsaibashi Katsuki (Shinsaibashi PARCO store) (13th floor)",
+   "address": "大阪府大阪市中央区心斎橋筋1丁目8-3（13F）",
+   "lat": 34.674038,
+   "lng": 135.501312,
+   "geo_title": "大阪府大阪市中央区心斎橋筋一丁目８番３号",
+   "url": "https://osaka-info.jp/en/special/universal/gourmet/%e5%bf%83%e6%96%8e%e6%a9%8b-%e3%81%8b%e3%81%a4%e5%96%9c%e3%80%80%e5%bf%83%e6%96%8e%e6%a9%8bparco%e5%ba%97%ef%bc%8813f%ef%bc%89/"
+  },
+  {
+   "name": "京懐石 美濃吉 心斎橋御堂筋店",
+   "fullName": "Kyoto Kaiseki Minokichi Shinsaibashi Midosuji Branch",
+   "address": "大阪府大阪市中央区南船場4-3-11　大阪豊田ビルB1",
+   "lat": 34.675999,
+   "lng": 135.499817,
+   "geo_title": "大阪府大阪市中央区南船場四丁目３番１１号",
+   "url": "https://osaka-info.jp/en/special/universal/gourmet/%e4%ba%ac%e6%87%90%e7%9f%b3-%e7%be%8e%e6%bf%83%e5%90%89-%e5%bf%83%e6%96%8e%e6%a9%8b%e5%be%a1%e5%a0%82%e7%ad%8b%e5%ba%97/"
+  },
+  {
+   "name": "宇治園 喫茶去 心斎橋本店",
+   "fullName": "Ujien Kissako Shinsaibashi Main Branch",
+   "address": "大阪府大阪市中央区心斎橋筋1-4-20 宇治園ビル2F",
+   "lat": 34.6731,
+   "lng": 135.501389,
+   "geo_title": "大阪府大阪市中央区心斎橋筋一丁目４番２０号",
+   "url": "https://osaka-info.jp/en/special/universal/gourmet/%e5%ae%87%e6%b2%bb%e5%9c%92-%e5%96%ab%e8%8c%b6%e5%8e%bb-%e5%bf%83%e6%96%8e%e6%a9%8b%e6%9c%ac%e5%ba%97/"
+  },
+  {
+   "name": "PEANUTS Cafe",
+   "fullName": "PEANUTS Cafe",
+   "address": "大阪府吹田市千里万博公園2-1 ららぽーとEXPOCITY 1F",
+   "lat": 34.805485,
+   "lng": 135.53392,
+   "geo_title": "大阪府吹田市千里万博公園２番",
+   "url": "https://osaka-info.jp/en/special/universal/gourmet/peanuts-cafe/"
+  },
+  {
+   "name": "丹ノ菜とチーズ ビストロテラオ",
+   "fullName": "Tannona and Cheese Bistro Terao",
+   "address": "大阪府堺市美原区黒山22番1 ららぽーと堺 2F",
+   "lat": 34.542019,
+   "lng": 135.55838,
+   "geo_title": "大阪府堺市美原区黒山",
+   "url": "https://osaka-info.jp/en/special/universal/gourmet/%e4%b8%b9%e3%83%8e%e8%8f%9c%e3%81%a8%e3%83%81%e3%83%bc%e3%82%ba-%e3%83%93%e3%82%b9%e3%83%88%e3%83%ad%e3%83%86%e3%83%a9%e3%82%aa/"
+  }
+ ],
+ "counts": {
+  "parsed": 27,
+  "with_coords": 27
+ }
+}

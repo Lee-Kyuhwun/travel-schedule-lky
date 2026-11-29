@@ -1,0 +1,40 @@
+{
+  "sources": [
+    {
+      "key": "youtube-osaka-info",
+      "label": "OSAKA INFO (오사카 관광국)",
+      "platform": "youtube",
+      "url": "https://www.youtube.com/feeds/videos.xml?channel_id=UCfwNcghEKCE7SHVMP90lKjA",
+      "city": "osaka",
+      "publisher": "OSAKA INFO",
+      "sourceKind": "official"
+    },
+    {
+      "key": "youtube-kyoto-dmo",
+      "label": "Kyoto City Tourism Association",
+      "platform": "youtube",
+      "url": "https://www.youtube.com/feeds/videos.xml?channel_id=UCFyohCp_Vx6WC82DiJ0l88w",
+      "city": "kyoto",
+      "publisher": "Kyoto City Tourism Association",
+      "sourceKind": "official"
+    },
+    {
+      "key": "youtube-we-are-osaka",
+      "label": "We are OSAKA",
+      "platform": "youtube",
+      "url": "https://www.youtube.com/feeds/videos.xml?channel_id=UCiwxOXk_tcQzFPrdIrcOBrg",
+      "city": "osaka",
+      "publisher": "We are OSAKA",
+      "sourceKind": "official"
+    },
+    {
+      "key": "rss-lmaga",
+      "label": "Lmaga.jp (간사이 생활·맛집 매체)",
+      "platform": "web",
+      "url": "https://www.lmaga.jp/feed/",
+      "city": null,
+      "publisher": "Lmaga.jp",
+      "sourceKind": "editorial"
+    }
+  ]
+}

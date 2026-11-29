@@ -1,8 +1,8 @@
 ---
 title: 추천 장소 데이터 소스와 UI 레퍼런스
 type: concept
-updated: 2026-11-28
-sources: [src/TripDiscovery.tsx, src/discoveryEvidence.ts, src/discoveryPlaceIds.ts, src/discoveryPhotos.ts, src/trend.ts, src/curation.ts, src/lib/curatedPlace.ts, supabase/migrations/20261128120000_curated_place_ids.sql, wiki/concepts/google-places-policy.md, wiki/concepts/map-api-alternatives.md]
+updated: 2026-11-29
+sources: [src/TripDiscovery.tsx, src/discoveryEvidence.ts, src/discoveryPlaceIds.ts, src/discoveryPhotos.ts, src/trend.ts, src/curation.ts, src/lib/curatedPlace.ts, supabase/migrations/20261128120000_curated_place_ids.sql, supabase/migrations/20261129120000_discovery_pipeline.sql, scripts/collect-discovery.mjs, scripts/curate-discovery.mjs, scripts/curateVerify.mjs, data/curation/verified-media-2026-11.json, data/curation/verified-award-2026-11.json, wiki/concepts/google-places-policy.md, wiki/concepts/map-api-alternatives.md, wiki/concepts/recommendation-pipeline.md, wiki/sources/verification-notes-2026-11.md]
 ---
 
 # 추천 장소 데이터 소스와 UI 레퍼런스
@@ -73,7 +73,7 @@ sources: [src/TripDiscovery.tsx, src/discoveryEvidence.ts, src/discoveryPlaceIds
 | 타베로그 | 공개 API 없음(확인 범위) | 복제·재게시 금지([규약](https://tabelog.com/help/rules/)) | 점수 표시 금지 | 링크만 제공(기존 정책) |
 | JNTO·지역 관광 공식 사이트 | – | JNTO 텍스트·이미지 무단 사용 금지, 링크 권장([JNTO](https://www.jnto.go.jp/en/site-info/site-policy.html)). osaka-info.jp·kyoto.travel·visitnara.jp 약관은 미확인 | – | 문구는 쓰지 않고 **공식 링크만** 가이드에 넣음 |
 | 지자체 오픈데이터 | 무료 | 보통 CC BY | 없음 | 오사카부 카탈로그만 확인. 교토·나라는 미확인이라 보류 |
-| Instagram / TikTok / YouTube / 네이버 블로그 | Instagram 해시태그 7일 30개, TikTok Research API 는 비영리 연구 전용, 네이버 블로그 검색은 `total` 만 제공 | – | 장소 단위 언급량을 합법적으로 얻을 방법 없음 | **'SNS 인기' 표시 안 함** |
+| Instagram / TikTok / YouTube / 네이버 블로그 | Instagram 해시태그 7일 30개, TikTok Research API 는 비영리 연구 전용, 네이버 블로그 검색은 `total` 만 제공 | – | 장소 단위 언급량을 합법적으로 얻을 방법 없음 | **'SNS 인기' 표시 안 함** — 2026-11-29부터 공식 YouTube RSS의 최근 소개만 별도 피드로 사용 |
 | Wikimedia Commons / 위키백과 | 무료 | 파일별 라이선스, 저작자 표기 | – | 사진 출처로 사용(작성자·라이선스 표기) |
 
 ## 채택한 구조: 편집 큐레이션 + 실시간 연결
@@ -144,3 +144,33 @@ sources: [src/TripDiscovery.tsx, src/discoveryEvidence.ts, src/discoveryPlaceIds
 - 지도 연결을 위해 출시 전에 ID 전용 Text Search와 Maps Resolution을 사용했다. Google 공개 요금표 기준 두 경로는 ID 전용 무료 SKU다. 동일 푸드홀의 개별 판매점 2곳과 더 큰 공원의 하위 숲 1곳은 정확한 개별 ID를 구분할 수 없어 후보에서 제외했다. 폐점한 교토 오와리야와 이치란 본관도 현재 추천에서 제외하고 이치란 별관을 확인했다. DB 스키마 변경 없이 기존 저장 모델을 사용한다. [Google 기본 요금표](https://developers.google.com/maps/billing-and-pricing/pricing) · [Maps Resolution](https://developers.google.com/maps/ai/maps-experience-agent-tools/resolution-api).
 - 메인 진입의 데이터 갱신은 배포한 정적 카탈로그와 이미지로 충분하다. 원본은 배포 전에 수동 재확인하고 신상·최근 소개는 시간 창을 넘으면 자동 제외한다. 메뉴 가격과 계절 정보는 출처 갱신 시 확인일을 같이 갱신한다. Google이 허용한 Place ID만 정적으로 저장하며 기존 좌표 캐시의 30일 만료를 유지한다. Hot Pepper는 사용자가 눌렀을 때 기존 서버 5분 캐시 경로를 쓰고 결과는 20개씩 표시한다. 검색 결과는 진입 시 미리 가져오지 않는다.
 - 사진은 Wikimedia Commons의 개별 파일 라이선스를 확인하고 WebP 크기 조정 후 저작자·원본·라이선스·편집 사실을 화면과 코드에 표시했다. 관광기관 홍보 사진과 SNS 게시물은 복제하지 않고 원본으로 연결한다. [Commons 재사용 안내](https://commons.wikimedia.org/wiki/Commons:Reusing_content_outside_Wikimedia).
+
+## 지속 카탈로그 구축 (2026-11-29)
+
+2026-11-28 의 “현지인·한국인 근거가 없어 섹션을 만들지 않았다”는 판단은 유지한다. 2026-11-29 에는 **근거가 확인된 소수만 탭에 넣고**, 후보 카탈로그를 OSM 으로 분리해 다음 수집을 가능하게 했다. 전체 구조·수치·한계는 [지속 수집·검증 맛집 추천 파이프라인](recommendation-pipeline.md)에 있다.
+
+- **채택**: OpenStreetMap/Overpass. ODbL 1.0 이라 장소·좌표·음식 종류를 영구 저장하고 출처를 표시할 수 있다. 2026-11-29 활성 14,493곳(오사카 10,059·교토 3,820·나라 614). 공개 인스턴스 SLA 는 없고 오사카 10k bbox 는 HTTP 502 가 반복됐다.
+- **저장하지 않음**: Google 은 place_id 만, Hot Pepper 는 24시간 이내 캐시만 쓰고 DB 복제 금지, Tabelog 는 공개 API 가 없어 수동 선정 명단만, Instagram·TikTok·YouTube·Naver 는 공식 API 자격·표시·갱신 제한 때문에 대량 자동 수집하지 않는다.
+- **수동 근거**: 오사카 관광국·교토시 공식 가이드에서 확인한 3곳에 local/queue 근거 4건을 URL 확인 후 추가했다. 관광국 소개만으로 “현지인 인기”를 판정하지 않고, 근거 종류와 확인일을 함께 저장한다.
+- **결과**: 오사카 6탭은 4/2/2/1/5/234. table 234곳은 OSM 음식 종류 기반 후보이며 “맛있다”는 검증이 아니다. local·korean·queue·award·budget 은 1~5곳으로 목표 20곳에 못 미친다. 근거 없이 채우지 않았다.
+- **운영**: `discovery:collect` → `derive` → `curate` → `report`. GitHub Actions 는 주 1회 `collect` 만 실행한다. 여행 홈은 인증 API 를 5분 캐시하고 실패 시 정적 큐레이션으로 폴백한다. 외부 API 실시간 호출은 없다.
+
+## SNS 트렌드 실제 수집 (2026-11-29)
+
+2026-11-28 의 “SNS 인기 표시 안 함”은 유지한다. 플랫폼 전체 언급량·조회수 비교는 하지 않고, 최근 원본 게시물이 있는지만 보여 준다.
+
+- **허용한 것**: 공식 YouTube 채널 RSS 3개(OSAKA INFO·Kyoto DMO·We are OSAKA)와 Lmaga.jp RSS, 원본 watch URL의 공개 메타데이터, 수동 원본 링크. 4개 소스에서 65건(15/15/15/20)을 읽었고 모두 마지막 성공 상태다.
+- **저장**: 영상·기사 URL, 발행처, 게시일, 제목, 플랫폼, 외부 ID, 광고 표시, 확인일. 조회수·좋아요는 Data API 키가 없어 저장하지 않는다.
+- **금지**: Instagram·TikTok·네이버 블로그 자동 크롤링, Google 리뷰 수로 SNS 반응 대체, 확인되지 않은 ‘인기’ 표기.
+- **결과**: 최근 120일 13곳/33행/27발행처. 오사카 7·교토 2·나라 4곳. 수동 SNS 30건의 고유 URL 24개를 확인했고 경고는 0이었다.
+- **판정**: SNS는 기존 6탭과 분리한 NOW 피드다. 점수·중복·한계는 [SNS 트렌드 장소 발견·갱신](sns-trend-discovery.md), 기존 파이프라인은 [지속 수집·검증 맛집 추천](recommendation-pipeline.md)에 있다.
+
+## 2026-11 현지 매체·수상 근거 실검증 (2026-11-29)
+
+기존 원칙을 실제 입력에 적용했다. HTTP 200만으로 근거를 인정하지 않고, `placeName`과 `mustContain` 리터럴을 `scripts/curateVerify.mjs`의 `pageText`로 정규화한 본문에서 확인했다. 전체 URL·발췌·발행일·거부 사유는 [2026-11 실검증 기록](../sources/verification-notes-2026-11.md)에 있다.
+
+- **채택**: Lmaga.jp 기사 12건(인용 시 출처명·URL 명시 요구 준수), 오사카 관광국 공식 가이드 2건(같은 URL에 local·award 근거 각각), OSM/Nominatim 좌표 9곳. 발췌는 최대 89자이고 `publishedAt`이 없는 공식 페이지는 `null`로 명시했다.
+- **결과**: 매체 파일 12 place 항목(evidenceOnly 3 + 신규 9)/근거 13건, 수상 파일 evidenceOnly 1/근거 1건. 도시별 근거는 오사카 7·교토 3·나라 4, 카테고리는 local 6·new 4·queue 2·budget 1·award 1이다.
+- **검증**: 두 파일 모두 `npm run discovery:curate -- --file <json>` dry-run에서 오류·경고 0이었다. 인용문 검사와 좌표 대조 결과는 위 소스 문서에 있다.
+- **거부**: 타베로그 수상 페이지는 403(`Just a moment...`)·404로 본문 확인 불가, 추정 URL은 만들지 않았다. SNS API 키가 없어 새 SNS 근거를 추가하지 않았고, 웹 검색 취소와 Overpass 타임아웃도 근거로 쓰지 않았다.
+- **한계**: DB place_key 열거가 권한 오류(`42501`)로 막혀 evidenceOnly 판단은 기존 소스에 기반했다. `--apply`는 실행하지 않았고, 연도·부문 없는 “미슐랭 등재” 언급은 수상 근거로만 제한했다.

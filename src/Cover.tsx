@@ -34,48 +34,27 @@ function tiers(cx: number, top: number, n: number, w0: number, grow: number, ste
 
 // 여행 이름(seed)으로 표지 그림을 만드는 컴포넌트. props 는 { seed } 구조분해
 export function Cover({ seed }: { seed: string }) {
-  // seed 의 해시값
+  // seed 의 해시값 — 그림의 위치만 바꾸고 색은 디자인 토큰으로 고정한다.
   const h = hash(seed)
-  // 해시로 기본 색상(색상환 각도) 결정
-  const hue = h % 360
-  // SVG 그라디언트의 고유 id
-  const id = 'c' + h.toString(36)
   // 정규식으로 도시 이름 판별해 모티프 선택 (삼항 연산자 중첩)
   const motif = /오사카|osaka/i.test(seed) ? 'castle' : /교토|kyoto/i.test(seed) ? 'torii' : /나라|nara/i.test(seed) ? 'pagoda' : 'city'
-  // 실루엣 색상
-  const ink = '#0b0c0e'
   return (
     // 400x240 SVG 캔버스 (꽉 채우고 넘치는 부분은 잘라냄)
     <svg className="cover" viewBox="0 0 400 240" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-      {/* 재사용할 정의 영역 */}
-      <defs>
-        {/* 위→아래 세로 그라디언트 정의 */}
-        <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
-          {/* 하늘 위쪽 어두운 색 */}
-          <stop offset="0" stopColor={`hsl(${hue} 55% 16%)`} />
-          {/* 중간 색 */}
-          <stop offset=".55" stopColor={`hsl(${(hue + 35) % 360} 60% 38%)`} />
-          {/* 아래쪽 밝은 색 */}
-          <stop offset="1" stopColor={`hsl(${(hue + 80) % 360} 75% 62%)`} />
-        </linearGradient>
-      </defs>
-      {/* 그라디언트로 배경 채우기 */}
-      <rect width="400" height="240" fill={`url(#${id})`} />
-      {/* 해/달 원 (위치는 해시로 결정) */}
-      <circle cx={90 + (h % 180)} cy="118" r="38" fill="#fff" opacity=".8" />
-      {/* 먼 산 실루엣 */}
-      <path d="M0 170 Q70 120 140 158 T280 140 T400 160 V240 H0Z" fill={`hsl(${hue} 35% 22%)`} />
-      {/* 가까운 산 실루엣 */}
-      <path d="M0 200 Q90 160 190 192 T400 178 V240 H0Z" fill={`hsl(${hue} 30% 13%)`} />
-      {/* 모티프 그룹 (기본 채움색 ink) */}
-      <g fill={ink}>
+      {/* 브랜드 블루 계열의 평면 일러스트. 도시마다 색을 바꾸지 않아 화면 정체성을 유지한다. */}
+      <rect width="400" height="240" fill="var(--color-action-soft)" />
+      <circle cx={90 + (h % 180)} cy="118" r="38" fill="var(--color-bg)" opacity=".85" />
+      <path d="M0 170 Q70 120 140 158 T280 140 T400 160 V240 H0Z" fill="var(--color-brand)" opacity=".18" />
+      <path d="M0 200 Q90 160 190 192 T400 178 V240 H0Z" fill="var(--color-brand)" opacity=".3" />
+      {/* 모티프 그룹 (기본 채움색은 heading) */}
+      <g fill="var(--color-heading)">
         {/* 오사카: 성 (4층 + 석축) */}
         {motif === 'castle' && <>{tiers(285, 62, 4, 44, 26, 32)}<polygon points="205,190 365,190 385,240 185,240" /></>}
         {/* 나라: 5층탑 + 꼭대기 장식 + 기단 */}
         {motif === 'pagoda' && <>{tiers(285, 60, 5, 30, 12, 28)}<rect x="283" y="34" width="4" height="28" /><rect x="235" y="200" width="100" height="40" /></>}
-        {/* 교토: 붉은 도리이 문 */}
+        {/* 교토: 도리이 문 — 브랜드 블루로 통일 */}
         {motif === 'torii' && (
-          <g fill="#e2472f">
+          <g fill="var(--color-action)">
             {/* 두 기둥 */}
             <rect x="228" y="92" width="12" height="148" /><rect x="320" y="92" width="12" height="148" />
             {/* 윗 가로대(휘어진 지붕)와 아래 가로대 */}
@@ -90,7 +69,7 @@ export function Cover({ seed }: { seed: string }) {
         })}
       </g>
       {/* 맨 앞 지면 실루엣 */}
-      <path d="M0 222 Q120 204 240 220 T400 212 V240 H0Z" fill={ink} />
+      <path d="M0 222 Q120 204 240 220 T400 212 V240 H0Z" fill="var(--color-heading)" />
     </svg>
   )
 }
@@ -182,11 +161,11 @@ export function Logo() {
       {/* 32x32 로고 SVG */}
       <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true">
         {/* 둥근 사각형 배경 */}
-        <rect width="32" height="32" rx="8" fill="var(--accent)" />
+        <rect width="32" height="32" rx="9" fill="var(--color-brand)" />
         {/* 흰색 지도 핀 모양 */}
-        <path d="M16 6a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7z" fill="#fff" />
+        <path d="M16 6a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7z" fill="var(--color-bg)" />
         {/* 핀 가운데 구멍 */}
-        <circle cx="16" cy="13" r="2.6" fill="var(--accent)" />
+        <circle cx="16" cy="13" r="2.6" fill="var(--color-brand)" />
       </svg>
       PINLOG
     </span>

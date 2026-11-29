@@ -16,13 +16,15 @@ import {
   type AppState, type Cat, type Collection, type Flight, type Item, type PlaceInfo, type PlaceRef, type ShopGroup, type ShopItem, type ShopPriceMode, type Stay, type Trip,
 } from './logic'
 // import: 장소 캐시 모듈의 조회 함수와 Entry 타입
-import { ensure, infoOf, nativeOf, placeQuotaDead, retry, searchErrorMessage, type Entry, PLACE_QUOTA_MESSAGE } from './places'
+import { ensure, infoOf, nativeOf, placeQuotaDead, retry, searchErrorMessage, type Entry, type PlaceSeed, PLACE_QUOTA_MESSAGE } from './places'
+import { curatedSpotForId } from './lib/curatedPlace'
 // import: 일정을 PNG 이미지로 그려주는 함수
 import { renderTripImage } from './exportImage'
 // import: Google 지도 공유 링크 분석·미리보기·일차 추가 UI
 import { LinkImport } from './LinkImport'
 // import: 아이콘 상수와 Icon 컴포넌트(=재사용 뷰 조각)
 import { I, Icon, iconOf } from './Cover'
+import { BottomSheet } from './ui'
 // import: 꾹 누르면 선택 모드로 들어가는 목록 행 컴포넌트
 import { Hold } from './Hold'
 // import: 영어로 내려오는 가게 설명을 한국어로 바꿔주는 훅
@@ -174,7 +176,7 @@ export function Sheet(p: Props) {
   // JSX 반환: HTML과 비슷한 문법의 화면 정의 (템플릿 엔진 뷰)
   return (
     // <aside> 루트 요소: className은 HTML의 class, peek이면 ' peek' 클래스를 덧붙임 (삼항 연산자)
-    <aside className={'sheet' + (p.peek ? ' peek' : '')} aria-label={TITLES[mode.type]}>
+    <BottomSheet label={TITLES[mode.type]} peek={p.peek}>
       {/* 헤더 영역 */}
       <header className="sheet-head">
         {/* 모드에 맞는 제목 출력 */}
@@ -247,7 +249,7 @@ export function Sheet(p: Props) {
       </div>
       {/* 하단 상태 메시지 (스크린리더에 알림) */}
       <p className="sheet-msg" role="status" aria-live="polite">{msg}</p>
-    </aside>
+    </BottomSheet>
   )
 }
 
@@ -600,7 +602,21 @@ function PlaceTab({ c, explore, more, onLoadMore, openOnly, setOpenOnly, selecte
 /** 보관함: 카테고리·컬렉션 필터, 컬렉션 만들기/삭제, 장소별 메모. */
 function VaultView({ c }: { c: Ctx }) {
   // 보관함 탭을 실제로 열 때만 저장 장소의 상세를 확보한다 (여행 편집 화면 진입 시 전체 조회 금지).
-  useEffect(() => { ensure(c.vault.map(v => v.placeId)) }, [c.vault])
+  useEffect(() => {
+    const seeds = c.vault.map((v): PlaceSeed => {
+      const spot = curatedSpotForId(v.placeId)
+      const cat = spot
+        ? (spot.kind === 'food' ? 'restaurant' : spot.kind === 'cafe' || spot.kind === 'dessert' ? 'cafe' : spot.kind === 'sight' ? 'sight' : spot.kind === 'shopping' ? 'shopping' : undefined)
+        : undefined
+      const name = v.alias ?? spot?.ko
+      return {
+        id: v.placeId,
+        ...(name ? { name } : {}),
+        ...(spot ? { lat: spot.lat, lng: spot.lng, country: 'JP', ...(cat ? { cat } : {}) } : {}),
+      }
+    })
+    ensure(c.vault.map(v => v.placeId), seeds)
+  }, [c.vault])
   // 선택한 카테고리 ('' = 전체)
   const [cat, setCat] = useState<Cat | ''>('')
   // 선택한 컬렉션 id ('' = 전체)

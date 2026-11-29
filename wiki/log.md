@@ -420,3 +420,109 @@ append-only. 항상 맨 아래에 추가한다. 형식은 [SCHEMA](SCHEMA.md#log
 - 검증: `npm run check` 130/130, `git diff --check` 0. Playwright Chromium 390px에서 테스트 계정·여행·숙소를 만들고 L2 좌표를 넣어 1/2/3일차 탭 모두 `.lpin` 1개, 침대 SVG 1개, 클릭 후 `.lpin.sel` 1개, 페이지 오류 0을 확인했다. 임시 계정·여행·장소·좌표는 삭제했다.
 - 한계: 실제 Google 장소 상세를 새로 조회하는 경로와 물리 Fold 기기는 확인하지 않았다. 숙소 좌표가 어디에도 없으면 마커를 그릴 수 없다.
 - 갱신: `wiki/features/stay-multi-day.md`, `wiki/index.md`, `wiki/log.md`.
+
+## [2026-11-29] ingest | 지속 수집·검증 맛집 추천 파이프라인
+
+- **문제**: 정적 `SPOTS` 60곳·근거 29건·섹션별 `keys` 배열 때문에 오사카 6탭이 3/2/1/1/2/7곳이었고, 같은 장소가 여러 탭에 반복됐다. 수집·검증·갱신 실행 경로와 마지막 수집 시각이 없었다.
+- **구현**: `discovery_places`/`discovery_evidence`/`discovery_runs` 마이그레이션 2개, Overpass 수집·이름/좌표 정규화·80m 중복 병합, `price_range`·원자적 open 근거 교체 RPC, URL 확인 수동 큐레이션(`evidenceOnly`), evidence-first 리포트, 주 1회 GitHub Actions, 인증 API·5분 클라이언트 캐시·정적 폴백, 6탭 전체보기 10개씩.
+- **데이터**: 활성 14,493곳(오사카 10,059·교토 3,820·나라 614), 근거 255/116/22행, 추천 241/107/15곳. 오사카 6탭 `4/2/2/1/5/234`, table 234곳 전부, 미리보기 중복률 0.083/0/0.111. local·korean·queue·award·budget 은 1~5곳으로 목표 미달.
+- **출처 판단**: OSM ODbL 채택. Google 은 place_id 만, Hot Pepper 는 DB 복제 금지·24시간 캐시, Tabelog/SNS 는 대량 자동 수집 금지. 오사카 관광국·교토시 공식 가이드의 3곳에 local/queue 근거 4건을 URL 확인 후 추가.
+- **검증**: `npm run check` 135/135, `npm run build` 통과. Chromium 390×844/1280×900에서 6탭 카운트, table 10→234 전부, 가로 넘침 0, 콘솔 오류 0, `/api/v1/discovery` 200·`recommendedCount: 241`·`tableItems: 234`, 비로그인 307 확인. 테스트 계정·여행 삭제.
+- **한계**: 교토·나라 화면, 원격 Supabase migration·배포, 실제 Galaxy Z Fold, 오사카 10k bbox Overpass 재수집(502)은 미검증. API 카테고리 상한 300.
+- **갱신**: `wiki/concepts/recommendation-pipeline.md`(신규), `wiki/features/trip-home.md`, `wiki/concepts/recommendation-data-sources.md`, `wiki/overview.md`, `wiki/index.md`, `wiki/log.md`.
+
+## [2026-11-29] test | 여행 홈 E2E 선택자 현행화
+
+- `tests/e2e/trip-discovery.spec.ts` 가 2026-11-28 이전 h1(`오사카, 한 입 더`)과 `새로 문을 연 맛집` 전체보기 버튼, 저장 후 nearby 문구를 가정해 실패하던 것을 현재 홈(질문형 h1, 3장 섹션, 보관함 확인)에 맞게 고쳤다.
+- `E2E_BASE_URL=http://127.0.0.1:3010 npx playwright test tests/e2e/trip-discovery.spec.ts --project=desktop` 1/1, `--project=mobile` 1/1 통과. 두 실행 모두 실제 로컬 Supabase·Next dev, Google/Hot Pepper 요청 0건, 페이지 오류 0건.
+- 테스트 계정은 삭제했다. 전체 E2E 스위트는 실행하지 않았다.
+- 갱신: `tests/e2e/trip-discovery.spec.ts`, `wiki/concepts/recommendation-pipeline.md`, `wiki/log.md`.
+
+## [2026-11-29] feat | PINLOG 추천 11곳 교체와 Hot Pepper 한국어 표시
+
+- **문제**: `PINLOG 추천 맛집`이 정적 `spotsOf` 11곳을 써서 같은 음식점이 반복됐고, 라이브 Hot Pepper는 `居酒屋`/프랜차이즈에 치우쳤으며 이름·소개·영업 안내가 일본어 원문이었다. 상세 소개도 길고 번역체가 남았다.
+- **추천**: `recommendedFood`를 DB `discoverySpots` food 후보 238곳(오사카, `isFoodVenue` 필터)과 정적 후보로 합쳤다. `dailyDiverseOrder`가 음식 종류 버킷 라운드로빈 + 날짜 결정적 해시 + 브랜드 1회/지역 3회 + 최근 노출 뒤로 미루기를 적용한다. `Section`은 20개씩 더 보기. 새로고침 무작위 없음.
+- **Hot Pepper**: 단일 `order=4` 100건 대신 기본 20 + 8개 음식 키워드×12건을 서버에서 조회·중복 제거(9회 업스트림, 5분 캐시). 실제 오사카 90·교토 93·나라 66곳, 오사카 이자카야 14/90(기존 단일 100건 55). `genre/sub_genre/catch/name/intro` 근거로 라멘·우동·스시·규카츠·돈카츠·야키니쿠·해산물·오코노미야키·쿠시카츠·돼지고기 꼬치 등을 분류하고 무한리필/개별룸/할인은 제공 조건으로 분리했다.
+- **번역**: 정적 사전 + `name_kana` 한글 음역 + 가나 직접 음역 + gtx → MyMemory(`ja|ko`) + OSM 이름만 Supabase `translation_cache`(SHA-256, `persist:true`). Google/Hot Pepper 원문은 DB에 저장하지 않고 클라이언트 메모리 캐시만 쓴다. 실제 Hot Pepper 이름 90/90·93/93·66/66 한국어, 라이브 20행/상세 일본어 잔여 0, 상세 원문 복사 확인.
+- **검증**: `npm run check` 145/145, `npm run build` 성공, `git diff --check` 통과. Chromium 390×844·1280×900에서 `검증된 후보 238곳`, 첫 20행, `더 보기 (20/238)`, 일본어 이름 0·복사 20, 가로 넘침 0·콘솔 오류 0, 라이브 20행(HP 17+Google 3)·응답 1.34초, 상세 `코나레 난바점`/`숙성육·해산물 요리`/한국어 영업 안내/클립보드 원문. `trip-discovery.spec.ts` desktop 1/1, mobile 1/1.
+- **한계**: 238곳 전체 이름 번역 완료율, 교토·나라 여행 홈 전체, Hot Pepper 탭 자체, 실제 Galaxy Z Fold, 원격 Supabase migration·배포, Hot Pepper 9회 조회 쿼터 공식 보장은 미검증. 20개 단위 런타임 번역이라 전체 목록을 끝까지 넘기면 추가 요청이 있다.
+- **갱신**: `src/jaKo.ts`, `src/jaKo.test.ts`, `src/hotpepper.ts`, `src/app/api/v1/hotpepper/route.ts`, `src/app/api/v1/translate/route.ts`, `src/translate.ts`, `src/placeName.tsx`, `src/TripHome.tsx`, `src/TripDiscovery.tsx`, `src/HotPepperTab.tsx`, `src/styles.css`, `supabase/migrations/20261129130000_translation_cache.sql`, `wiki/features/hotpepper-live.md`, `wiki/features/trip-home.md`, `wiki/concepts/restaurant-ranking.md`, `wiki/concepts/place-names-ko.md`, `wiki/concepts/recommendation-pipeline.md`, `wiki/index.md`, `wiki/log.md`.
+
+## [2026-11-29] ingest | Google Maps DB First 조회·월간 예산·반복 GetPlace 제거
+
+- **원인**: Google Places 정책상 Place ID와 최대 30일 좌표만 저장 가능한데, 저장 여행/보관함을 열 때마다 `ensure()`가 모든 장소를 GetPlace로 채웠다. 60초 검색 캐시·`detailsCache`는 탭/브라우저/서버 인스턴스마다 분리돼 새로고침·탭 전환에서 반복 호출이 발생했다. Demo Key GetPlace 100회/일과 앱 일일 한도 100이 겹쳤고, 상세 카드는 열 때마다 GetPlace(+일본어 현지어 1회)를 호출했다.
+- **DB First**: `src/lib/placeHydration.ts`의 `minimalPlaceInfo()`/`hydrateSeeds()`가 사용자 alias·PINLOG/OSM 이름·좌표로 최소 `PlaceInfo`를 만든다. `seedPlaces()`와 `ensure(ids, seeds)`는 저장값 → 30일 좌표 L2 → 그래도 없을 때만 GetPlace 순서다. `PlaceInfo.minimal` 카드는 `PlaceDetail`에서 자동 상세 조회를 하지 않고 `Google 정보 불러오기` 버튼으로만 GetPlace 1회를 호출한다. 상세 응답의 기본 필드를 함께 받아 런타임 카드를 추가 호출 없이 갱신한다.
+- **월간 예산**: `20261129140000_google_usage_monthly.sql`로 사용자·월·API, 전체·월·API 카운터와 11인자 `reserve_google_api_call`을 추가했다. 판정 순서는 API 일일 → 사용자 일일 → 분당 → 전체 일일 → API 월간 → 사용자 월간 → 전체 월간. `monthResetAt`으로 월간 차단을 다음 달 1일까지 유지한다. `#/usage`에 월간 호출/한도를 표시하고 `.env.example`에 월간 환경변수를 추가했다. API별 월간 기본값은 무료 구간 가정의 80%(Maps JS 8,000 / Text 4,000 / Nearby 4,000 / GetPlace 800)로 두고, 실제 플랜에 맞게 조정한다.
+- **검증**: `npm test` 153/153(신규 `placeHydration.test.ts` 7건 포함), `npm run build` 성공, `npx tsc --noEmit` 0. Mock 벤치 `npm run bench:google`: 10/100/1,000회 모두 Google 0회, DB 적중률 100%, 동시 20요청 1회. 로컬 Supabase 트랜잭션 롤백에서 `allowed=true` → `api-monthly` → `global-monthly`, 월간 사용자/전역 행 1/3을 확인했고, `finish(..., 'quota')`가 `google_api_blocks`와 월간 errors를 함께 갱신하는 것도 확인했다.
+- **E2E**: Playwright `trip-discovery.spec.ts` desktop/mobile 2/2 통과. 한도 소진 상태에서 추천 최소 카드가 Google 0회로 열리고, quota 안내·저장·일정 추가가 동작한다. 새 최소 카드 경로에 맞춰 일차 select와 일정 버튼의 접근성 이름을 테스트에 반영했다.
+- **한계**: 원격 Supabase 미적용, 실제 429·월간 소진·Vercel 다중 인스턴스·실기기 미검증. 사진 `<img>` 미디어 요청은 앱 카운터 밖이다. 저장된 별칭/좌표가 없는 장소는 처음 한 번 GetPlace가 필요하다. 기존 `flow.spec.ts`는 TripHome 진입 화면 기대값이 맞지 않아 4건 실패(이번 변경과 별개).
+- **갱신**: `src/places.ts`, `src/lib/placeHydration.ts`, `src/lib/placeHydration.test.ts`, `src/PlaceDetail.tsx`, `src/Editor.tsx`, `src/Vault.tsx`, `src/Sheet.tsx`, `src/TripHome.tsx`, `src/usageLimits.ts`, `src/googleUsage.ts`, `src/Usage.tsx`, `src/usage.test.ts`, `scripts/bench-google-db-first.mjs`, `package.json`, `.env.example`, `supabase/migrations/20261129140000_google_usage_monthly.sql`, `src/lib/database.types.ts`(재생성), `docs/GOOGLE_MAPS_API_OPTIMIZATION.md`(갱신), `tests/e2e/trip-discovery.spec.ts`, `wiki/concepts/google-db-first.md`(신규), `wiki/concepts/google-api-usage-guard.md`, `wiki/concepts/google-place-cache.md`, `wiki/concepts/google-places-policy.md`, `wiki/issues.md`, `wiki/index.md`.
+
+## [2026-11-29] ingest | SNS 트렌드 장소 발견·갱신
+
+- **문제**: 여행 홈 NOW의 SNS 카드가 정적 큐레이션이었고 실제 SNS 원본·게시일·발행처가 없었다. Instagram·TikTok·네이버는 공식 자격이 없어 크롤링하지 않았고, YouTube Data API 키도 없어 조회수·좋아요를 만들지 않았다.
+- **수집**: `scripts/collect-social.mjs`가 공식 YouTube RSS 3개(OSAKA INFO·Kyoto DMO·We are OSAKA)와 Lmaga.jp RSS를 읽어 65건(15/15/15/20)을 저장했다. `scripts/curate-discovery.mjs`가 수동 원본 30건의 고유 URL 24개를 확인했고 경고는 0이었다. 4개 소스 모두 마지막 성공 상태다.
+- **데이터**: 최근 120일 SNS 근거 13곳/33행/27발행처(오사카 7/16, 교토 2/5, 나라 4/12). 신규 카페 `osaka:rikuro-fika`(리쿠로 카페 피카, 2026-09-24 오픈)를 공식 공지로 추가했다. OSM 관광·쇼핑 1,224곳을 더해 활성 15,713곳이 됐다.
+- **알고리즘**: `src/discoverySocial.ts`가 120일 창, 최근성 35·독립 발행처 20·언급 증가 15·플랫폼 다양성 10·정확성 10·확인된 반응 10, 값 없는 지표 분모 제외, 광고 감점, URL/외부 ID/제목 중복 제거, MMR λ=0.6을 적용한다. 반응 값이 없어 전부 `최근 소개`이고 Google 리뷰 수는 쓰지 않는다.
+- **UI**: `src/SnsTrend.tsx`가 8개 요구 콘텐츠를 9개 섹션(현지 매체 별도)으로 보여 준다. 4:5 카드 가로 레일, 주제/종류 필터, 원본 링크·확인일·저장·일정 추가, 전체보기, Commons WebP 7장. `TripHome` 커버 아래에 배치했고 quota 차단 시 합성 ID+좌표로 일정 추가한다.
+- **검증**: `npx tsc --noEmit` 0, `npm test` 164/164, `npm run build` 성공, `trip-discovery.spec.ts --project=desktop` 1/1. 임시 SNS E2E에서 9개 섹션, 후쿠타로 1건, 신상 카페, 390/673 가로 넘침 0, quota 일정 추가, Google 요청 0. 전체 `flow.spec.ts`는 기존 TripHome 기대값 불일치로 통과로 세지 않았다.
+- **한계**: Instagram·TikTok·네이버 자동 수집 불가, YouTube 조회수·좋아요 없음, SNS 13곳뿐, 원격 Supabase·배포·실제 Fold 미검증.
+- **갱신**: `wiki/concepts/sns-trend-discovery.md`(신규), `wiki/features/trip-home.md`, `wiki/concepts/recommendation-pipeline.md`, `wiki/concepts/recommendation-data-sources.md`, `wiki/overview.md`, `wiki/index.md`, `wiki/issues.md`, `wiki/log.md`.
+
+## [2026-11-29] ingest | 트리플 기반 디자인 시스템 v5와 전체 UI 재설계
+
+- **문제**: 기능 추가 과정에서 `styles.css`가 1,700줄 이상으로 커지고 화면마다 임의 hex, 다른 버튼 높이·카드 반경·모달, 중복 내비게이션 마크업이 생겼다. 트리플 도시 홈의 콘텐츠 우선 구조와 흰 배경·파란 액션의 인상은 유지되지 않았다.
+- **레퍼런스 분리**: 2020년 도시 홈 분석 4편을 주 UX 기준으로, 2025 공식 개편(triple.guide/intro·야놀자 보도자료)은 콘텐츠 탐색 참고로만, 2026 `oh-my-design` 관측값은 방향 참고(공식 토큰 아님)로 분리했다. 앱스토어·YouTube·SNS·블로그 스크린샷은 구조·비율 보조 근거로만 썼고, 픽셀 측정·로고·콘텐츠 복제는 하지 않았다 → [트리플 레퍼런스](concepts/triple-ui-reference.md).
+- **토큰**: `src/design-tokens.css`에 색·타이포·4px 간격·반경 4/8/12/16/20/pill·컨트롤 36/44/52/56·레이아웃·그림자·모션을 정의하고 `styles.css` 상단에서 import했다. `#368FFF`(흰 글자 3.22:1)는 브랜드 면적 전용, 액션 `#1F6FE5`(4.70:1), 파란 글자 `#0B57C2`(6.65:1), muted `#686E75`(5.15:1), 컨트롤 경계 `#8A929B`(3.15:1)로 보정했다. `#7E848A`는 작은 글자에 쓰지 않는다.
+- **공통 컴포넌트**: `src/ui/index.tsx`에 Button·IconButton·BottomNavigation·Header·SectionTitle·PlaceCard·PlaceList·FilterChip·SearchInput·EmptyState·Toast·Modal·BottomSheet를 만들고 `src/ui-system.css`로 화면 레이어를 통일했다. App·TripHome·Editor·SnsTrend·Vault·Explore·TripDiscovery·Sheet에 적용했다.
+- **화면 수정**: 320px 홈 헤더 잘림, 390px 편의점 좌우 거터·헤더 잘림, 1280px 빈 보관함 버튼 세로 늘어남, 상단 `저장됨` 배지가 화면을 가리던 문제, SNS `전체`+`모든 종류` 중복 active를 고쳤다. 1024px+ 홈은 하단 내비 대신 헤더 `보관함` 링크를 써서 2560px에서 내비가 화면 전체를 가로지르지 않게 했다. 599px 이하 편의점 헤더는 1열, 320~359px 상품과 필터 라벨·컨트롤은 1열이다.
+- **거버넌스**: 루트 `DESIGN.md`를 단일 기준으로 작성하고 `AGENTS.md`에 7개 강제 규칙, `CLAUDE.md`·`FREEBUFF.md`에 요약을 추가했다. 특정 AI 모델·도구·프레임워크에 종속되지 않는다. Tailwind는 프로젝트에 없어 새 의존성을 추가하지 않고 CSS Variables를 썼다.
+- **자동 검증**: `scripts/check-design.mjs` + `npm run design:check`가 필수 토큰 40개, Canvas 팔레트 미러, 대비 9쌍, raw 색상 0, 공통 UI import, 중복 컴포넌트 0, 문서 거버넌스, 브레이크포인트를 검사한다. `tests/e2e/design.spec.ts`는 로그인 8개 폭 + 인증 홈/여행 홈 8개 폭 + 일정/탐색/보관함 390/1280으로 **30개 baseline**을 관리하고, `.github/workflows/design-check.yml`이 design:check·tsc·unit·build·로그인 visual을 실행한다.
+- **검증**: 디자인 변경 시점에 `npx tsc --noEmit` 0, `npm test` 164/164, `npm run build` 성공(14 routes), `npm run design:check` PASS(8 passed, 1 warning: brand 3.22:1 의도), 로그인 visual 8/8, 인증 visual 2/2. 320/390/673/841/1024/1280/1440/2560의 홈·여행 홈과 320/390/673/1280/2560의 일정·탐색·보관함·편의점 실제 캡처 36장에서 `scrollWidth == viewport`였다. 전후 캡처와 조건·한계는 [디자인 v5](artifacts/design-v5/README.md).
+- **동시 편집 주의**: 디자인 검증 뒤 같은 작업 트리에서 다른 세션이 `src/logic.ts`·`src/Sheet.tsx`·`src/convini.ts`의 쇼핑 타입·함수를 수정해 최종 `tsc`가 `shopAmount`·`shopGroups`·`ShopItem` 불일치로 실패했다. 이번 디자인 변경이 만든 오류가 아니며 해당 파일을 되돌리지 않았다. 15:33 재확인에서 디자인 계층 `design:check`·`wiki:check`는 PASS였고 전체 `tsc`는 실패, `npm test`는 119/122였다. 최종 상태는 [디자인 시스템](features/design-system.md) §9와 [이슈](issues.md)에 기록했다.
+- **한계**: 실제 Galaxy Z Fold·태블릿·다른 브라우저 미검증, GitHub Actions 미실행, 2020 트리플 공식 픽셀 토큰 미확정, 원격 Supabase/Vercel 미검증. Visual Regression은 사진·지도를 마스킹해 레이아웃만 비교한다. 일정 캡처의 지도 타일은 할당량 회복 뒤 320/390/673/1280/2560을 다시 캡처해 실제 타일이 보인다.
+- **갱신**: `DESIGN.md`(신규), `AGENTS.md`, `CLAUDE.md`, `FREEBUFF.md`, `README.md`, `package.json`(design:check·design:visual script), `src/app/layout.tsx`(ui-system.css·themeColor), `src/design-tokens.css`(신규), `src/ui-system.css`(신규), `src/ui/index.tsx`(신규), `src/designPalette.ts`(신규), `src/styles.css`, `src/App.tsx`, `src/Cover.tsx`, `src/TripHome.tsx`, `src/Editor.tsx`, `src/SnsTrend.tsx`, `src/Vault.tsx`, `src/Explore.tsx`, `src/TripDiscovery.tsx`, `src/Sheet.tsx`, `src/PlaceDetail.tsx`, `src/exportImage.ts`, `src/image.ts`, `src/logic.ts`(DAY_COLORS), `scripts/check-design.mjs`(신규), `tests/e2e/design.spec.ts`(신규), `tests/e2e/design-mask.css`(신규), `tests/e2e/design.spec.ts-snapshots/`(30개), `.github/workflows/design-check.yml`(신규), `wiki/features/design-system.md`(신규), `wiki/concepts/triple-ui-reference.md`(신규), `wiki/artifacts/design-v5/README.md`(신규), `wiki/index.md`, `wiki/overview.md`, `wiki/issues.md`, `wiki/features/{trip-home,explore-home,vault-map,convini-guide}.md`, `wiki/log.md`.
+
+## [2026-11-29] ingest | 추천 파이프라인 미해결 항목 후속 (타일 수집·본문 검증·커서 페이지·평가)
+
+- **문제**: 이전 파이프라인은 Overpass 대형 bbox 502, 80m 병합 99건의 오병합 미감사, HTTP 200 만으로 근거 통과, API 300 상한, SNS/신상/인기 근거의 화면 미연결, 품질 지표 부재가 남아 있었다.
+- **수집**: `src/discoveryOsm.ts`에 `splitCityBbox`/`splitBbox`(0.04° 타일), `splitOverpassQuery`, `decideOverpassRetry`(Retry-After·지터·400 비재시도), `parseOverpassEndpoints`(공식 공개 allowlist), `decideOsmMerge`(지점명·주소·연락처 충돌 시 미병합), `classifyMergeAudit`, OSM 태그 기반 `address`/`openingHours`/`phone`/`brand`/`closed` 추가. `scripts/collect-discovery.mjs`는 순차 타일 요청·체크포인트 재개·성공 타일만 upsert·부분 실패 `partial` run. `scripts/audit-discovery-merges.mjs`는 DB 쓰기 없는 병합 감사 보고서.
+- **근거 검증**: `scripts/curate-discovery.mjs`가 근거마다 `placeName`+`mustContain`(1~3개)을 요구하고 `scripts/curateVerify.mjs`의 `pageText`/`matchesEvidenceContent`로 HTML 본문 문자열을 확인한다. 401/403·HTTP 200만으로 통과하지 않는다.
+- **API·화면**: `buildDiscoveryFeed`에 커서 페이지네이션(`encodeDiscoveryCursor`/`decodeDiscoveryCursor`)과 sns/trending/new 3섹션 추가. `trending`은 최근 120일 독립 발행처 2곳+ 또는 30일 이내 실측 반응이 있을 때만, `new`는 DB `opened_at` 확인 장소만. `/api/v1/discovery?category=&cursor=` 부분 응답, `loadDiscoveryPage`/`appendDiscoveryPage`, `CurationTabs`의 다음 페이지 버튼, NOW 챕터의 DB 우선·정적 폴백.
+- **평가**: `data/eval/gold-set.json` 61행(tune 30/holdout 31, place_key 분리), `scripts/eval-discovery.mjs`가 분류·매칭·오병합 추정·P@K/NDCG@K·중복노출·다양성·검증률·lexical 대비 가중·MMR λ 0.4/0.6/0.8 비교. 보고서 `wiki/artifacts/recommendation-eval/`.
+- **검증**: 추천 단위 22/22, E2E desktop/mobile 4/4(여행 홈 + 커서 페이지네이션), `design:check` PASS(8/1 warning), `git diff --check` PASS. 오사카 초기 payload 167,477→61,173 bytes(63.5% 감소, 로컬 실측). Overpass 공개 인스턴스 2곳 1타일 실요청은 모두 20초 타임아웃으로 전체 수집 성공률 미확인. 당시 전체 `npm run check`/`build` 는 다른 세션의 쇼핑 리팩터 잔여 오류로 실패했으나 최종 재확인에서는 통과(아래 항목).
+- **갱신**: `src/discoveryOsm.ts`, `src/discoveryOsm.test.ts`, `src/discoveryBuild.ts`, `src/discovery.test.ts`, `src/app/api/v1/discovery/route.ts`, `src/lib/discovery.ts`, `src/TripDiscovery.tsx`, `src/TripHome.tsx`, `scripts/collect-discovery.mjs`, `scripts/audit-discovery-merges.mjs`, `scripts/curate-discovery.mjs`, `scripts/curateVerify.mjs`, `scripts/curateVerify.test.mjs`, `scripts/eval-discovery.mjs`, `data/eval/gold-set.json`, `tests/e2e/discovery-pagination.spec.ts`, `tests/e2e/trip-discovery.spec.ts`, `.gitignore`, `wiki/concepts/recommendation-pipeline.md`, `wiki/index.md`, `wiki/artifacts/recommendation-eval/{README,report.md,report.json}`.
+- **근거**: 파일 경로 위, `wiki/artifacts/recommendation-eval/report.md`, E2E 실행 로그. 커밋·푸시·배포·원격 DB 변경 없음.
+
+## [2026-11-29] ingest | 현지 매체·수상 근거 실검증 입력 추가
+
+- **원인**: 기존 큐레이션은 HTTP 상태만으로 근거를 넘길 수 있어, 추천 근거가 실제 장소·주장을 뒷받침하는지 재확인할 필요가 있었다. 타베로그 수상 페이지와 SNS API는 접근·자격 문제로 근거를 만들 수 없었다.
+- **수집**: Lmaga.jp 기사 12건과 오사카 관광국 공식 가이드 1 URL을 실제 GET해 제목·발행일·본문을 확인했다. 발췌는 최대 89자로 출처명·URL과 함께 기록했다. 신규 9곳은 OSM/Nominatim에서 좌표를 받았고 Overpass 타임아웃 대신 초당 1건 페이스로 조회했다.
+- **결과**: `data/curation/verified-media-2026-11.json` 12 place 항목(evidenceOnly 3 + full 9)/근거 13건, `data/curation/verified-award-2026-11.json` evidenceOnly 1/근거 1건. 오사카 7·교토 3·나라 4, local 6·new 4·queue 2·budget 1·award 1. 타베로그 403·404, SNS 키 없음, 웹 검색 취소, 범위 밖·좌표 미확인 후보는 제외 사유를 기록했다.
+- **검증**: `scripts/curateVerify.mjs`로 `placeName`+`mustContain` 14건 전부 본문 일치를 확인하고, `npm run discovery:curate -- --file <각 파일>` dry-run에서 오류·경고 0(9 places/13 evidence, 0 places/1 evidence)을 받았다. `--apply`·커밋·푸시·배포 없음.
+- **한계**: publishable key의 `42501` 오류와 service role 키 부재로 DB place_key 직접 열거는 실패해 evidenceOnly는 기존 소스 기반으로 판단했다. 수상 근거에 연도·부문 없음, 시설 수준 좌표 6곳, 원격 DB 미반영.
+- **갱신**: `data/curation/verified-media-2026-11.json`, `data/curation/verified-award-2026-11.json`, `wiki/sources/verification-notes-2026-11.md`(신규), `wiki/concepts/recommendation-data-sources.md`, `wiki/index.md`, `wiki/log.md`.
+
+## [2026-11-29] ingest | 검증 근거 로컬 DB 반영과 최종 확인
+
+- **원인**: 직전 항목은 dry-run까지만 기록했지만, 목표인 “신규 추천 데이터가 추천 화면에 표시되는 것까지 확인”을 위해 로컬 Supabase 반영이 필요했다. 직전 항목의 “`--apply` 없음”은 dry-run 시점 기준이며 이 항목으로 갱신한다.
+- **반영**: `.env.local` 에 service role 키가 없어 `npx supabase status -o env` 의 로컬 키를 조달했다. `scripts/curate-discovery.mjs`에서 apply 검증을 DB 연결 확인보다 먼저 하도록 순서를 고쳐(실제 저장 후 잘못된 성공 메시지가 나오던 문제 제거) 두 파일을 `--apply` 했다. `discovery_runs` 에 `curation` 2건 `status=ok`. 카탈로그 15,713→15,722곳, 근거 424→437행.
+- **화면 확인**: `buildDiscoveryFeed` 로 신규 3곳(`osaka:hanaza`, `kyoto:kameya-yoshinaga`, `nara:hanana-kumagashi`)이각각 `local` 섹션에 들어가고 순위 6/6/5로 전체보기에서 근거 문구와 함께 노출됨을 확인했다. 첫 페이지 미리보기(12곳)보다 낮은 순위라 기본 화면이 아니라 전체보기에서 보인다.
+- **지표 갱신**: `npm run discovery:report` 재실행 — 오사카 10,627/276/246, 교토 4,337/124/110, 나라 758/37/18(카탈로그/근거/추천). 미리보기 중복률 세 도시 모두 0. `scripts/eval-discovery.mjs` 재실행 — 골드셋이 고정라 분류 지표는 이전과 동일(holdout micro P=0.5750 R=0.7419 F1=0.6479, 장소 매칭 1.0).
+- **검증**: 추천 단위 23/23(커서 테스트의 key 기대값 오타 `osaka:p10`→`p10` 수정), E2E 재실행, `design:check` PASS(8/1 warning), `wiki:check` PASS, `git diff --check` PASS.
+- **최종 검증 재확인**: `npm run check` 통과(design:check 8/1 warning, `tsc --noEmit` 0, `npm test` **168/168**), `npm run build` 통과(14 routes), E2E 4/4, `wiki:check`/`git diff --check` PASS. 작업 중반에 보이던 쇼핑 리팩터 잔여 오류는 최종 시점에 해소돼 있었다.
+- **뷰포트 실측**: Chromium 헤드리스 로그인 세션에서 320/390/673/841/1024/1280/1440/2560 × 오사카·교토·나라 24조합의 `scrollWidth == clientWidth` 확인(가로 넘침 0), 카드 5~16개. 673px 는 폴더블 내부 폭 에뮬레이션이며 실기기는 미검증.
+- **한계**: 원격 DB·마이그레이션·커밋·푸시·배포 없음. 실제 브라우저 뷰포트 재캡처·Galaxy Z Fold 실기·Overpass 전체 수집 성공률은 미확인.
+- **갱신**: `scripts/curate-discovery.mjs`, `src/discovery.test.ts`, `tests/e2e/trip-discovery.spec.ts`, `wiki/concepts/recommendation-pipeline.md`, `wiki/sources/verification-notes-2026-11.md`, `wiki/index.md`, `wiki/log.md`.
+
+## [2026-11-29] ingest | 포트폴리오 덱 v4 — 현재 UI·최적화 엔진 기준 재제작
+- **무엇을**: `.portfolio-local/portfolio/` (gitignore)의 덱을 13장으로 재제작. 여행 홈 IA 재설계(51ab77b)로 화면이 바뀌어 데모 계정으로 다시 캡처(`capture.mjs`, 새 `capture2.mjs`: 일정·도구·맛집·가이드). 여행 홈 소개 1장 추가.
+- **엔진 재작성 반영**: 2026-11-28 `optimizer.ts` 가 순서 재배치 전용으로 바뀌어 시간창·종료 초과 지표가 사라짐 → v3 의 시간대 295→237, 17→4 수치 폐기. `bench-realistic.mjs` 로 재측정: 하루 4/6/8곳 거리 절감 중앙값 2.4/7.7/10.4%, 늘어난 경우 0/100(시뮬레이션, 직선거리). 근사해 평균 Gap 0.03%(`bench:optimizer`).
+- **검증 수치(2026-11-29)**: `npm test` 169/169(최적화 18), `test:rls` 13/13, `tsc` 오류 2건(`src/discovery.test.ts` 타입 추론, 이 작업 범위 밖), PPTX validate 통과, Keynote 렌더로 겹침 확인.
+- **미확인**: 장소 상세·지도 검색 캡처(검색 버튼 이름이 바뀌어 `capture.mjs` 해당 단계 실패), Playwright e2e 미실행.
+
+## [2026-11-29] ingest | 포트폴리오 덱 v5 — 추천·적응형·회고 추가, 포맷 조사 반영
+- **조사**: 위키·코드 전수 분석으로 덱에 없던 항목을 선별(추천 파이프라인, 적응형 레이아웃, 번역·Hot Pepper·편의점·디자인 시스템·성능 지표). 유행 포맷은 웹 조사(한국 커뮤니티·Wishket·Brunch 등 일부만 본문 확인, 인스타·Threads는 미확인)에서 근거가 있는 규칙만 적용: 결론형 제목, 슬라이드당 스크린샷 1~2장, 문제→원인→판단→결과, 전후 수치+등급, 부록 분리, PDF 동시 제출. 색·폰트 수 규칙은 근거를 못 찾아 기존 디자인 토큰 유지.
+- **덱 변경**: 18장. 신규 — 추천 3장(데이터 원천 분리, 근거·정렬, 평가·한계), 적응형 레이아웃(840px 지도 420→491px), 회고(구현 도구·되돌린 결정·재확인). 저장·검증·한계는 부록으로 이동. 요약에 역할·스택 추가.
+- **수치 기준**: 추천 평가는 `wiki/artifacts/recommendation-eval/report.md`(holdout F1 0.66), 카탈로그·근거 행 수는 문서마다 DB 시점이 달라(437행 vs 1,731행) 덱에는 행 수를 쓰지 않았다. 운영 DB 미적용이라 '운영 반영'이라 쓰지 않음.
+- **미확인**: 장소 상세·지도 검색 캡처, Playwright 전체 흐름, 실제 폴더블 기기. 회고 장의 'AI 도구 사용' 문장은 커밋 공동 작성자 표기에 근거했으며 사용자 확인이 필요하다.

@@ -1,0 +1,382 @@
+{
+  "places": [
+    {
+      "key": "osaka:rikuro",
+      "city": "osaka",
+      "evidenceOnly": true,
+      "evidence": [
+        {
+          "category": "budget",
+          "label": "Lmaga.jp 가격 개정 기사",
+          "url": "https://www.lmaga.jp/news/2026/11/1123466/",
+          "publisher": "Lmaga.jp",
+          "kind": "editorial",
+          "platform": "web",
+          "publishedAt": "2026-11-23",
+          "checkedAt": "2026-11-29",
+          "placeName": "りくろーおじさんの店",
+          "mustContain": ["2026年11月24日", "1165円"],
+          "claim": "대표 치즈케이크 가격이 2026-11-24부터 1095엔에서 1165엔으로 변경됐다는 현지 매체 보도",
+          "excerpt": "11月24日から全店で、「チーズケーキ」が1095円→1165円に、"
+        },
+        {
+          "category": "queue",
+          "label": "Lmaga.jp 본점 한정 메뉴 기사",
+          "url": "https://www.lmaga.jp/news/2026/11/1113256/",
+          "publisher": "Lmaga.jp",
+          "kind": "editorial",
+          "platform": "web",
+          "publishedAt": "2026-11-17",
+          "checkedAt": "2026-11-29",
+          "placeName": "りくろーおじさんの店",
+          "mustContain": ["なんば本店", "行列の絶えない人気店"],
+          "claim": "난바 본점은 매일 갓 구운 치즈케이크를 찾는 줄이 끊이지 않는 인기점이라는 현지 매체 보도",
+          "excerpt": "連日焼き立てチーズケーキを求め行列の絶えない人気店であり、"
+        }
+      ]
+    },
+    {
+      "key": "osaka:aoi-napoli-ombra",
+      "city": "osaka",
+      "evidenceOnly": true,
+      "evidence": [
+        {
+          "category": "new",
+          "label": "Lmaga.jp 신규 오픈 기사",
+          "url": "https://www.lmaga.jp/news/2026/11/1122858/",
+          "publisher": "Lmaga.jp",
+          "kind": "editorial",
+          "platform": "web",
+          "publishedAt": "2026-11-22",
+          "checkedAt": "2026-11-29",
+          "placeName": "AOI NAPOLI OMBRA",
+          "mustContain": ["11月20日に開園", "同日オープン"],
+          "claim": "우메키타 공원 '우메키타노 모리' 개원일인 2026-11-20에 같은 날 문을 연 화덕 피자점",
+          "excerpt": "その一角に、緑に囲まれた一軒家スタイルのレストラン「AOI NAPOLI OMBRA（オンブラ）」が同日オープンした。"
+        }
+      ]
+    },
+    {
+      "key": "osaka:fukutaro",
+      "city": "osaka",
+      "evidenceOnly": true,
+      "evidence": [
+        {
+          "category": "local",
+          "label": "大阪観光局 공식 미식 가이드 (Osaka INFO)",
+          "url": "https://osaka-info.jp/en/discover-kansai/osaka-gourmet/",
+          "publisher": "大阪観光局 (Osaka Convention & Tourism Bureau)",
+          "kind": "official",
+          "platform": "web",
+          "publishedAt": null,
+          "checkedAt": "2026-11-29",
+          "placeName": "Fukutaro",
+          "mustContain": ["An incredibly popular local spot for okonomiyaki", "Wait times are long"],
+          "claim": "오사카 관광국 공식 가이드가 도톤보리 뒤편의 인기 오코노미야키점으로 소개하고 대기 시간이 길다고 안내",
+          "excerpt": "An incredibly popular local spot for okonomiyaki situated just behind the Dotonbori area."
+        }
+      ]
+    },
+    {
+      "key": "osaka:hanaza",
+      "city": "osaka",
+      "kind": "food",
+      "nameKo": "하나자 (호텔 한신 오사카)",
+      "nameJa": "日本料理・てんぷら 花座",
+      "area": "후쿠시마",
+      "tag": "일식·아프터눈티",
+      "intro": "호텔 한신 오사카 안의 일본料理·덴푸라점. 예약이 몰리는 '와풍 나이트 애프터눈티'로 알려져 있다.",
+      "lat": 34.6968767,
+      "lng": 135.4876655,
+      "source": {
+        "label": "OSM way 220747839 (호텔 건물 수준 좌표)",
+        "url": "https://www.openstreetmap.org/way/220747839",
+        "license": "ODbL-1.0"
+      },
+      "evidence": [
+        {
+          "category": "local",
+          "label": "Lmaga.jp 호텔 애프터눈티 기사",
+          "url": "https://www.lmaga.jp/news/2026/11/1117001/",
+          "publisher": "Lmaga.jp",
+          "kind": "editorial",
+          "platform": "web",
+          "publishedAt": "2026-11-26",
+          "checkedAt": "2026-11-29",
+          "placeName": "花座",
+          "mustContain": ["ホテル阪神大阪", "予約殺到"],
+          "claim": "호텔 한신 오사카 내 '花座'에서 열리는 나이트 애프터눈티는 예약이 몰리는 가장 인기 있는 메뉴라는 현지 매체 보도",
+          "excerpt": "その中でも予約殺到、同ホテルで1番人気のアフタヌーンティーが、日本料理・てんぷら「花座」で開催の"
+        }
+      ]
+    },
+    {
+      "key": "osaka:caramelion-hanshin-umeda",
+      "city": "osaka",
+      "kind": "dessert",
+      "nameKo": "캐러멜리온 한신 우메다 본점",
+      "nameJa": "キャラメリオン 阪神梅田本店",
+      "area": "우메다",
+      "tag": "캐러멜 과자",
+      "intro": "모로조프가 선보인 캐러멜 전문 브랜드의 1호점. 2026-11-18에 한신 우메다 본점에 문을 열었다.",
+      "lat": 34.7011649,
+      "lng": 135.4986066,
+      "openedAt": "2026-11-18",
+      "source": {
+        "label": "OSM node 5865318031 (백화점 수준 좌표)",
+        "url": "https://www.openstreetmap.org/node/5865318031",
+        "license": "ODbL-1.0"
+      },
+      "evidence": [
+        {
+          "category": "new",
+          "label": "Lmaga.jp 신규 브랜드 오픈 기사",
+          "url": "https://www.lmaga.jp/news/2026/11/1112036/",
+          "publisher": "Lmaga.jp",
+          "kind": "editorial",
+          "platform": "web",
+          "publishedAt": "2026-11-17",
+          "checkedAt": "2026-11-29",
+          "placeName": "キャラメリオン",
+          "mustContain": ["11月18日", "阪神梅田本店"],
+          "claim": "캐러멜 브랜드 '캐러멜리온' 1호점이 2026-11-18에 한신 우메다 본점에 오픈",
+          "excerpt": "11月18日、JR大阪駅すぐの百貨店「阪神梅田本店」に1号店がオープンする。"
+        }
+      ]
+    },
+    {
+      "key": "kyoto:kameya-yoshinaga",
+      "city": "kyoto",
+      "kind": "dessert",
+      "nameKo": "카메야 요시나가",
+      "nameJa": "亀屋良長",
+      "area": "시모교구",
+      "tag": "교토 화과자",
+      "intro": "1803년 창업한 교토의 전통 화과자점. 烏羽玉와 슬라이스 요칸으로 알려져 있다.",
+      "lat": 35.0037839,
+      "lng": 135.7529674,
+      "source": {
+        "label": "OSM node 5570325521",
+        "url": "https://www.openstreetmap.org/node/5570325521",
+        "license": "ODbL-1.0"
+      },
+      "evidence": [
+        {
+          "category": "local",
+          "label": "Lmaga.jp 교토 화과자 기사",
+          "url": "https://www.lmaga.jp/news/2026/09/1103387/",
+          "publisher": "Lmaga.jp",
+          "kind": "editorial",
+          "platform": "web",
+          "publishedAt": "2026-09-25",
+          "checkedAt": "2026-11-29",
+          "placeName": "亀屋良長",
+          "mustContain": ["1803年", "琥珀糖"],
+          "claim": "1803년 창업한 교토 노포 화과자점이 한정 호박당을 판매했다는 현지 매체 보도",
+          "excerpt": "1803年に京都・四条醒ヶ井にて創業した「亀屋良長」。"
+        }
+      ]
+    },
+    {
+      "key": "kyoto:inoda-coffee",
+      "city": "kyoto",
+      "kind": "cafe",
+      "nameKo": "이노다 커피 본점",
+      "nameJa": "イノダコーヒ本店",
+      "area": "나카교구",
+      "tag": "커피·모닝",
+      "intro": "교토를 대표하는 오래된 커피점. 창업 때부터 쓰는 짙은 로스팅 블렌드 '아라비아의 진주'가 알려져 있다.",
+      "lat": 35.0080944,
+      "lng": 135.7631906,
+      "source": {
+        "label": "OSM node 5010320831",
+        "url": "https://www.openstreetmap.org/node/5010320831",
+        "license": "ODbL-1.0"
+      },
+      "evidence": [
+        {
+          "category": "local",
+          "label": "Lmaga.jp 교토 커피 콜라보 기사",
+          "url": "https://www.lmaga.jp/news/2026/09/1104865/",
+          "publisher": "Lmaga.jp",
+          "kind": "editorial",
+          "platform": "web",
+          "publishedAt": "2026-09-30",
+          "checkedAt": "2026-11-29",
+          "placeName": "イノダコーヒ",
+          "mustContain": ["アラビアの真珠", "864円"],
+          "claim": "교토의 인기 커피점 이노다커피의 시그니처 블렌드가 콜라보 상품에 사용됐다는 현지 매체 보도(매장 방문 기사 아님)",
+          "excerpt": "同コラボでは、イノダコーヒの創業からホットコーヒーに使われている深煎りブレンド「アラビアの真珠」を使用。"
+        }
+      ]
+    },
+    {
+      "key": "kyoto:uniqlo-coffee-kyoto",
+      "city": "kyoto",
+      "kind": "cafe",
+      "nameKo": "유니클로 커피 교토",
+      "nameJa": "ユニクロコーヒー（UNIQLO COFFEE 京都）",
+      "area": "나카교구·가와라마치",
+      "tag": "커피",
+      "intro": "유니클로 교토점에 함께 들어선 카페. 서일본 최초 매장으로 2026-11-06에 문을 열었다.",
+      "lat": 35.0078665,
+      "lng": 135.7686074,
+      "openedAt": "2026-11-06",
+      "source": {
+        "label": "OSM node 4880993221 (유니클로 건물 수준 좌표)",
+        "url": "https://www.openstreetmap.org/node/4880993221",
+        "license": "ODbL-1.0"
+      },
+      "evidence": [
+        {
+          "category": "new",
+          "label": "Lmaga.jp 서일본 최초 카페 기사",
+          "url": "https://www.lmaga.jp/news/2026/11/1116868/",
+          "publisher": "Lmaga.jp",
+          "kind": "editorial",
+          "platform": "web",
+          "publishedAt": "2026-11-05",
+          "checkedAt": "2026-11-29",
+          "placeName": "ユニクロコーヒー",
+          "mustContain": ["11月6日", "西日本初"],
+          "claim": "2026-11-06에 문을 연 유니클로 교토점에 서일본 최초의 유니클로 커피가 입점",
+          "excerpt": "西日本初登場となるカフェ「UNIQLO COFFEE（以下ユニクロコーヒー）」が併設される。"
+        }
+      ]
+    },
+    {
+      "key": "nara:uo-man",
+      "city": "nara",
+      "kind": "shopping",
+      "nameKo": "우오만 상점",
+      "nameJa": "魚万商店",
+      "area": "나라시 모치이도노",
+      "tag": "사쓰마아게·카마보코",
+      "intro": "1901년 창업한 나라의 노포 어묵점. 계절 한정 선물 세트를 판매한다.",
+      "lat": 34.6806492,
+      "lng": 135.8290886,
+      "source": {
+        "label": "OSM node 4620112467",
+        "url": "https://www.openstreetmap.org/node/4620112467",
+        "license": "ODbL-1.0"
+      },
+      "evidence": [
+        {
+          "category": "local",
+          "label": "Lmaga.jp 나라 노포 기사",
+          "url": "https://www.lmaga.jp/news/2026/01/1016549/",
+          "publisher": "Lmaga.jp",
+          "kind": "editorial",
+          "platform": "web",
+          "publishedAt": "2026-01-21",
+          "checkedAt": "2026-11-29",
+          "placeName": "魚万商店",
+          "mustContain": ["1901年", "餅飯殿町"],
+          "claim": "나라시 모치이도노에 있는 1901년 창업 어묵 노포의 한정 상품을 현지 매체가 소개",
+          "excerpt": "老舗のさつま揚げ・かまぼこ専門店「魚万商店」（奈良市餅飯殿町）から、"
+        }
+      ]
+    },
+    {
+      "key": "nara:domdom-kashiba",
+      "city": "nara",
+      "kind": "food",
+      "nameKo": "돔돔 햄버거 가시바 점",
+      "nameJa": "ドムドムハンバーガー じゃんぼスクエア香芝店",
+      "area": "가시바시",
+      "tag": "햄버거",
+      "intro": "37년 만에 가시바에 다시 문을 연 돔돔 햄버거 매장. 개점일에 약 40명의 줄이 생겼다.",
+      "lat": 34.5389956,
+      "lng": 135.7027681,
+      "openedAt": "2026-03-05",
+      "source": {
+        "label": "OSM way 416251621 (쇼핑센터 수준 좌표)",
+        "url": "https://www.openstreetmap.org/way/416251621",
+        "license": "ODbL-1.0"
+      },
+      "evidence": [
+        {
+          "category": "queue",
+          "label": "Lmaga.jp 개점 행렬 기사",
+          "url": "https://www.lmaga.jp/news/2026/03/1032948/",
+          "publisher": "Lmaga.jp",
+          "kind": "editorial",
+          "platform": "web",
+          "publishedAt": "2026-03-05",
+          "checkedAt": "2026-11-29",
+          "placeName": "ドムドムハンバーガー",
+          "mustContain": ["じゃんぼスクエア香芝", "約40人"],
+          "claim": "2026-03-05 개점 시 약 40명의 대기 줄이 생겼다는 현지 매체 취재 기록",
+          "excerpt": "郊外の住宅街にありながら、開店とともに約40人の行列ができた。"
+        }
+      ]
+    },
+    {
+      "key": "nara:gongcha-yamato-koriyama",
+      "city": "nara",
+      "kind": "cafe",
+      "nameKo": "공차 야마토코리야마 점",
+      "nameJa": "ゴンチャ イオンモール大和郡山店",
+      "area": "야마토코리야마시",
+      "tag": "티카페",
+      "intro": "2025-11-14에 이온몰 야마토코리야마 3층에 문을 연 공차의 나라현 1호점.",
+      "lat": 34.6511604,
+      "lng": 135.8022923,
+      "openedAt": "2025-11-14",
+      "source": {
+        "label": "OSM node 710632859 (쇼핑센터 수준 좌표)",
+        "url": "https://www.openstreetmap.org/node/710632859",
+        "license": "ODbL-1.0"
+      },
+      "evidence": [
+        {
+          "category": "new",
+          "label": "Lmaga.jp 나라 최초 진출 기사",
+          "url": "https://www.lmaga.jp/news/2025/11/991603/",
+          "publisher": "Lmaga.jp",
+          "kind": "editorial",
+          "platform": "web",
+          "publishedAt": "2025-11-10",
+          "checkedAt": "2026-11-29",
+          "placeName": "ゴンチャ",
+          "mustContain": ["奈良初進出", "イオンモール大和郡山"],
+          "claim": "공차가 2025-11-14에 이온몰 야마토코리야마에서 나라현 최초로 영업 시작",
+          "excerpt": "グローバルティーカフェ「ゴンチャ」（代表：角田淳）が１１月１４日、商業施設「イオンモール大和郡山」（奈良県大和郡山市）にて、奈良初進出を果たす。"
+        }
+      ]
+    },
+    {
+      "key": "nara:hanana-kumagashi",
+      "city": "nara",
+      "kind": "dessert",
+      "nameKo": "하나나 (야마토지구 휴게소)",
+      "nameJa": "レストラン hanana（道の駅大和路へぐり）",
+      "area": "히가시, 헤구리정",
+      "tag": "딸기 파페",
+      "intro": "나라 현산 딸기 '고토카'를 26알 사용한 3200엔 파페를 완전 예약제로 제공하는 휴게소 내 레스토랑.",
+      "lat": 34.6234707,
+      "lng": 135.7063871,
+      "source": {
+        "label": "OSM way 310662819 (도로휴게소 수준 좌표)",
+        "url": "https://www.openstreetmap.org/way/310662819",
+        "license": "ODbL-1.0"
+      },
+      "evidence": [
+        {
+          "category": "local",
+          "label": "Lmaga.jp 고토카 파페 기사",
+          "url": "https://www.lmaga.jp/news/2026/01/1005703/",
+          "publisher": "Lmaga.jp",
+          "kind": "editorial",
+          "platform": "web",
+          "publishedAt": "2026-01-05",
+          "checkedAt": "2026-11-29",
+          "placeName": "hanana",
+          "mustContain": ["古都華パフェ", "3200円"],
+          "claim": "휴게소 내 레스토랑 'hanana'에서 나라 브랜드 딸기 고토카 파페를 3200엔에 판매하고 매년 만석이라는 현지 매체 보도",
+          "excerpt": "レストラン「hanana」でいただける「古都華パフェ」だ。"
+        }
+      ]
+    }
+  ]
+}

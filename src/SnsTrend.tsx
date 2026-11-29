@@ -1,0 +1,159 @@
+/**
+ * @file SnsTrend.tsx — 여행 홈 상단의 ‘지금 SNS에서 뜨는 곳’ 가로 스크롤 섹션
+ *
+ * 구조: 제목·기준 문장 → 종류 필터(전체·맛집·카페·디저트·쇼핑·관광) → 주제 칩(유행·신상·현지·한국어·디저트·쇼핑·관광)
+ *       → 4:5 카드 가로 스크롤 → 전체보기 그리드.
+ * 원칙:
+ *  - 카드에는 원본 링크·확인 날짜·발행처를 그대로 보여준다. 조회수·좋아요는 확인된 값이 없으면 쓰지 않는다.
+ *  - 사진은 위키백과 문서 대표 이미지(라이선스 표기) 또는 배포한 Commons 사진만 쓴다. 없으면 글 카드로 남긴다.
+ *  - 순위 번호를 붙이지 않는다. 정렬은 내부 점수지만 화면에는 ‘인기 순위’로 말하지 않는다.
+ *  - 카드 저장·일정 추가는 기존 PlaceActions 를 그대로 쓴다. TripHome 이 Google 한도 실패 시 OSM 좌표로 폴백한다.
+ */
+import { useMemo, useState } from 'react'
+import { I, Icon } from './Cover'
+import type { PlaceRow } from './discoveryBuild'
+import { DISCOVERY_PHOTOS } from './discoveryPhotos'
+import { kindCounts, PLATFORM_LABELS, type SnsItem, type SnsTopic, type SnsTrendFeed } from './discoverySocial'
+import { toSpot } from './lib/discovery'
+import { openingLabel } from './trend'
+import { SpotPhoto, type PlaceActions } from './TripDiscovery'
+import { EmptyState, FilterChip } from './ui'
+
+const KIND_LABEL: Readonly<Record<PlaceRow['kind'], string>> = {
+  food: '맛집', cafe: '카페', dessert: '디저트', shopping: '쇼핑', sight: '관광',
+}
+
+const TOPIC_LABEL: Readonly<Record<SnsTopic, string>> = {
+  all: '전체',
+  viral: '요즘 유행 맛집',
+  newcafe: '신상 카페',
+  japan: '일본 현지',
+  korean: '한국어 매체',
+  dessert: 'SNS 디저트',
+  shopping: '쇼핑 명소',
+  sight: '관광·포토스팟',
+}
+
+/** 주제 섹션에서 카드까지 이어지는 항목. social/media 두 목록만 실제 카드다. */
+function allItems(feed: SnsTrendFeed): SnsItem[] {
+  const seen = new Set<string>()
+  return feed.sections
+    .filter(section => section.id === 'social' || section.id === 'media')
+    .flatMap(section => section.items)
+    .filter(item => {
+      if (seen.has(item.key)) return false
+      seen.add(item.key)
+      return true
+    })
+}
+
+function topicItems(feed: SnsTrendFeed, topic: SnsTopic): SnsItem[] {
+  if (topic === 'all') return allItems(feed)
+  return feed.sections.find(section => section.id === topic)?.items ?? []
+}
+
+export function SnsTrendSection({ cityName, feed, actions, today, dayLabel }: {
+  cityName: string
+  feed: SnsTrendFeed
+  actions: PlaceActions
+  today: string
+  dayLabel?: string
+}) {
+  const [topic, setTopic] = useState<SnsTopic>('all')
+  const [kind, setKind] = useState<'all' | PlaceRow['kind']>('all')
+  const [open, setOpen] = useState(false)
+
+  const base = useMemo(() => topicItems(feed, topic), [feed, topic])
+  const topics = useMemo(() =>
+    (['all', 'viral', 'newcafe', 'japan', 'korean', 'dessert', 'shopping', 'sight'] as SnsTopic[])
+      .flatMap(id => {
+        const count = topicItems(feed, id).length
+        return count ? [{ id, label: TOPIC_LABEL[id], count }] : []
+      }), [feed])
+  const kinds = useMemo(() => kindCounts(base), [base])
+  const items = useMemo(() => kind === 'all' ? base : base.filter(item => item.kind === kind), [base, kind])
+  const visible = open ? items : items.slice(0, 6)
+  const social = feed.sections.find(section => section.id === 'social')
+  const basis = social?.basis === '인기 근거 확인' ? 'SNS 인기 근거 확인' : '최근 SNS에서 소개된 장소'
+
+  if (!allItems(feed).length) return null
+
+  return (
+    <section className="sns-trend" aria-labelledby="sns-trend-title">
+      <header className="sns-head">
+        <p className="discover-kicker">SNS NOW</p>
+        <h2 id="sns-trend-title">지금 SNS에서 뜨는 곳</h2>
+        <p className="sns-deck">Instagram·TikTok·YouTube·블로그 원본 링크와 확인 날짜가 있는 곳만 모았어요. 일본 현지 매체의 최근 소개도 함께 표시합니다.</p>
+        <p className="sns-basis"><b>{basis}</b>{dayLabel ? ` · ${dayLabel}에 추가` : ''}</p>
+      </header>
+
+      <div className="sns-filters" role="group" aria-label="SNS 트렌드 주제">
+        {topics.map(entry => (
+          <FilterChip key={entry.id} active={topic === entry.id}
+            onClick={() => { setTopic(entry.id); setKind('all'); setOpen(false) }}>
+            {entry.label} <small>{entry.count}</small>
+          </FilterChip>
+        ))}
+      </div>
+      {kinds.length > 1 && (
+        <div className="sns-filters is-kind" role="group" aria-label="SNS 트렌드 장소 종류">
+          {kinds.map(entry => (
+            <FilterChip key={entry.kind} active={kind === entry.kind}
+              onClick={() => setKind(current => current === entry.kind ? 'all' : entry.kind)}>
+              {entry.label} <small>{entry.count}</small>
+            </FilterChip>
+          ))}
+        </div>
+      )}
+
+      <div className={open ? 'sns-grid' : 'sns-rail'}>
+        {visible.map(item => <SnsCard key={item.family + item.key} item={item} actions={actions} today={today} cityName={cityName} />)}
+      </div>
+      {items.length > 6 && (
+        <button type="button" className="discover-more" aria-expanded={open} onClick={() => setOpen(value => !value)}>
+          {open ? '접기' : `전체보기 ${items.length}`}
+        </button>
+      )}
+      {!items.length && <EmptyState className="sns-empty" title="이 주제에 표시할 검증된 원본 링크가 아직 없어요." />}
+      <p className="sns-attribution">{feed.attribution}</p>
+    </section>
+  )
+}
+
+function SnsCard({ item, actions, today, cityName }: {
+  item: SnsItem
+  actions: PlaceActions
+  today: string
+  cityName: string
+}) {
+  const spot = toSpot(item)
+  const saved = actions.saved(spot)
+  const photo = Boolean(item.wiki || DISCOVERY_PHOTOS[item.key])
+  const first = item.evidence[0]
+  const opened = item.openedAt ? openingLabel(item.openedAt, today) : ''
+  return (
+    <article className={'sns-card' + (photo ? '' : ' is-text')}>
+      {photo
+        ? <SpotPhoto spot={spot} className="sns-card-photo" />
+        : <div className="sns-card-art" aria-hidden="true"><span>{KIND_LABEL[item.kind]}</span><b>{cityName}</b></div>}
+      <div className="sns-card-body">
+        <p className="sns-card-meta">{item.area} · {item.tag} · {KIND_LABEL[item.kind]}</p>
+        <h3><button type="button" onClick={() => actions.onOpen(spot)}>{item.ko}</button></h3>
+        {item.ja && item.ja !== item.ko && <p className="sns-card-ja" lang="ja">{item.ja}</p>}
+        <p className="sns-card-reason">{opened ? opened + ' · ' : ''}{item.reason}</p>
+        {first && (
+          <a className="sns-card-original" href={first.url} target="_blank" rel="noreferrer">
+            {PLATFORM_LABELS[first.platform]} 원본 보기 ↗
+          </a>
+        )}
+        <p className="sns-card-checked">{first?.checkedAt ?? item.checkedAt} 확인{item.evidence.length > 1 ? ` · 출처 ${item.evidence.length}곳` : ''}</p>
+        <div className="discover-actions">
+          <button type="button" aria-label={item.ko + ' 저장'} aria-pressed={saved} onClick={() => actions.onSave(spot)}>
+            <Icon d={I.bookmark} size={16} />
+          </button>
+          <button type="button" aria-label={item.ko + ' 일정 추가'} onClick={() => (actions.onAdd ?? actions.onOpen)(spot)}>일정 추가</button>
+        </div>
+      </div>
+    </article>
+  )
+}

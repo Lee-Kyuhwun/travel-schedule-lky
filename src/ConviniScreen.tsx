@@ -14,10 +14,10 @@ import type { AppState, Trip } from './logic'
 import { I, Icon } from './Cover'
 import {
   BRAND_LABEL, CONVINI_BRANDS, CONVINI_CATEGORIES, CONVINI_CHECKED_AT, CONVINI_PRODUCTS, CONVINI_THEMES,
-  SALE_LABEL, STORAGE_LABEL, USE_FOR_LABEL, appendProduct, brandCount, categoryOf, defaultUseFor,
+  SALE_LABEL, STORAGE_LABEL, appendProduct, brandCount, categoryOf, defaultUseFor,
   filterProducts, hasPopularRanking, isProductInShopping, krwOf, netProductPrice, readFx, releaseText,
   shopItemOf, writeFx,
-  type ConviniBrand, type ConviniCategory, type ConviniProduct, type ConviniSort, type ConviniTheme, type ShopUse,
+  type ConviniBrand, type ConviniCategory, type ConviniProduct, type ConviniSort, type ConviniTheme,
 } from './convini'
 
 type Update = (fn: (s: AppState) => void) => void
@@ -131,7 +131,7 @@ export function ConviniHome({ trip, update, onOpenGuide, onOpenShopping }: {
       if (!t) return
       appendProduct(t, p, defaultUseFor(p))
     })
-    setNotice(`‘${p.ko}’을(를) ${USE_FOR_LABEL[defaultUseFor(p)]} 목록에 담았어요.`)
+    setNotice(`‘${p.ko}’을(를) 사올 것에 담았어요.`)
   }
   return (
     <section className="cv-home" aria-labelledby="cv-home-title">
@@ -224,7 +224,7 @@ export function ConviniGuide({ trip, update, initialTheme, initialBrand, onBack,
       if (!t) return
       appendProduct(t, p, defaultUseFor(p))
     })
-    setNotice(`‘${p.ko}’을(를) 사올 것에 담았어요. 수량과 메모는 리스트에서 고칠 수 있어요.`)
+    setNotice(`‘${p.ko}’을(를) 사올 것에 담았어요. 메모는 리스트에서 고칠 수 있어요.`)
   }
   return (
     <div className="cv-guide">
@@ -301,7 +301,7 @@ export function ConviniGuide({ trip, update, initialTheme, initialBrand, onBack,
       <section className="cv-guide-method">
         <h2>확인한 정보와 확인하지 못한 정보</h2>
         <p>판매 상태는 공식 상품 페이지에 판매 상품으로 표시된 경우에만 ‘판매 중’으로 적었고, 12월 1일처럼 출시일이 미래인 상품은 ‘출시 예정’으로 구분했어요. 매장별 재고·실시간 판매 여부는 공식 페이지에서 확인할 수 없어 표시하지 않습니다.</p>
-        <p>가격은 공식 표시가(세금 포함)를 1엔 단위로 반올림했고, 원화는 직접 입력한 환율로만 계산합니다. 면세는 매장과 상품 조건이 확인되지 않아 자동으로 적용하지 않습니다. 사올 것 리스트에서 매장·구매일·면세 가능 여부를 직접 확인해 주세요.</p>
+        <p>가격은 공식 표시가(세금 포함)를 1엔 단위로 반올림했고, 원화는 직접 입력한 환율로만 계산합니다. 사올 것에는 상품명·가격·메모만 담고, 매장 재고는 확인하지 않습니다.</p>
         <p>사진이 없는 상품은 이미지 영역을 만들지 않았고, 사진이 깨지면 자동으로 숨깁니다. 사진 출처와 라이선스는 각 상품 상세에 표시합니다.</p>
         <div className="cv-source-links">
           {SOURCES.map(s => <a key={s.url} href={s.url} target="_blank" rel="noreferrer">{s.label} ↗</a>)}
@@ -326,8 +326,6 @@ function ProductDialog({ product, trip, update, onClose, onOpenShopping }: {
   onOpenShopping: () => void
 }) {
   const ref = useRef<HTMLDialogElement>(null)
-  const [useFor, setUseFor] = useState<ShopUse>(defaultUseFor(product))
-  const [qty, setQty] = useState('1')
   const [memo, setMemo] = useState('')
   const [copyMsg, setCopyMsg] = useState('')
   const [fx] = useState(readFx)
@@ -352,9 +350,7 @@ function ProductDialog({ product, trip, update, onClose, onOpenShopping }: {
       const t = s.trips.find(x => x.id === trip.id)
       if (!t) return
       if (isProductInShopping(t.shopping, product)) return
-      const item = shopItemOf(product, useFor)
-      const n = Math.min(Math.max(Math.round(Number(qty) || 1), 1), 999)
-      if (n > 1) item.qty = n
+      const item = shopItemOf(product, defaultUseFor(product))
       if (memo.trim()) item.memo = memo.trim()
       t.shopping.push(item)
     })
@@ -397,19 +393,15 @@ function ProductDialog({ product, trip, update, onClose, onOpenShopping }: {
 
         <div className="cv-add-box">
           <h3>사올 것에 담기</h3>
-          <div className="cv-use-toggle" role="group" aria-label="사용 목적">
-            {(['eat', 'bring'] as const).map(k => <button key={k} type="button" className={useFor === k ? 'on' : ''} aria-pressed={useFor === k} onClick={() => setUseFor(k)}>{USE_FOR_LABEL[k]}</button>)}
-          </div>
           <div className="cv-add-fields">
-            <label>수량<input type="number" min="1" max="999" value={qty} onChange={e => setQty(e.target.value)} /></label>
             <label>메모<input value={memo} onChange={e => setMemo(e.target.value)} maxLength={1000} placeholder="색상·요청 사항 (선택)" /></label>
           </div>
-          <p className="hint">일본어 상품명과 원본 링크도 함께 저장돼요. 면세는 매장·상품 조건을 확인한 뒤 리스트에서 직접 설정해 주세요.</p>
+          <p className="hint">일본어 상품명과 원본 링크도 함께 저장돼요. 메모는 리스트에서 고칠 수 있어요.</p>
           <div className="cv-dialog-actions">
             <button type="button" className="btn primary" onClick={add} disabled={already}>{already ? '이미 담았어요' : '사올 것에 담기'}</button>
             <button type="button" className="btn" onClick={onOpenShopping}>사올 것 리스트 열기</button>
           </div>
-          {already && <p className="hint">같은 상품은 중복으로 담지 않아요. 리스트에서 수량·메모를 수정할 수 있어요.</p>}
+          {already && <p className="hint">같은 상품은 중복으로 담지 않아요. 리스트에서 메모를 수정할 수 있어요.</p>}
         </div>
 
         <a className="cv-source" href={product.sourceUrl} target="_blank" rel="noreferrer">{product.sourceLabel}에서 원본 보기 ↗</a>

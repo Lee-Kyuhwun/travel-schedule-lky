@@ -1,0 +1,298 @@
+{
+ "places": [
+  {
+   "key": "osaka:korean-glt-12075",
+   "city": "osaka",
+   "kind": "food",
+   "nameKo": "한큐 산반가이 ‘우메다 푸드 홀’",
+   "nameJa": "阪急三番街「UMEDA FOOD HALL」",
+   "area": "키타",
+   "tag": "푸드홀",
+   "intro": "GOOD LUCK TRIP 한국어 가이드 소개 · 오사카 맛집 디렉터리 · 주소: 大阪府大阪市北区芝田1-1-3 阪急三番街北館B2",
+   "lat": 34.705746,
+   "lng": 135.498272,
+   "source": {
+    "label": "GOOD LUCK TRIP 오사카 맛집 디렉터리",
+    "url": "https://www.gltjp.com/ko/catalog/directory/gourmet/osaka",
+    "license": "GOOD LUCK TRIP editorial (link only)"
+   },
+   "evidence": [
+    {
+     "category": "korean",
+     "label": "GOOD LUCK TRIP 한국어 오사카 맛집 디렉터리",
+     "url": "https://www.gltjp.com/ko/directory/item/12075/",
+     "publisher": "GOOD LUCK TRIP",
+     "kind": "editorial",
+     "publishedAt": "2026-11-29",
+     "checkedAt": "2026-11-29",
+     "placeName": "阪急三番街「UMEDA FOOD HALL」",
+     "mustContain": [
+      "阪急三番街「UMEDA FOOD HALL」"
+     ],
+     "claim": "한국어 여행 매체 GOOD LUCK TRIP 오사카 맛집 디렉터리에서 소개",
+     "excerpt": "한큐 산반가이 ‘우메다 푸드 홀’ / 阪急三番街「UMEDA FOOD HALL」 / 大阪府大阪市北区芝田1-1-3 阪急三番街北館B2"
+    }
+   ]
+  },
+  {
+   "key": "osaka:korean-glt-15583",
+   "city": "osaka",
+   "kind": "cafe",
+   "nameKo": "감미처 창작 와가시 공방 바쇼안",
+   "nameJa": "甘味処 創作和菓子工房 芭蕉庵",
+   "area": "키타",
+   "tag": "화과자",
+   "intro": "GOOD LUCK TRIP 한국어 가이드 소개 · 오사카 맛집 디렉터리 · 주소: 大阪府大阪市北区大淀中1-1-90 梅田スカイビル B1F",
+   "lat": 34.704814,
+   "lng": 135.490495,
+   "source": {
+    "label": "GOOD LUCK TRIP 오사카 맛집 디렉터리",
+    "url": "https://www.gltjp.com/ko/catalog/directory/gourmet/osaka",
+    "license": "GOOD LUCK TRIP editorial (link only)"
+   },
+   "evidence": [
+    {
+     "category": "korean",
+     "label": "GOOD LUCK TRIP 한국어 오사카 맛집 디렉터리",
+     "url": "https://www.gltjp.com/ko/directory/item/15583/",
+     "publisher": "GOOD LUCK TRIP",
+     "kind": "editorial",
+     "publishedAt": "2026-11-29",
+     "checkedAt": "2026-11-29",
+     "placeName": "甘味処 創作和菓子工房 芭蕉庵",
+     "mustContain": [
+      "甘味処 創作和菓子工房 芭蕉庵"
+     ],
+     "claim": "한국어 여행 매체 GOOD LUCK TRIP 오사카 맛집 디렉터리에서 소개",
+     "excerpt": "감미처 창작 와가시 공방 바쇼안 / 甘味処 創作和菓子工房 芭蕉庵 / 大阪府大阪市北区大淀中1-1-90 梅田スカイビル B1F"
+    }
+   ]
+  },
+  {
+   "key": "osaka:korean-glt-14652",
+   "city": "osaka",
+   "kind": "cafe",
+   "nameKo": "cafe SKY 40",
+   "nameJa": "cafe SKY 40",
+   "area": "키타",
+   "tag": "카페",
+   "intro": "GOOD LUCK TRIP 한국어 가이드 소개 · 오사카 맛집 디렉터리 · 주소: 大阪府大阪市北区大淀中1-1-88 梅田スカイビル40F",
+   "lat": 34.705302,
+   "lng": 135.490536,
+   "source": {
+    "label": "GOOD LUCK TRIP 오사카 맛집 디렉터리",
+    "url": "https://www.gltjp.com/ko/catalog/directory/gourmet/osaka",
+    "license": "GOOD LUCK TRIP editorial (link only)"
+   },
+   "evidence": [
+    {
+     "category": "korean",
+     "label": "GOOD LUCK TRIP 한국어 오사카 맛집 디렉터리",
+     "url": "https://www.gltjp.com/ko/directory/item/14652/",
+     "publisher": "GOOD LUCK TRIP",
+     "kind": "editorial",
+     "publishedAt": "2026-11-29",
+     "checkedAt": "2026-11-29",
+     "placeName": "cafe SKY 40",
+     "mustContain": [
+      "cafe SKY 40"
+     ],
+     "claim": "한국어 여행 매체 GOOD LUCK TRIP 오사카 맛집 디렉터리에서 소개",
+     "excerpt": "cafe SKY 40 / cafe SKY 40 / 大阪府大阪市北区大淀中1-1-88 梅田スカイビル40F"
+    }
+   ]
+  },
+  {
+   "key": "osaka:korean-glt-16915",
+   "city": "osaka",
+   "kind": "food",
+   "nameKo": "멘과 빙수 도갼",
+   "nameJa": "麺とかき氷 ドギャン",
+   "area": "오사카성",
+   "tag": "일식",
+   "intro": "GOOD LUCK TRIP 한국어 가이드 소개 · 오사카 맛집 디렉터리 · 주소: 大阪府大阪市中央区谷町4-9-11",
+   "lat": 34.678922,
+   "lng": 135.516919,
+   "source": {
+    "label": "GOOD LUCK TRIP 오사카 맛집 디렉터리",
+    "url": "https://www.gltjp.com/ko/catalog/directory/gourmet/osaka",
+    "license": "GOOD LUCK TRIP editorial (link only)"
+   },
+   "evidence": [
+    {
+     "category": "korean",
+     "label": "GOOD LUCK TRIP 한국어 오사카 맛집 디렉터리",
+     "url": "https://www.gltjp.com/ko/directory/item/16915/",
+     "publisher": "GOOD LUCK TRIP",
+     "kind": "editorial",
+     "publishedAt": "2026-11-29",
+     "checkedAt": "2026-11-29",
+     "placeName": "麺とかき氷 ドギャン",
+     "mustContain": [
+      "麺とかき氷 ドギャン"
+     ],
+     "claim": "한국어 여행 매체 GOOD LUCK TRIP 오사카 맛집 디렉터리에서 소개",
+     "excerpt": "멘과 빙수 도갼 / 麺とかき氷 ドギャン / 大阪府大阪市中央区谷町4-9-11"
+    }
+   ]
+  },
+  {
+   "key": "osaka:korean-glt-14651",
+   "city": "osaka",
+   "kind": "food",
+   "nameKo": "다시야 나미안 우메다 스카이 빌딩점",
+   "nameJa": "出汁家浪庵梅田スカイビル店",
+   "area": "키타",
+   "tag": "우동",
+   "intro": "GOOD LUCK TRIP 한국어 가이드 소개 · 오사카 맛집 디렉터리 · 주소: 大阪府大阪市北区大淀中1-1-88 梅田スカイビルB1F 滝見小路内",
+   "lat": 34.704917,
+   "lng": 135.49059,
+   "source": {
+    "label": "GOOD LUCK TRIP 오사카 맛집 디렉터리",
+    "url": "https://www.gltjp.com/ko/catalog/directory/gourmet/osaka",
+    "license": "GOOD LUCK TRIP editorial (link only)"
+   },
+   "evidence": [
+    {
+     "category": "korean",
+     "label": "GOOD LUCK TRIP 한국어 오사카 맛집 디렉터리",
+     "url": "https://www.gltjp.com/ko/directory/item/14651/",
+     "publisher": "GOOD LUCK TRIP",
+     "kind": "editorial",
+     "publishedAt": "2026-11-29",
+     "checkedAt": "2026-11-29",
+     "placeName": "出汁家浪庵梅田スカイビル店",
+     "mustContain": [
+      "出汁家浪庵梅田スカイビル店"
+     ],
+     "claim": "한국어 여행 매체 GOOD LUCK TRIP 오사카 맛집 디렉터리에서 소개",
+     "excerpt": "다시야 나미안 우메다 스카이 빌딩점 / 出汁家浪庵梅田スカイビル店 / 大阪府大阪市北区大淀中1-1-88 梅田スカイビルB1F　滝見小路内"
+    }
+   ]
+  },
+  {
+   "key": "osaka:korean-glt-14539",
+   "city": "osaka",
+   "kind": "food",
+   "nameKo": "구로몬 산페이 구로몬시장점",
+   "nameJa": "黒門三平 黒門市場店",
+   "area": "미나미",
+   "tag": "해산물",
+   "intro": "GOOD LUCK TRIP 한국어 가이드 소개 · 오사카 맛집 디렉터리 · 주소: 大阪府大阪市中央区日本橋1-22-25",
+   "lat": 34.666035,
+   "lng": 135.50709,
+   "source": {
+    "label": "GOOD LUCK TRIP 오사카 맛집 디렉터리",
+    "url": "https://www.gltjp.com/ko/catalog/directory/gourmet/osaka",
+    "license": "GOOD LUCK TRIP editorial (link only)"
+   },
+   "evidence": [
+    {
+     "category": "korean",
+     "label": "GOOD LUCK TRIP 한국어 오사카 맛집 디렉터리",
+     "url": "https://www.gltjp.com/ko/directory/item/14539/",
+     "publisher": "GOOD LUCK TRIP",
+     "kind": "editorial",
+     "publishedAt": "2026-11-29",
+     "checkedAt": "2026-11-29",
+     "placeName": "黒門三平 黒門市場店",
+     "mustContain": [
+      "黒門三平 黒門市場店"
+     ],
+     "claim": "한국어 여행 매체 GOOD LUCK TRIP 오사카 맛집 디렉터리에서 소개",
+     "excerpt": "구로몬 산페이 구로몬시장점 / 黒門三平 黒門市場店 / 大阪府大阪市中央区日本橋1-22-25"
+    }
+   ]
+  },
+  {
+   "key": "osaka:korean-glt-14625",
+   "city": "osaka",
+   "kind": "food",
+   "nameKo": "더 코나몬 바 루큐",
+   "nameJa": "ザ・コナモン・バル・利休",
+   "area": "오사카성",
+   "tag": "코나몬",
+   "intro": "GOOD LUCK TRIP 한국어 가이드 소개 · 오사카 맛집 디렉터리 · 주소: 大阪府大阪市中央区大阪城1-1 MIRAIZA OSAKA-JO1F",
+   "lat": 34.685501,
+   "lng": 135.52661,
+   "source": {
+    "label": "GOOD LUCK TRIP 오사카 맛집 디렉터리",
+    "url": "https://www.gltjp.com/ko/catalog/directory/gourmet/osaka",
+    "license": "GOOD LUCK TRIP editorial (link only)"
+   },
+   "evidence": [
+    {
+     "category": "korean",
+     "label": "GOOD LUCK TRIP 한국어 오사카 맛집 디렉터리",
+     "url": "https://www.gltjp.com/ko/directory/item/14625/",
+     "publisher": "GOOD LUCK TRIP",
+     "kind": "editorial",
+     "publishedAt": "2026-11-29",
+     "checkedAt": "2026-11-29",
+     "placeName": "ザ・コナモン・バル・利休",
+     "mustContain": [
+      "ザ・コナモン・バル・利休"
+     ],
+     "claim": "한국어 여행 매체 GOOD LUCK TRIP 오사카 맛집 디렉터리에서 소개",
+     "excerpt": "더 코나몬 바 루큐 / ザ・コナモン・バル・利休 / 大阪府大阪市中央区大阪城1-1 MIRAIZA OSAKA-JO1F"
+    }
+   ]
+  },
+  {
+   "key": "osaka:korean-glt-14653",
+   "city": "osaka",
+   "kind": "cafe",
+   "nameKo": "스카이라운지 스타더스트",
+   "nameJa": "スカイラウンジ スターダスト",
+   "area": "키타",
+   "tag": "라운지",
+   "intro": "GOOD LUCK TRIP 한국어 가이드 소개 · 오사카 맛집 디렉터리 · 주소: 大阪府大阪市北区大淀中1-1-88 梅田スカイビル39F",
+   "lat": 34.705302,
+   "lng": 135.490536,
+   "source": {
+    "label": "GOOD LUCK TRIP 오사카 맛집 디렉터리",
+    "url": "https://www.gltjp.com/ko/catalog/directory/gourmet/osaka",
+    "license": "GOOD LUCK TRIP editorial (link only)"
+   },
+   "evidence": [
+    {
+     "category": "korean",
+     "label": "GOOD LUCK TRIP 한국어 오사카 맛집 디렉터리",
+     "url": "https://www.gltjp.com/ko/directory/item/14653/",
+     "publisher": "GOOD LUCK TRIP",
+     "kind": "editorial",
+     "publishedAt": "2026-11-29",
+     "checkedAt": "2026-11-29",
+     "placeName": "スカイラウンジ スターダスト",
+     "mustContain": [
+      "スカイラウンジ スターダスト"
+     ],
+     "claim": "한국어 여행 매체 GOOD LUCK TRIP 오사카 맛집 디렉터리에서 소개",
+     "excerpt": "스카이라운지 스타더스트 / スカイラウンジ スターダスト / 大阪府大阪市北区大淀中1-1-88 梅田スカイビル39F"
+    }
+   ]
+  },
+  {
+   "key": "osaka:osm-node-9891379844",
+   "city": "osaka",
+   "evidenceOnly": true,
+   "evidence": [
+    {
+     "category": "korean",
+     "label": "GOOD LUCK TRIP 한국어 오사카 맛집 디렉터리",
+     "url": "https://www.gltjp.com/ko/directory/item/14828/",
+     "publisher": "GOOD LUCK TRIP",
+     "kind": "editorial",
+     "publishedAt": "2026-11-29",
+     "checkedAt": "2026-11-29",
+     "placeName": "CROSSFIELD with TERRACE LOUNGE",
+     "mustContain": [
+      "CROSSFIELD with TERRACE LOUNGE"
+     ],
+     "claim": "한국어 여행 매체 GOOD LUCK TRIP 오사카 맛집 디렉터리에서 소개",
+     "excerpt": "CROSSFIELD with TERRACE LOUNGE / CROSSFIELD with TERRACE LOUNGE / 大阪府大阪市中央区大阪城 1-1 MIRAIZA OSAKA-JO 2階"
+    }
+   ]
+  }
+ ]
+}

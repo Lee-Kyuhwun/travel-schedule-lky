@@ -10,7 +10,7 @@ sources: [src/PlaceDetail.tsx, src/copy.ts, src/TripHome.tsx, src/places.ts, src
 트리플의 장소 상세처럼 **사진을 먼저 보여주고**, 이름·카테고리·평점·주소·영업시간·소개·후기와 `보관함 저장 / 일정 추가 / 길찾기` 를 한 카드에 모았다. `src/PlaceDetail.tsx` 하나를 지도 카드·도시 탐색·보관함이 함께 쓴다(중복 컴포넌트 제거).
 
 ## 사진
-- `PlaceDetail` 은 `place.photos`(최대 6장, 480px URL)를 **가로 스크롤 스냅 갤러리**로 보여준다. 사진이 여러 장이면 옆 사진이 살짝 보여 스와이프할 수 있음을 알린다.
+- `PlaceDetail` 은 `place.photos`(최대 4장, 480px URL)를 **가로 스크롤 스냅 갤러리**로 보여준다. 사진이 여러 장이면 옆 사진이 살짝 보여 스와이프할 수 있음을 알린다.
 - `loading="lazy" decoding="async"` 로 지연 로딩. 사진 URL 은 `places.ts` 상세 캐시에만 있고 저장하지 않는다.
 - 사진마다 제공자(`authorAttributions[0].displayName`)를 캡션으로, 카드 아래에 "사진: Google 지도 사용자 제공" 고지를 넣어 **Google 사진 출처 표시 정책**을 지킨다.
 - Google 사진이 없으면(데모 키 포함) `/api/v1/place-image` 로 **Wikimedia Commons** 사진을 찾아 작성자·라이선스와 함께 보여준다 → [음식 종류별 아이콘과 대체 사진](cuisine-icons-and-photos.md).

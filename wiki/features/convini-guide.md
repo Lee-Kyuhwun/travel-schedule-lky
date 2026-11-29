@@ -128,3 +128,8 @@ sources: [src/convini.ts, src/convini.test.ts, src/ConviniScreen.tsx, src/TripHo
 - SNS 인기·공식 인기 순위 데이터를 확보하지 못해 인기순을 만들지 않았다. `SNS 픽`은 편집자 선택이다.
 - 실제 Galaxy Z Fold 기기와 힌지 에뮬레이션은 확인하지 못했다. 검증은 344/390/673/1280px 뷰포트다.
 - 원격 DB 마이그레이션은 적용했지만 앱을 운영 환경에 배포한 것은 아니다.
+
+## 디자인 시스템 적용 (2026-11-29)
+- `.cv-home/.cv-guide`에 `padding-inline: var(--layout-gutter)`를 적용하고, 599px 이하에서 가이드 헤더를 1열로 바꿔 `내 사올 것` 버튼이 화면 밖으로 잘리던 문제를 고쳤다.
+- 320~359px에서는 상품 그리드를 1열, 그 이상은 2/3/4열로 배치한다. 브랜드 색은 테마가 아니라 상품 식별용 작은 배지로만 쓴다.
+- 390/673/1280/2560 실제 캡처에서 페이지 가로 넘침 0. 전후: [디자인 v5](../artifacts/design-v5/README.md).

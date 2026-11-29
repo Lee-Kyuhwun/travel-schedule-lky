@@ -1,8 +1,8 @@
 ---
 title: 맛집 추천순 알고리즘 (경험적 베이즈)
 type: concept
-updated: 2026-11-28
-sources: [src/ranking.ts, src/ranking.test.ts, src/hotpepper.ts, src/hotpepper.test.ts, src/TripHome.tsx, src/curation.ts, src/places.ts, src/app/api/v1/hotpepper/route.ts, scripts/bench-ranking.mjs]
+updated: 2026-11-29
+sources: [src/ranking.ts, src/ranking.test.ts, src/hotpepper.ts, src/hotpepper.test.ts, src/jaKo.ts, src/jaKo.test.ts, src/TripHome.tsx, src/recentFoods.ts, src/curation.ts, src/places.ts, src/app/api/v1/hotpepper/route.ts, scripts/bench-ranking.mjs]
 ---
 
 # 맛집 추천순 알고리즘 (경험적 베이즈)
@@ -19,7 +19,7 @@ sources: [src/ranking.ts, src/ranking.test.ts, src/hotpepper.ts, src/hotpepper.t
 | 평점 없는 가게 평가 | 평가 없이 뒤에 붙였다(점수를 만들지는 않음) | — |
 | 다른 지점·같은 건물 병합 | **위험 있음**. 이름이 달라도 30m 안에 서로 하나뿐인 후보면 좌표만으로 합쳤다 | `mixShops` 이전 버전 |
 | 일부 후보만 정렬 | **있음**. Google 20 + Hot Pepper 20(한 페이지)만 받아 정렬했다 | — |
-| 폐업 상태 | Google `businessStatus` 를 받지 않았다 | `FIELDS` |
+| 폐업 상태 | Google `businessStatus` 를 받아 폐업·임시휴업을 제외한다 | `SEARCH_FIELDS` |
 
 ## 2. 방법 조사와 선택
 deep-research 에이전트 보고 기준이며 출처를 함께 적는다.
@@ -170,3 +170,13 @@ deep-research 에이전트 보고 기준이며 출처를 함께 적는다.
 - 종류 일치 판정은 키워드 기반이라 오탐·누락이 가능하다(예: 후기 요약에 다른 음식이 언급된 경우). `そば` 는 일반어(近く)와 겹쳐 키워드에서 뺐다.
 - 데이터 최신성은 모든 값이 실시간(Google 60초, Hot Pepper 5분 캐시)이라 따로 가중하지 않았다.
 - 원격 Supabase 에 마이그레이션이 빠져 있으면 Google 사용량 보호가 로컬 집계로 내려간다(별도 이슈).
+
+## 10. PINLOG 추천 목록의 날짜 기반 다양성 (2026-11-29)
+
+`rankRecommended`는 라이브 Google/Hot Pepper 목록의 `추천순`에 그대로 남는다. 새로 고친 것은 여행 홈의 **PINLOG 추천 맛집**이다. 이 목록은 정적 11곳 대신 DB `discoverySpots`의 food 후보 238곳(오사카)을 입력으로 쓴다.
+
+- **관련성**: 평점·리뷰가 없는 OSM 후보에 임의 점수를 만들지 않는다. DB 정렬·근거가 있는 후보를 먼저 쓰고, `discoverySpots`에는 평점이 없으므로 추천순에서 평점을 새로 합성하지 않는다. Google 평점은 라이브 목록의 `arrangeMixed`에서 기존 베이지안 보정·평점순/리뷰 많은순 목적을 유지한다.
+- **다양성**: `dailyDiverseOrder`가 `tag`(음식 종류) 버킷을 라운드로빈으로 섞고, 같은 브랜드는 1회, 같은 지역은 앞쪽 3회로 제한한다. 라멘·우동·스시·규카츠·돈카츠·야키니쿠·해산물·오코노미야키 등이 앞쪽에서 고르게 나오게 하려는 장치다. `recentFoods`로 최근 노출된 key는 뒤로 미룬다.
+- **갱신 주기**: 날짜 문자열과 도시 key의 결정적 해시로 회전하므로 같은 날 새로고침해도 순서가 같고, 다음 날 순서가 달라진다. `Math.random()`을 쓰지 않는다. 단위 테스트에서 2026-11-29와 2026-11-30의 순서가 다름을 확인했다.
+- **검증**: 오사카 DB 238곳, 첫 페이지 20곳, `전체보기 238`, `더 보기 (20/238)`. 정적 11곳 문제는 해소됐다. 첫 20개 이름은 모두 한국어였고(238곳 중 223곳은 원문 일본어), 1280px 2열·390px 1열, 가로 넘침 0, 콘솔 오류 0.
+- **한계**: 이 목록에는 Hot Pepper의 최신 인기·SNS 신호가 직접 들어가지 않는다. 그 신호는 라이브 `추천순`의 `diversifyMixed` 경로에서 다룬다. 238곳 전체의 순서 품질을 사람이 평가한 것은 아니며, 날짜 회전은 “매일 다른 추천”이지 개인화가 아니다.

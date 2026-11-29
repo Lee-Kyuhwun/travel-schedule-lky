@@ -12,6 +12,8 @@
 // 원본을 그대로 넣으면 저장·전송이 커지므로 긴 변 640px JPEG(품질 0.72)로 줄인다.
 
 /** 이미지 긴 변의 최대 픽셀. 목록 썸네일과 크게 보기 모두 이 크기면 충분하다. */
+import { DESIGN_PALETTE } from './designPalette'
+
 const MAX_EDGE = 640
 
 /** 파일을 디코딩한다. createImageBitmap 은 EXIF 회전을 반영해 세로 사진이 눕지 않는다. */
@@ -45,7 +47,7 @@ export async function toThumbnail(file: File): Promise<string> {
   const ctx = canvas.getContext('2d')
   if (!ctx) throw new Error('이 브라우저에서는 사진을 줄일 수 없어요')
   // 투명 PNG 를 JPEG 로 바꿀 때 검게 변하지 않도록 흰 배경을 깐다
-  ctx.fillStyle = '#fff'
+  ctx.fillStyle = DESIGN_PALETTE.bg
   ctx.fillRect(0, 0, canvas.width, canvas.height)
   ctx.drawImage(src, 0, 0, canvas.width, canvas.height)
   // ImageBitmap 은 GPU 자원이라 명시적으로 해제한다

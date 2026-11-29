@@ -74,17 +74,18 @@ export function UsageScreen({ onBack }: Props) {
             <span className={'usage-source ' + (snap.persisted ? 'db' : 'local')}>
               {snap.persisted ? 'Supabase 원자 카운터' : '로컬 폴백 (DB 미연결)'}
             </span>
-            <span className="usage-day">기준일 {snap.day} (태평양시)</span>
+            <span className="usage-day">기준일 {snap.day} · 이번 달 {snap.month} (태평양시)</span>
             {snap.blockedUntil > Date.now() && <span className="usage-blocked">API 차단 해제 {timeText(new Date(snap.blockedUntil).toISOString())}</span>}
           </div>
           {snap.blockedUntil > Date.now() && <p className="hint">429/할당량 차단은 API별로 적용됩니다. GetPlace만 차단된 경우 검색·지도는 계속 사용할 수 있습니다.</p>}
           {!snap.persisted && (
-            <p className="hint">`supabase/migrations/20261127130000_google_usage.sql`부터 `...133000_google_usage_blocks.sql`까지 적용하면 여러 브라우저·사용자 사이에서도 집계와 429 차단이 유지됩니다. 지금은 이 브라우저의 호출만 표시됩니다.</p>
+            <p className="hint">`supabase/migrations/20261127130000_google_usage.sql`부터 `...20261129140000_google_usage_monthly.sql`까지 적용하면 여러 브라우저·사용자 사이에서도 집계·월간 예산·429 차단이 유지됩니다. 지금은 이 브라우저의 호출만 표시됩니다.</p>
           )}
 
           <section className="usage-stats" aria-label="요약">
             <div><span>오늘 호출</span><b>{snap.userCalls}</b></div>
             <div><span>사용자 일일 한도</span><b>{snap.userLimit > 0 ? snap.userLimit : '제한 없음'}</b><small>{snap.userRemaining != null ? `잔여 ${snap.userRemaining}` : '환경변수로 설정'}</small></div>
+            <div><span>이번 달 호출</span><b>{snap.apis.reduce((n, a) => n + a.monthlyCalls, 0)}</b><small>API별 월간 예산 합계</small></div>
             <div><span>분당 호출</span><b>{snap.minuteCalls}</b><small>{snap.minuteLimit > 0 ? `한도 ${snap.minuteLimit}` : '제한 없음'}</small></div>
             <div><span>중복 요청 병합</span><b>{snap.deduped}</b><small>같은 검색 재사용</small></div>
             <div><span>차단된 호출</span><b>{snap.blocked}</b></div>
@@ -108,6 +109,7 @@ export function UsageScreen({ onBack }: Props) {
                       ? <span className="usage-blocked">429 차단</span>
                       : <span>잔여 {row.remaining != null ? row.remaining : '—'}</span>}
                     <span>분당 {row.minuteCalls}{row.minuteLimit > 0 ? `/${row.minuteLimit}` : ''}</span>
+                    <span>이번 달 {row.monthlyCalls}{row.monthlyLimit > 0 ? `/${row.monthlyLimit}` : ''}</span>
                     <span>차단 {row.blocked}</span>
                     <span>오류 {row.errors}</span>
                     <span>병합 {row.deduped}</span>
@@ -126,8 +128,10 @@ export function UsageScreen({ onBack }: Props) {
                 <i style={{ width: `${snap.globalLimit > 0 && snap.globalCalls != null ? Math.min(100, (snap.globalCalls / snap.globalLimit) * 100) : 0}%` }} />
               </div>
               <div className="usage-row-meta">
-                <span>한도 {snap.globalLimit > 0 ? snap.globalLimit : '제한 없음'}</span>
+                <span>일일 한도 {snap.globalLimit > 0 ? snap.globalLimit : '제한 없음'}</span>
                 <span>잔여 {snap.globalRemaining ?? '—'}</span>
+                <span>월간 {snap.globalMonthlyCalls ?? '—'}{snap.globalMonthlyLimit > 0 ? `/${snap.globalMonthlyLimit}` : ''}</span>
+                <span>월간 잔여 {snap.globalMonthlyRemaining ?? '—'}</span>
               </div>
             </div>
           </section>

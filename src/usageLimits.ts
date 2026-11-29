@@ -17,7 +17,7 @@ export type GoogleApi =
   | 'places-get-place'        // Places API (New) GetPlace (기본/상세/현지어 각각 1)
 
 // 차단 사유. 429/일일 한도와 분당 한도를 구분해 UI·로그에 쓴다.
-export type UsageReason = 'api-daily' | 'api-minute' | 'user-daily' | 'user-minute' | 'global-daily' | 'quota-block'
+export type UsageReason = 'api-daily' | 'api-minute' | 'user-daily' | 'user-minute' | 'global-daily' | 'api-monthly' | 'user-monthly' | 'global-monthly' | 'quota-block'
 
 // 사용량 경고 단계. 70% 도달 시 기록, 90% 도달 시 비필수 기능 제한, 100% 차단.
 export type UsageLevel = 0 | 70 | 90 | 100
@@ -29,6 +29,9 @@ export type UsageLimits = {
   userDaily: number
   userMinute: number
   globalDaily: number
+  apiMonthly?: number
+  userMonthly?: number
+  globalMonthly?: number
 }
 
 // 판정에 쓰는 현재 카운터. 모두 "이번 요청을 포함한" 값이다.
@@ -38,6 +41,9 @@ export type UsageCounts = {
   user: number
   minute: number
   global: number
+  apiMonthly?: number
+  userMonthly?: number
+  globalMonthly?: number
 }
 
 /** 환경변수 문자열을 0 이상의 정수 한도로 바꾼다. 잘못된 값은 fallback. */
@@ -67,6 +73,9 @@ export function decide(counts: UsageCounts, limits: UsageLimits): { allowed: boo
   else if (limits.apiMinute > 0 && counts.apiMinute > limits.apiMinute) reason = 'api-minute'
   else if (limits.userMinute > 0 && counts.minute > limits.userMinute) reason = 'user-minute'
   else if (limits.globalDaily > 0 && counts.global > limits.globalDaily) reason = 'global-daily'
+  else if ((limits.apiMonthly ?? 0) > 0 && (counts.apiMonthly ?? 0) > (limits.apiMonthly ?? 0)) reason = 'api-monthly'
+  else if ((limits.userMonthly ?? 0) > 0 && (counts.userMonthly ?? 0) > (limits.userMonthly ?? 0)) reason = 'user-monthly'
+  else if ((limits.globalMonthly ?? 0) > 0 && (counts.globalMonthly ?? 0) > (limits.globalMonthly ?? 0)) reason = 'global-monthly'
 
   const level = Math.max(
     usageLevel(counts.api, limits.apiDaily),
@@ -74,6 +83,9 @@ export function decide(counts: UsageCounts, limits: UsageLimits): { allowed: boo
     usageLevel(counts.user, limits.userDaily),
     usageLevel(counts.minute, limits.userMinute),
     usageLevel(counts.global, limits.globalDaily),
+    usageLevel(counts.apiMonthly ?? 0, limits.apiMonthly ?? 0),
+    usageLevel(counts.userMonthly ?? 0, limits.userMonthly ?? 0),
+    usageLevel(counts.globalMonthly ?? 0, limits.globalMonthly ?? 0),
   ) as UsageLevel
   return { allowed: reason === null, reason, level }
 }
@@ -103,6 +115,11 @@ export function nextPacificMidnight(now: Date = new Date()): number {
   const asUTC = Date.UTC(p.year, p.month - 1, p.day, p.hour % 24, p.minute, p.second)
   const offset = asUTC - now.getTime()
   return Date.UTC(p.year, p.month - 1, p.day) - offset + 24 * 3600_000
+}
+
+/** 태평양시 기준 월 키(YYYY-MM). 월간 예산 표시와 로컬 폴백에 쓴다. */
+export function monthKeyPacific(now: Date = new Date()): string {
+  return dayKeyPacific(now).slice(0, 7)
 }
 
 /** 분당 버킷 키(YYYY-MM-DDTHH:mm). 서버 시각이 아니라 브라우저에서 분당 제한을 셀 때 쓴다. */

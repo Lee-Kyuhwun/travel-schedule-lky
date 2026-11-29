@@ -23,6 +23,30 @@ export type Kind = 'food' | 'cafe' | 'dessert' | 'sight' | 'shopping'
 /** 출처: 표시 이름 + 확인 가능한 URL. */
 export type Source = { label: string; url: string }
 
+/**
+ * 화면에 보여줄 근거 한 줄. 정적 편집 데이터는 discoveryEvidence.ts 를 쓰고,
+ * DB 에서 온 장소는 이 값을 Spot 에 직접 붙여 같은 카드·상세 컴포넌트를 재사용한다.
+ */
+export type SpotEvidenceSource = {
+  label: string
+  url: string
+  publisher?: string
+  kind?: 'official' | 'editorial' | 'social' | 'award' | 'open'
+  publishedAt?: string
+  checkedAt?: string
+  claim?: string
+}
+
+/** 추천 카드·상세가 쓰는 근거 묶음. */
+export type SpotEvidenceView = {
+  checkedAt?: string
+  price?: string
+  reason?: string
+  /** 공개 타베로그 상세 URL(표시용 링크). 점수·리뷰는 저장하지 않는다. */
+  tabelog?: string
+  sources: readonly SpotEvidenceSource[]
+}
+
 /** 편집 데이터 확인일. 화면과 위키가 같은 날짜를 쓰도록 한 곳에 둔다. */
 export const CURATION_CHECKED_AT = '2026-11-28'
 
@@ -51,6 +75,8 @@ export type Spot = {
   openedAt?: string
   /** 가게가 직접 운영하는 공개 채널(공식 Instagram 등). 수치·게시물은 복제하지 않고 링크만 둔다. */
   social?: Source
+  /** DB 수집 장소의 근거. 정적 편집 장소는 discoveryEvidence.ts 를 그대로 쓴다. */
+  evidence?: SpotEvidenceView
 }
 
 /** 여행지 대표 음식. 누르면 그 음식으로 도시 안을 검색한다. */

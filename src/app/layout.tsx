@@ -12,6 +12,7 @@
 import type { Metadata, Viewport } from 'next'
 // 전역 CSS 로드 (부수효과 import)
 import '../styles.css'
+import '../ui-system.css'
 // 설치 가능한 PWA와 Web Share Target을 위한 서비스워커 등록
 import { PwaRegister } from './PwaRegister'
 
@@ -22,7 +23,9 @@ export const metadata: Metadata = {
   icons: { icon: '/icons/icon-192.png', apple: '/icons/icon-192.png' },
 }
 // viewport: 브라우저 테마색 설정
-export const viewport: Viewport = { themeColor: '#ffffff' }
+import { DESIGN_PALETTE } from '../designPalette'
+
+export const viewport: Viewport = { themeColor: DESIGN_PALETTE.bg }
 
 // RootLayout: 모든 페이지를 감싸는 루트 레이아웃 컴포넌트 (React 컴포넌트 = 화면을 반환하는 함수, 템플릿 같은 역할)
 export default function RootLayout({ children }: { children: React.ReactNode }) {

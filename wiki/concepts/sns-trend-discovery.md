@@ -1,0 +1,120 @@
+---
+title: SNS 트렌드 장소 발견·갱신
+type: concept
+updated: 2026-11-29
+sources: [src/discoverySocial.ts, src/discoverySocial.test.ts, src/discoveryOsm.ts, src/SnsTrend.tsx, src/TripHome.tsx, src/app/api/v1/discovery/route.ts, src/lib/discovery.ts, src/discoveryPhotos.ts, src/styles.css, scripts/collect-social.mjs, scripts/collect-spots.mjs, scripts/curate-discovery.mjs, data/curation/sns-2026-11.json, supabase/migrations/20261129150000_discovery_social.sql, supabase/migrations/20261129160000_discovery_sns_wiki.sql, .github/workflows/discovery-collect.yml, package.json]
+---
+
+# SNS 트렌드 장소 발견·갱신
+
+여행 홈 상단의 `지금 SNS에서 뜨는 곳`을 정적 목록이 아니라 **수집한 원본 링크·게시일·출처가 있는 장소**로 채우는 작업이다(2026-11-29). 평점 기반 `믿고 가는 맛집`과 분리하고, SNS 인기를 확인하지 못한 장소는 `최근 SNS에서 소개된 장소`로 표기한다. 화면 위치·구성은 [여행 홈](../features/trip-home.md), 기존 맛집 파이프라인은 [지속 수집·검증 파이프라인](recommendation-pipeline.md), 출처별 약관 조사는 [추천 장소 데이터 소스](recommendation-data-sources.md)에 이어진다.
+
+## 데이터 흐름
+
+```
+RSS/Atom 수집(서버 스크립트)
+  → 제목·링크·게시일 파싱
+  → 카탈로그 장소명과 제목 매칭
+  → 외부 ID·정규화 URL·재게시 제목 중복 제거
+  → 원본 URL/플랫폼·게시일·광고 표시 검증
+  → discovery_evidence 저장
+  → API가 120일 창·점수·주제·MMR 계산
+  → 여행 홈 4:5 카드 가로 스크롤
+```
+
+- 수집은 `scripts/collect-social.mjs`가 맡고, 사용자 요청 시점에는 외부 SNS API를 호출하지 않는다. 여행 홈은 `/api/v1/discovery`를 도시별로 5분 캐시한다(`src/lib/discovery.ts`).
+- `discovery_places`(장소)와 `discovery_evidence`(근거)를 재사용한다. 새 SNS 전용 테이블을 만들지 않았다. `20261129150000_discovery_social.sql`이 `opened_at`·`wiki`·`platform`·`external_id`·`engagement`·`ad_disclosure`·`excerpt`와 `discovery_sources`를 추가했다.
+- `discovery_sources`에는 소스별 마지막 성공·오류·읽은 항목 수를 남긴다. 수집 실패 시 기존 evidence를 지우지 않으므로 마지막 정상 목록이 유지된다.
+
+## 출처와 이용 제한
+
+| 출처 | 이번에 쓴 방식 | 저장·표시 | 제한 |
+|---|---|---|---|
+| YouTube | 공식 채널 RSS(Atom) + 개별 영상의 공개 watch 페이지 메타데이터 | 영상 URL·채널명·게시일·제목만. 조회수·좋아요는 저장하지 않음 | Data API 키 없음. RSS는 최근 15개 안팎만 준다. 전체 검색·통계 API는 사용하지 않음 |
+| 일본 현지 매체 | Lmaga.jp RSS | 기사 URL·발행처·게시일·제목 | 피드에 관서 전역 기사가 섞여 도시 추론이 필요 |
+| 지역 관광국 | OSAKA INFO·Kyoto DMO·We are OSAKA 공식 YouTube RSS | 위와 같음 | 관광국이 올린 영상만. SNS 전체 언급량이 아님 |
+| Instagram / TikTok / 네이버 블로그 | 공식 자격이 없어 자동 수집하지 않음. 원본 링크 수동 등록 경로만 둠 | 원본 URL·발행처·확인일 | 무단 크롤링·복제 금지. 네이버 검색 API도 반응 수를 주지 않음 |
+| Google 리뷰·평점 | SNS 점수에 넣지 않음 | 기존 평점 UI에만 사용 | 리뷰 수를 SNS 인기로 대체하지 않음 |
+
+- 수동 등록은 `data/curation/sns-2026-11.json` + `npm run discovery:curate -- --file ... --apply`다. `evidenceOnly`로 기존 장소의 이름·좌표를 덮어쓰지 않고 근거만 추가한다.
+- `scripts/curate-discovery.mjs`는 URL을 HEAD/GET으로 확인하고, 플랫폼과 URL 호스트가 맞는지 검사한다. 2026-11-29 실행에서 고유 URL 24개가 모두 2xx였고 경고는 0이었다.
+- 새 장소는 제목의 따옴표 후보를 Nominatim으로 좌표·존재 확인한 뒤에만 저장한다. 이번에 추가한 `osaka:rikuro-fika`는 SNS 영상이 아니라 공식 오픈 공지를 좌표·이름·오픈일의 1차 근거로 삼았다.
+
+## 8개 주제 파생
+
+`buildSnsTrendFeed()`는 장소 kind·플랫폼·발행처/제목 언어·오픈 근거로 주제를 파생한다. 화면 제목과 달리 DB에 8개 주제를 따로 저장하지 않는다.
+
+| 주제 | 조건 |
+|---|---|
+| 지금 SNS에서 뜨는 곳 | 최근 120일 원본 SNS 링크가 있는 장소(`social`) |
+| 일본 현지 매체가 최근 소개한 곳 | 관광국·현지 매체의 `official`/`editorial` 웹 근거(`media`) |
+| 요즘 유행하는 맛집 | `food`이면서 독립 발행처 2곳 이상 |
+| 최근 오픈한 카페 | `cafe`이면서 확인된 `opened_at` 또는 `new` 근거, 오픈 180일 이내 |
+| 일본 현지에서 소개된 곳 | 발행처·제목·발췌에 일본어가 있거나 `media` |
+| 한국어 매체에서 소개된 곳 | `korean` 근거 또는 발행처·제목·발췌에 한국어 |
+| SNS에서 화제인 디저트 | `dessert` |
+| 요즘 뜨는 쇼핑 명소 / 최근 주목받는 관광지·포토스팟 | `shopping` / `sight` |
+
+- `한국어 매체`는 **한국인 방문 비율이나 인기**가 아니다. 화면 deck에도 방문객 비율은 추정하지 않는다고 적는다.
+- `인기 근거 확인`은 `engagement`(플랫폼이 공개한 값+측정일)가 있을 때만 쓴다. 없으면 `최근 소개`다. 이번 데이터에는 조회수·좋아요가 없어 전부 `최근 소개`다.
+- 같은 장소가 `social`과 `media` 양쪽에 있어도 주제 카드에는 한 번만 넣고, 원본 링크가 있는 `social`을 우선한다.
+
+## 점수와 중복 제거
+
+`snsTrendSignals()`는 값이 없는 지표를 0점으로 깎지 않고 분모에서도 뺀다.
+
+| 지표 | 가중치 | 계산 |
+|---|---:|---|
+| 최근성 | 35 | 가장 최근 게시일의 30일 반감기 지수 감쇠 |
+| 독립 발행처 | 20 | 서로 다른 publisher 수 / 3 |
+| 언급 증가 | 15 | 최근 14일 언급 수 − 그 전 14일 언급 수 |
+| 플랫폼 다양성 | 10 | 서로 다른 플랫폼 수 / 2 |
+| 정보 정확성 | 10 | 좌표·이름 존재 + 플랫폼과 원본 URL 일치 |
+| 확인된 반응 | 10 | `engagement.value/max`와 30일 이내 측정일이 있을 때만 |
+
+- 120일을 넘긴 글은 후보에서 제외한다. 광고 표시(`ad_disclosure`)가 있는 글만 있으면 제외하고, 일부만 광고이면 점수에 10% 감점을 준다.
+- 중복은 `external_id` → 추적 파라미터를 제거한 URL → `publisher + 정규화 제목` 순서로 센다. 같은 영상을 여러 장소에 붙이는 것은 장소별 근거이므로 허용하지만, 같은 장소 안에서는 한 번만 센다.
+- 미리보기는 MMR(λ=0.6)로 지역·종류가 겹치지 않게 고른다. 전체보기는 점수 순서를 유지한다.
+- 정렬은 점수 → 최신 게시일 → key 순이라 새로고침해도 무작위로 바뀌지 않는다. 시간이 지나면 30일 감쇠와 120일 창 때문에 목록이 달라진다.
+
+## 실제 수집 결과 (2026-11-29, 로컬 Supabase)
+
+- 활성 장소 **15,713곳**(OSM 15,652 + 편집/수동 61). 이번 작업에서 OSM 관광·쇼핑 **1,224곳**을 새로 저장하고, 공식 오픈 공지로 확인한 카페 1곳(`osaka:rikuro-fika`)을 추가했다.
+- 최근 120일 SNS 근거: **13개 장소, 33건, 27개 발행처**. 도시별로 오사카 7곳/16건, 교토 2곳/5건, 나라 4곳/12건.
+- 플랫폼: 오사카·교토는 YouTube, 나라는 YouTube + Reddit. Instagram·TikTok·네이버 블로그는 자동 수집 근거가 0건이다.
+- 소스 상태: `youtube-osaka-info` 15, `youtube-kyoto-dmo` 15, `youtube-we-are-osaka` 15, `rss-lmaga` 20개를 읽었고 4개 모두 마지막 성공 상태다. `social` run은 3회 모두 ok다.
+- 오사카 API 섹션: `social 7 · media 14 · viral 3 · newcafe 1 · japan 19 · korean 16 · dessert 1 · shopping 2 · sight 3`. 주제 카드 기준 중복 키 0.
+- 수동 SNS 30건은 기존 장소 key에 직접 연결했고, 24개 고유 URL을 확인했다. 자동 제목 매칭은 일본어·한국어·영문 이름의 부정 케이스 테스트를 포함한다.
+- 신규 카페는 `리쿠로 카페 피카`(陸カフェfika), 2026-09-24 오픈, 그랑프론트 오사카 남관 B1F. 공식 매장 페이지와 ABCテレビニュース·ずんだもんグルメびより 영상 2건을 근거로 썼다.
+
+## UI/UX
+
+- 트리플 도시 홈의 **4:5 세로 이미지 카드 + 가로 스크롤 + 주제/종류 필터 + 큰 질문형 제목**을 참고했다. 트리플 로고·문구·사진은 쓰지 않았다. 조사 배경은 [추천 장소 데이터 소스와 UI 레퍼런스](recommendation-data-sources.md)에 있다.
+- `src/SnsTrend.tsx`는 커버 아래에만 삽입하고 기존 홈 섹션은 재배치하지 않았다. 카드에는 한국어 이름·일본어 원문·지역/종류·주목 이유·원본 링크·확인일·저장·일정 추가가 있다.
+- 사진은 Wikimedia Commons WebP 7장(오사카성·구로몬·신사이바시·후시미 이나리·니시키·도다이지·가스가타이샤)을 추가하고 저작자·라이선스·원본을 카드에 표시했다. 사진이 없는 4곳은 글 카드로 남긴다.
+- 2026-11-29 Chromium: 390×844, 673×841(Fold 내부 폭), 1280×900에서 페이지 가로 넘침 0, `.sns-rail` `overflow-x: auto`, 4:5 카드 확인. 실제 Galaxy Z Fold 기기는 미검증이다.
+- 필터는 `전체 / 요즘 유행 맛집 / 신상 카페 / 일본 현지 / 한국어 매체 / SNS 디저트 / 쇼핑 명소 / 관광·포토스팟`, 종류는 `전체 / 맛집 / 카페 / 디저트 / 쇼핑 / 관광`이다. 항목이 없는 필터는 렌더하지 않는다.
+- 카드 저장·일정 추가는 기존 `PlaceActions`를 쓴다. 서버가 SNS 카드에도 `curated_place_ids`를 붙여 첫 클릭의 Text Search를 줄이고, Google 한도가 막히면 `pinlog-...` 합성 ID + OSM 좌표로 저장·추가한다.
+
+## 비용·실패 대응
+
+- 수집과 사용자 조회를 분리했다. 여행 홈 진입에서 SNS API·Google Places 호출은 0회이고, `/api/v1/discovery`는 Supabase만 읽는다.
+- `discovery_sources`에 소스별 마지막 성공·오류·읽은 항목 수를 남긴다. RSS가 실패해도 마지막 evidence를 지우지 않는다. 장기 성공률(%) 집계는 아직 없고 마지막 상태만 보인다.
+- `.github/workflows/discovery-collect.yml`이 월요일 03:00 JST에 OSM·관광/쇼핑·SNS RSS 수집을 주 1회 실행한다. 저장소 secrets가 없으면 단계별로 건너뛰고 성공으로 끝나므로, 원격 자동 갱신은 secrets 설정 전까지 실제로 돌지 않는다.
+- Google 한도 소진 상태를 localStorage로 주입한 E2E에서 SNS 카드 `일정 추가`가 성공했고 Google 요청은 0건이었다.
+- 새 카페처럼 `curated_place_ids`가 없는 장소는 첫 상세/저장 때 Text Search 1회가 필요할 수 있다. 한도가 막히면 폴백 ID로 동작한다.
+
+## 검증
+
+- `npx tsc --noEmit` 0, `npm test` **164/164**, `npm run build` 성공(동적 `/api/v1/discovery` 포함).
+- `discoverySocial.test.ts` 10건: 파싱·플랫폼 판별·장소 매칭·오픈일·중복·120일 창·광고·주제 중복/원본 우선.
+- SNS E2E(임시, 실행 후 삭제): 9개 섹션 존재, `viral`의 후쿠타로 1건, `newcafe`의 리쿠로 카페 피카, 390/673 가로 넘침 0, 카드 일정 추가, Google 요청 0.
+- `trip-discovery.spec.ts --project=desktop` 1/1 통과. 전체 `flow.spec.ts`는 기존 TripHome 진입 기대값 불일치가 남아 있어 통과로 세지 않았다(이번 변경과 별개).
+
+## 한계·후속
+
+- Instagram·TikTok·네이버 블로그는 공식 자격이 없어 자동 수집하지 않는다. 수동 원본 링크 등록으로만 보완한다.
+- YouTube 조회수·좋아요가 없어 `인기 근거 확인`은 0건이다. Google 리뷰 수로 대체하지 않는다.
+- 수동 30건의 장소 식별은 기존 key에 직접 연결한 것이라 대규모 자동 매칭 precision을 측정한 값이 아니다. 자동 매칭은 제목 기반 규칙과 단위 테스트 범위다.
+- SNS 근거는 13곳으로 아직 적다. 교토·나라 화면 전체, 실제 Fold, 원격 Supabase 마이그레이션·배포는 미검증이다.
+- `discovery_places` 전체 15,713곳 중 SNS 근거가 있는 곳은 13곳이다. 나머지는 기존 맛집·관광 후보이며 SNS 카드로 노출되지 않는다.

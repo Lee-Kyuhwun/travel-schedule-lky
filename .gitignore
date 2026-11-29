@@ -29,6 +29,10 @@
 /supabase/.temp/
 /supabase/.branches/
 
+# 수집 체크포인트·감사 리포트(실행 산출물, 소스 아님)
+/data/checkpoints/
+/data/reports/
+
 # OS·에디터·로그·임시/백업 파일
 .DS_Store
 Thumbs.db

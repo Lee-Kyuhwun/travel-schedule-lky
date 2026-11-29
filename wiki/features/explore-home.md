@@ -42,3 +42,9 @@ sources: [src/Explore.tsx, src/cities.ts, src/App.tsx, src/places.ts, src/google
 
 ## 나라 추가 (2026-11-28)
 - 카탈로그에 `나라` 를 추가했다(여행 홈 오사카·교토·나라 기준). 위키백과 `나라` 는 동음이의 문서라 `City.wiki = '나라시'` 로 사진을 찾는다. `CityCover` 도 `city.wiki ?? city.name` 을 쓴다. 인기 여행 도시(앞 8개)에 나라가 들어가며 바르셀로나가 밀려났다. → [여행 홈](trip-home.md)
+
+## 디자인 시스템 적용 (2026-11-29)
+- `SearchInput`·`FilterChip`·`EmptyState` 공통 컴포넌트로 검색·카테고리·빈 결과를 통일하고, 흰 카드 + 1px 선 + 파란 선택 상태로 정리했다.
+- 도시 카드 그리드는 390px 2열, 673px 3열, 1280/2560px 5열이다. 2560px에서 콘텐츠는 최대 1440px 안에 중앙 정렬된다.
+- 도시 사진은 실제 Commons 이미지가 로드된 뒤 검토했다. 로딩 중에는 기존 `Cover` 일러스트가 보일 수 있고, 사진 실패 시에만 폴백으로 남는다.
+- 로그인 후 390/673/1280/2560 실제 캡처에서 페이지 가로 넘침 0. 전후: [디자인 v5](../artifacts/design-v5/README.md).

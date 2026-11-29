@@ -2,7 +2,7 @@
 title: 여행 홈 (여행 선택 후 첫 화면)
 type: feature
 updated: 2026-11-29
-sources: [src/TripDiscovery.tsx, src/discoveryEvidence.ts, src/discoveryPlaceIds.ts, src/discoveryPhotos.ts, src/trend.ts, tests/e2e/trip-discovery.spec.ts, src/TripHome.tsx, src/hotpepper.ts, src/hotpepper.test.ts, src/curation.ts, src/curation.test.ts, src/lib/curatedPlace.ts, supabase/migrations/20261128120000_curated_place_ids.sql, src/App.tsx, src/Editor.tsx, src/Explore.tsx, src/Sheet.tsx, src/places.ts, src/googleUsage.ts, src/usageLimits.ts, src/cities.ts, src/styles.css, src/convini.ts, src/ConviniScreen.tsx]
+sources: [src/TripDiscovery.tsx, src/discoveryEvidence.ts, src/discoveryPlaceIds.ts, src/discoveryPhotos.ts, src/trend.ts, tests/e2e/trip-discovery.spec.ts, src/TripHome.tsx, src/hotpepper.ts, src/hotpepper.test.ts, src/curation.ts, src/curation.test.ts, src/lib/curatedPlace.ts, src/lib/discovery.ts, src/app/api/v1/discovery/route.ts, supabase/migrations/20261129120000_discovery_pipeline.sql, supabase/migrations/20261129123000_discovery_rederive.sql, scripts/collect-discovery.mjs, scripts/curate-discovery.mjs, supabase/migrations/20261128120000_curated_place_ids.sql, src/App.tsx, src/Editor.tsx, src/Explore.tsx, src/Sheet.tsx, src/places.ts, src/googleUsage.ts, src/usageLimits.ts, src/cities.ts, src/styles.css, src/convini.ts, src/ConviniScreen.tsx]
 ---
 
 # 여행 홈 (여행 선택 후 첫 화면)
@@ -35,6 +35,24 @@ sources: [src/TripDiscovery.tsx, src/discoveryEvidence.ts, src/discoveryPlaceIds
 - **접근성·리뷰 반영**: 버튼 안 사진의 출처는 링크 없는 글자(`plain`)로 둔다(버튼 안 링크 금지). 상세 화면에는 링크가 있다. 제목 위계는 챕터 h2 → 섹션 h3 → 카드 h4. 순위 번호는 `aria-hidden` 이고 이름 앞에 `n번째` 를 숨김 글자로 둔다. 탭은 ←/→/Home/End. 저장 버튼은 고정 라벨 + `aria-pressed`. 바로가기를 누르면 모든 챕터를 강제 렌더한 뒤 다음 프레임에 스크롤한다(스크롤 앵커링이 없는 Safari에서 위치가 밀리지 않게). 내용이 없는 챕터는 렌더하지 않는다. 사진 출처는 줄바꿈으로 전부 보인다.
 - **디자인**: 흰 바탕, 1px 선, 글자 크기·굵기와 여백으로 위계. 그림자·그라데이션·장식 배지 없음, 모서리 2~4px.
 
+### 지속 수집 피드 연결 (2026-11-29)
+
+- `TripHome` 이 도시별로 `/api/v1/discovery?city=...` 를 1회 읽고(5분 메모리 캐시), `DiscoveryFeed` 에 live 로 넘긴다. 실패하면 기존 정적 `SPOTS`/`DISCOVERY_EVIDENCE` 로 폴백한다. 여행 홈 진입에서 Overpass·Google·Hot Pepper 호출은 0회다.
+- 6탭은 DB 근거가 있으면 `local 4 / korean 2 / queue 2 / award 1 / budget 5 / table 234`(오사카)를 쓴다. `전체보기 n` 은 10개씩 더 보기이며 table 234곳을 전부 볼 수 있다. attribution 은 `© OpenStreetMap contributors · ODbL 1.0 · 수집 후보 10,059곳 · 근거 확인 241곳`.
+- 카드 상세는 `Spot.evidence.sources` 의 출처·확인일·claim 을 보여주고, 검색은 live 장소를 포함한다. 저장·일정 추가·지도 보기는 기존 경로 그대로다.
+- 검증: 390×844/1280×900, 6탭 카운트, table 10→234, 가로 넘침 0, 콘솔 오류 0, API 200. 구조·출처 제약·리포트는 [지속 수집·검증 맛집 추천 파이프라인](../concepts/recommendation-pipeline.md).
+
+### SNS 트렌드 NOW (2026-11-29)
+
+- `SnsTrendSection`을 커버 아래·`DiscoveryFeed` 위에 넣었다. 기존 6탭과 정적 NOW 챕터는 그대로 두고, SNS는 8개 요구 콘텐츠를 9개 섹션(현지 매체 별도)으로 나눈 별도 피드다.
+- 4:5 사진 카드 가로 레일, 주제 칩, 종류 필터, `전체보기` 그리드. 카드마다 한·일 이름, 지역/종류, 주목 이유, 원본 링크, 확인일, 저장·일정 추가가 있다.
+- 실제 데이터: 오사카 7곳/16건, 교토 2곳/5건, 나라 4곳/12건(총 13곳/33건/27발행처). 오사카 섹션은 `social 7 · media 14 · viral 3 · newcafe 1 · japan 19 · korean 16 · dessert 1 · shopping 2 · sight 3`, 주제 중복 키 0이다.
+- `인기`는 확인된 조회·반응이 있을 때만 쓰고, 현재는 전부 `최근 소개`다. Google 리뷰 수를 SNS 반응으로 쓰지 않는다. 한국어 매체는 방문객 비율이 아니라고 화면에 적는다.
+- 사진은 Commons WebP 7장(오사카성·구로몬·신사이바시·후시미 이나리·니시키·도다이지·가스가)과 저작자·라이선스 표기. 사진 없는 4곳은 글 카드다.
+- Google 한도가 막혀도 `pinlog-...` 합성 ID + OSM 좌표로 저장·일정 추가가 된다. SNS 카드에도 서버가 `curated_place_ids`를 붙여 첫 조회를 줄인다.
+- 390×844·673×841·1280×900에서 가로 넘침 0, 8개 요구 콘텐츠를 담은 9개 섹션, `viral` 후쿠타로 1건, 신상 카페 오픈일, quota 상태 일정 추가, Google 요청 0을 확인했다.
+- 수집·점수·출처 제한·한계는 [SNS 트렌드 장소 발견·갱신](../concepts/sns-trend-discovery.md)에 있다. 교토·나라 화면 전체와 실제 Fold는 미검증이다.
+
 ### 검증 (2026-11-29)
 [전후 스크린샷](../artifacts/trip-home-v3/README.md). 로컬 개발 서버 `127.0.0.1:3010` + 로컬 Supabase.
 - 진입 Google 요청 0건, `/api/v1/city-image` 0건. 세 폭(375/690/1440) 가로 넘침 0.
@@ -42,6 +60,14 @@ sources: [src/TripDiscovery.tsx, src/discoveryEvidence.ts, src/discoveryPlaceIds
 - GetPlace 한도 소진 상태에서 `코가류` 상세(출처·Google Maps·타베로그 링크) → 2일차 추가 → DB `itinerary_items.day_index=1`, place_id 저장 확인 후 테스트 항목을 지웠다. 맛집 탭 전환·전체보기/접기·저장 토글(켜고 끔)을 브라우저에서 확인했다.
 - `npm run check` 130/130, `npm run build` 통과.
 - 미검증: 교토·나라 화면(로컬 여행이 오사카 단일 도시, 데이터 계산만 확인), 실제 폴더블 기기, 정상 Google 상세 응답 화면, 키보드 탭 이동의 스크린리더 낭독.
+
+### PINLOG 추천 11곳 교체·한국어 이름 (2026-11-29)
+
+- **원인**: `PINLOG 추천 맛집`은 `spotsOf(city.id, kinds)`가 돌려주는 정적 11곳을 그대로 썼다. DB 발견 피드 6탭은 별도 경로였고, `recommendedFood`는 이 정적 목록에서 시작해 새 수집 후보를 반영하지 못했다. 카테고리 칩은 `맛집`을 누를 때마다 같은 11곳을 다시 그렸다.
+- **수정**: `recommendedFood`를 `discoverySpots`의 food 후보 + 정적 후보로 합치고, `dailyDiverseOrder`로 날짜 기반 결정적 순서·음식 종류 버킷·브랜드/지역 상한을 적용했다. `Section`은 `전체보기 238` 뒤 첫 20개를 보여 주고 `더 보기 (20/238)`로 20개씩 늘린다. 새로고침해도 같은 날짜에는 순서가 같고, 날짜가 바뀌면 순서가 달라진다(단위 테스트로 11/29·11/30 비교).
+- **이름**: 오사카 DB 후보 238곳 중 223곳의 `name_ko`가 원래 일본어였다. 정적 60곳은 한국어였지만 DB OSM 행은 `お好み焼 ジロー`처럼 일본어가 섞였다. `SpotRow`·`SpotCard`·`DiscoveryCard`·`SpotEvidence`에 `useKoName(..., { persist: true })`를 적용해 OSM 이름만 Supabase 번역 캐시에 저장하고, 이미 한국어인 이름은 요청하지 않는다. 첫 20개 표시에서 일본어 이름 0, 일본어 복사 버튼 20개를 확인했다. 원문은 `pd-native`로 남는다.
+- **검증**: 실제 오사카 DB·Chromium 390×844/1280×900. `검증된 후보 238곳 · 매일 다른 순서로 보여드려요`, `전체보기 238`, 첫 페이지 20행, `더 보기 (20/238)`, 가로 넘침 0, 콘솔 오류 0. 1280px 목록은 2열(554px×2). `E2E_BASE_URL=http://127.0.0.1:3010 npx playwright test tests/e2e/trip-discovery.spec.ts --project=desktop` 1/1, `--project=mobile` 1/1.
+- **한계**: 238개 전체를 한 번에 번역하지 않는다(첫 페이지 20개 단위). 따라서 238개 전체의 한국어 완료율은 측정하지 않았고, 화면에 마운트되는 페이지마다 번역·캐시한다. 교토·나라 여행 홈 화면 전체, 실제 Galaxy Z Fold는 미검증이다.
 
 ## 도시별 발견 홈 재설계 (2026-11-28) — 이전 단계
 
@@ -185,6 +211,12 @@ sources: [src/TripDiscovery.tsx, src/discoveryEvidence.ts, src/discoveryPlaceIds
 - 840px 이상: 히어로에 여백과 둥근 모서리를 준다.
 - 힌지(`horizontal-viewport-segments: 2`): 그리드를 2열로 고정하고 힌지 폭만큼 열 간격을 둔다. CSS 만 작성했고 실기기에서는 확인하지 않았다.
 - 장식을 최소화했다. 그림자는 없고, 선은 1px, 모서리는 8px 다. 그라데이션은 히어로 글자를 읽기 쉽게 하는 1개만 쓴다.
+
+## 디자인 시스템 적용 (2026-11-29)
+- 공통 `BottomNavigation`·`Modal`·`SectionTitle`·`Toast`를 쓰고, SNS 주제/종류 칩은 `FilterChip`으로 통일했다. 종류 칩은 active를 다시 누르면 전체로 돌아가며 `전체`와 중복 active가 생기지 않는다.
+- 히어로·사진 카드·챕터 여백을 `design-tokens.css`의 타입·간격·반경 토큰으로 바꿨다. 390/673/1280/2560 실제 캡처에서 페이지 가로 넘침은 0이었다.
+- SNS NOW는 주제 칩 1줄 + 종류 칩 1줄로 분리하고, 카드 원본 링크·확인일·저장/일정 추가를 유지했다. 1024px+는 레일 내비, 1024px 미만은 하단 내비를 쓴다.
+- 전후 캡처: [디자인 v5](../artifacts/design-v5/README.md). 토큰·검증: [디자인 시스템](design-system.md).
 
 ## 한계
 - 큐레이션은 손으로 갱신해야 한다. 폐업·이전을 감지하지 못한다. 1.5km 밖에 있는 같은 이름의 지점은 연결하지 않는다.

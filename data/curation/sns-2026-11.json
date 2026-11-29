@@ -1,0 +1,514 @@
+{
+  "note": "공식 API 로 전체 검색이 불가능한 SNS 는 원본 링크를 직접 등록한다. 아래 영상은 제목 또는 설명의 장소명을 확인하고, YouTube 공개 메타데이터의 업로드 날짜·채널명을 기록했다. 조회수·좋아요는 저장하지 않는다.",
+  "places": [
+    {
+      "key": "osaka:rikuro-fika",
+      "city": "osaka",
+      "kind": "cafe",
+      "nameKo": "리쿠로 카페 피카",
+      "nameJa": "陸カフェfika",
+      "area": "키타",
+      "tag": "갓 구운 치즈케이크 카페",
+      "intro": "2026년 9월 24일 그랑프론트 오사카에 문을 연 리쿠로오지상의 플래그십 카페. 갓 구운 치즈케이크와 스웨덴식 피카 문화를 함께 즐긴다.",
+      "lat": 34.70488,
+      "lng": 135.4923,
+      "openedAt": "2026-09-24",
+      "source": {
+        "label": "리쿠로오지상 공식 매장",
+        "url": "https://www.rikuro.co.jp/shoplist/6189.html",
+        "license": "official"
+      },
+      "evidence": [
+        {
+          "category": "new",
+          "label": "리쿠로오지상 공식 오픈 안내",
+          "url": "https://www.rikuro.co.jp/newsother/6184.html",
+          "publisher": "리쿠로오지상",
+          "kind": "official",
+          "publishedAt": "2026-09-11",
+          "checkedAt": "2026-11-29",
+          "platform": "web",
+          "claim": "2026년 9월 24일 그랑프론트 오사카에 리쿠로오지상과 陸카페fika 오픈",
+          "excerpt": "2026年9月24日（木）グランフロント大阪ショップ＆レストラン南館B1Fに、りくろーおじさんの店と陸カフェfikaがopenいたします！",
+          "adDisclosure": false
+        },
+        {
+          "category": "sns",
+          "label": "ABCテレビニュース 영상",
+          "url": "https://www.youtube.com/watch?v=ivkwrqllIgs",
+          "publisher": "ABCテレビニュース",
+          "kind": "social",
+          "publishedAt": "2026-09-24",
+          "checkedAt": "2026-11-29",
+          "platform": "youtube",
+          "externalId": "ivkwrqllIgs",
+          "claim": "目の前で焼き上がったチーズケーキが味わえるカフェも併設！ 梅田のグランフロント大阪に「りくろーおじさんの店」オープン",
+          "excerpt": "目の前で焼き上がったチーズケーキが味わえるカフェも併設！ 梅田のグランフロント大阪に「りくろーおじさんの店」オープン",
+          "adDisclosure": false
+        },
+        {
+          "category": "sns",
+          "label": "ずんだもんグルメびより 영상",
+          "url": "https://www.youtube.com/watch?v=3sqO942nROk",
+          "publisher": "ずんだもんグルメびより",
+          "kind": "social",
+          "publishedAt": "2026-10-05",
+          "checkedAt": "2026-11-29",
+          "platform": "youtube",
+          "externalId": "3sqO942nROk",
+          "claim": "【大阪グルメ】行列必須！「りくろーおじさん」のカフェ限定チーズケーキが最高すぎた…！【りくカフェfika / グランフロント大阪】",
+          "excerpt": "【大阪グルメ】行列必須！「りくろーおじさん」のカフェ限定チーズケーキが最高すぎた…！【りくカフェfika / グランフロント大阪】",
+          "adDisclosure": false
+        }
+      ]
+    },
+    {
+      "key": "osaka:fukutaro",
+      "city": "osaka",
+      "evidenceOnly": true,
+      "evidence": [
+        {
+          "category": "sns",
+          "label": "川崎イイトコ3M 영상",
+          "url": "https://www.youtube.com/watch?v=1UfUo1yjE3s",
+          "publisher": "川崎イイトコ3M",
+          "kind": "social",
+          "publishedAt": "2026-10-09",
+          "checkedAt": "2026-11-29",
+          "platform": "youtube",
+          "externalId": "1UfUo1yjE3s",
+          "claim": "説明内の訪問店に福太郎 本店を含む",
+          "excerpt": "【大阪グルメ】2泊3日の飲み歩き17軒。価格がバグってる♪",
+          "adDisclosure": false
+        }
+      ]
+    },
+    {
+      "key": "osaka:dotonbori",
+      "city": "osaka",
+      "evidenceOnly": true,
+      "evidence": [
+        {
+          "category": "sns",
+          "label": "THE JAPAN WALK 영상",
+          "url": "https://www.youtube.com/watch?v=WkAQvod3nhA",
+          "publisher": "THE JAPAN WALK",
+          "kind": "social",
+          "publishedAt": "2026-10-16",
+          "checkedAt": "2026-11-29",
+          "platform": "youtube",
+          "externalId": "WkAQvod3nhA",
+          "claim": "Osaka Street Food Walk – Kuromon Market to Dotonbori | Japan | 4K HDR",
+          "excerpt": "Osaka Street Food Walk – Kuromon Market to Dotonbori | Japan | 4K HDR",
+          "adDisclosure": false
+        },
+        {
+          "category": "sns",
+          "label": "THE JAPAN WALK 영상",
+          "url": "https://www.youtube.com/watch?v=JS0UoGCkTak",
+          "publisher": "THE JAPAN WALK",
+          "kind": "social",
+          "publishedAt": "2026-08-21",
+          "checkedAt": "2026-11-29",
+          "platform": "youtube",
+          "externalId": "JS0UoGCkTak",
+          "claim": "Osaka Food Walk – Street Food from Kuromon Market to Dotonbori | 4K HDR",
+          "excerpt": "Osaka Food Walk – Street Food from Kuromon Market to Dotonbori | 4K HDR",
+          "adDisclosure": false
+        },
+        {
+          "category": "sns",
+          "label": "Asian city Walk 영상",
+          "url": "https://www.youtube.com/watch?v=DMcThJd2qp4",
+          "publisher": "Asian city Walk - Walking around the block",
+          "kind": "social",
+          "publishedAt": "2026-10-13",
+          "checkedAt": "2026-11-29",
+          "platform": "youtube",
+          "externalId": "DMcThJd2qp4",
+          "claim": "Osaka, Shinsaibashi, Dotonbori, 心斎橋, 道頓堀 Night Walk in 4K, Dolby Vision",
+          "excerpt": "Osaka, Shinsaibashi, Dotonbori, 心斎橋, 道頓堀 Night Walk in 4K, Dolby Vision",
+          "adDisclosure": false
+        },
+        {
+          "category": "sns",
+          "label": "My Lens Today 영상",
+          "url": "https://www.youtube.com/watch?v=Yay2A0g25zU",
+          "publisher": "My Lens Today",
+          "kind": "social",
+          "publishedAt": "2026-10-07",
+          "checkedAt": "2026-11-29",
+          "platform": "youtube",
+          "externalId": "Yay2A0g25zU",
+          "claim": "Osaka’s Most Famous Street! Dotonbori, Glico Man & Street Food",
+          "excerpt": "Osaka’s Most Famous Street! Dotonbori, Glico Man & Street Food",
+          "adDisclosure": false
+        }
+      ]
+    },
+    {
+      "key": "osaka:kuromon",
+      "city": "osaka",
+      "evidenceOnly": true,
+      "evidence": [
+        {
+          "category": "sns",
+          "label": "THE JAPAN WALK 영상",
+          "url": "https://www.youtube.com/watch?v=WkAQvod3nhA",
+          "publisher": "THE JAPAN WALK",
+          "kind": "social",
+          "publishedAt": "2026-10-16",
+          "checkedAt": "2026-11-29",
+          "platform": "youtube",
+          "externalId": "WkAQvod3nhA",
+          "claim": "Osaka Street Food Walk – Kuromon Market to Dotonbori | Japan | 4K HDR",
+          "excerpt": "Osaka Street Food Walk – Kuromon Market to Dotonbori | Japan | 4K HDR",
+          "adDisclosure": false
+        },
+        {
+          "category": "sns",
+          "label": "THE JAPAN WALK 영상",
+          "url": "https://www.youtube.com/watch?v=JS0UoGCkTak",
+          "publisher": "THE JAPAN WALK",
+          "kind": "social",
+          "publishedAt": "2026-08-21",
+          "checkedAt": "2026-11-29",
+          "platform": "youtube",
+          "externalId": "JS0UoGCkTak",
+          "claim": "Osaka Food Walk – Street Food from Kuromon Market to Dotonbori | 4K HDR",
+          "excerpt": "Osaka Food Walk – Street Food from Kuromon Market to Dotonbori | 4K HDR",
+          "adDisclosure": false
+        }
+      ]
+    },
+    {
+      "key": "osaka:shinsaibashi",
+      "city": "osaka",
+      "evidenceOnly": true,
+      "evidence": [
+        {
+          "category": "sns",
+          "label": "Japan on Foot & Wheels 영상",
+          "url": "https://www.youtube.com/watch?v=L-Nw0Z_6EGU",
+          "publisher": "Japan on Foot & Wheels",
+          "kind": "social",
+          "publishedAt": "2026-10-03",
+          "checkedAt": "2026-11-29",
+          "platform": "youtube",
+          "externalId": "L-Nw0Z_6EGU",
+          "claim": "【大阪】ランチタイムの心斎橋筋商店街を歩く。2026年10月（ほぼノーカット） | Lunchtime Walk in Osaka: Shinsaibashi (Oct 2026)",
+          "excerpt": "【大阪】ランチタイムの心斎橋筋商店街を歩く。2026年10月（ほぼノーカット） | Lunchtime Walk in Osaka: Shinsaibashi (Oct 2026)",
+          "adDisclosure": false
+        },
+        {
+          "category": "sns",
+          "label": "Asian city Walk 영상",
+          "url": "https://www.youtube.com/watch?v=DMcThJd2qp4",
+          "publisher": "Asian city Walk - Walking around the block",
+          "kind": "social",
+          "publishedAt": "2026-10-13",
+          "checkedAt": "2026-11-29",
+          "platform": "youtube",
+          "externalId": "DMcThJd2qp4",
+          "claim": "Osaka, Shinsaibashi, Dotonbori, 心斎橋, 道頓堀 Night Walk in 4K, Dolby Vision",
+          "excerpt": "Osaka, Shinsaibashi, Dotonbori, 心斎橋, 道頓堀 Night Walk in 4K, Dolby Vision",
+          "adDisclosure": false
+        }
+      ]
+    },
+    {
+      "key": "osaka:castle",
+      "city": "osaka",
+      "evidenceOnly": true,
+      "evidence": [
+        {
+          "category": "sns",
+          "label": "Parallel Japan 영상",
+          "url": "https://www.youtube.com/watch?v=gjOueoDlZxY",
+          "publisher": "Parallel Japan",
+          "kind": "social",
+          "publishedAt": "2026-10-16",
+          "checkedAt": "2026-11-29",
+          "platform": "youtube",
+          "externalId": "gjOueoDlZxY",
+          "claim": "Walking Through Osaka Castle | Exploring Japan’s Historic Landmark",
+          "excerpt": "Walking Through Osaka Castle | Exploring Japan’s Historic Landmark",
+          "adDisclosure": false
+        },
+        {
+          "category": "sns",
+          "label": "RION 영상",
+          "url": "https://www.youtube.com/watch?v=XL_BjgIH1yQ",
+          "publisher": "RION",
+          "kind": "social",
+          "publishedAt": "2026-10-11",
+          "checkedAt": "2026-11-29",
+          "platform": "youtube",
+          "externalId": "XL_BjgIH1yQ",
+          "claim": "Osaka Night Drive [4K] | Osaka Castle & OBP Business Park",
+          "excerpt": "Osaka Night Drive [4K] | Osaka Castle & OBP Business Park",
+          "adDisclosure": false
+        }
+      ]
+    },
+    {
+      "key": "kyoto:nishiki",
+      "city": "kyoto",
+      "evidenceOnly": true,
+      "evidence": [
+        {
+          "category": "sns",
+          "label": "HELLO KYOTO 영상",
+          "url": "https://www.youtube.com/watch?v=KuupMEy7mFA",
+          "publisher": "HELLO KYOTO",
+          "kind": "social",
+          "publishedAt": "2026-10-19",
+          "checkedAt": "2026-11-29",
+          "platform": "youtube",
+          "externalId": "KuupMEy7mFA",
+          "claim": "【京都街歩き】錦市場を歩く｜平日の市場のにぎわい",
+          "excerpt": "【京都街歩き】錦市場を歩く｜平日の市場のにぎわい",
+          "adDisclosure": false
+        }
+      ]
+    },
+    {
+      "key": "kyoto:inari",
+      "city": "kyoto",
+      "evidenceOnly": true,
+      "evidence": [
+        {
+          "category": "sns",
+          "label": "e.r.i.r.i.n 영상",
+          "url": "https://www.youtube.com/watch?v=C4KVxA-FmrI",
+          "publisher": "e.r.i.r.i.n",
+          "kind": "social",
+          "publishedAt": "2026-10-19",
+          "checkedAt": "2026-11-29",
+          "platform": "youtube",
+          "externalId": "C4KVxA-FmrI",
+          "claim": "【伏見稲荷】初めてのお山巡り！いなり寿司を食べ比べ、気になる10店舗を全て食べ尽くしたら夜になりました",
+          "excerpt": "【伏見稲荷】初めてのお山巡り！いなり寿司を食べ比べ、気になる10店舗を全て食べ尽くしたら夜になりました",
+          "adDisclosure": false
+        },
+        {
+          "category": "sns",
+          "label": "Scenes From The World 영상",
+          "url": "https://www.youtube.com/watch?v=FD8EMLjuOkc",
+          "publisher": "Scenes From The World",
+          "kind": "social",
+          "publishedAt": "2026-09-30",
+          "checkedAt": "2026-11-29",
+          "platform": "youtube",
+          "externalId": "FD8EMLjuOkc",
+          "claim": "Fushimi Inari in the Rain • Full Mt Inari Hike at Night • Kyoto 4K",
+          "excerpt": "Fushimi Inari in the Rain • Full Mt Inari Hike at Night • Kyoto 4K",
+          "adDisclosure": false
+        },
+        {
+          "category": "sns",
+          "label": "旅人が見た日本 영상",
+          "url": "https://www.youtube.com/watch?v=KIORpLNa6go",
+          "publisher": "旅人が見た日本",
+          "kind": "social",
+          "publishedAt": "2026-09-20",
+          "checkedAt": "2026-11-29",
+          "platform": "youtube",
+          "externalId": "KIORpLNa6go",
+          "claim": "奈良の鹿と伏見稲荷｜名所めぐりで戸惑った三つのこと",
+          "excerpt": "奈良の鹿と伏見稲荷｜名所めぐりで戸惑った三つのこと",
+          "adDisclosure": false
+        },
+        {
+          "category": "sns",
+          "label": "Adamazing! 영상",
+          "url": "https://www.youtube.com/watch?v=PglStWTCq90",
+          "publisher": "Adamazing!",
+          "kind": "social",
+          "publishedAt": "2026-10-16",
+          "checkedAt": "2026-11-29",
+          "platform": "youtube",
+          "externalId": "PglStWTCq90",
+          "claim": "Kyoto and Nara |京都と奈良| Fushimi Inari Shrine and Nara Park 伏見稲荷大社 | 奈良公園.",
+          "excerpt": "Kyoto and Nara |京都と奈良| Fushimi Inari Shrine and Nara Park 伏見稲荷大社 | 奈良公園.",
+          "adDisclosure": false
+        }
+      ]
+    },
+    {
+      "key": "nara:park",
+      "city": "nara",
+      "evidenceOnly": true,
+      "evidence": [
+        {
+          "category": "sns",
+          "label": "Japan0777 영상",
+          "url": "https://www.youtube.com/watch?v=BpC_jba4Nks",
+          "publisher": "Japan0777",
+          "kind": "social",
+          "publishedAt": "2026-11-12",
+          "checkedAt": "2026-11-29",
+          "platform": "youtube",
+          "externalId": "BpC_jba4Nks",
+          "claim": "奈良公園 Nara Deer Park | かわいい鹿たち Cute Deer Feeding Experience | Japan Travel Vlog",
+          "excerpt": "奈良公園 Nara Deer Park | かわいい鹿たち Cute Deer Feeding Experience | Japan Travel Vlog",
+          "adDisclosure": false
+        },
+        {
+          "category": "sns",
+          "label": "Mullae Walk 영상",
+          "url": "https://www.youtube.com/watch?v=kWC2assDfm4",
+          "publisher": "Mullae Walk",
+          "kind": "social",
+          "publishedAt": "2026-11-12",
+          "checkedAt": "2026-11-29",
+          "platform": "youtube",
+          "externalId": "kWC2assDfm4",
+          "claim": "일본 나라공원 사슴 산책 4K | Nara Deer Park Walking Tour",
+          "excerpt": "일본 나라공원 사슴 산책 4K | Nara Deer Park Walking Tour",
+          "adDisclosure": false
+        },
+        {
+          "category": "sns",
+          "label": "Nara Deer Paradise 영상",
+          "url": "https://www.youtube.com/watch?v=J4KOfejBouA",
+          "publisher": "Nara Deer Paradise",
+          "kind": "social",
+          "publishedAt": "2026-11-11",
+          "checkedAt": "2026-11-29",
+          "platform": "youtube",
+          "externalId": "J4KOfejBouA",
+          "claim": "美しいだけでなく、心を安らかにしてくれる場所もある — 奈良、公園、日本",
+          "excerpt": "美しいだけでなく、心を安らかにしてくれる場所もある — 奈良、公園、日本",
+          "adDisclosure": false
+        },
+        {
+          "category": "sns",
+          "label": "Walking my way 영상",
+          "url": "https://www.youtube.com/watch?v=XwNu6_o6Sy8",
+          "publisher": "Walking my way",
+          "kind": "social",
+          "publishedAt": "2026-11-04",
+          "checkedAt": "2026-11-29",
+          "platform": "youtube",
+          "externalId": "XwNu6_o6Sy8",
+          "claim": "Nara, Japan | city walk | deers and momiji",
+          "excerpt": "Nara, Japan | city walk | deers and momiji",
+          "adDisclosure": false
+        },
+        {
+          "category": "sns",
+          "label": "Uribubu Travels 영상",
+          "url": "https://www.youtube.com/watch?v=SSuDfowgS_0",
+          "publisher": "うりぶぶ / Uribubu",
+          "kind": "social",
+          "publishedAt": "2026-08-29",
+          "checkedAt": "2026-11-29",
+          "platform": "youtube",
+          "externalId": "SSuDfowgS_0",
+          "claim": "奈良で過ごす、少し贅沢な夏｜東大寺・奈良公園｜1泊2日",
+          "excerpt": "奈良で過ごす、少し贅沢な夏｜東大寺・奈良公園｜1泊2日",
+          "adDisclosure": false
+        },
+        {
+          "category": "sns",
+          "label": "旅人が見た日本 영상",
+          "url": "https://www.youtube.com/watch?v=KIORpLNa6go",
+          "publisher": "旅人が見た日本",
+          "kind": "social",
+          "publishedAt": "2026-09-20",
+          "checkedAt": "2026-11-29",
+          "platform": "youtube",
+          "externalId": "KIORpLNa6go",
+          "claim": "奈良の鹿と伏見稲荷｜名所めぐりで戸惑った三つのこと",
+          "excerpt": "奈良の鹿と伏見稲荷｜名所めぐりで戸惑った三つのこと",
+          "adDisclosure": false
+        },
+        {
+          "category": "sns",
+          "label": "Adamazing! 영상",
+          "url": "https://www.youtube.com/watch?v=PglStWTCq90",
+          "publisher": "Adamazing!",
+          "kind": "social",
+          "publishedAt": "2026-10-16",
+          "checkedAt": "2026-11-29",
+          "platform": "youtube",
+          "externalId": "PglStWTCq90",
+          "claim": "Kyoto and Nara |京都と奈良| Fushimi Inari Shrine and Nara Park 伏見稲荷大社 | 奈良公園.",
+          "excerpt": "Kyoto and Nara |京都と奈良| Fushimi Inari Shrine and Nara Park 伏見稲荷大社 | 奈良公園.",
+          "adDisclosure": false
+        }
+      ]
+    },
+    {
+      "key": "nara:todaiji",
+      "city": "nara",
+      "evidenceOnly": true,
+      "evidence": [
+        {
+          "category": "sns",
+          "label": "eo official 영상",
+          "url": "https://www.youtube.com/watch?v=COPXz0mXwaA",
+          "publisher": "eo official",
+          "kind": "social",
+          "publishedAt": "2026-11-19",
+          "checkedAt": "2026-11-29",
+          "platform": "youtube",
+          "externalId": "COPXz0mXwaA",
+          "claim": "【奈良・東大寺の歴史】世界遺産・東大寺の“はじまりの場所”とは",
+          "excerpt": "【奈良・東大寺の歴史】世界遺産・東大寺の“はじまりの場所”とは",
+          "adDisclosure": false
+        },
+        {
+          "category": "sns",
+          "label": "ヨースケ 영상",
+          "url": "https://www.youtube.com/watch?v=ZjCreBeMWlM",
+          "publisher": "ヨースケ",
+          "kind": "social",
+          "publishedAt": "2026-10-25",
+          "checkedAt": "2026-11-29",
+          "platform": "youtube",
+          "externalId": "ZjCreBeMWlM",
+          "claim": "奈良・飛鳥2泊3日モデルコース｜電動自転車と公共交通で巡る60代夫婦旅（東大寺/春日大社/明日香/法隆寺）",
+          "excerpt": "奈良・飛鳥2泊3日モデルコース｜電動自転車と公共交通で巡る60代夫婦旅（東大寺/春日大社/明日香/法隆寺）",
+          "adDisclosure": false
+        },
+        {
+          "category": "sns",
+          "label": "Uribubu Travels 영상",
+          "url": "https://www.youtube.com/watch?v=SSuDfowgS_0",
+          "publisher": "うりぶぶ / Uribubu",
+          "kind": "social",
+          "publishedAt": "2026-08-29",
+          "checkedAt": "2026-11-29",
+          "platform": "youtube",
+          "externalId": "SSuDfowgS_0",
+          "claim": "奈良で過ごす、少し贅沢な夏｜東大寺・奈良公園｜1泊2日",
+          "excerpt": "奈良で過ごす、少し贅沢な夏｜東大寺・奈良公園｜1泊2日",
+          "adDisclosure": false
+        }
+      ]
+    },
+    {
+      "key": "nara:kasuga",
+      "city": "nara",
+      "evidenceOnly": true,
+      "evidence": [
+        {
+          "category": "sns",
+          "label": "ヨースケ 영상",
+          "url": "https://www.youtube.com/watch?v=ZjCreBeMWlM",
+          "publisher": "ヨースケ",
+          "kind": "social",
+          "publishedAt": "2026-10-25",
+          "checkedAt": "2026-11-29",
+          "platform": "youtube",
+          "externalId": "ZjCreBeMWlM",
+          "claim": "奈良・飛鳥2泊3日モデルコース｜電動自転車と公共交通で巡る60代夫婦旅（東大寺/春日大社/明日香/法隆寺）",
+          "excerpt": "奈良・飛鳥2泊3日モデルコース｜電動自転車と公共交通で巡る60代夫婦旅（東大寺/春日大社/明日香/法隆寺）",
+          "adDisclosure": false
+        }
+      ]
+    }
+  ]
+}

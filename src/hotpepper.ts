@@ -19,10 +19,20 @@ export type HotPepperShop = {
   lat?: number
   lng?: number
   genre?: string
+  /** Hot Pepper 의 세부 장르(예: 和食). 포괄 장르만으로 음식 종류를 정하지 않기 위해 함께 쓴다. */
+  subGenre?: string
   catch?: string
   budget?: string
   open?: string
   close?: string
+  /** 가장 가까운 역. 지역 표시에만 쓴다. */
+  station?: string
+  lunch?: string
+  course?: string
+  freeDrink?: string
+  freeFood?: string
+  privateRoom?: string
+  partyCapacity?: number
   photo?: string
   url?: string
 }
@@ -69,25 +79,15 @@ export function hotPepperMapUrl(shop: Pick<HotPepperShop, 'lat' | 'lng'>): strin
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${shop.lat},${shop.lng}`)}`
 }
 
-/** 서버 프록시를 통해 주변 Hot Pepper 가게를 조회한다. 저장하지 않는다. */
-export async function searchHotPepper(params: {
-  lat: number
-  lng: number
-  range: number
-  keyword?: string
-  /** 한 번에 받을 수(최대 100). 여행 홈은 전체 후보 정렬을 위해 100을 쓴다. */
-  count?: number
-}): Promise<HotPepperResult> {
-  const qs = new URLSearchParams({
-    lat: String(params.lat),
-    lng: String(params.lng),
-    range: String(params.range),
-    count: String(Math.min(100, Math.max(1, params.count ?? 20))),
-    start: '1',
-  })
-  const keyword = params.keyword?.trim()
-  if (keyword) qs.set('keyword', keyword.slice(0, 80))
+/**
+ * 음식 종류 다양성을 확보하기 위한 Hot Pepper 검색어.
+ * 서버가 이 목록을 각각 조회하고 중복을 제거한다(브라우저 요청은 mode=food 1회).
+ * `カツ`는 돈카츠·규카츠를 함께 찾고, 최종 분류는 genre/sub_genre/catch/이름으로 나눈다.
+ */
+export const FOOD_KEYWORDS = ['ラーメン', 'うどん', '寿司', '焼肉', 'カツ', '海鮮', 'お好み焼き', '串カツ'] as const
 
+/** 서버 프록시 응답을 공통 처리한다. 401/503/일반 오류를 화면 코드로 구분한다. */
+async function requestHotPepper(qs: URLSearchParams): Promise<HotPepperResult> {
   const res = await fetch(`/api/v1/hotpepper?${qs.toString()}`)
   // proxy.ts가 비로그인 요청을 /login으로 보내면 fetch가 HTML 로그인 페이지를 따라간다.
   // 이때 res.ok가 true여도 JSON이 아니므로 로그인 오류로 구분한다.
@@ -121,6 +121,41 @@ export async function searchHotPepper(params: {
     total: Number(body.total) || 0,
     start: Number(body.start) || 1,
   }
+}
+
+/** 서버 프록시를 통해 주변 Hot Pepper 가게를 조회한다. 저장하지 않는다. */
+export async function searchHotPepper(params: {
+  lat: number
+  lng: number
+  range: number
+  keyword?: string
+  /** 한 번에 받을 수(최대 100). 여행 홈은 전체 후보 정렬을 위해 100을 쓴다. */
+  count?: number
+}): Promise<HotPepperResult> {
+  const qs = new URLSearchParams({
+    lat: String(params.lat),
+    lng: String(params.lng),
+    range: String(params.range),
+    count: String(Math.min(100, Math.max(1, params.count ?? 20))),
+    start: '1',
+  })
+  const keyword = params.keyword?.trim()
+  if (keyword) qs.set('keyword', keyword.slice(0, 80))
+  return requestHotPepper(qs)
+}
+
+/**
+ * 여행 홈 맛집 목록용: 서버에서 기본 추천 + 음식 종류별 검색을 합쳐 돌려준다.
+ * 기존 단일 order=4 조회가 이자카야에 쏠리던 문제를 줄이고, 브라우저에는 한 번만 요청한다.
+ */
+export async function searchFoodHotPepper(params: { lat: number; lng: number; range: number }): Promise<HotPepperResult> {
+  const qs = new URLSearchParams({
+    mode: 'food',
+    lat: String(params.lat),
+    lng: String(params.lng),
+    range: String(params.range),
+  })
+  return requestHotPepper(qs)
 }
 
 // ───────── Google 결과와 Hot Pepper 결과 조합 (순수 함수, 저장 없음) ─────────

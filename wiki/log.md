@@ -526,3 +526,10 @@ append-only. 항상 맨 아래에 추가한다. 형식은 [SCHEMA](SCHEMA.md#log
 - **덱 변경**: 18장. 신규 — 추천 3장(데이터 원천 분리, 근거·정렬, 평가·한계), 적응형 레이아웃(840px 지도 420→491px), 회고(구현 도구·되돌린 결정·재확인). 저장·검증·한계는 부록으로 이동. 요약에 역할·스택 추가.
 - **수치 기준**: 추천 평가는 `wiki/artifacts/recommendation-eval/report.md`(holdout F1 0.66), 카탈로그·근거 행 수는 문서마다 DB 시점이 달라(437행 vs 1,731행) 덱에는 행 수를 쓰지 않았다. 운영 DB 미적용이라 '운영 반영'이라 쓰지 않음.
 - **미확인**: 장소 상세·지도 검색 캡처, Playwright 전체 흐름, 실제 폴더블 기기. 회고 장의 'AI 도구 사용' 문장은 커밋 공동 작성자 표기에 근거했으며 사용자 확인이 필요하다.
+
+## [2026-11-29] ingest | SNS 수집 보강 — YouTube Data API 검색 + Instagram 게시물 임베드 + 워크플로 prod 환경
+- **발견**: GitHub 에 `discovery-collect` 워크플로가 있었지만 secret 이 없고 실행된 적이 없었다. 사용자가 `prod` **환경** secret 에 SUPABASE_URL/SERVICE_ROLE_KEY 를 등록했으나 job 에 `environment: prod` 가 없어 읽히지 않을 상태였다 → 선언 추가.
+- **조사 결론**: Instagram 검색·해시태그는 iframe 불가·공식 목록 API 는 개인에게 비현실적·스크래핑 금지. 공식 oEmbed 는 고른 게시물 1건 표시만, 저장 금지. 대체 수집원은 YouTube Data API(조회수 포함, 30일 TTL), 네이버는 저장 약관 불확실로 보류.
+- **구현**: `youtubeVideosToEntries`(+테스트), `collect-social.mjs` 의 `youtube-search` 소스와 30일 TTL 삭제, `sources.json` 질의 10개, `src/instagram.ts`·oEmbed 라우트·`InstagramEmbed.tsx`(+테스트 3건, 총 단위 173/173), `YOUTUBE_API_KEY` 환경변수.
+- **검증**: `npm run check` 통과(tsc 0, 173/173), `npm run build` 통과(`/api/v1/instagram-embed` 포함), 수집 스크립트 문법 검사. **미검증**: 실제 YouTube API 호출, 실제 Instagram 게시물 oEmbed, 워크플로 수동 실행.
+- **남은 일(사용자)**: `prod` 환경에 `YOUTUBE_API_KEY` secret 등록, `INSTAGRAM_POSTS` 에 고른 공개 게시물 URL 추가, 워크플로 main 반영 후 수동 실행.

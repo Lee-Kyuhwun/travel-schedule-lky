@@ -8,6 +8,8 @@
  * 정책:
  *  - Instagram·TikTok·네이버 블로그 전체 검색 API 는 자격이 없어 크롤링하지 않는다.
  *    대신 공식 YouTube RSS, 공개 기사 RSS, 수동 등록(discovery:curate)만 쓴다.
+ *  - YOUTUBE_API_KEY 가 있으면 YouTube Data API 검색(type: youtube-search)도 쓴다. 키가 없으면 그 소스만 건너뛴다.
+ *    API 데이터는 정책상 30일 안에 갱신하거나 지워야 하므로, 실행할 때마다 30일 넘은 API 근거를 삭제한다.
  *  - 원본 글의 제목·링크·게시일·발행처만 저장한다. 본문 복제·조회수 추정은 하지 않는다.
  *  - Google/Hot Pepper API 는 호출하지 않는다. Nominatim 은 장소 존재 확인에만 쓴다(초당 1회).
  *  - 같은 영상·기사는 external_id/URL 로 중복 저장하지 않는다.
@@ -22,7 +24,7 @@ import { readFile } from 'node:fs/promises'
 import { createClient } from '@supabase/supabase-js'
 import {
   extractCandidateNames, hasAdDisclosure, inferCity, isAllowedOriginalUrl, isKoreanText,
-  matchPostToPlaces, normalizePlaceName, parseFeed, parseOpeningDate, platformOfUrl,
+  matchPostToPlaces, normalizePlaceName, parseFeed, parseOpeningDate, platformOfUrl, youtubeVideosToEntries,
 } from '../src/discoverySocial.ts'
 import { DISCOVERY_CITIES, cleanWebsite, nearestArea } from '../src/discoveryOsm.ts'
 
@@ -43,7 +45,14 @@ const chunks = (list, size) => Array.from({ length: Math.ceil(list.length / size
 const MAX_AGE_DAYS = 180
 
 const config = JSON.parse(await readFile(new URL('../data/social/sources.json', import.meta.url), 'utf8'))
+const ytKey = process.env.YOUTUBE_API_KEY || ''
+const YT_LABEL = 'YouTube API · '
 const sources = (config.sources ?? []).filter(source => source && source.url && (!onlyCity || source.city === null || source.city === onlyCity || source.city === undefined))
+  .filter(source => {
+    if (source.type !== 'youtube-search' || ytKey) return true
+    console.log(`${source.key}: YOUTUBE_API_KEY 가 없어 건너뜁니다`)
+    return false
+  })
 if (!sources.length) {
   console.error('수집할 소스가 없습니다. data/social/sources.json 을 확인하세요.')
   process.exit(1)
@@ -70,7 +79,37 @@ function ageDays(iso) {
   return Number.isNaN(then) ? Infinity : Math.round((Date.parse(today + 'T00:00:00Z') - then) / 864e5)
 }
 
+// YouTube Data API. 키는 쿼리에만 쓰고 로그·DB·에러 메시지에 남기지 않는다.
+async function youtubeApi(path, params) {
+  const endpoint = new URL(`https://www.googleapis.com/youtube/v3/${path}`)
+  for (const [name, value] of Object.entries({ ...params, key: ytKey })) endpoint.searchParams.set(name, String(value))
+  const res = await fetch(endpoint, { signal: AbortSignal.timeout(25_000) })
+  if (!res.ok) {
+    let reason = ''
+    try { reason = (await res.json())?.error?.errors?.[0]?.reason ?? '' } catch { /* 본문 없음 */ }
+    throw new Error(`YouTube API HTTP ${res.status}${reason ? ' ' + reason : ''}`)
+  }
+  return res.json()
+}
+
+async function fetchYoutubeSearch(source) {
+  const publishedAfter = new Date(Date.now() - MAX_AGE_DAYS * 864e5).toISOString()
+  const ids = new Set()
+  for (const q of source.queries ?? []) {
+    const found = await youtubeApi('search', { part: 'snippet', type: 'video', q, maxResults: 25, order: 'relevance', publishedAfter, regionCode: 'JP' })
+    for (const item of found.items ?? []) if (item?.id?.videoId) ids.add(item.id.videoId)
+  }
+  const videos = []
+  const all = [...ids]
+  for (let i = 0; i < all.length; i += 50) {
+    const data = await youtubeApi('videos', { part: 'snippet,statistics', id: all.slice(i, i + 50).join(',') })
+    videos.push(...(data.items ?? []))
+  }
+  return youtubeVideosToEntries(videos, today)
+}
+
 async function fetchFeed(source) {
+  if (source.type === 'youtube-search') return fetchYoutubeSearch(source)
   const res = await fetch(source.url, {
     headers: { 'Accept': 'application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9, */*;q=0.1', 'User-Agent': 'PINLOG-discovery/1.0 (portfolio; public RSS only)' },
     signal: AbortSignal.timeout(25_000),
@@ -157,6 +196,14 @@ if (!dryRun) {
   runId = run.data.id
 }
 
+// YouTube API 데이터는 30일 안에 갱신하거나 지운다. 이번 실행에서 다시 본 행은 아래 upsert 로 checked_at 이 갱신된다.
+if (!dryRun) {
+  const cutoff = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10)
+  const removed = await db.from('discovery_evidence').delete({ count: 'exact' }).like('source_label', `${YT_LABEL}%`).lt('checked_at', cutoff)
+  if (removed.error) console.error(`YouTube API TTL 삭제 실패: ${removed.error.message}`)
+  else console.log(`YouTube API 만료 근거 삭제: ${removed.count ?? 0}건`)
+}
+
 for (const source of sources) {
   const stats = { ok: false, posts: 0, matchedPlaces: 0, evidence: 0, newPlaces: 0, skippedAd: 0, skippedNoCity: 0, unmatched: 0, error: null }
   try {
@@ -182,9 +229,11 @@ for (const source of sources) {
       const category = platform === 'web' ? (isKoreanText(source.publisher) ? 'korean' : 'local') : 'sns'
       const base = {
         category,
-        source_label: platform === 'youtube' ? `${source.publisher} 영상` : `${source.publisher} 기사`,
+        source_label: source.type === 'youtube-search' ? `${YT_LABEL}${entry.publisher ?? source.publisher}`
+          : platform === 'youtube' ? `${source.publisher} 영상` : `${source.publisher} 기사`,
         source_url: entry.url,
-        publisher: source.publisher,
+        publisher: entry.publisher ?? source.publisher,
+        engagement: entry.engagement ?? null,
         source_kind: source.sourceKind,
         published_at: entry.publishedAt,
         checked_at: today,

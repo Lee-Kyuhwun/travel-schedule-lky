@@ -27,6 +27,7 @@ import {
   matchPostToPlaces, normalizePlaceName, parseFeed, parseOpeningDate, platformOfUrl, youtubeVideosToEntries,
 } from '../src/discoverySocial.ts'
 import { DISCOVERY_CITIES, cleanWebsite, nearestArea } from '../src/discoveryOsm.ts'
+import { checkServiceKey } from './lib/supabaseKey.mjs'
 
 const url = (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || '').replace(/\/$/, '')
 const key = process.env.SUPABASE_SERVICE_ROLE_KEY || ''
@@ -34,6 +35,7 @@ if (!url || !key) {
   console.error('SUPABASE_URL 과 SUPABASE_SERVICE_ROLE_KEY 가 필요합니다. service role 키는 서버/CI 에서만 쓰세요.')
   process.exit(1)
 }
+checkServiceKey(url, key)
 const db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } })
 const today = new Date().toISOString().slice(0, 10)
 const dryRun = process.argv.includes('--dry-run')

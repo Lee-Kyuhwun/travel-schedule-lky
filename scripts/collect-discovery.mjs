@@ -28,6 +28,7 @@ import {
   splitCityBbox,
   splitOverpassQuery,
 } from '../src/discoveryOsm.ts'
+import { checkServiceKey } from './lib/supabaseKey.mjs'
 
 const url = (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || '').replace(/\/$/, '')
 const key = process.env.SUPABASE_SERVICE_ROLE_KEY || ''
@@ -49,6 +50,7 @@ const baseDelayMs = Math.max(500, Number(process.env.OVERPASS_BASE_DELAY_MS || '
 const maxDelayMs = Math.max(baseDelayMs, Number(process.env.OVERPASS_MAX_DELAY_MS || '120000'))
 const tileMaxSpan = Number(process.env.DISCOVERY_TILE_MAX_SPAN || '0.04')
 
+checkServiceKey(url, key)
 const db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } })
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 const chunks = (list, size) => Array.from({ length: Math.ceil(list.length / size) }, (_, i) => list.slice(i * size, i * size + size))

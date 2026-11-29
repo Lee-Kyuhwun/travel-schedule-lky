@@ -14,6 +14,7 @@
  */
 import { createClient } from '@supabase/supabase-js'
 import { DISCOVERY_CITIES, overpassSpotQuery, parseOverpass } from '../src/discoveryOsm.ts'
+import { checkServiceKey } from './lib/supabaseKey.mjs'
 
 const url = (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || '').replace(/\/$/, '')
 const key = process.env.SUPABASE_SERVICE_ROLE_KEY || ''
@@ -31,6 +32,7 @@ if (!cities.length) {
   console.error('DISCOVERY_CITY 는 osaka·kyoto·nara 중 하나여야 합니다.')
   process.exit(1)
 }
+checkServiceKey(url, key)
 const db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } })
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 const chunks = (list, size) => Array.from({ length: Math.ceil(list.length / size) }, (_, i) => list.slice(i * size, i * size + size))

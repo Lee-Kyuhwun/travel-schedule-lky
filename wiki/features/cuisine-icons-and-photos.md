@@ -22,7 +22,7 @@ sources: [src/logic.ts, src/logic.test.ts, src/places.ts, src/Sheet.tsx, src/Exp
 
 ### 데이터 출처와 분류 순서
 - Google Places (New) 응답에는 `Cuisine`·`Tags` 같은 별도 필드가 없다. 음식 분류 근거는 `primaryType`·`types`이고, 상세 화면의 `primaryTypeDisplayName`은 화면 표시용 이름이다. 이 앱은 검색 응답에서 이미 받는 두 타입 필드만 쓴다.
-1. **Google `primaryType` + `types`** — `src/places.ts` 의 `FIELDS` 에 이미 두 필드가 있어 **추가 HTTP 호출·추가 field mask 없이** 분류한다. `toInfo()` 가 `cuisineLabelOf(types, displayName)` 를 호출한다.
+1. **Google `primaryType` + `types`** — `src/places.ts` 의 `SEARCH_FIELDS` 에 이미 두 필드가 있어 **추가 HTTP 호출·추가 field mask 없이** 분류한다. `toInfo()` 가 `cuisineLabelOf(types, displayName)` 를 호출한다.
 2. **공식/향후 세부 타입의 정확한 패턴** — `okonomiyaki_restaurant`, `takoyaki_restaurant`, `udon_restaurant`, `soba_restaurant`, `tsukemen_restaurant`, `tempura_restaurant`, `tendon_restaurant`, `shabu_shabu_restaurant`, `sukiyaki_restaurant`, `tonkotsu_ramen_restaurant`, `gyukatsu_restaurant`, `kaiten_sushi_restaurant` 같은 값이 오면 그 타입 자체를 근거로 쓴다. 2026-11-28 Google 공식 일본 음식 타입 목록에는 이 값들이 없지만, API가 주는 경우를 버리지 않기 위한 매핑이다.
 3. **상호명의 명시적 음식 단어** — `규카츠`, `豚骨`, `つけ麺`, `回転寿司`, `お好み焼き`, `たこ焼き`, `天ぷら`, `うどん`, `そば`처럼 이름에 음식이 적힌 경우만 보조로 읽는다. 브랜드명·메뉴·리뷰 텍스트로 추측하지 않는다.
 4. **확인 불가면 숨김** — `japanese_restaurant`, `restaurant` 같은 포괄 타입만 있으면 `cuisineLabel` 필드를 만들지 않고 UI 줄도 렌더하지 않는다. `美津の`처럼 이름에도 음식 단어가 없으면 오코노미야키로 추측하지 않는다.
@@ -64,7 +64,7 @@ sources: [src/logic.ts, src/logic.test.ts, src/places.ts, src/Sheet.tsx, src/Exp
 - 라벨이 없으면 `<small>` 자체를 렌더하지 않아 빈 줄이 생기지 않는다.
 
 ### API 비용·캐시
-- **추가 HTTP 호출 0회.** `FIELDS` 는 이미 `primaryType`·`types` 를 요청한다. 상세 카드의 `place` 도 검색/`ensure()` 의 `FIELDS` 응답에서 오므로 같은 `cuisineLabel` 을 쓴다. 사진·후기용 `DETAIL_FIELDS` 는 타입 필드를 추가하지 않았다. 검색 결과 1건당 정적 배열 필터 1회뿐이다.
+- **추가 HTTP 호출 0회.** `SEARCH_FIELDS` 는 이미 `primaryType`·`types` 를 요청한다. 상세 카드의 `place` 도 검색/`ensure()` 의 `SEARCH_FIELDS` 응답에서 오므로 같은 `cuisineLabel` 을 쓴다. 사진·후기용 `DETAIL_FIELDS` 는 타입 필드를 추가하지 않았다. 검색 결과 1건당 정적 배열 필터 1회뿐이다.
 - 정적 매핑은 `logic.ts` 모듈 상수라 번역 API·DB·localStorage를 쓰지 않는다. 같은 장소를 다시 열어도 재번역·재분류하지 않는다.
 - Google 콘텐츠인 `cuisineLabel` 은 `PlaceInfo` 의 **런타임 캐시**에만 둔다. `localStorage`·Supabase에 저장하지 않는다. 기존 Supabase 캐시는 정책상 허용된 `place_id`/`lat`/`lng` 좌표뿐이라 음식 라벨 저장 용도로 사용하지 않는다.
 - 기존 저장 장소는 열 때 `ensure()`/`useDetail()` 로 다시 조회하면서 자연스럽게 라벨이 채워진다. 일괄 재조회·백필을 하지 않는다.
@@ -101,7 +101,7 @@ sources: [src/logic.ts, src/logic.test.ts, src/places.ts, src/Sheet.tsx, src/Exp
 - 실제 Google Places 응답의 `types` 조합은 API 키·일일 할당량 때문에 **확인하지 못했다.** 위 표의 타입은 공식 타입 문서와 대표 업종을 바탕으로 한 fixture다.
 - `一蘭`의 돈코츠, `美津の`의 오코노미야키처럼 **메뉴/조리법 수준**은 Google `types`에 없고 이름에도 없으면 표시하지 않는다. `리뷰 요약` 텍스트를 파싱해 추측하지 않는다.
 - 실제 브라우저에서 검색 카드·지도 상세·보관함의 줄바꿈/높이를 클릭해 확인하지 않았다. CSS는 기존 `small` 줄과 같은 흐름이고 `overflow-wrap`만 추가했지만, 320px·폴더블 힌지 실기기 시각 검증은 미확인이다.
-- `Hot Pepper` 탭의 `genre`는 별도 일본어 원문 필드이며 이번 `cuisineLabelOf` 대상이 아니다. Hot Pepper 장르 한국어화는 하지 않았다.
+- `Hot Pepper` 탭의 `genre`는 `cuisineLabelOf` 대상이 아니지만, 2026-11-29부터 `jaKo.ts`의 `displayShop`·`classifyFood`가 별도로 한국어 세부 음식 종류를 만든다. 원문 장르는 보조 정보로 남는다.
 - `cuisineLabel`은 Google 콘텐츠이므로 DB에 저장하지 않는다. 따라서 저장 장소를 오프라인/할당량 소진 상태에서 열면 라벨도 보이지 않는다(이름·평점과 같은 정책).
 - 음식 종류별 검색·필터와 Supabase 영구 분류 캐시는 구현하지 않았다.
 

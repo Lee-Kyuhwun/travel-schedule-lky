@@ -42,6 +42,14 @@ test('decide: 사용자 일일·분당·전체 한도 우선순위', () => {
   assert.equal(decide({ api: 1, apiMinute: 1, user: 1, minute: 1, global: 21 }, { apiDaily: 0, apiMinute: 0, userDaily: 0, userMinute: 0, globalDaily: 20 }).reason, 'global-daily')
 })
 
+test('decide: 월간 API·사용자·전체 예산도 호출 전에 차단한다', () => {
+  const base = { api: 1, apiMinute: 1, user: 1, minute: 1, global: 1 }
+  assert.equal(decide({ ...base, apiMonthly: 1_001 }, { apiDaily: 0, apiMinute: 0, userDaily: 0, userMinute: 0, globalDaily: 0, apiMonthly: 1_000 }).reason, 'api-monthly')
+  assert.equal(decide({ ...base, userMonthly: 11 }, { apiDaily: 0, apiMinute: 0, userDaily: 0, userMinute: 0, globalDaily: 0, userMonthly: 10 }).reason, 'user-monthly')
+  assert.equal(decide({ ...base, globalMonthly: 21 }, { apiDaily: 0, apiMinute: 0, userDaily: 0, userMinute: 0, globalDaily: 0, globalMonthly: 20 }).reason, 'global-monthly')
+  assert.equal(decide({ ...base, apiMonthly: 1 }, { apiDaily: 0, apiMinute: 0, userDaily: 0, userMinute: 0, globalDaily: 0, apiMonthly: 1 }).allowed, true)
+})
+
 test('decide: 한도 0은 무제한, 70%는 허용하지만 경고 단계', () => {
   const d = decide({ api: 70, apiMinute: 1, user: 70, minute: 1, global: 70 }, { apiDaily: 0, apiMinute: 0, userDaily: 100, userMinute: 0, globalDaily: 0 })
   assert.equal(d.allowed, true)

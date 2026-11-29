@@ -213,7 +213,7 @@ place.id → useDetail(id, country)
 **포인트**
 - **Maps Demo Key 는 사진·후기를 주지 않습니다.** Google 이 데모 키 응답에서 사용자 콘텐츠를 제외하므로 `photos` 가 비어 있습니다. 이때 **Wikimedia Commons** 에서 좌표 주변(250m)·이름이 맞는 사진을 최대 3장 찾아 작성자·라이선스와 함께 보여줍니다(`src/photos.ts` → `/api/v1/place-image`). 그마저 없으면 갤러리를 숨기고 `Google 지도에서 사진 보기` 링크만 둡니다. 결제 계정을 연결한 표준 키에서는 같은 코드로 Google 사진이 표시됩니다.
 - 음식점 아이콘은 Google 세부 타입(`ramen_restaurant`, `sushi_restaurant`, `korean_restaurant`, `barbecue_restaurant` …)을 `cuisineOf()` 로 판정해 라멘·초밥·밥·버거·피자·해산물·BBQ·디저트 등으로 나눠 그립니다(`iconOf`).
-- **음식 종류 한글 라벨(2026-11-28)**: `cuisineLabelOf(types, name)` 가 `primaryType`·`types` 를 한국어로 바꿉니다(`라멘`, `스시`, `규카츠`, `야키토리·이자카야` 등). 검색 카드·도시 탐색·지도 상세·보관함·일정 항목이 같은 `PlaceInfo.cuisineLabel` 을 쓰고, `japanese_restaurant`/`restaurant` 같은 포괄 타입은 표시하지 않습니다. 이름은 명시적 음식 단어만 보조로 쓰며, 메뉴 수준 정보는 추측하지 않습니다. `FIELDS` 에 이미 있는 `types` 를 쓰므로 추가 HTTP 호출은 0회이고, Google 콘텐츠이므로 DB/localStorage 에 저장하지 않습니다.
+- **음식 종류 한글 라벨(2026-11-28)**: `cuisineLabelOf(types, name)` 가 `primaryType`·`types` 를 한국어로 바꿉니다(`라멘`, `스시`, `규카츠`, `야키토리·이자카야` 등). 검색 카드·도시 탐색·지도 상세·보관함·일정 항목이 같은 `PlaceInfo.cuisineLabel` 을 쓰고, `japanese_restaurant`/`restaurant` 같은 포괄 타입은 표시하지 않습니다. 이름은 명시적 음식 단어만 보조로 쓰며, 메뉴 수준 정보는 추측하지 않습니다. `SEARCH_FIELDS` 에 이미 있는 `types` 를 쓰므로 추가 HTTP 호출은 0회이고, Google 콘텐츠이므로 DB/localStorage 에 저장하지 않습니다.
 - 상세는 **세션 캐시**에만 보관합니다(`detailsCache`). 새로고침하면 다시 조회합니다.
 - 사진 URL 은 Google 이 주는 URI 를 그대로 쓰고, 작가 표기를 함께 노출합니다.
 - 상세 조회는 비용이 큰 호출이라 같은 ID 를 여러 번 열어도 한 번만 요청합니다(`ensureDetail` 의 중복 방지).

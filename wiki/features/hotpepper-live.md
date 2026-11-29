@@ -1,8 +1,8 @@
 ---
 title: Hot Pepper 실시간 맛집 탭
 type: feature
-updated: 2026-11-28
-sources: [src/HotPepperTab.tsx, src/hotpepper.ts, src/app/api/v1/hotpepper/route.ts, src/Sheet.tsx, src/Editor.tsx, src/styles.css, .env.example]
+updated: 2026-11-29
+sources: [src/HotPepperTab.tsx, src/hotpepper.ts, src/jaKo.ts, src/jaKo.test.ts, src/app/api/v1/hotpepper/route.ts, src/app/api/v1/translate/route.ts, src/translate.ts, src/placeName.tsx, src/TripHome.tsx, src/Sheet.tsx, src/Editor.tsx, src/styles.css, .env.example]
 ---
 
 # Hot Pepper 실시간 맛집 탭
@@ -14,7 +14,7 @@ Google 검색 결과·보관함과 섞지 않고, Hot Pepper 데이터에는 **�
 - 진입: `Sheet.tsx`의 `PlaceTab` → `Hot Pepper` 탭 → `HotPepperTab`(`src/HotPepperTab.tsx`).
 - 기본 조회: 탭을 열면 키워드 없이 지도 중심 주변을 한 번 조회한다(최대 20곳).
 - 키워드: 일본어 매장명·음식 종류(예: `ラーメン`, `寿司`)로 다시 조회한다.
-- 표시: 이름·장르·예산·주소·한 줄 소개·영업시간·휴무·사진·Hot Pepper/Google 지도 링크. 장르는 API 원문(일본어)이며 2026-11-28 Google 음식 라벨과 별개다.
+- 표시: 한국어 이름·세부 음식 종류·예산·지역·한 줄 소개·영업시간·휴무·사진·Hot Pepper/Google 지도 링크. 이름·음식 종류·영업 안내는 `displayShop`/`jaKo.ts`에서 한국어로 만들고, 일본어 상호 원문은 보조 정보로 두고 복사할 수 있다.
 - 표시하지 않음: 평점·리뷰(API가 제공하지 않음), 저장 버튼, 일정 추가 버튼, 지도 핀.
 
 ## 데이터 흐름
@@ -23,7 +23,7 @@ Google 검색 결과·보관함과 섞지 않고, Hot Pepper 데이터에는 **�
 3. `src/hotpepper.ts`의 `searchHotPepper()`가 `/api/v1/hotpepper`를 호출한다.
 4. `src/app/api/v1/hotpepper/route.ts`가 Supabase 로그인을 확인하고, 서버의 `HOTPEPPER_API_KEY`로
    `https://webservice.recruit.co.jp/hotpepper/gourmet/v1/`를 호출한다.
-5. 응답은 화면용 최소 필드로 정규화되고, **5분 동안 서버 메모리에만** 캐시된다.
+5. 응답은 화면용 최소 필드로 정규화되고, **5분 동안 서버 메모리에만** 캐시된다. 여행 홈의 `mode=food`는 기본 20건 + 음식 키워드 8종×12건을 서버에서 합쳐 중복을 제거한다(최대 116건, 2026-11-29 오사카 90·교토 93·나라 66곳).
 
 ## 서버 보안·호출 규칙
 - API 키는 `HOTPEPPER_API_KEY`(서버 전용)로만 읽는다. `NEXT_PUBLIC_` 접두어를 붙이지 않는다.
@@ -53,13 +53,15 @@ HOTPEPPER_API_KEY=발급받은_키
 키가 없으면 탭은 “Hot Pepper API 키가 설정되지 않았어요” 설정 안내를 보여주고, 다른 기능은 그대로 동작한다.
 키 발급: <https://webservice.recruit.co.jp/register> (리쿠르트 WEB 서비스 신규 등록).
 
-## 검증과 한계
-- `npx tsc --noEmit` 0, `npm test` 40/40, `npm run build` 성공, `npm run wiki:check` 통과, `git diff --check` 통과.
-- 실제 `HOTPEPPER_API_KEY`가 없어 **실데이터 응답·사진·키워드 결과는 확인하지 못했다**.
-- 문서의 `key=sample`은 레퍼런스 페이지 전용 키라 실제 조회에 쓸 수 없다(`code 2000`).
-- 로그인 세션으로 브라우저에서 탭을 클릭해 확인하지 않았다. 미로그인 API 요청은 `proxy.ts`가 `/login`으로 307 리다이렉트하며, 클라이언트는 이를 로그인 오류로 처리한다. 라우트 자체의 401 분기는 직접 호출로 확인하지 않았다.
-- Hot Pepper API의 SLA·레이트 리밋은 문서에서 확인하지 못했다. 앱은 로그인과 5분 캐시로 호출을 줄이지만,
-  다중 사용자 환경의 할당량 보호는 별도로 두지 않았다.
+## 2026-11-29 한국어 표시·다중 검색 검증
+
+- **검색 범위**: 기본 `order=4` 100건 한 번 대신 `FOOD_KEYWORDS = ['ラーメン','うどん','寿司','焼肉','カツ','海鮮','お好み焼き','串カツ']` 별 12건 + 기본 20건을 조회했다. 서버 업스트림 9회, 브라우저 네트워크 요청은 `mode=food` 1회이며 5분 캐시 뒤에는 재사용한다. 2026-11-29 실제 응답은 오사카 90, 교토 93, 나라 66곳이었다(중복 제거 후).
+- **분류**: `genre`/`sub_genre`/`catch`/`name`/`intro`에서 근거가 있는 세부 음식만 먼저 고른다. 오사카 90곳의 `cuisine` 분포는 이자카야 14, 야키니쿠 14, 라멘 11, 스시 8, 우동 8, 오코노미야키 8이었다. 기존 단일 100건에서는 이자카야가 55곳이었다. `居酒屋`/`和食`/`ダイニングバー・バル`만으로 분류하지 않고, 우동 전문점이 이자카야로 보이던 사례는 우동을 먼저 고르는 순서로 고쳤다. `食べ放題`/`飲み放題`/`個室`/할인은 음식 종류가 아니라 제공 조건(`offers`)으로 분리했다.
+- **번역**: 이름은 광고·설명 접두/접미를 떼고 `name_kana` 음역 → 가나만 남으면 직접 음역 → 한자 읽기 보정 순서다. 소개는 정적 사전 → 필요한 문장만 gtx → MyMemory(`ja|ko`) 순서. 오사카·교토·나라 실제 Hot Pepper 이름은 90/90, 93/93, 66/66 한국어 표시가 나왔다. 라이브 20행과 상세에서 이름·음식 종류·영업 안내의 일본어 잔여는 0이었고, 상세의 `こなれ 難波店` 원문 복사는 클립보드에서 확인했다.
+- **비용·약관**: OSM 이름처럼 재사용이 허용된 원문만 Supabase `translation_cache`에 저장한다(`persist:true`). Google/Hot Pepper 원문은 DB에 저장하지 않고 클라이언트 메모리 캐시만 쓴다. 정책 확인에서 `persist:false` 요청은 DB 행을 늘리지 않았고, `persist:true`는 첫 요청 `miss`·두 번째 `hit`였다.
+- **브라우저**: 390×844와 1280×900에서 오사카 라이브 20행(HP 17 + Google 3), 음식 종류 8종 이상, 가로 넘침 0, 페이지·콘솔 오류 0. `실시간 불러오기` 응답 완료까지 1.34~1.36초(로컬, 네트워크 1회).
+- **검증 명령**: `npm run check` 145/145, `npm run build` 성공, `git diff --check` 통과. 실제 Hot Pepper 키로 데이터를 확인했다. `HOTPEPPER_API_KEY`는 서버에만 둔다.
+- **미검증**: Hot Pepper 탭 자체를 브라우저에서 열어 본 검증(홈 라이브 목록·상세는 확인), 실제 Galaxy Z Fold, 교토·나라 화면 전체, 다중 사용자 쿼터 한도. Hot Pepper API SLA·레이트 리밋은 공식 확인하지 못했다. 5분 캐시는 24시간 이내 갱신 조건을 지키지만, 9회 업스트림 조회의 공식 쿼터 보장은 없다.
 
 ## 관련 페이지
 - [지도 장소 카드·검색](map-place-card-and-search.md) — 같은 장소 시트의 Google 탐색 결과·보관함.

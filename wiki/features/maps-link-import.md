@@ -80,7 +80,7 @@ sources: [src/lib/mapsLink.ts, src/lib/mapsLinkFetch.ts, src/app/api/v1/place-li
 - Places API (New)의 GetPlace·Text Search는 기존과 같은 유료 SKU다. 2025-02-28 이후 월 $200 크레딧은 제공되지 않는다(공식 가격 문서 확인). 이번 기능은 **새 API·새 키·새 결제 경로를 추가하지 않았고**, 기존 호출량 보호(`withGoogleUsage`)와 60초 `sharedRequest` 캐시를 재사용한다.
 - Place ID URL은 GetPlace 1회, 이름+실제 좌표는 Text Search 1회, 이름만은 Text Search 1회다. 검색 캐시·장소 상세 캐시가 맞으면 0회가 될 수 있다. 미리보기 카드가 열리면 사진·영업시간용 GetPlace 1회가 **별도로** 발생하므로 UI의 `API N회(추정)`는 링크 확인 단계만 센 값이다.
 - 같은 링크는 클라이언트에서 5분, 단축 URL 해석은 서버에서 10분 재사용한다. 같은 Place ID는 런타임 장소 캐시에서 재사용한다. 동일 링크를 반복 분석해도 새 검색을 보내지 않는다.
-- Places field mask는 기존 `FIELDS`를 그대로 쓴다. 새 필드를 추가하지 않았고, 이름·평점·사진·영업시간은 DB/localStorage에 저장하지 않는다. 영구 저장은 기존 정책대로 Place ID와 사용자가 입력한 alias뿐이며 좌표는 30일 L2 캐시다 → [Google 장소 데이터 규칙](../concepts/google-places-policy.md).
+- Places field mask는 기존 `SEARCH_FIELDS`를 그대로 쓴다. 새 필드를 추가하지 않았고, 이름·평점·사진·영업시간은 DB/localStorage에 저장하지 않는다. 영구 저장은 기존 정책대로 Place ID와 사용자가 입력한 alias뿐이며 좌표는 30일 L2 캐시다 → [Google 장소 데이터 규칙](../concepts/google-places-policy.md).
 
 ## 검증 결과
 

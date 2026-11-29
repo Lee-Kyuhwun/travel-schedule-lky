@@ -1,0 +1,656 @@
+{
+ "places": [
+  {
+   "key": "osaka:korean-glt-11883",
+   "city": "osaka",
+   "kind": "food",
+   "nameKo": "오사카 신세카이 원조 쿠시카츠 다루마 신세카이 총본점",
+   "nameJa": "大阪新世界元祖串かつ だるま 新世界総本店",
+   "area": "신세카이·덴노지",
+   "tag": "쿠시카쓰",
+   "intro": "GOOD LUCK TRIP 한국어 가이드 소개 · 쿠시카쓰 · 주소: 大阪府大阪市浪速区恵美須東 2-3-9",
+   "lat": 34.651601,
+   "lng": 135.506191,
+   "source": {
+    "label": "GOOD LUCK TRIP 오사카 맛집 32선",
+    "url": "https://www.gltjp.com/ko/article/item/20657/",
+    "license": "GOOD LUCK TRIP editorial (link only)"
+   },
+   "evidence": [
+    {
+     "category": "korean",
+     "label": "GOOD LUCK TRIP 한국어 맛집 가이드",
+     "url": "https://www.gltjp.com/ko/article/item/20657/",
+     "publisher": "GOOD LUCK TRIP",
+     "kind": "editorial",
+     "publishedAt": "2026-07-02",
+     "checkedAt": "2026-11-29",
+     "placeName": "大阪新世界元祖串かつ だるま 新世界総本店",
+     "mustContain": [
+      "大阪新世界元祖串かつ だるま 新世界総本店"
+     ],
+     "claim": "한국어 여행 매체 GOOD LUCK TRIP가 오사카 맛집 32선에서 소개",
+     "excerpt": "오사카 신세카이 원조 쿠시카츠 다루마 신세카이 총본점 / 大阪新世界元祖串かつ だるま 新世界総本店 / 大阪府大阪市浪速区恵美須東 2-3-9"
+    }
+   ]
+  },
+  {
+   "key": "osaka:korean-glt-12081",
+   "city": "osaka",
+   "kind": "food",
+   "nameKo": "오코노미야키 미즈노",
+   "nameJa": "お好み焼 美津の",
+   "area": "미나미",
+   "tag": "오코노미야키",
+   "intro": "GOOD LUCK TRIP 한국어 가이드 소개 · 오코노미야키 · 주소: 大阪府大阪市中央区道頓堀1-4-15",
+   "lat": 34.668355,
+   "lng": 135.503223,
+   "source": {
+    "label": "GOOD LUCK TRIP 오사카 맛집 32선",
+    "url": "https://www.gltjp.com/ko/article/item/20657/",
+    "license": "GOOD LUCK TRIP editorial (link only)"
+   },
+   "evidence": [
+    {
+     "category": "korean",
+     "label": "GOOD LUCK TRIP 한국어 맛집 가이드",
+     "url": "https://www.gltjp.com/ko/article/item/20657/",
+     "publisher": "GOOD LUCK TRIP",
+     "kind": "editorial",
+     "publishedAt": "2026-07-02",
+     "checkedAt": "2026-11-29",
+     "placeName": "お好み焼 美津の",
+     "mustContain": [
+      "お好み焼 美津の"
+     ],
+     "claim": "한국어 여행 매체 GOOD LUCK TRIP가 오사카 맛집 32선에서 소개",
+     "excerpt": "오코노미야키 미즈노 / お好み焼 美津の / 大阪府大阪市中央区道頓堀1-4-15"
+    }
+   ]
+  },
+  {
+   "key": "osaka:osm-node-2345130990",
+   "city": "osaka",
+   "evidenceOnly": true,
+   "evidence": [
+    {
+     "category": "korean",
+     "label": "GOOD LUCK TRIP 한국어 맛집 가이드",
+     "url": "https://www.gltjp.com/ko/article/item/20657/",
+     "publisher": "GOOD LUCK TRIP",
+     "kind": "editorial",
+     "publishedAt": "2026-07-02",
+     "checkedAt": "2026-11-29",
+     "placeName": "味乃家 本店",
+     "mustContain": [
+      "味乃家 本店"
+     ],
+     "claim": "한국어 여행 매체 GOOD LUCK TRIP가 오사카 맛집 32선에서 소개",
+     "excerpt": "아지노야 본점 / 味乃家 本店 / 大阪府大阪市中央区難波1-7-16　2F"
+    }
+   ]
+  },
+  {
+   "key": "osaka:korean-glt-13393",
+   "city": "osaka",
+   "kind": "food",
+   "nameKo": "다코야키 도라쿠 와나카 센니치마에 본점",
+   "nameJa": "たこ焼道楽 わなか 千日前本店",
+   "area": "미나미",
+   "tag": "일식",
+   "intro": "GOOD LUCK TRIP 한국어 가이드 소개 · 일식 · 주소: 大阪府大阪市中央区難波千日前11-19",
+   "lat": 34.665217,
+   "lng": 135.503363,
+   "source": {
+    "label": "GOOD LUCK TRIP 오사카 맛집 32선",
+    "url": "https://www.gltjp.com/ko/article/item/20657/",
+    "license": "GOOD LUCK TRIP editorial (link only)"
+   },
+   "evidence": [
+    {
+     "category": "korean",
+     "label": "GOOD LUCK TRIP 한국어 맛집 가이드",
+     "url": "https://www.gltjp.com/ko/article/item/20657/",
+     "publisher": "GOOD LUCK TRIP",
+     "kind": "editorial",
+     "publishedAt": "2026-07-02",
+     "checkedAt": "2026-11-29",
+     "placeName": "たこ焼道楽 わなか 千日前本店",
+     "mustContain": [
+      "たこ焼道楽 わなか 千日前本店"
+     ],
+     "claim": "한국어 여행 매체 GOOD LUCK TRIP가 오사카 맛집 32선에서 소개",
+     "excerpt": "다코야키 도라쿠 와나카 센니치마에 본점 / たこ焼道楽 わなか 千日前本店 / 大阪府大阪市中央区難波千日前11-19"
+    }
+   ]
+  },
+  {
+   "key": "osaka:osm-way-219637069",
+   "city": "osaka",
+   "evidenceOnly": true,
+   "evidence": [
+    {
+     "category": "korean",
+     "label": "GOOD LUCK TRIP 한국어 맛집 가이드",
+     "url": "https://www.gltjp.com/ko/article/item/20657/",
+     "publisher": "GOOD LUCK TRIP",
+     "kind": "editorial",
+     "publishedAt": "2026-07-02",
+     "checkedAt": "2026-11-29",
+     "placeName": "福太郎 本店",
+     "mustContain": [
+      "福太郎 本店"
+     ],
+     "claim": "한국어 여행 매체 GOOD LUCK TRIP가 오사카 맛집 32선에서 소개",
+     "excerpt": "후쿠타로 본점 / 福太郎 本店 / 大阪府大阪市中央区千日前2-3-17"
+    }
+   ]
+  },
+  {
+   "key": "osaka:osm-node-12328273104",
+   "city": "osaka",
+   "evidenceOnly": true,
+   "evidence": [
+    {
+     "category": "korean",
+     "label": "GOOD LUCK TRIP 한국어 맛집 가이드",
+     "url": "https://www.gltjp.com/ko/article/item/20657/",
+     "publisher": "GOOD LUCK TRIP",
+     "kind": "editorial",
+     "publishedAt": "2026-07-02",
+     "checkedAt": "2026-11-29",
+     "placeName": "グリルマルヨシ",
+     "mustContain": [
+      "グリルマルヨシ"
+     ],
+     "claim": "한국어 여행 매체 GOOD LUCK TRIP가 오사카 맛집 32선에서 소개",
+     "excerpt": "그릴 마루요시 / グリルマルヨシ / 大阪府大阪市阿倍野区阿倍野筋1-6-1 ヴィアあべのウォーク130"
+    }
+   ]
+  },
+  {
+   "key": "osaka:korean-glt-13233",
+   "city": "osaka",
+   "kind": "food",
+   "nameKo": "지유켄 난바 본점",
+   "nameJa": "自由軒 難波本店",
+   "area": "미나미",
+   "tag": "일식",
+   "intro": "GOOD LUCK TRIP 한국어 가이드 소개 · 일식 · 주소: 大阪府大阪市中央区難波3-1-34",
+   "lat": 34.666331,
+   "lng": 135.502401,
+   "source": {
+    "label": "GOOD LUCK TRIP 오사카 맛집 32선",
+    "url": "https://www.gltjp.com/ko/article/item/20657/",
+    "license": "GOOD LUCK TRIP editorial (link only)"
+   },
+   "evidence": [
+    {
+     "category": "korean",
+     "label": "GOOD LUCK TRIP 한국어 맛집 가이드",
+     "url": "https://www.gltjp.com/ko/article/item/20657/",
+     "publisher": "GOOD LUCK TRIP",
+     "kind": "editorial",
+     "publishedAt": "2026-07-02",
+     "checkedAt": "2026-11-29",
+     "placeName": "自由軒 難波本店",
+     "mustContain": [
+      "自由軒 難波本店"
+     ],
+     "claim": "한국어 여행 매체 GOOD LUCK TRIP가 오사카 맛집 32선에서 소개",
+     "excerpt": "지유켄 난바 본점 / 自由軒 難波本店 / 大阪府大阪市中央区難波3-1-34"
+    }
+   ]
+  },
+  {
+   "key": "osaka:korean-glt-12074",
+   "city": "osaka",
+   "kind": "food",
+   "nameKo": "큐야무테이 가라호리점",
+   "nameJa": "旧ヤム邸 空堀店",
+   "area": "미나미",
+   "tag": "일식",
+   "intro": "GOOD LUCK TRIP 한국어 가이드 소개 · 일식 · 주소: 大阪府大阪市中央区谷町6-4-23 空堀商店街内",
+   "lat": 34.673629,
+   "lng": 135.515215,
+   "source": {
+    "label": "GOOD LUCK TRIP 오사카 맛집 32선",
+    "url": "https://www.gltjp.com/ko/article/item/20657/",
+    "license": "GOOD LUCK TRIP editorial (link only)"
+   },
+   "evidence": [
+    {
+     "category": "korean",
+     "label": "GOOD LUCK TRIP 한국어 맛집 가이드",
+     "url": "https://www.gltjp.com/ko/article/item/20657/",
+     "publisher": "GOOD LUCK TRIP",
+     "kind": "editorial",
+     "publishedAt": "2026-07-02",
+     "checkedAt": "2026-11-29",
+     "placeName": "旧ヤム邸 空堀店",
+     "mustContain": [
+      "旧ヤム邸 空堀店"
+     ],
+     "claim": "한국어 여행 매체 GOOD LUCK TRIP가 오사카 맛집 32선에서 소개",
+     "excerpt": "큐야무테이 가라호리점 / 旧ヤム邸 空堀店 / 大阪府大阪市中央区谷町6-4-23　空堀商店街内"
+    }
+   ]
+  },
+  {
+   "key": "osaka:korean-glt-14540",
+   "city": "osaka",
+   "kind": "food",
+   "nameKo": "마구로야 쿠로긴 구로몬시장 본점",
+   "nameJa": "まぐろや黒銀 黒門市場本店",
+   "area": "미나미",
+   "tag": "일식",
+   "intro": "GOOD LUCK TRIP 한국어 가이드 소개 · 일식 · 주소: 大阪府大阪市中央区日本橋2-11-1",
+   "lat": 34.664548,
+   "lng": 135.506935,
+   "source": {
+    "label": "GOOD LUCK TRIP 오사카 맛집 32선",
+    "url": "https://www.gltjp.com/ko/article/item/20657/",
+    "license": "GOOD LUCK TRIP editorial (link only)"
+   },
+   "evidence": [
+    {
+     "category": "korean",
+     "label": "GOOD LUCK TRIP 한국어 맛집 가이드",
+     "url": "https://www.gltjp.com/ko/article/item/20657/",
+     "publisher": "GOOD LUCK TRIP",
+     "kind": "editorial",
+     "publishedAt": "2026-07-02",
+     "checkedAt": "2026-11-29",
+     "placeName": "まぐろや黒銀 黒門市場本店",
+     "mustContain": [
+      "まぐろや黒銀 黒門市場本店"
+     ],
+     "claim": "한국어 여행 매체 GOOD LUCK TRIP가 오사카 맛집 32선에서 소개",
+     "excerpt": "마구로야 쿠로긴 구로몬시장 본점 / まぐろや黒銀 黒門市場本店 / 大阪府大阪市中央区日本橋2-11-1"
+    }
+   ]
+  },
+  {
+   "key": "osaka:korean-glt-12248",
+   "city": "osaka",
+   "kind": "food",
+   "nameKo": "무텟포 오사카점",
+   "nameJa": "無鉄砲大阪店",
+   "area": "신세카이·덴노지",
+   "tag": "일식",
+   "intro": "GOOD LUCK TRIP 한국어 가이드 소개 · 일식 · 주소: 大阪府大阪市浪速区戎本町1-5-21",
+   "lat": 34.654608,
+   "lng": 135.500207,
+   "source": {
+    "label": "GOOD LUCK TRIP 오사카 맛집 32선",
+    "url": "https://www.gltjp.com/ko/article/item/20657/",
+    "license": "GOOD LUCK TRIP editorial (link only)"
+   },
+   "evidence": [
+    {
+     "category": "korean",
+     "label": "GOOD LUCK TRIP 한국어 맛집 가이드",
+     "url": "https://www.gltjp.com/ko/article/item/20657/",
+     "publisher": "GOOD LUCK TRIP",
+     "kind": "editorial",
+     "publishedAt": "2026-07-02",
+     "checkedAt": "2026-11-29",
+     "placeName": "無鉄砲大阪店",
+     "mustContain": [
+      "無鉄砲大阪店"
+     ],
+     "claim": "한국어 여행 매체 GOOD LUCK TRIP가 오사카 맛집 32선에서 소개",
+     "excerpt": "무텟포 오사카점 / 無鉄砲大阪店 / 大阪府大阪市浪速区戎本町1-5-21"
+    }
+   ]
+  },
+  {
+   "key": "osaka:osm-way-219869422",
+   "city": "osaka",
+   "evidenceOnly": true,
+   "evidence": [
+    {
+     "category": "korean",
+     "label": "GOOD LUCK TRIP 한국어 맛집 가이드",
+     "url": "https://www.gltjp.com/ko/article/item/20657/",
+     "publisher": "GOOD LUCK TRIP",
+     "kind": "editorial",
+     "publishedAt": "2026-07-02",
+     "checkedAt": "2026-11-29",
+     "placeName": "551蓬莱本店",
+     "mustContain": [
+      "551蓬莱本店"
+     ],
+     "claim": "한국어 여행 매체 GOOD LUCK TRIP가 오사카 맛집 32선에서 소개",
+     "excerpt": "551 호라이 본점 / 551蓬莱本店 / 大阪府大阪市中央区難波3-6-3"
+    }
+   ]
+  },
+  {
+   "key": "osaka:osm-node-14243076682",
+   "city": "osaka",
+   "evidenceOnly": true,
+   "evidence": [
+    {
+     "category": "korean",
+     "label": "GOOD LUCK TRIP 한국어 맛집 가이드",
+     "url": "https://www.gltjp.com/ko/article/item/20657/",
+     "publisher": "GOOD LUCK TRIP",
+     "kind": "editorial",
+     "publishedAt": "2026-07-02",
+     "checkedAt": "2026-11-29",
+     "placeName": "北新地サンド",
+     "mustContain": [
+      "北新地サンド"
+     ],
+     "claim": "한국어 여행 매체 GOOD LUCK TRIP가 오사카 맛집 32선에서 소개",
+     "excerpt": "기타신치 샌드 / 北新地サンド / 大阪府大阪市北区曽根崎新地1-2-11 アレーナ堂島1F"
+    }
+   ]
+  },
+  {
+   "key": "kyoto:osm-node-7164358085",
+   "city": "kyoto",
+   "evidenceOnly": true,
+   "evidence": [
+    {
+     "category": "korean",
+     "label": "GOOD LUCK TRIP 한국어 맛집 가이드",
+     "url": "https://www.gltjp.com/ko/article/item/20666/",
+     "publisher": "GOOD LUCK TRIP",
+     "kind": "editorial",
+     "publishedAt": "2026-04-24",
+     "checkedAt": "2026-11-29",
+     "placeName": "清水順正 おかべ家",
+     "mustContain": [
+      "清水順正 おかべ家"
+     ],
+     "claim": "한국어 여행 매체 GOOD LUCK TRIP가 교토 맛집 32선에서 소개",
+     "excerpt": "기요미즈 준세이 오카베야 / 清水順正 おかべ家 / 京都府京都市東山区清水2-239"
+    }
+   ]
+  },
+  {
+   "key": "kyoto:korean-glt-15226",
+   "city": "kyoto",
+   "kind": "food",
+   "nameKo": "교토·기요미즈 고조자카 유바센",
+   "nameJa": "京都・清水五条坂 ゆば泉",
+   "area": "히가시야마",
+   "tag": "일식",
+   "intro": "GOOD LUCK TRIP 한국어 가이드 소개 · 일식 · 주소: 京都府京都市東山区五条橋東6-583-113",
+   "lat": 34.995418,
+   "lng": 135.778791,
+   "source": {
+    "label": "GOOD LUCK TRIP 교토 맛집 32선",
+    "url": "https://www.gltjp.com/ko/article/item/20666/",
+    "license": "GOOD LUCK TRIP editorial (link only)"
+   },
+   "evidence": [
+    {
+     "category": "korean",
+     "label": "GOOD LUCK TRIP 한국어 맛집 가이드",
+     "url": "https://www.gltjp.com/ko/article/item/20666/",
+     "publisher": "GOOD LUCK TRIP",
+     "kind": "editorial",
+     "publishedAt": "2026-04-24",
+     "checkedAt": "2026-11-29",
+     "placeName": "京都・清水五条坂 ゆば泉",
+     "mustContain": [
+      "京都・清水五条坂 ゆば泉"
+     ],
+     "claim": "한국어 여행 매체 GOOD LUCK TRIP가 교토 맛집 32선에서 소개",
+     "excerpt": "교토·기요미즈 고조자카 유바센 / 京都・清水五条坂 ゆば泉 / 京都府京都市東山区五条橋東6-583-113"
+    }
+   ]
+  },
+  {
+   "key": "kyoto:korean-glt-12128",
+   "city": "kyoto",
+   "kind": "food",
+   "nameKo": "마이코메시 아라시야마점",
+   "nameJa": "舞妓飯 嵐山店",
+   "area": "아라시야마",
+   "tag": "일식",
+   "intro": "GOOD LUCK TRIP 한국어 가이드 소개 · 일식 · 주소: 京都府京都市右京区嵯峨柳田町45-1",
+   "lat": 35.01355,
+   "lng": 135.684425,
+   "source": {
+    "label": "GOOD LUCK TRIP 교토 맛집 32선",
+    "url": "https://www.gltjp.com/ko/article/item/20666/",
+    "license": "GOOD LUCK TRIP editorial (link only)"
+   },
+   "evidence": [
+    {
+     "category": "korean",
+     "label": "GOOD LUCK TRIP 한국어 맛집 가이드",
+     "url": "https://www.gltjp.com/ko/article/item/20666/",
+     "publisher": "GOOD LUCK TRIP",
+     "kind": "editorial",
+     "publishedAt": "2026-04-24",
+     "checkedAt": "2026-11-29",
+     "placeName": "舞妓飯 嵐山店",
+     "mustContain": [
+      "舞妓飯 嵐山店"
+     ],
+     "claim": "한국어 여행 매체 GOOD LUCK TRIP가 교토 맛집 32선에서 소개",
+     "excerpt": "마이코메시 아라시야마점 / 舞妓飯 嵐山店 / 京都府京都市右京区嵯峨柳田町45-1"
+    }
+   ]
+  },
+  {
+   "key": "kyoto:osm-node-12556016502",
+   "city": "kyoto",
+   "evidenceOnly": true,
+   "evidence": [
+    {
+     "category": "korean",
+     "label": "GOOD LUCK TRIP 한국어 맛집 가이드",
+     "url": "https://www.gltjp.com/ko/article/item/20666/",
+     "publisher": "GOOD LUCK TRIP",
+     "kind": "editorial",
+     "publishedAt": "2026-04-24",
+     "checkedAt": "2026-11-29",
+     "placeName": "出町ろろろ",
+     "mustContain": [
+      "出町ろろろ"
+     ],
+     "claim": "한국어 여행 매체 GOOD LUCK TRIP가 교토 맛집 32선에서 소개",
+     "excerpt": "데마치 로로로 / 出町ろろろ / 京都府京都市上京区今出川通寺町東入一真町67-1"
+    }
+   ]
+  },
+  {
+   "key": "kyoto:korean-glt-15439",
+   "city": "kyoto",
+   "kind": "food",
+   "nameKo": "우나기 갓포 마에하라",
+   "nameJa": "鰻割烹まえはら",
+   "area": "가와라마치",
+   "tag": "일식",
+   "intro": "GOOD LUCK TRIP 한국어 가이드 소개 · 일식 · 주소: 京都府京都市中京区両替町通ニ条上ル北小路町108-1",
+   "lat": 35.014411,
+   "lng": 135.758637,
+   "source": {
+    "label": "GOOD LUCK TRIP 교토 맛집 32선",
+    "url": "https://www.gltjp.com/ko/article/item/20666/",
+    "license": "GOOD LUCK TRIP editorial (link only)"
+   },
+   "evidence": [
+    {
+     "category": "korean",
+     "label": "GOOD LUCK TRIP 한국어 맛집 가이드",
+     "url": "https://www.gltjp.com/ko/article/item/20666/",
+     "publisher": "GOOD LUCK TRIP",
+     "kind": "editorial",
+     "publishedAt": "2026-04-24",
+     "checkedAt": "2026-11-29",
+     "placeName": "鰻割烹まえはら",
+     "mustContain": [
+      "鰻割烹まえはら"
+     ],
+     "claim": "한국어 여행 매체 GOOD LUCK TRIP가 교토 맛집 32선에서 소개",
+     "excerpt": "우나기 갓포 마에하라 / 鰻割烹まえはら / 京都府京都市中京区両替町通ニ条上ル北小路町108-1"
+    }
+   ]
+  },
+  {
+   "key": "kyoto:korean-glt-15199",
+   "city": "kyoto",
+   "kind": "food",
+   "nameKo": "와라지야",
+   "nameJa": "わらじや",
+   "area": "교토역",
+   "tag": "일식",
+   "intro": "GOOD LUCK TRIP 한국어 가이드 소개 · 일식 · 주소: 京都府京都市東山区西之門町555",
+   "lat": 34.989359,
+   "lng": 135.770512,
+   "source": {
+    "label": "GOOD LUCK TRIP 교토 맛집 32선",
+    "url": "https://www.gltjp.com/ko/article/item/20666/",
+    "license": "GOOD LUCK TRIP editorial (link only)"
+   },
+   "evidence": [
+    {
+     "category": "korean",
+     "label": "GOOD LUCK TRIP 한국어 맛집 가이드",
+     "url": "https://www.gltjp.com/ko/article/item/20666/",
+     "publisher": "GOOD LUCK TRIP",
+     "kind": "editorial",
+     "publishedAt": "2026-04-24",
+     "checkedAt": "2026-11-29",
+     "placeName": "わらじや",
+     "mustContain": [
+      "わらじや"
+     ],
+     "claim": "한국어 여행 매체 GOOD LUCK TRIP가 교토 맛집 32선에서 소개",
+     "excerpt": "와라지야 / わらじや / 京都府京都市東山区西之門町555"
+    }
+   ]
+  },
+  {
+   "key": "kyoto:osm-node-615624388",
+   "city": "kyoto",
+   "evidenceOnly": true,
+   "evidence": [
+    {
+     "category": "korean",
+     "label": "GOOD LUCK TRIP 한국어 맛집 가이드",
+     "url": "https://www.gltjp.com/ko/article/item/20666/",
+     "publisher": "GOOD LUCK TRIP",
+     "kind": "editorial",
+     "publishedAt": "2026-04-24",
+     "checkedAt": "2026-11-29",
+     "placeName": "本家 第一旭",
+     "mustContain": [
+      "本家 第一旭"
+     ],
+     "claim": "한국어 여행 매체 GOOD LUCK TRIP가 교토 맛집 32선에서 소개",
+     "excerpt": "혼케 다이이치아사히 / 本家 第一旭 / 京都府京都市下京区東塩小路向畑町845"
+    }
+   ]
+  },
+  {
+   "key": "kyoto:korean-glt-12045",
+   "city": "kyoto",
+   "kind": "food",
+   "nameKo": "AWOMB 가라스마 본점",
+   "nameJa": "AWOMB烏丸本店",
+   "area": "가와라마치",
+   "tag": "일식",
+   "intro": "GOOD LUCK TRIP 한국어 가이드 소개 · 일식 · 주소: 京都府京都市中京区姥柳町189",
+   "lat": 35.006096,
+   "lng": 135.756793,
+   "source": {
+    "label": "GOOD LUCK TRIP 교토 맛집 32선",
+    "url": "https://www.gltjp.com/ko/article/item/20666/",
+    "license": "GOOD LUCK TRIP editorial (link only)"
+   },
+   "evidence": [
+    {
+     "category": "korean",
+     "label": "GOOD LUCK TRIP 한국어 맛집 가이드",
+     "url": "https://www.gltjp.com/ko/article/item/20666/",
+     "publisher": "GOOD LUCK TRIP",
+     "kind": "editorial",
+     "publishedAt": "2026-04-24",
+     "checkedAt": "2026-11-29",
+     "placeName": "AWOMB烏丸本店",
+     "mustContain": [
+      "AWOMB烏丸本店"
+     ],
+     "claim": "한국어 여행 매체 GOOD LUCK TRIP가 교토 맛집 32선에서 소개",
+     "excerpt": "AWOMB 가라스마 본점 / AWOMB烏丸本店 / 京都府京都市中京区姥柳町189"
+    }
+   ]
+  },
+  {
+   "key": "kyoto:korean-glt-15139",
+   "city": "kyoto",
+   "kind": "food",
+   "nameKo": "스시 후카가와",
+   "nameJa": "寿斗 ふかがわ",
+   "area": "가와라마치",
+   "tag": "스시",
+   "intro": "GOOD LUCK TRIP 한국어 가이드 소개 · 스시 · 주소: 京都府京都市中京区松本町576-2 ルレーブ寺町夷川",
+   "lat": 35.01505,
+   "lng": 135.766746,
+   "source": {
+    "label": "GOOD LUCK TRIP 교토 맛집 32선",
+    "url": "https://www.gltjp.com/ko/article/item/20666/",
+    "license": "GOOD LUCK TRIP editorial (link only)"
+   },
+   "evidence": [
+    {
+     "category": "korean",
+     "label": "GOOD LUCK TRIP 한국어 맛집 가이드",
+     "url": "https://www.gltjp.com/ko/article/item/20666/",
+     "publisher": "GOOD LUCK TRIP",
+     "kind": "editorial",
+     "publishedAt": "2026-04-24",
+     "checkedAt": "2026-11-29",
+     "placeName": "寿斗 ふかがわ",
+     "mustContain": [
+      "寿斗 ふかがわ"
+     ],
+     "claim": "한국어 여행 매체 GOOD LUCK TRIP가 교토 맛집 32선에서 소개",
+     "excerpt": "스시 후카가와 / 寿斗 ふかがわ / 京都府京都市中京区松本町576-2 ルレーブ寺町夷川"
+    }
+   ]
+  },
+  {
+   "key": "kyoto:korean-glt-13721",
+   "city": "kyoto",
+   "kind": "food",
+   "nameKo": "야키가마 말차 스위트 차센 Chasen",
+   "nameJa": "焼き窯抹茶 スイーツ茶筅 Chasen",
+   "area": "교토역",
+   "tag": "일식",
+   "intro": "GOOD LUCK TRIP 한국어 가이드 소개 · 일식 · 주소: 京都府京都市下京区東塩小路釜殿町 京都駅ビル10F 京都拉麺小路内",
+   "lat": 34.985731,
+   "lng": 135.757599,
+   "source": {
+    "label": "GOOD LUCK TRIP 교토 맛집 32선",
+    "url": "https://www.gltjp.com/ko/article/item/20666/",
+    "license": "GOOD LUCK TRIP editorial (link only)"
+   },
+   "evidence": [
+    {
+     "category": "korean",
+     "label": "GOOD LUCK TRIP 한국어 맛집 가이드",
+     "url": "https://www.gltjp.com/ko/article/item/20666/",
+     "publisher": "GOOD LUCK TRIP",
+     "kind": "editorial",
+     "publishedAt": "2026-04-24",
+     "checkedAt": "2026-11-29",
+     "placeName": "焼き窯抹茶 スイーツ茶筅 Chasen",
+     "mustContain": [
+      "焼き窯抹茶 スイーツ茶筅 Chasen"
+     ],
+     "claim": "한국어 여행 매체 GOOD LUCK TRIP가 교토 맛집 32선에서 소개",
+     "excerpt": "야키가마 말차 스위트 차센 Chasen / 焼き窯抹茶 スイーツ茶筅 Chasen / 京都府京都市下京区東塩小路釜殿町 京都駅ビル10F 京都拉麺小路内"
+    }
+   ]
+  }
+ ]
+}

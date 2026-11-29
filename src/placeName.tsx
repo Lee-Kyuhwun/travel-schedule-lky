@@ -45,12 +45,12 @@ function pump() {
   }
 }
 
-function koName(raw: string): Promise<string> {
+function koName(raw: string, persist: boolean): Promise<string> {
   const hit = cache.get(raw)
   if (hit !== undefined) return Promise.resolve(hit)
   return new Promise<string>(resolve => {
     queue.push(() => {
-      translateKo(raw)
+      translateKo(raw, { persist })
         .then(t => {
           // 번역 결과에 한글이 없으면 실패로 본다 (원문 반환·오역 방지)
           const out = hasKo(t) ? t : ''
@@ -69,8 +69,9 @@ function koName(raw: string): Promise<string> {
  * 처음에는 원래 이름을 그대로 보여주고(레이아웃이 비지 않게), 번역이 오면 바꾼다.
  * 번역이 실패하면 원래 이름이 그대로 남는다.
  */
-export function useKoName(raw?: string): string {
+export function useKoName(raw?: string, options?: { persist?: boolean }): string {
   const [ko, setKo] = useState(() => raw ?? '')
+  const persist = options?.persist === true
   useEffect(() => {
     setKo(raw ?? '')
     if (!raw || !needsKorean(raw)) return
@@ -78,8 +79,8 @@ export function useKoName(raw?: string): string {
     if (hit !== undefined) { if (hit) setKo(hit); return }
     // 화면이 바뀌면 늦게 온 응답은 버린다
     let alive = true
-    void koName(raw).then(t => { if (alive && t) setKo(t) })
+    void koName(raw, persist).then(t => { if (alive && t) setKo(t) })
     return () => { alive = false }
-  }, [raw])
+  }, [raw, persist])
   return ko
 }

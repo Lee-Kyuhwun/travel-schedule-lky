@@ -1,0 +1,1680 @@
+{
+ "source": "https://www.visitnara.jp/travel-directory/api/data/",
+ "license": "나라현 공식 여행 가이드 디렉터리 API",
+ "retrieved_at": "2026-11-29",
+ "method": "공개 목록 HTML/API/PDF에서 이름·주소·좌표·선정 정보를 직접 파싱",
+ "records": [
+  {
+   "name": "志津香 大宮店",
+   "fullName": "Shizuka (Omiya)",
+   "lat": 34.68211472688544,
+   "lng": 135.81073928032183,
+   "address": "奈良市大宮町4-249-4",
+   "subs": [
+    "Japanese Restaurants"
+   ],
+   "tags": [
+    "Japanese Cuisine",
+    "Mid-range",
+    "Local Specialty",
+    "Lunch",
+    "Dinner",
+    "Good for Families",
+    "English Menu"
+   ],
+   "budget": 2,
+   "url": "https://www.visitnara.jp/venues/S01485/"
+  },
+  {
+   "name": "寧楽菓子司 中西与三郎",
+   "fullName": "Nakanishi Yosaburo",
+   "lat": 34.67820093970235,
+   "lng": 135.82888733558195,
+   "address": "奈良市脇戸町23",
+   "subs": [
+    "Edible Gifts",
+    "Japanese Cafes"
+   ],
+   "tags": [
+    "Japanese Sweets",
+    "Good for Families",
+    "Good for Kids",
+    "Traditional Japan",
+    "Local Specialty",
+    "English Spoken",
+    "Tea & Tea Ceremony",
+    "Traditional Architecture",
+    "Tea & Tea Whisks"
+   ],
+   "budget": null,
+   "url": "https://www.visitnara.jp/venues/S01120/"
+  },
+  {
+   "name": "かき氷 樫舎",
+   "fullName": "Kakigori Kashiya",
+   "lat": 34.6785769,
+   "lng": 135.83056750000003,
+   "address": "奈良市中院町22-3",
+   "subs": [
+    "Japanese Cafes"
+   ],
+   "tags": [
+    "Japanese Sweets",
+    "Japanese Cafe",
+    "Budget",
+    "Retro Japan",
+    "Good for Families",
+    "Good for Kids",
+    "Traditional Architecture",
+    "Traditional Japan"
+   ],
+   "budget": null,
+   "url": "https://www.visitnara.jp/venues/S01090/"
+  },
+  {
+   "name": "華",
+   "fullName": "Hana Bar",
+   "lat": 34.6815265,
+   "lng": 135.8291981,
+   "address": "奈良市橋本町1 ならまち長屋",
+   "subs": [
+    "Bars & Izakaya",
+    "Nightlife"
+   ],
+   "tags": [
+    "Bar",
+    "Cocktails",
+    "Nightlife"
+   ],
+   "budget": 2,
+   "url": "https://www.visitnara.jp/venues/S01049/"
+  },
+  {
+   "name": "まほろば大仏プリン 本舗本店",
+   "fullName": "Mahoroba Daibutsu Purin",
+   "lat": 34.70760049366209,
+   "lng": 135.82503905548094,
+   "address": "奈良市奈良阪町 1073",
+   "subs": [
+    "Edible Gifts",
+    "Japanese Cafes"
+   ],
+   "tags": [
+    "Japanese Sweets",
+    "Good for Families",
+    "Good for Kids",
+    "English Spoken"
+   ],
+   "budget": null,
+   "url": "https://www.visitnara.jp/venues/S00565/"
+  },
+  {
+   "name": "じゅん平",
+   "fullName": "Junpei",
+   "lat": 34.6818541,
+   "lng": 135.82630110000002,
+   "address": "奈良市上三条町７番地 メゾンドバンイノウエ１Ｆ",
+   "subs": [
+    "Bars & Izakaya"
+   ],
+   "tags": [
+    "Izakaya"
+   ],
+   "budget": null,
+   "url": "https://www.visitnara.jp/venues/HYHpNcop44i68mC42EIO8/"
+  },
+  {
+   "name": "風流味覚 梁山泊",
+   "fullName": "Fuuryuumikaku Ryouzampaku",
+   "lat": 34.67956535114725,
+   "lng": 135.82565847056958,
+   "address": "奈良市西城戸町13",
+   "subs": [
+    "Japanese Restaurants"
+   ],
+   "tags": [
+    "Kaiseki",
+    "Japanese Cuisine",
+    "Mid-range"
+   ],
+   "budget": 3,
+   "url": "https://www.visitnara.jp/venues/H02101/"
+  },
+  {
+   "name": "桃谷樓 ヘルシーガーデン店",
+   "fullName": "Tokokuro Healthy Garden",
+   "lat": 34.68590682005666,
+   "lng": 135.81218804477464,
+   "address": "奈良市芝辻町2-11-6",
+   "subs": [
+    "Western Restaurants"
+   ],
+   "tags": [
+    "Chinese Cuisine",
+    "International Cuisine",
+    "Mid-range",
+    "English Menu"
+   ],
+   "budget": 3,
+   "url": "https://www.visitnara.jp/venues/D02101/"
+  },
+  {
+   "name": "鹿の舟",
+   "fullName": "Shikanofune",
+   "lat": 34.6740524,
+   "lng": 135.83073990000003,
+   "address": "奈良市井上町11",
+   "subs": [
+    "Japanese Cafes",
+    "Japanese Restaurants"
+   ],
+   "tags": [
+    "Japanese Cuisine",
+    "Mid-range",
+    "Lunch",
+    "Dinner",
+    "English Menu",
+    "Popular Eats"
+   ],
+   "budget": null,
+   "url": "https://www.visitnara.jp/venues/D01567/"
+  },
+  {
+   "name": "やきとり一番 新大宮駅前店",
+   "fullName": "Yakitori Ichiban (Shin-Omiya Station)",
+   "lat": 34.68492707193465,
+   "lng": 135.80986116134227,
+   "address": "奈良市大宮町6-9-8",
+   "subs": [
+    "Bars & Izakaya",
+    "Japanese Restaurants",
+    "Nightlife"
+   ],
+   "tags": [
+    "Izakaya",
+    "Yakitori",
+    "Mid-range",
+    "Dinner",
+    "Retro Japan",
+    "Nightlife"
+   ],
+   "budget": 2,
+   "url": "https://www.visitnara.jp/venues/D01560/"
+  },
+  {
+   "name": "フランス菓子 ラ・ポーズ",
+   "fullName": "La Pause",
+   "lat": 34.6859568,
+   "lng": 135.81229210000004,
+   "address": "奈良市芝辻町2-11-6 ホテル葉風泰夢1F",
+   "subs": [
+    "Western Cafes"
+   ],
+   "tags": [
+    "Cakes",
+    "Coffee Shop",
+    "Mid-range",
+    "Good for Families",
+    "Good for Kids"
+   ],
+   "budget": 2,
+   "url": "https://www.visitnara.jp/venues/D01461/"
+  },
+  {
+   "name": "カフェ フルーク",
+   "fullName": "Cafe Fluke",
+   "lat": 34.68354296762381,
+   "lng": 135.82900209940567,
+   "address": "奈良市東向中町10",
+   "subs": [
+    "Western Cafes"
+   ],
+   "tags": [
+    "Cakes",
+    "Budget",
+    "Lunch",
+    "Dinner",
+    "Local Specialty"
+   ],
+   "budget": 2,
+   "url": "https://www.visitnara.jp/venues/D01460/"
+  },
+  {
+   "name": "ムッシュ・ペペ",
+   "fullName": "Monsieur Pepe",
+   "lat": 34.6845347,
+   "lng": 135.83675570000003,
+   "address": "奈良市登大路町58-1",
+   "subs": [
+    "Western Restaurants"
+   ],
+   "tags": [
+    "French Cuisine",
+    "International Cuisine",
+    "Budget",
+    "Lunch",
+    "Wi-Fi"
+   ],
+   "budget": 2,
+   "url": "https://www.visitnara.jp/venues/D01459/"
+  },
+  {
+   "name": "カナカナ",
+   "fullName": "Kanakana",
+   "lat": 34.6773327,
+   "lng": 135.83322010000006,
+   "address": "奈良市公納堂町13",
+   "subs": [
+    "Japanese Cafes",
+    "Japanese Restaurants"
+   ],
+   "tags": [
+    "Organic",
+    "Japanese Cuisine",
+    "Cakes",
+    "Mid-range",
+    "English Menu",
+    "Good for Families",
+    "Good for Kids",
+    "Lunch",
+    "Dinner",
+    "Popular Eats",
+    "Traditional Architecture"
+   ],
+   "budget": 2,
+   "url": "https://www.visitnara.jp/venues/D01453/"
+  },
+  {
+   "name": "焼亭 JUJU 奈良三条通り店",
+   "fullName": "Yakitei Juju",
+   "lat": 34.68171725596249,
+   "lng": 135.82384237546307,
+   "address": "奈良市下三条町14 2F",
+   "subs": [
+    "Japanese Restaurants"
+   ],
+   "tags": [
+    "Steak/BBQ",
+    "Okonomiyaki",
+    "Japanese Cuisine",
+    "Mid-range",
+    "Lunch",
+    "Dinner",
+    "Good for Families",
+    "Good for Kids"
+   ],
+   "budget": 3,
+   "url": "https://www.visitnara.jp/venues/D01452/"
+  },
+  {
+   "name": "チェリーズ スプーン",
+   "fullName": "Cherry's Spoon",
+   "lat": 34.6797267,
+   "lng": 135.8296481,
+   "address": "奈良市西寺林町26",
+   "subs": [
+    "Japanese Cafes"
+   ],
+   "tags": [
+    "Coffee Shop",
+    "English Menu",
+    "Budget",
+    "Lunch"
+   ],
+   "budget": 1,
+   "url": "https://www.visitnara.jp/venues/D01451/"
+  },
+  {
+   "name": "ボリクコーヒー",
+   "fullName": "Bolik Coffee",
+   "lat": 34.67657113020777,
+   "lng": 135.8297178196434,
+   "address": "奈良市西新屋町40-1",
+   "subs": [
+    "Western Cafes"
+   ],
+   "tags": [
+    "Coffee Shop",
+    "Organic",
+    "Vegetarian",
+    "Budget",
+    "English Menu",
+    "Lunch",
+    "Cakes"
+   ],
+   "budget": 1,
+   "url": "https://www.visitnara.jp/venues/D01450/"
+  },
+  {
+   "name": "Cauda Beans & Cafe",
+   "fullName": "Cauda Beans & Cafe",
+   "lat": 34.6903113,
+   "lng": 135.78852099999995,
+   "address": "奈良市二条町3-4-9",
+   "subs": [
+    "Western Cafes"
+   ],
+   "tags": [
+    "Coffee Shop",
+    "Cakes",
+    "Mid-range"
+   ],
+   "budget": null,
+   "url": "https://www.visitnara.jp/venues/D01442/"
+  },
+  {
+   "name": "蕎麦戯 さか本",
+   "fullName": "Sobagi Sakamoto",
+   "lat": 34.6736271,
+   "lng": 135.78433010000003,
+   "address": "奈良市五条町15-15",
+   "subs": [
+    "Noodles",
+    "Japanese Restaurants"
+   ],
+   "tags": [
+    "Soba",
+    "Japanese Cuisine",
+    "Good for Families",
+    "Coffee Shop",
+    "Cakes",
+    "Budget",
+    "Japanese Sweets",
+    "Soba & Somen"
+   ],
+   "budget": 1,
+   "url": "https://www.visitnara.jp/venues/D01440/"
+  },
+  {
+   "name": "ガトー・ド・ボワ",
+   "fullName": "Gateau des Bois",
+   "lat": 34.693544,
+   "lng": 135.781477,
+   "address": "奈良市西大寺南町1-19-101",
+   "subs": [
+    "Western Cafes"
+   ],
+   "tags": [
+    "Sweets",
+    "Cakes",
+    "Coffee Shop",
+    "Mid-range"
+   ],
+   "budget": null,
+   "url": "https://www.visitnara.jp/venues/D01388/"
+  },
+  {
+   "name": "よしむら",
+   "fullName": "Yoshimura",
+   "lat": 34.6728383,
+   "lng": 135.7844523,
+   "address": "奈良市五条町9-37",
+   "subs": [
+    "Japanese Restaurants"
+   ],
+   "tags": [
+    "Japanese Cuisine",
+    "Soba",
+    "Sushi",
+    "Tempura",
+    "Good for Families",
+    "Lunch",
+    "English Menu",
+    "Soba & Somen"
+   ],
+   "budget": 2,
+   "url": "https://www.visitnara.jp/venues/D01368/"
+  },
+  {
+   "name": "のどかふぇ",
+   "fullName": "Nodocafe",
+   "lat": 34.67377492420176,
+   "lng": 135.78891309999997,
+   "address": "奈良市五条町162-2",
+   "subs": [
+    "Western Cafes"
+   ],
+   "tags": [
+    "International Cuisine",
+    "Pasta",
+    "Curry",
+    "Cakes",
+    "Good for Families",
+    "Lunch",
+    "English Menu"
+   ],
+   "budget": 1,
+   "url": "https://www.visitnara.jp/venues/D013622/"
+  },
+  {
+   "name": "一条 新大宮駅前店",
+   "fullName": "Ichijo (Shin-Omiya Station)",
+   "lat": 34.6847453,
+   "lng": 135.8117413,
+   "address": "奈良市大宮町6-1-2",
+   "subs": [
+    "Bars & Izakaya",
+    "Japanese Restaurants",
+    "Nightlife"
+   ],
+   "tags": [
+    "Izakaya",
+    "Dinner",
+    "Good for Families",
+    "Mid-range",
+    "English Spoken",
+    "Nightlife"
+   ],
+   "budget": 2,
+   "url": "https://www.visitnara.jp/venues/D01318/"
+  },
+  {
+   "name": "K Coffee",
+   "fullName": "K Coffee",
+   "lat": 34.6422216,
+   "lng": 135.78264430000002,
+   "address": "大和郡山市柳4-46",
+   "subs": [
+    "Western Cafes"
+   ],
+   "tags": [
+    "Coffee Shop",
+    "Good for Families",
+    "Local Specialty",
+    "Goldfish"
+   ],
+   "budget": 1,
+   "url": "https://www.visitnara.jp/venues/D01216/"
+  },
+  {
+   "name": "アランカフェ",
+   "fullName": "Aran Cafe",
+   "lat": 34.6470184,
+   "lng": 135.78170550000004,
+   "address": "大和郡山市南郡山町527-11",
+   "subs": [
+    "Japanese Cafes"
+   ],
+   "tags": [
+    "Coffee Shop",
+    "Japanese Cafe",
+    "Retro Japan",
+    "Dinner",
+    "Cakes"
+   ],
+   "budget": 1,
+   "url": "https://www.visitnara.jp/venues/D01214/"
+  },
+  {
+   "name": "和カフェ 森嘉",
+   "fullName": "Wa Cafe Morika",
+   "lat": 34.6468351,
+   "lng": 135.78360810000004,
+   "address": "大和郡山市柳3-1",
+   "subs": [
+    "Japanese Cafes"
+   ],
+   "tags": [
+    "Japanese Sweets",
+    "Japanese Cafe",
+    "Good for Families"
+   ],
+   "budget": 1,
+   "url": "https://www.visitnara.jp/venues/D01205/"
+  },
+  {
+   "name": "Pizzeria & Bar サンプーペー",
+   "fullName": "St. Poupee",
+   "lat": 34.6462491,
+   "lng": 135.78386360000002,
+   "address": "大和郡山市北大工町12",
+   "subs": [
+    "Western Restaurants"
+   ],
+   "tags": [
+    "Italian Cuisine",
+    "International Cuisine",
+    "Pizza",
+    "Pasta",
+    "Wine Bar"
+   ],
+   "budget": 2,
+   "url": "https://www.visitnara.jp/venues/D01202/"
+  },
+  {
+   "name": "天平庵 大和郡山店（併設カフェ）",
+   "fullName": "Tenpyoan Cafe (Yamato Koriyama)",
+   "lat": 34.6595453,
+   "lng": 135.78878540000005,
+   "address": "大和郡山市九条町156-1",
+   "subs": [
+    "Edible Gifts",
+    "Japanese Cafes"
+   ],
+   "tags": [
+    "Japanese Sweets",
+    "Good for Families",
+    "Good for Kids",
+    "English Menu"
+   ],
+   "budget": 1,
+   "url": "https://www.visitnara.jp/venues/D01194/"
+  },
+  {
+   "name": "レストラン ル・ボワ（登大路ホテル奈良）",
+   "fullName": "Restaurant Le Bois（Noborioji Hotel Nara)",
+   "lat": 34.6842123,
+   "lng": 135.829923,
+   "address": "奈良市登大路町40-1",
+   "subs": [
+    "Western Restaurants"
+   ],
+   "tags": [
+    "Dinner",
+    "Lunch",
+    "Luxury",
+    "French Cuisine"
+   ],
+   "budget": 4,
+   "url": "https://www.visitnara.jp/venues/D01094/"
+  },
+  {
+   "name": "利光",
+   "fullName": "Riko",
+   "lat": 34.6747549,
+   "lng": 135.82292670000004,
+   "address": "奈良市西木辻町100-1",
+   "subs": [
+    "Japanese Restaurants"
+   ],
+   "tags": [
+    "Japanese Cuisine",
+    "Kaiseki",
+    "Mid-range",
+    "Popular Eats"
+   ],
+   "budget": 3,
+   "url": "https://www.visitnara.jp/venues/D01077/"
+  },
+  {
+   "name": "French Omoya",
+   "fullName": "French Omoya",
+   "lat": 34.6773354,
+   "lng": 135.8330701,
+   "address": "奈良市公納堂町11",
+   "subs": [
+    "Western Restaurants"
+   ],
+   "tags": [
+    "French Cuisine",
+    "International Cuisine",
+    "Mid-range",
+    "Lunch",
+    "Dinner"
+   ],
+   "budget": 3,
+   "url": "https://www.visitnara.jp/venues/D01074/"
+  },
+  {
+   "name": "柳茶屋",
+   "fullName": "Yanagijaya",
+   "lat": 34.682798633869666,
+   "lng": 135.83328928944093,
+   "address": "奈良市登大路町4-48 興福寺本坊隣",
+   "subs": [
+    "Japanese Cafes"
+   ],
+   "tags": [
+    "Japanese Cuisine",
+    "Kaiseki",
+    "Japanese Sweets",
+    "Green Tea",
+    "Budget",
+    "Lunch",
+    "Traditional Japan",
+    "Tea & Tea Ceremony"
+   ],
+   "budget": 1,
+   "url": "https://www.visitnara.jp/venues/D01067/"
+  },
+  {
+   "name": "ステーキ屋さんの和牛スジカレー 奈良本店",
+   "fullName": "Wagyu Suji Curry (Nara)",
+   "lat": 34.6818986,
+   "lng": 135.82880369999998,
+   "address": "奈良市橋本町28 春日三条通り館2F",
+   "subs": [
+    "Japanese Restaurants"
+   ],
+   "tags": [
+    "Curry",
+    "Mid-range",
+    "Lunch",
+    "English Spoken",
+    "English Menu",
+    "Good for Families"
+   ],
+   "budget": 2,
+   "url": "https://www.visitnara.jp/venues/D01065/"
+  },
+  {
+   "name": "水谷茶屋",
+   "fullName": "Mizuyachaya",
+   "lat": 34.683449,
+   "lng": 135.84679370000003,
+   "address": "奈良市春日野町30",
+   "subs": [
+    "Japanese Cafes"
+   ],
+   "tags": [
+    "Japanese Sweets",
+    "Japanese Cuisine",
+    "Udon",
+    "Soba",
+    "Budget",
+    "Lunch",
+    "Traditional Japan",
+    "Soba & Somen"
+   ],
+   "budget": 1,
+   "url": "https://www.visitnara.jp/venues/D01057/"
+  },
+  {
+   "name": "春日荷茶屋",
+   "fullName": "Kasuga Ninai Jaya",
+   "lat": 34.68225888579723,
+   "lng": 135.84344855211486,
+   "address": "奈良市春日野町160",
+   "subs": [
+    "Japanese Cafes"
+   ],
+   "tags": [
+    "Japanese Sweets",
+    "Japanese Cuisine",
+    "Green Tea",
+    "Budget",
+    "Lunch",
+    "Traditional Japan",
+    "Local Specialty"
+   ],
+   "budget": 1,
+   "url": "https://www.visitnara.jp/venues/D01056/"
+  },
+  {
+   "name": "ベトナム料理 コムゴン",
+   "fullName": "Com Ngon",
+   "lat": 34.6830735,
+   "lng": 135.82853150000005,
+   "address": "奈良市東向南町19 2F",
+   "subs": [
+    "Western Restaurants"
+   ],
+   "tags": [
+    "Vietnamese Cuisine",
+    "Budget",
+    "Lunch",
+    "Dinner"
+   ],
+   "budget": 2,
+   "url": "https://www.visitnara.jp/venues/D01046/"
+  },
+  {
+   "name": "和風れすとらん 春日",
+   "fullName": "Wafu Restaurant Kasuga",
+   "lat": 34.68425217643137,
+   "lng": 135.82955314477476,
+   "address": "奈良市登大路町40 春日ホテル内",
+   "subs": [
+    "Japanese Restaurants"
+   ],
+   "tags": [
+    "Japanese Cuisine",
+    "Kaiseki",
+    "Budget",
+    "Lunch",
+    "Dinner",
+    "Traditional Japan",
+    "English Menu"
+   ],
+   "budget": 2,
+   "url": "https://www.visitnara.jp/venues/D01041/"
+  },
+  {
+   "name": "旬菓萬葉 天平庵 東大寺店",
+   "fullName": "Tenpyoan (Higashi Todaiji)",
+   "lat": 34.68382426491469,
+   "lng": 135.8387016655372,
+   "address": "奈良市春日野町16",
+   "subs": [
+    "Edible Gifts",
+    "Japanese Cafes"
+   ],
+   "tags": [
+    "Japanese Sweets",
+    "Green Tea",
+    "Budget",
+    "Lunch",
+    "Traditional Japan",
+    "Tea & Tea Whisks"
+   ],
+   "budget": 1,
+   "url": "https://www.visitnara.jp/venues/D01038/"
+  },
+  {
+   "name": "ミアズブレッド",
+   "fullName": "Mia's Bread",
+   "lat": 34.6993713,
+   "lng": 135.7968088,
+   "address": "奈良市椿井町48",
+   "subs": [
+    "Western Cafes",
+    "Western Restaurants"
+   ],
+   "tags": [
+    "Coffee Shop",
+    "Cakes",
+    "Bakery",
+    "Vegan",
+    "Mid-range",
+    "English Menu"
+   ],
+   "budget": 2,
+   "url": "https://www.visitnara.jp/venues/D01037/"
+  },
+  {
+   "name": "無鉄砲しゃばとん",
+   "fullName": "Muteppo Shabaton",
+   "lat": 34.6701526,
+   "lng": 135.78888819999997,
+   "address": "奈良市六条町124-1",
+   "subs": [
+    "Noodles",
+    "Japanese Restaurants"
+   ],
+   "tags": [
+    "Ramen",
+    "Japanese Cuisine",
+    "Budget"
+   ],
+   "budget": 1,
+   "url": "https://www.visitnara.jp/venues/D01030/"
+  },
+  {
+   "name": "くるみの木",
+   "fullName": "Kuruminoki",
+   "lat": 34.6920194,
+   "lng": 135.81402419999995,
+   "address": "奈良市法蓮町567-1",
+   "subs": [
+    "Western Cafes",
+    "Western Restaurants"
+   ],
+   "tags": [
+    "International Cuisine",
+    "Good for Families",
+    "Lunch",
+    "Dinner",
+    "Deer Souvenirs"
+   ],
+   "budget": 2,
+   "url": "https://www.visitnara.jp/venues/D01029/"
+  },
+  {
+   "name": "Public House Ritz",
+   "fullName": "Public House Ritz",
+   "lat": 34.6815239,
+   "lng": 135.82924330000003,
+   "address": "奈良市橋本町1-1 ならまち長屋",
+   "subs": [
+    "Bars & Izakaya",
+    "Nightlife"
+   ],
+   "tags": [
+    "Bar",
+    "International Cuisine",
+    "Lunch",
+    "Dinner",
+    "Nightlife"
+   ],
+   "budget": 2,
+   "url": "https://www.visitnara.jp/venues/D00474/"
+  },
+  {
+   "name": "尾川",
+   "fullName": "Ogawa",
+   "lat": 34.6498086,
+   "lng": 135.78674219999994,
+   "address": "大和郡山市雑穀町17",
+   "subs": [
+    "Japanese Restaurants"
+   ],
+   "tags": [
+    "Kaiseki",
+    "Japanese Cuisine",
+    "Luxury",
+    "Acclaimed Dining",
+    "Good for Families",
+    "Traditional Japan"
+   ],
+   "budget": 4,
+   "url": "https://www.visitnara.jp/venues/D00315/"
+  },
+  {
+   "name": "和 やまむら",
+   "fullName": "Wa Yamamura",
+   "lat": 34.68585705080451,
+   "lng": 135.81284688776623,
+   "address": "奈良市芝辻町2-11-15",
+   "subs": [
+    "Japanese Restaurants"
+   ],
+   "tags": [
+    "Japanese Cuisine",
+    "Kaiseki",
+    "Mid-range",
+    "Lunch",
+    "Dinner",
+    "Acclaimed Dining",
+    "English Menu",
+    "English Spoken",
+    "Traditional Japan"
+   ],
+   "budget": 3,
+   "url": "https://www.visitnara.jp/venues/D00228/"
+  },
+  {
+   "name": "川波",
+   "fullName": "Kawanami",
+   "lat": 34.6859123,
+   "lng": 135.81008670000006,
+   "address": "奈良市芝辻町4-6-14 沢井ビル1F",
+   "subs": [
+    "Japanese Restaurants"
+   ],
+   "tags": [
+    "Japanese Cuisine",
+    "Yamato Vegetables",
+    "Mid-range",
+    "Lunch",
+    "Dinner"
+   ],
+   "budget": 3,
+   "url": "https://www.visitnara.jp/venues/D00226/"
+  },
+  {
+   "name": "枯淡",
+   "fullName": "Kotan",
+   "lat": 34.6847506,
+   "lng": 135.810828,
+   "address": "奈良市大宮町6-2-17 千曲ビル1F",
+   "subs": [
+    "Japanese Restaurants"
+   ],
+   "tags": [
+    "Japanese Cuisine",
+    "Kaiseki",
+    "Organic",
+    "Yamato Vegetables",
+    "Mid-range",
+    "Lunch",
+    "Dinner",
+    "Traditional Japan"
+   ],
+   "budget": 3,
+   "url": "https://www.visitnara.jp/venues/D00224/"
+  },
+  {
+   "name": "神戸亭",
+   "fullName": "Kobetei",
+   "lat": 34.6834177,
+   "lng": 135.80803330000003,
+   "address": "奈良市大宮町4-303-3",
+   "subs": [
+    "Japanese Restaurants"
+   ],
+   "tags": [
+    "Izakaya",
+    "Japanese Cuisine",
+    "Sake",
+    "Mid-range",
+    "Dinner",
+    "Acclaimed Dining"
+   ],
+   "budget": 3,
+   "url": "https://www.visitnara.jp/venues/D00223/"
+  },
+  {
+   "name": "さくらバーガー",
+   "fullName": "Sakura Burger",
+   "lat": 34.6848927,
+   "lng": 135.82863969999994,
+   "address": "奈良市東向北町6",
+   "subs": [
+    "Western Restaurants"
+   ],
+   "tags": [
+    "Hamburger",
+    "International Cuisine",
+    "Budget",
+    "Lunch",
+    "Dinner",
+    "English Menu"
+   ],
+   "budget": 2,
+   "url": "https://www.visitnara.jp/venues/D00222/"
+  },
+  {
+   "name": "志津香 公園店",
+   "fullName": "Shizuka (Nara Park)",
+   "lat": 34.684343,
+   "lng": 135.83694460000004,
+   "address": "奈良市登大路町59-11",
+   "subs": [
+    "Japanese Restaurants"
+   ],
+   "tags": [
+    "Japanese Cuisine",
+    "Budget",
+    "Lunch",
+    "Dinner",
+    "English Spoken"
+   ],
+   "budget": 2,
+   "url": "https://www.visitnara.jp/venues/D00206/"
+  },
+  {
+   "name": "菊水楼",
+   "fullName": "Kikusuiro",
+   "lat": 34.6814877,
+   "lng": 135.83435600000007,
+   "address": "奈良市高畑町1130",
+   "subs": [
+    "Japanese Restaurants"
+   ],
+   "tags": [
+    "Japanese Cuisine",
+    "Luxury",
+    "Lunch",
+    "Traditional Japan"
+   ],
+   "budget": 4,
+   "url": "https://www.visitnara.jp/venues/D00196/"
+  },
+  {
+   "name": "玄",
+   "fullName": "Gen",
+   "lat": 34.6768466,
+   "lng": 135.83385339999995,
+   "address": "奈良市福智院町23-2",
+   "subs": [
+    "Japanese Restaurants"
+   ],
+   "tags": [
+    "Japanese Cuisine",
+    "Soba",
+    "Lunch",
+    "Dinner",
+    "Acclaimed Dining",
+    "Popular Eats",
+    "Traditional Architecture",
+    "Soba & Somen"
+   ],
+   "budget": 4,
+   "url": "https://www.visitnara.jp/venues/D00188/"
+  },
+  {
+   "name": "カフェ マル",
+   "fullName": "Cafe Maru",
+   "lat": 34.678381648776224,
+   "lng": 135.8285064981476,
+   "address": "奈良市脇戸町19",
+   "subs": [
+    "Japanese Cafes",
+    "Japanese Restaurants"
+   ],
+   "tags": [
+    "Japanese Cafe",
+    "Lunch",
+    "Dinner",
+    "Mid-range",
+    "Curry",
+    "Cakes",
+    "Good for Families"
+   ],
+   "budget": 2,
+   "url": "https://www.visitnara.jp/venues/D00180/"
+  },
+  {
+   "name": "粟 ならまち店",
+   "fullName": "Awa (Naramachi)",
+   "lat": 34.678613,
+   "lng": 135.83065080000006,
+   "address": "奈良市勝南院町1",
+   "subs": [
+    "Japanese Restaurants"
+   ],
+   "tags": [
+    "Japanese Cuisine",
+    "Yamato Vegetables",
+    "Mid-range",
+    "Local Specialty",
+    "Lunch",
+    "Dinner",
+    "Organic",
+    "Good for Families"
+   ],
+   "budget": 3,
+   "url": "https://www.visitnara.jp/venues/D00169/"
+  },
+  {
+   "name": "あしびの郷",
+   "fullName": "Ashibiyahonpo",
+   "lat": 34.6778811,
+   "lng": 135.82863150000003,
+   "address": "奈良市脇戸町29",
+   "subs": [
+    "Japanese Restaurants"
+   ],
+   "tags": [
+    "Japanese Cuisine",
+    "Udon",
+    "Yamato Vegetables",
+    "Mid-range",
+    "Local Specialty",
+    "English Spoken",
+    "English Menu",
+    "Good for Families"
+   ],
+   "budget": 2,
+   "url": "https://www.visitnara.jp/venues/D00164/"
+  },
+  {
+   "name": "串づ串",
+   "fullName": "Kushizukushi",
+   "lat": 34.6785977,
+   "lng": 135.8246087,
+   "address": "奈良市柳町31 和田ビル1F",
+   "subs": [
+    "Bars & Izakaya",
+    "Japanese Restaurants",
+    "Nightlife"
+   ],
+   "tags": [
+    "Izakaya",
+    "Japanese Cuisine",
+    "Sake",
+    "Mid-range",
+    "Dinner",
+    "Nightlife"
+   ],
+   "budget": 2,
+   "url": "https://www.visitnara.jp/venues/D00161/"
+  },
+  {
+   "name": "Trattoria Piano",
+   "fullName": "Trattoria Piano",
+   "lat": 34.68209580000001,
+   "lng": 135.82886759999997,
+   "address": "奈良市橋本町15-1",
+   "subs": [
+    "Western Restaurants"
+   ],
+   "tags": [
+    "Italian Cuisine",
+    "Pasta",
+    "Pizza",
+    "Vegetarian",
+    "Yamato Vegetables",
+    "Vegan",
+    "Budget",
+    "Lunch",
+    "English Menu"
+   ],
+   "budget": 2,
+   "url": "https://www.visitnara.jp/venues/D00150/"
+  },
+  {
+   "name": "元喜神",
+   "fullName": "Genkishin",
+   "lat": 34.68263631124974,
+   "lng": 135.82842945826644,
+   "address": "奈良市東向南町26",
+   "subs": [
+    "Noodles",
+    "Japanese Restaurants"
+   ],
+   "tags": [
+    "Ramen",
+    "Budget",
+    "Lunch",
+    "Dinner"
+   ],
+   "budget": 1,
+   "url": "https://www.visitnara.jp/venues/D00109/"
+  },
+  {
+   "name": "やたがらす 奈良店",
+   "fullName": "Yatagarasu (Nara)",
+   "lat": 34.68238430708807,
+   "lng": 135.82623428035663,
+   "address": "奈良市林小路町13-1",
+   "subs": [
+    "Japanese Restaurants",
+    "Bars & Izakaya"
+   ],
+   "tags": [
+    "Izakaya",
+    "Japanese Cuisine",
+    "Sake",
+    "Mid-range",
+    "Yakitori",
+    "Good for Families",
+    "English Menu"
+   ],
+   "budget": 3,
+   "url": "https://www.visitnara.jp/venues/D00101/"
+  },
+  {
+   "name": "亜耶",
+   "fullName": "Aya",
+   "lat": 34.68401836535659,
+   "lng": 135.8256312337296,
+   "address": "奈良市高天町38-3 近鉄高天ビルB1F",
+   "subs": [
+    "Bars & Izakaya",
+    "Nightlife"
+   ],
+   "tags": [
+    "Izakaya",
+    "Japanese Cuisine",
+    "Sake",
+    "Mid-range",
+    "Lunch",
+    "Dinner",
+    "Acclaimed Dining",
+    "Nightlife"
+   ],
+   "budget": 3,
+   "url": "https://www.visitnara.jp/venues/D00092/"
+  },
+  {
+   "name": "釜粋本店",
+   "fullName": "Kamaiki Honten",
+   "lat": 34.6829801168472,
+   "lng": 135.8288316693115,
+   "address": "奈良市東向南町13-2",
+   "subs": [
+    "Noodles",
+    "Japanese Restaurants"
+   ],
+   "tags": [
+    "Udon",
+    "Japanese Cuisine",
+    "Udon",
+    "Tempura",
+    "Budget",
+    "Lunch",
+    "Dinner",
+    "English Menu"
+   ],
+   "budget": 1,
+   "url": "https://www.visitnara.jp/venues/D00082/"
+  },
+  {
+   "name": "麺闘庵",
+   "fullName": "Mentoan",
+   "lat": 34.681882,
+   "lng": 135.82890650000002,
+   "address": "奈良市橋本町30-1",
+   "subs": [
+    "Noodles",
+    "Japanese Restaurants"
+   ],
+   "tags": [
+    "Udon",
+    "Japanese Cuisine",
+    "Mid-range",
+    "English Menu",
+    "Lunch",
+    "Good for Families",
+    "Popular Eats"
+   ],
+   "budget": 1,
+   "url": "https://www.visitnara.jp/venues/D00081/"
+  },
+  {
+   "name": "かめや",
+   "fullName": "Kameya",
+   "lat": 34.681899573382466,
+   "lng": 135.82962368829112,
+   "address": "奈良市樽井町9",
+   "subs": [
+    "Japanese Restaurants"
+   ],
+   "tags": [
+    "Okonomiyaki",
+    "Japanese Cuisine",
+    "Mid-range",
+    "English Spoken",
+    "English Menu",
+    "Lunch",
+    "Dinner",
+    "Good for Families"
+   ],
+   "budget": 2,
+   "url": "https://www.visitnara.jp/venues/D00072/"
+  },
+  {
+   "name": "柿の葉すし本舗たなか なら本店",
+   "fullName": "Kakinohazushi Tanaka (Nara)",
+   "lat": 34.6840206,
+   "lng": 135.82898969999997,
+   "address": "奈良市東向中町5-2",
+   "subs": [
+    "Japanese Restaurants",
+    "Edible Gifts"
+   ],
+   "tags": [
+    "Kakinohazushi",
+    "Local Specialty",
+    "Japanese Sweets"
+   ],
+   "budget": 2,
+   "url": "https://www.visitnara.jp/venues/D00067/"
+  },
+  {
+   "name": "ベジタリアンレストラン 喜菜亭",
+   "fullName": "Vegetarian Restaurant Kinatei",
+   "lat": 34.6777383,
+   "lng": 135.82074379999997,
+   "address": "奈良市杉ヶ町25-1 フェリス駅前1F",
+   "subs": [
+    "Vegetarian-friendly",
+    "Japanese Restaurants"
+   ],
+   "tags": [
+    "Vegetarian",
+    "Japanese Cuisine",
+    "Mid-range",
+    "Lunch",
+    "Dinner",
+    "Good for Families"
+   ],
+   "budget": 2,
+   "url": "https://www.visitnara.jp/venues/D00058/"
+  },
+  {
+   "name": "和食とお酒 やまと庵",
+   "fullName": "Yamatoan",
+   "lat": 34.6817497,
+   "lng": 135.82117010000002,
+   "address": "奈良市三条町495-1 バナナビル1F",
+   "subs": [
+    "Japanese Restaurants",
+    "Bars & Izakaya",
+    "Nightlife"
+   ],
+   "tags": [
+    "Japanese Cuisine",
+    "Mid-range",
+    "Lunch",
+    "Dinner",
+    "Izakaya",
+    "Good for Families",
+    "Nightlife"
+   ],
+   "budget": 2,
+   "url": "https://www.visitnara.jp/venues/D00027/"
+  },
+  {
+   "name": "鉄板ステーキ シェルブルー",
+   "fullName": "Steak Ciel Bleu",
+   "lat": 34.6818616,
+   "lng": 135.82294960000002,
+   "address": "奈良市三条町470 綺羅星ビル2F",
+   "subs": [
+    "Western Restaurants",
+    "Nightlife"
+   ],
+   "tags": [
+    "Steak/BBQ",
+    "International Cuisine",
+    "French Cuisine",
+    "Mid-range",
+    "Lunch",
+    "Dinner",
+    "Nightlife"
+   ],
+   "budget": 2,
+   "url": "https://www.visitnara.jp/venues/D00026/"
+  },
+  {
+   "name": "あまのじゃく JR奈良店",
+   "fullName": "Amanojaku (JR Nara Station)",
+   "lat": 34.67860293121743,
+   "lng": 135.82068852453688,
+   "address": "奈良市杉ヶ町35-1",
+   "subs": [
+    "Noodles",
+    "Japanese Restaurants"
+   ],
+   "tags": [
+    "Ramen",
+    "Japanese Cuisine",
+    "Budget",
+    "Lunch",
+    "Dinner",
+    "Good for Families"
+   ],
+   "budget": 1,
+   "url": "https://www.visitnara.jp/venues/D00018/"
+  },
+  {
+   "name": "釜揚げうどん 重乃井",
+   "fullName": "Kama-age Udon Shigenoi",
+   "lat": 34.6779739,
+   "lng": 135.82094059999997,
+   "address": "奈良市杉ケ町17-1",
+   "subs": [
+    "Noodles",
+    "Japanese Restaurants"
+   ],
+   "tags": [
+    "Udon",
+    "Japanese Cuisine",
+    "Tempura",
+    "Budget",
+    "Lunch",
+    "Dinner",
+    "Good for Families"
+   ],
+   "budget": 1,
+   "url": "https://www.visitnara.jp/venues/D00013/"
+  },
+  {
+   "name": "茶論 奈良町店",
+   "fullName": "Salon Naramachi",
+   "lat": 34.68091,
+   "lng": 135.8297,
+   "address": "奈良市元林院町31-1",
+   "subs": [
+    "Japanese Cafes"
+   ],
+   "tags": [
+    "Tea Ceremony",
+    "Japanese Cafe",
+    "Activity",
+    "Traditional Japan"
+   ],
+   "budget": null,
+   "url": "https://www.visitnara.jp/venues/A02104/"
+  },
+  {
+   "name": "ワインバー セヴ",
+   "fullName": "Salon des Vins Seve",
+   "lat": 34.6795573,
+   "lng": 135.8293926,
+   "address": "奈良市西寺林町19-1",
+   "subs": [
+    "Bars & Izakaya",
+    "Nightlife"
+   ],
+   "tags": [
+    "Bar",
+    "Wine Bar",
+    "Nightlife"
+   ],
+   "budget": 3,
+   "url": "https://www.visitnara.jp/venues/A01565/"
+  },
+  {
+   "name": "バー フィディック",
+   "fullName": "Bar Fiddich",
+   "lat": 34.6807262,
+   "lng": 135.82980880000002,
+   "address": "奈良市南市町4 植畑ビル2F",
+   "subs": [
+    "Bars & Izakaya",
+    "Nightlife"
+   ],
+   "tags": [
+    "Bar",
+    "Cocktails",
+    "English Spoken",
+    "Nightlife"
+   ],
+   "budget": 2,
+   "url": "https://www.visitnara.jp/venues/A01564/"
+  },
+  {
+   "name": "バー チルアウト",
+   "fullName": "Cafe & Bar Chillout",
+   "lat": 34.6841546,
+   "lng": 135.82486819999997,
+   "address": "奈良市油阪町459-1 池口ビル3&4F",
+   "subs": [
+    "Bars & Izakaya",
+    "Nightlife"
+   ],
+   "tags": [
+    "Bar",
+    "Cocktails",
+    "Sake",
+    "Mid-range",
+    "Nightlife"
+   ],
+   "budget": 2,
+   "url": "https://www.visitnara.jp/venues/A01563/"
+  },
+  {
+   "name": "折衷旬彩 香月",
+   "fullName": "Secchu Shunsai Kagetsu",
+   "lat": 34.6794434,
+   "lng": 135.82923430000005,
+   "address": "奈良市下御門町28-1",
+   "subs": [
+    "Bars & Izakaya",
+    "Nightlife"
+   ],
+   "tags": [
+    "Izakaya",
+    "Japanese Cuisine",
+    "Pasta",
+    "English Menu",
+    "Lunch",
+    "Dinner",
+    "Nightlife"
+   ],
+   "budget": 3,
+   "url": "https://www.visitnara.jp/venues/A01325/"
+  },
+  {
+   "name": "オステリア オルベテッロ",
+   "fullName": "Osteria Orbetello",
+   "lat": 34.6477851,
+   "lng": 135.78537740000002,
+   "address": "大和郡山市紺屋町10",
+   "subs": [
+    "Western Restaurants"
+   ],
+   "tags": [
+    "Italian Cuisine",
+    "Wine Bar",
+    "Pizza",
+    "Romantic"
+   ],
+   "budget": null,
+   "url": "https://www.visitnara.jp/venues/A01211/"
+  },
+  {
+   "name": "奈良ホテル ザ・バー",
+   "fullName": "The Bar (Nara Hotel)",
+   "lat": 34.6800257943057,
+   "lng": 135.8340261190491,
+   "address": "奈良市高畑町1096 奈良ホテル 本館1F",
+   "subs": [
+    "Bars & Izakaya",
+    "Nightlife"
+   ],
+   "tags": [
+    "Bar",
+    "Cocktails",
+    "Retro Japan",
+    "Romantic",
+    "Nightlife"
+   ],
+   "budget": 2,
+   "url": "https://www.visitnara.jp/venues/A00201/"
+  },
+  {
+   "name": "ランプバー",
+   "fullName": "Lamp Bar",
+   "lat": 34.6824042,
+   "lng": 135.8272875,
+   "address": "奈良市角振町26 いせやビル1F",
+   "subs": [
+    "Bars & Izakaya",
+    "Nightlife"
+   ],
+   "tags": [
+    "Bar",
+    "Cocktails",
+    "Romantic",
+    "Nightlife"
+   ],
+   "budget": 2,
+   "url": "https://www.visitnara.jp/venues/A00112/"
+  },
+  {
+   "name": "蔵元　豊祝　奈良店",
+   "fullName": "Kuramoto Hoshuku",
+   "lat": 34.68436459999999,
+   "lng": 135.82831039999996,
+   "address": "奈良市東向28 奈良近鉄ビルB1",
+   "subs": [
+    "Bars & Izakaya"
+   ],
+   "tags": [
+    "Izakaya"
+   ],
+   "budget": null,
+   "url": "https://www.visitnara.jp/venues/77hptwiPTiWYqKGYeIcYAc/"
+  },
+  {
+   "name": "奈良の酒蔵　全部呑み　うまっしゅ",
+   "fullName": "Umasshu",
+   "lat": 34.6834765,
+   "lng": 135.82895600000006,
+   "address": "奈良市東向中町11 八宝マルハチビル1階",
+   "subs": [
+    "Bars & Izakaya"
+   ],
+   "tags": [
+    "Izakaya"
+   ],
+   "budget": null,
+   "url": "https://www.visitnara.jp/venues/5qwKgDKdpKuSogeumAOEA2/"
+  },
+  {
+   "name": "和洋バル　なか川",
+   "fullName": "Wayo Bar Nakagawa",
+   "lat": 34.6831124,
+   "lng": 135.8280787,
+   "address": "奈良市小西町２－３",
+   "subs": [
+    "Bars & Izakaya"
+   ],
+   "tags": [
+    "Izakaya"
+   ],
+   "budget": null,
+   "url": "https://www.visitnara.jp/venues/5gys0ZSCTuiAscCEiCI0So/"
+  },
+  {
+   "name": "かえる庵",
+   "fullName": "Kaeruan",
+   "lat": 34.6817374,
+   "lng": 135.82362920000003,
+   "address": "奈良市下三条町24-1",
+   "subs": [
+    "Bars & Izakaya"
+   ],
+   "tags": [
+    "Local Food",
+    "Izakaya"
+   ],
+   "budget": null,
+   "url": "https://www.visitnara.jp/venues/5ETgTHODJekq6wESoE4kUC/"
+  },
+  {
+   "name": "カフェ アンド キッチン ナナイロ",
+   "fullName": "CAFE & KITCHEN nanairo",
+   "lat": 34.6817776,
+   "lng": 135.8185006,
+   "address": "奈良市三条本町8-1 シルキア奈良2F",
+   "subs": [
+    "Western Cafes"
+   ],
+   "tags": [
+    "Japanese Cuisine",
+    "Lunch",
+    "Dinner",
+    "Acclaimed Dining",
+    "Popular Eats",
+    "Sweets"
+   ],
+   "budget": null,
+   "url": "https://www.visitnara.jp/venues/4Oz4K7EC4i4cfvEuoqBAFN/"
+  },
+  {
+   "name": "なら泉勇斎",
+   "fullName": "Nara Izumi Yusai",
+   "lat": 34.6797434,
+   "lng": 135.8293648,
+   "address": "奈良市西寺林町22",
+   "subs": [
+    "Bars & Izakaya"
+   ],
+   "tags": [
+    "Bar",
+    "Sake"
+   ],
+   "budget": null,
+   "url": "https://www.visitnara.jp/venues/47D4U8Atf2KCI4m8EgaIS8/"
+  },
+  {
+   "name": "豐樂",
+   "fullName": "Toyonoakari",
+   "lat": 34.681147,
+   "lng": 135.82899799999996,
+   "address": "奈良市餅飯殿町 35-1 中村ビル 2F",
+   "subs": [
+    "Bars & Izakaya"
+   ],
+   "tags": [
+    "Local Food",
+    "Izakaya"
+   ],
+   "budget": null,
+   "url": "https://www.visitnara.jp/venues/3BjaGeIZWMCeS4mKC6iQIy/"
+  },
+  {
+   "name": "小川又兵衛商店　ならまち店",
+   "fullName": "Ogawa Matabei",
+   "lat": 34.6777159,
+   "lng": 135.8322174,
+   "address": "奈良市鵲町8",
+   "subs": [
+    "Bars & Izakaya"
+   ],
+   "tags": [
+    "Sake"
+   ],
+   "budget": null,
+   "url": "https://www.visitnara.jp/venues/1AAeZ6tU6cOmSYMiaSG2MY/"
+  }
+ ],
+ "counts": {
+  "matched_bbox": 84
+ }
+}

@@ -1,0 +1,3068 @@
+{
+  "schema_version": 1,
+  "eval_date": "2026-11-29",
+  "gold_set": "data/eval/gold-set.json",
+  "inputs": {
+    "rest_base": "http://127.0.0.1:54321",
+    "env_file_present": true,
+    "credential_source": "process env",
+    "evidence_rows": 1731,
+    "evidence_places": 1084,
+    "catalog_rows": 16349,
+    "gold_rows": 61,
+    "tune_rows": 30,
+    "holdout_rows": 31,
+    "evidence_rows_by_category": {
+      "local": 165,
+      "korean": 34,
+      "queue": 7,
+      "award": 540,
+      "budget": 596,
+      "table": 342,
+      "sns": 35,
+      "trending": 0,
+      "new": 12
+    },
+    "feed_limit": 300,
+    "sns_limit": 60
+  },
+  "formulas": {
+    "classification": "multi-label per (place_key,category): TP/FP/FN; P=TP/(TP+FP), R=TP/(TP+FN), F1=2PR/(P+R). 예측 0건이면 P=0. 골드에 없는 장소는 FP 로 세지 않는다.",
+    "ranking": "grade 2=골드 정확카테고리, 1=다른 골드카테고리, 0=그 외. gain=2^grade-1 (3/1/0), DCG=sum(gain/log2(rank+1)), IDCG=골드 등급 내림차순, NDCG=DCG/IDCG. P@K=정확 히트/K.",
+    "duplicate_exposure": "1 - unique(previewKeys)/count(previewKeys)",
+    "area_tag_diversity": "unique(area or tag)/item count",
+    "verification": "claim+checked_at<=eval_date+https URL+발행처가 하나라도 있는 근거 행이 있는 추천 아이템 비율(메타데이터 검사)",
+    "wrong_merge": "unverified estimate = 같은 이름 80m 이내 쌍이 있는 표본 그룹 / 표본 그룹",
+    "ablation": "lexical=현재 피드 배치 순서(발행처→source_kind→최신성→근거수→key, 도시별 절단). source_weighted=같은 후보에 카테고리별 출처 가중치 합 descending, 동점은 현재 순서 유지. 새로운 후보를 만들지 않는다.",
+    "mmr": "score=lambda*relevance-(1-lambda)*maxSim, relevance=1-index/items.length, maxSim=same area 0.6+same tag 0.4. 이미 노출된 used key 는 후보에서 제외한다. lambda=0.6 이 현재 구현이며 λ=0.6 이 export 함수와 같은지 검증한다."
+  },
+  "limitations": [
+    "골드 라벨은 DB discovery_evidence 행을 전사한 것이지 원문 URL을 라이브 재확인한 결과가 아니다.",
+    "골드 23/61 행은 discovery_evidence 의 claim·excerpt 가 없다. 이 행은 같은 근거 행의 category·source_label·publisher·source_kind·URL·checked_at 으로 라벨을 만들었다(gold-set.json 의 label_policy.claim_coverage 참고).",
+    "분류 정밀도는 골드셋 안에서만 계산한다. 골드에 없는 추천 장소는 FP 로 셀 수 없어 과대 evaluate 될 수 있다.",
+    "현재 buildDiscoveryFeed 도 sns/trending/new 섹션을 만든다. sns/new 예측은 메인 피드와 buildSnsTrendFeed(sns 전 섹션, newcafe)의 합집합으로 잡았다.",
+    "buildSnsTrendFeed 는 discovery_evidence 전체를 장소별로 묶어 최근 원본·매체 근거가 있으면 편입한다. 골드 sns 라벨은 category=sns 행만 대상이라, 다른 카테고리 근거로 편입된 장소는 FP 로 집계된다(sns 정밀도는 이 라벨 정책의 영향).",
+    "new 골드 8행 중 7행이 food/dessert 다. newcafe 주제는 cafe 만 허용하므로 이 장소들은 구조적으로 FN 이다(예: kyoto:kojima-kawaramachi, osaka:rikuro-umeda).",
+    "MMR λ 어블레이션은 used 제외 후 후보가 2개 이상인 섹션에서만 달라진다. 미리보기 후보가 0~1개인 섹션이 많아 λ=0.4/0.6/0.8 결과가 같게 나올 수 있다.",
+    "중복노출률과 area/tag 다양성은 순서에 무관한 집합 기반 지표다. λ 가 순서만 바꾸면 이 값은 같고 NDCG@3 만 달라질 수 있다.",
+    "trending 은 DB category=trending 근거가 0건이라 골드 행이 없다. 파이프라인이 sns 근거에서 인기 요건을 파생해도 평가할 라벨이 없어 P/R/F1·랭킹은 unavailable 이다. 다만 골드 장소에 trending 이 예측되면 분류 FP 로는 집계된다(support 0 행의 predicted_count 참고).",
+    "P@K 의 upper bound 는 min(support,K)/K 다. support 가 작으면 낮은 P@K 는 모델 성능만을 뜻하지 않는다.",
+    "오병합은 병합 이력이 없어 unverified estimate 이며 실제 잘못 병합된 건수를 증명하지 않는다.",
+    "검증률은 메타데이터 검사다. 링크가 살아있거나 claim 이 사실인지 재확인하지 않았다.",
+    "파라미터 선택은 tune 만 사용했다. holdout 는 동일 설정의 단일 관찰값이며 tune 튜닝 결과를 성능으로 재사용하지 않았다.",
+    "평가일 2026-11-29 고정. DB 내용이 바뀌면 재실행 결과도 바뀐다."
+  ],
+  "shared": {
+    "place_matching": {
+      "checked": 61,
+      "matched": 61,
+      "failures": [],
+      "accuracy": 1
+    },
+    "gold_integrity": {
+      "checked": 61,
+      "matched": 61,
+      "failures": [],
+      "accuracy": 1
+    },
+    "duplicate_exposure": {
+      "osaka": {
+        "main_preview": 0,
+        "sns_preview": 0.5455,
+        "main_count": 21,
+        "sns_count": 33
+      },
+      "kyoto": {
+        "main_preview": 0,
+        "sns_preview": 0.6364,
+        "main_count": 17,
+        "sns_count": 22
+      },
+      "nara": {
+        "main_preview": 0,
+        "sns_preview": 0.5484,
+        "main_count": 15,
+        "sns_count": 31
+      }
+    },
+    "diversity": {
+      "osaka": {
+        "local": {
+          "items": 31,
+          "area_diversity": 0.0968,
+          "tag_cuisine_diversity": 0.3226
+        },
+        "korean": {
+          "items": 23,
+          "area_diversity": 0.1739,
+          "tag_cuisine_diversity": 0.6957
+        },
+        "queue": {
+          "items": 3,
+          "area_diversity": 0.3333,
+          "tag_cuisine_diversity": 1
+        },
+        "award": {
+          "items": 246,
+          "area_diversity": 0.0163,
+          "tag_cuisine_diversity": 0.1301
+        },
+        "budget": {
+          "items": 251,
+          "area_diversity": 0.0159,
+          "tag_cuisine_diversity": 0.1474
+        },
+        "table": {
+          "items": 234,
+          "area_diversity": 0.0214,
+          "tag_cuisine_diversity": 0.0684
+        },
+        "sns": {
+          "items": 7,
+          "area_diversity": 0.4286,
+          "tag_cuisine_diversity": 1
+        },
+        "trending": {
+          "items": 6,
+          "area_diversity": 0.5,
+          "tag_cuisine_diversity": 1
+        },
+        "new": {
+          "items": 2,
+          "area_diversity": 1,
+          "tag_cuisine_diversity": 1
+        },
+        "sns:social": {
+          "items": 7,
+          "area_diversity": 0.4286,
+          "tag_cuisine_diversity": 1
+        },
+        "sns:media": {
+          "items": 54,
+          "area_diversity": 0.1111,
+          "tag_cuisine_diversity": 0.5741
+        },
+        "sns:viral": {
+          "items": 4,
+          "area_diversity": 0.5,
+          "tag_cuisine_diversity": 1
+        },
+        "sns:newcafe": {
+          "items": 1,
+          "area_diversity": 1,
+          "tag_cuisine_diversity": 1
+        },
+        "sns:japan": {
+          "items": 56,
+          "area_diversity": 0.1071,
+          "tag_cuisine_diversity": 0.5893
+        },
+        "sns:korean": {
+          "items": 53,
+          "area_diversity": 0.1132,
+          "tag_cuisine_diversity": 0.566
+        },
+        "sns:dessert": {
+          "items": 3,
+          "area_diversity": 1,
+          "tag_cuisine_diversity": 1
+        },
+        "sns:shopping": {
+          "items": 2,
+          "area_diversity": 0.5,
+          "tag_cuisine_diversity": 1
+        },
+        "sns:sight": {
+          "items": 3,
+          "area_diversity": 0.6667,
+          "tag_cuisine_diversity": 1
+        }
+      },
+      "kyoto": {
+        "local": {
+          "items": 41,
+          "area_diversity": 0.2195,
+          "tag_cuisine_diversity": 0.1951
+        },
+        "korean": {
+          "items": 10,
+          "area_diversity": 0.4,
+          "tag_cuisine_diversity": 0.3
+        },
+        "queue": {
+          "items": 1,
+          "area_diversity": 1,
+          "tag_cuisine_diversity": 1
+        },
+        "award": {
+          "items": 255,
+          "area_diversity": 0.0275,
+          "tag_cuisine_diversity": 0.1098
+        },
+        "budget": {
+          "items": 256,
+          "area_diversity": 0.0273,
+          "tag_cuisine_diversity": 0.1133
+        },
+        "table": {
+          "items": 99,
+          "area_diversity": 0.0707,
+          "tag_cuisine_diversity": 0.0505
+        },
+        "sns": {
+          "items": 3,
+          "area_diversity": 0.6667,
+          "tag_cuisine_diversity": 1
+        },
+        "trending": {
+          "items": 1,
+          "area_diversity": 1,
+          "tag_cuisine_diversity": 1
+        },
+        "new": {
+          "items": 1,
+          "area_diversity": 1,
+          "tag_cuisine_diversity": 1
+        },
+        "sns:social": {
+          "items": 2,
+          "area_diversity": 1,
+          "tag_cuisine_diversity": 1
+        },
+        "sns:media": {
+          "items": 10,
+          "area_diversity": 0.7,
+          "tag_cuisine_diversity": 1
+        },
+        "sns:newcafe": {
+          "items": 1,
+          "area_diversity": 1,
+          "tag_cuisine_diversity": 1
+        },
+        "sns:japan": {
+          "items": 12,
+          "area_diversity": 0.6667,
+          "tag_cuisine_diversity": 1
+        },
+        "sns:korean": {
+          "items": 10,
+          "area_diversity": 0.7,
+          "tag_cuisine_diversity": 1
+        },
+        "sns:dessert": {
+          "items": 1,
+          "area_diversity": 1,
+          "tag_cuisine_diversity": 1
+        },
+        "sns:shopping": {
+          "items": 1,
+          "area_diversity": 1,
+          "tag_cuisine_diversity": 1
+        },
+        "sns:sight": {
+          "items": 2,
+          "area_diversity": 1,
+          "tag_cuisine_diversity": 1
+        }
+      },
+      "nara": {
+        "local": {
+          "items": 87,
+          "area_diversity": 0.046,
+          "tag_cuisine_diversity": 0.2759
+        },
+        "korean": {
+          "items": 1,
+          "area_diversity": 1,
+          "tag_cuisine_diversity": 1
+        },
+        "queue": {
+          "items": 3,
+          "area_diversity": 1,
+          "tag_cuisine_diversity": 1
+        },
+        "award": {
+          "items": 38,
+          "area_diversity": 0.0789,
+          "tag_cuisine_diversity": 0.3421
+        },
+        "budget": {
+          "items": 88,
+          "area_diversity": 0.0341,
+          "tag_cuisine_diversity": 0.2955
+        },
+        "table": {
+          "items": 9,
+          "area_diversity": 0.3333,
+          "tag_cuisine_diversity": 0.4444
+        },
+        "sns": {
+          "items": 4,
+          "area_diversity": 0.5,
+          "tag_cuisine_diversity": 1
+        },
+        "trending": {
+          "items": 2,
+          "area_diversity": 0.5,
+          "tag_cuisine_diversity": 1
+        },
+        "sns:social": {
+          "items": 4,
+          "area_diversity": 0.5,
+          "tag_cuisine_diversity": 1
+        },
+        "sns:media": {
+          "items": 60,
+          "area_diversity": 0.05,
+          "tag_cuisine_diversity": 0.2333
+        },
+        "sns:viral": {
+          "items": 2,
+          "area_diversity": 1,
+          "tag_cuisine_diversity": 1
+        },
+        "sns:japan": {
+          "items": 60,
+          "area_diversity": 0.05,
+          "tag_cuisine_diversity": 0.25
+        },
+        "sns:korean": {
+          "items": 60,
+          "area_diversity": 0.05,
+          "tag_cuisine_diversity": 0.2333
+        },
+        "sns:dessert": {
+          "items": 5,
+          "area_diversity": 0.4,
+          "tag_cuisine_diversity": 0.8
+        },
+        "sns:sight": {
+          "items": 5,
+          "area_diversity": 0.4,
+          "tag_cuisine_diversity": 1
+        }
+      }
+    },
+    "evidence_verification": {
+      "definition": "metadata check only: claim 문자열 + checked_at(YYYY-MM-DD, 평가일 이하) + https URL + 발행처/라벨. 라이브 내용 재확인 아님.",
+      "by_city_section": {
+        "osaka": {
+          "local": {
+            "items": 31,
+            "with_content_verified_source": 29,
+            "rate": 0.9355
+          },
+          "korean": {
+            "items": 23,
+            "with_content_verified_source": 21,
+            "rate": 0.913
+          },
+          "queue": {
+            "items": 3,
+            "with_content_verified_source": 2,
+            "rate": 0.6667
+          },
+          "award": {
+            "items": 246,
+            "with_content_verified_source": 246,
+            "rate": 1
+          },
+          "budget": {
+            "items": 251,
+            "with_content_verified_source": 251,
+            "rate": 1
+          },
+          "table": {
+            "items": 234,
+            "with_content_verified_source": 234,
+            "rate": 1
+          },
+          "sns": {
+            "items": 7,
+            "with_content_verified_source": 6,
+            "rate": 0.8571
+          },
+          "trending": {
+            "items": 6,
+            "with_content_verified_source": 5,
+            "rate": 0.8333
+          },
+          "new": {
+            "items": 2,
+            "with_content_verified_source": 2,
+            "rate": 1
+          },
+          "sns:social": {
+            "items": 7,
+            "with_content_verified_source": 6,
+            "rate": 0.8571
+          },
+          "sns:media": {
+            "items": 54,
+            "with_content_verified_source": 52,
+            "rate": 0.963
+          },
+          "sns:viral": {
+            "items": 4,
+            "with_content_verified_source": 4,
+            "rate": 1
+          },
+          "sns:newcafe": {
+            "items": 1,
+            "with_content_verified_source": 1,
+            "rate": 1
+          },
+          "sns:japan": {
+            "items": 56,
+            "with_content_verified_source": 53,
+            "rate": 0.9464
+          },
+          "sns:korean": {
+            "items": 53,
+            "with_content_verified_source": 50,
+            "rate": 0.9434
+          },
+          "sns:dessert": {
+            "items": 3,
+            "with_content_verified_source": 2,
+            "rate": 0.6667
+          },
+          "sns:shopping": {
+            "items": 2,
+            "with_content_verified_source": 2,
+            "rate": 1
+          },
+          "sns:sight": {
+            "items": 3,
+            "with_content_verified_source": 2,
+            "rate": 0.6667
+          }
+        },
+        "kyoto": {
+          "local": {
+            "items": 41,
+            "with_content_verified_source": 38,
+            "rate": 0.9268
+          },
+          "korean": {
+            "items": 10,
+            "with_content_verified_source": 10,
+            "rate": 1
+          },
+          "queue": {
+            "items": 1,
+            "with_content_verified_source": 0,
+            "rate": 0
+          },
+          "award": {
+            "items": 255,
+            "with_content_verified_source": 253,
+            "rate": 0.9922
+          },
+          "budget": {
+            "items": 256,
+            "with_content_verified_source": 256,
+            "rate": 1
+          },
+          "table": {
+            "items": 99,
+            "with_content_verified_source": 99,
+            "rate": 1
+          },
+          "sns": {
+            "items": 3,
+            "with_content_verified_source": 2,
+            "rate": 0.6667
+          },
+          "trending": {
+            "items": 1,
+            "with_content_verified_source": 1,
+            "rate": 1
+          },
+          "new": {
+            "items": 1,
+            "with_content_verified_source": 1,
+            "rate": 1
+          },
+          "sns:social": {
+            "items": 2,
+            "with_content_verified_source": 2,
+            "rate": 1
+          },
+          "sns:media": {
+            "items": 10,
+            "with_content_verified_source": 9,
+            "rate": 0.9
+          },
+          "sns:newcafe": {
+            "items": 1,
+            "with_content_verified_source": 1,
+            "rate": 1
+          },
+          "sns:japan": {
+            "items": 12,
+            "with_content_verified_source": 11,
+            "rate": 0.9167
+          },
+          "sns:korean": {
+            "items": 10,
+            "with_content_verified_source": 9,
+            "rate": 0.9
+          },
+          "sns:dessert": {
+            "items": 1,
+            "with_content_verified_source": 1,
+            "rate": 1
+          },
+          "sns:shopping": {
+            "items": 1,
+            "with_content_verified_source": 1,
+            "rate": 1
+          },
+          "sns:sight": {
+            "items": 2,
+            "with_content_verified_source": 2,
+            "rate": 1
+          }
+        },
+        "nara": {
+          "local": {
+            "items": 87,
+            "with_content_verified_source": 85,
+            "rate": 0.977
+          },
+          "korean": {
+            "items": 1,
+            "with_content_verified_source": 0,
+            "rate": 0
+          },
+          "queue": {
+            "items": 3,
+            "with_content_verified_source": 1,
+            "rate": 0.3333
+          },
+          "award": {
+            "items": 38,
+            "with_content_verified_source": 38,
+            "rate": 1
+          },
+          "budget": {
+            "items": 88,
+            "with_content_verified_source": 88,
+            "rate": 1
+          },
+          "table": {
+            "items": 9,
+            "with_content_verified_source": 9,
+            "rate": 1
+          },
+          "sns": {
+            "items": 4,
+            "with_content_verified_source": 3,
+            "rate": 0.75
+          },
+          "trending": {
+            "items": 2,
+            "with_content_verified_source": 2,
+            "rate": 1
+          },
+          "sns:social": {
+            "items": 4,
+            "with_content_verified_source": 3,
+            "rate": 0.75
+          },
+          "sns:media": {
+            "items": 60,
+            "with_content_verified_source": 59,
+            "rate": 0.9833
+          },
+          "sns:viral": {
+            "items": 2,
+            "with_content_verified_source": 1,
+            "rate": 0.5
+          },
+          "sns:japan": {
+            "items": 60,
+            "with_content_verified_source": 59,
+            "rate": 0.9833
+          },
+          "sns:korean": {
+            "items": 60,
+            "with_content_verified_source": 59,
+            "rate": 0.9833
+          },
+          "sns:dessert": {
+            "items": 5,
+            "with_content_verified_source": 4,
+            "rate": 0.8
+          },
+          "sns:sight": {
+            "items": 5,
+            "with_content_verified_source": 3,
+            "rate": 0.6
+          }
+        }
+      }
+    },
+    "wrong_merge": {
+      "status": "unverified estimate",
+      "scope": "자동 수집 카탈로그(active OSM place)만. 골드셋과 무관.",
+      "sampling": "같은 normalizeOsmName 그룹 중 2~30곳을 place_key 순으로 최대 20개 표본화하고, 각 그룹의 모든 쌍에 대해 80m 이내 여부를 센다(사전에 가까운 쌍이 있는 그룹만 고르지 않는다).",
+      "sampled_groups": 20,
+      "groups_with_pair_within_80m": 0,
+      "pairs_within_80m": 0,
+      "pairs_over_80m": 301,
+      "estimated_group_risk": 0,
+      "examples": [],
+      "reason": "discovery_places 에 병합 이력·원시 OSM 스냅샷이 없어 같은 가게인지 다른 지점인지 증명할 수 없다. parseOverpass 의 80m 규칙으로 합쳐졌을 가능성만 추정한다."
+    }
+  },
+  "tune": {
+    "classification": {
+      "perCategory": {
+        "local": {
+          "support": 5,
+          "predicted_count": 6,
+          "tp": 5,
+          "fp": 1,
+          "fn": 0,
+          "precision": 0.8333,
+          "recall": 1,
+          "f1": 0.9091
+        },
+        "korean": {
+          "support": 2,
+          "predicted_count": 2,
+          "tp": 2,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1,
+          "recall": 1,
+          "f1": 1
+        },
+        "queue": {
+          "support": 3,
+          "predicted_count": 3,
+          "tp": 3,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1,
+          "recall": 1,
+          "f1": 1
+        },
+        "award": {
+          "support": 2,
+          "predicted_count": 3,
+          "tp": 2,
+          "fp": 1,
+          "fn": 0,
+          "precision": 0.6667,
+          "recall": 1,
+          "f1": 0.8
+        },
+        "budget": {
+          "support": 5,
+          "predicted_count": 7,
+          "tp": 5,
+          "fp": 2,
+          "fn": 0,
+          "precision": 0.7143,
+          "recall": 1,
+          "f1": 0.8333
+        },
+        "table": {
+          "support": 4,
+          "predicted_count": 4,
+          "tp": 4,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1,
+          "recall": 1,
+          "f1": 1
+        },
+        "sns": {
+          "support": 5,
+          "predicted_count": 14,
+          "tp": 5,
+          "fp": 9,
+          "fn": 0,
+          "precision": 0.3571,
+          "recall": 1,
+          "f1": 0.5263
+        },
+        "trending": {
+          "support": 0,
+          "predicted_count": 4,
+          "tp": 0,
+          "fp": 4,
+          "fn": 0,
+          "precision": {
+            "value": "unavailable",
+            "reason": "이 split 에 해당 카테고리 골드 행이 0건"
+          },
+          "recall": {
+            "value": "unavailable",
+            "reason": "이 split 에 해당 카테고리 골드 행이 0건"
+          },
+          "f1": {
+            "value": "unavailable",
+            "reason": "이 split 에 해당 카테고리 골드 행이 0건"
+          }
+        },
+        "new": {
+          "support": 4,
+          "predicted_count": 1,
+          "tp": 1,
+          "fp": 0,
+          "fn": 3,
+          "precision": 1,
+          "recall": 0.25,
+          "f1": 0.4
+        }
+      },
+      "micro": {
+        "tp": 27,
+        "fp": 17,
+        "fn": 3,
+        "precision": 0.6136,
+        "recall": 0.9,
+        "f1": 0.7297,
+        "categories_with_support": 8
+      },
+      "scope": "gold-set-restricted"
+    },
+    "ranking": {
+      "perCategory": {
+        "local": {
+          "support": 5,
+          "k3": {
+            "precision_at_k": 0.3333,
+            "precision_ceiling": 1,
+            "dcg": 3,
+            "idcg": 6.3928,
+            "ndcg": 0.4693,
+            "evaluated_items": 3
+          },
+          "k5": {
+            "precision_at_k": 0.2,
+            "precision_ceiling": 1,
+            "dcg": 3,
+            "idcg": 8.8454,
+            "ndcg": 0.3392,
+            "evaluated_items": 5
+          },
+          "k10": {
+            "precision_at_k": 0.1,
+            "precision_ceiling": 0.5,
+            "dcg": 3,
+            "idcg": 10.4405,
+            "ndcg": 0.2873,
+            "evaluated_items": 10
+          }
+        },
+        "korean": {
+          "support": 2,
+          "k3": {
+            "precision_at_k": 0,
+            "precision_ceiling": 0.6667,
+            "dcg": 0,
+            "idcg": 5.3928,
+            "ndcg": 0,
+            "evaluated_items": 3
+          },
+          "k5": {
+            "precision_at_k": 0,
+            "precision_ceiling": 0.4,
+            "dcg": 0,
+            "idcg": 6.2103,
+            "ndcg": 0,
+            "evaluated_items": 5
+          },
+          "k10": {
+            "precision_at_k": 0.1,
+            "precision_ceiling": 0.2,
+            "dcg": 0.8672,
+            "idcg": 7.8054,
+            "ndcg": 0.1111,
+            "evaluated_items": 10
+          }
+        },
+        "queue": {
+          "support": 3,
+          "k3": {
+            "precision_at_k": 0.6667,
+            "precision_ceiling": 1,
+            "dcg": 4.8928,
+            "idcg": 6.3928,
+            "ndcg": 0.7654,
+            "evaluated_items": 3
+          },
+          "k5": {
+            "precision_at_k": 0.6,
+            "precision_ceiling": 0.6,
+            "dcg": 6.1848,
+            "idcg": 7.2103,
+            "ndcg": 0.8578,
+            "evaluated_items": 5
+          },
+          "k10": {
+            "precision_at_k": 0.3,
+            "precision_ceiling": 0.3,
+            "dcg": 6.1848,
+            "idcg": 8.8054,
+            "ndcg": 0.7024,
+            "evaluated_items": 7
+          }
+        },
+        "award": {
+          "support": 2,
+          "k3": {
+            "precision_at_k": 0.3333,
+            "precision_ceiling": 0.6667,
+            "dcg": 3,
+            "idcg": 5.3928,
+            "ndcg": 0.5563,
+            "evaluated_items": 3
+          },
+          "k5": {
+            "precision_at_k": 0.2,
+            "precision_ceiling": 0.4,
+            "dcg": 3,
+            "idcg": 6.2103,
+            "ndcg": 0.4831,
+            "evaluated_items": 5
+          },
+          "k10": {
+            "precision_at_k": 0.1,
+            "precision_ceiling": 0.2,
+            "dcg": 3,
+            "idcg": 7.8054,
+            "ndcg": 0.3843,
+            "evaluated_items": 10
+          }
+        },
+        "budget": {
+          "support": 5,
+          "k3": {
+            "precision_at_k": 0.6667,
+            "precision_ceiling": 1,
+            "dcg": 3.3928,
+            "idcg": 6.3928,
+            "ndcg": 0.5307,
+            "evaluated_items": 3
+          },
+          "k5": {
+            "precision_at_k": 0.6,
+            "precision_ceiling": 1,
+            "dcg": 4.5533,
+            "idcg": 8.8454,
+            "ndcg": 0.5148,
+            "evaluated_items": 5
+          },
+          "k10": {
+            "precision_at_k": 0.3,
+            "precision_ceiling": 0.5,
+            "dcg": 4.5533,
+            "idcg": 10.4405,
+            "ndcg": 0.4361,
+            "evaluated_items": 10
+          }
+        },
+        "table": {
+          "support": 4,
+          "k3": {
+            "precision_at_k": 0,
+            "precision_ceiling": 1,
+            "dcg": 0,
+            "idcg": 6.3928,
+            "ndcg": 0,
+            "evaluated_items": 3
+          },
+          "k5": {
+            "precision_at_k": 0.2,
+            "precision_ceiling": 0.8,
+            "dcg": 1.292,
+            "idcg": 8.0717,
+            "ndcg": 0.1601,
+            "evaluated_items": 5
+          },
+          "k10": {
+            "precision_at_k": 0.2,
+            "precision_ceiling": 0.4,
+            "dcg": 2.3607,
+            "idcg": 9.6668,
+            "ndcg": 0.2442,
+            "evaluated_items": 10
+          }
+        },
+        "sns": {
+          "support": 5,
+          "k3": {
+            "precision_at_k": 0,
+            "precision_ceiling": 1,
+            "dcg": 0,
+            "idcg": 6.3928,
+            "ndcg": 0,
+            "evaluated_items": 3
+          },
+          "k5": {
+            "precision_at_k": 0.4,
+            "precision_ceiling": 1,
+            "dcg": 2.4526,
+            "idcg": 8.8454,
+            "ndcg": 0.2773,
+            "evaluated_items": 5
+          },
+          "k10": {
+            "precision_at_k": 0.2,
+            "precision_ceiling": 0.5,
+            "dcg": 3.3989,
+            "idcg": 10.4405,
+            "ndcg": 0.3255,
+            "evaluated_items": 10
+          }
+        },
+        "trending": {
+          "value": "unavailable",
+          "reason": "이 split 에 해당 카테고리 골드 행이 0건"
+        },
+        "new": {
+          "support": 4,
+          "k3": {
+            "precision_at_k": 0.3333,
+            "precision_ceiling": 1,
+            "dcg": 3,
+            "idcg": 6.3928,
+            "ndcg": 0.4693,
+            "evaluated_items": 3
+          },
+          "k5": {
+            "precision_at_k": 0.2,
+            "precision_ceiling": 0.8,
+            "dcg": 3,
+            "idcg": 8.0717,
+            "ndcg": 0.3717,
+            "evaluated_items": 3
+          },
+          "k10": {
+            "precision_at_k": 0.1,
+            "precision_ceiling": 0.4,
+            "dcg": 3,
+            "idcg": 9.6668,
+            "ndcg": 0.3103,
+            "evaluated_items": 3
+          }
+        }
+      },
+      "macro": {
+        "k3": {
+          "precision_at_k": 0.2917,
+          "ndcg": 0.3489,
+          "categories": 8
+        },
+        "k5": {
+          "precision_at_k": 0.3,
+          "ndcg": 0.3755,
+          "categories": 8
+        },
+        "k10": {
+          "precision_at_k": 0.175,
+          "ndcg": 0.3501,
+          "categories": 8
+        }
+      }
+    },
+    "rank_ablation": {
+      "lexical": {
+        "perCategory": {
+          "local": {
+            "support": 5,
+            "k3": {
+              "precision_at_k": 0.3333,
+              "precision_ceiling": 1,
+              "dcg": 3,
+              "idcg": 6.3928,
+              "ndcg": 0.4693,
+              "evaluated_items": 3
+            },
+            "k5": {
+              "precision_at_k": 0.2,
+              "precision_ceiling": 1,
+              "dcg": 3,
+              "idcg": 8.8454,
+              "ndcg": 0.3392,
+              "evaluated_items": 5
+            },
+            "k10": {
+              "precision_at_k": 0.1,
+              "precision_ceiling": 0.5,
+              "dcg": 3,
+              "idcg": 10.4405,
+              "ndcg": 0.2873,
+              "evaluated_items": 10
+            }
+          },
+          "korean": {
+            "support": 2,
+            "k3": {
+              "precision_at_k": 0,
+              "precision_ceiling": 0.6667,
+              "dcg": 0,
+              "idcg": 5.3928,
+              "ndcg": 0,
+              "evaluated_items": 3
+            },
+            "k5": {
+              "precision_at_k": 0,
+              "precision_ceiling": 0.4,
+              "dcg": 0,
+              "idcg": 6.2103,
+              "ndcg": 0,
+              "evaluated_items": 5
+            },
+            "k10": {
+              "precision_at_k": 0.1,
+              "precision_ceiling": 0.2,
+              "dcg": 0.8672,
+              "idcg": 7.8054,
+              "ndcg": 0.1111,
+              "evaluated_items": 10
+            }
+          },
+          "queue": {
+            "support": 3,
+            "k3": {
+              "precision_at_k": 0.6667,
+              "precision_ceiling": 1,
+              "dcg": 4.8928,
+              "idcg": 6.3928,
+              "ndcg": 0.7654,
+              "evaluated_items": 3
+            },
+            "k5": {
+              "precision_at_k": 0.6,
+              "precision_ceiling": 0.6,
+              "dcg": 6.1848,
+              "idcg": 7.2103,
+              "ndcg": 0.8578,
+              "evaluated_items": 5
+            },
+            "k10": {
+              "precision_at_k": 0.3,
+              "precision_ceiling": 0.3,
+              "dcg": 6.1848,
+              "idcg": 8.8054,
+              "ndcg": 0.7024,
+              "evaluated_items": 7
+            }
+          },
+          "award": {
+            "support": 2,
+            "k3": {
+              "precision_at_k": 0.3333,
+              "precision_ceiling": 0.6667,
+              "dcg": 3,
+              "idcg": 5.3928,
+              "ndcg": 0.5563,
+              "evaluated_items": 3
+            },
+            "k5": {
+              "precision_at_k": 0.2,
+              "precision_ceiling": 0.4,
+              "dcg": 3,
+              "idcg": 6.2103,
+              "ndcg": 0.4831,
+              "evaluated_items": 5
+            },
+            "k10": {
+              "precision_at_k": 0.1,
+              "precision_ceiling": 0.2,
+              "dcg": 3,
+              "idcg": 7.8054,
+              "ndcg": 0.3843,
+              "evaluated_items": 10
+            }
+          },
+          "budget": {
+            "support": 5,
+            "k3": {
+              "precision_at_k": 0.6667,
+              "precision_ceiling": 1,
+              "dcg": 3.3928,
+              "idcg": 6.3928,
+              "ndcg": 0.5307,
+              "evaluated_items": 3
+            },
+            "k5": {
+              "precision_at_k": 0.6,
+              "precision_ceiling": 1,
+              "dcg": 4.5533,
+              "idcg": 8.8454,
+              "ndcg": 0.5148,
+              "evaluated_items": 5
+            },
+            "k10": {
+              "precision_at_k": 0.3,
+              "precision_ceiling": 0.5,
+              "dcg": 4.5533,
+              "idcg": 10.4405,
+              "ndcg": 0.4361,
+              "evaluated_items": 10
+            }
+          },
+          "table": {
+            "support": 4,
+            "k3": {
+              "precision_at_k": 0,
+              "precision_ceiling": 1,
+              "dcg": 0,
+              "idcg": 6.3928,
+              "ndcg": 0,
+              "evaluated_items": 3
+            },
+            "k5": {
+              "precision_at_k": 0.2,
+              "precision_ceiling": 0.8,
+              "dcg": 1.292,
+              "idcg": 8.0717,
+              "ndcg": 0.1601,
+              "evaluated_items": 5
+            },
+            "k10": {
+              "precision_at_k": 0.2,
+              "precision_ceiling": 0.4,
+              "dcg": 2.3607,
+              "idcg": 9.6668,
+              "ndcg": 0.2442,
+              "evaluated_items": 10
+            }
+          },
+          "sns": {
+            "support": 5,
+            "k3": {
+              "precision_at_k": 0,
+              "precision_ceiling": 1,
+              "dcg": 0,
+              "idcg": 6.3928,
+              "ndcg": 0,
+              "evaluated_items": 3
+            },
+            "k5": {
+              "precision_at_k": 0.4,
+              "precision_ceiling": 1,
+              "dcg": 2.4526,
+              "idcg": 8.8454,
+              "ndcg": 0.2773,
+              "evaluated_items": 5
+            },
+            "k10": {
+              "precision_at_k": 0.3,
+              "precision_ceiling": 0.5,
+              "dcg": 3.7119,
+              "idcg": 10.4405,
+              "ndcg": 0.3555,
+              "evaluated_items": 10
+            }
+          },
+          "new": {
+            "support": 4,
+            "k3": {
+              "precision_at_k": 0.3333,
+              "precision_ceiling": 1,
+              "dcg": 3,
+              "idcg": 6.3928,
+              "ndcg": 0.4693,
+              "evaluated_items": 3
+            },
+            "k5": {
+              "precision_at_k": 0.2,
+              "precision_ceiling": 0.8,
+              "dcg": 3,
+              "idcg": 8.0717,
+              "ndcg": 0.3717,
+              "evaluated_items": 3
+            },
+            "k10": {
+              "precision_at_k": 0.1,
+              "precision_ceiling": 0.4,
+              "dcg": 3,
+              "idcg": 9.6668,
+              "ndcg": 0.3103,
+              "evaluated_items": 3
+            }
+          }
+        },
+        "truncated_sections": [],
+        "macro": {
+          "k3": {
+            "precision_at_k": 0.2917,
+            "ndcg": 0.3489
+          },
+          "k5": {
+            "precision_at_k": 0.3,
+            "ndcg": 0.3755
+          },
+          "k10": {
+            "precision_at_k": 0.1875,
+            "ndcg": 0.3539
+          }
+        }
+      },
+      "source_weighted": {
+        "perCategory": {
+          "local": {
+            "support": 5,
+            "k3": {
+              "precision_at_k": 0.3333,
+              "precision_ceiling": 1,
+              "dcg": 3,
+              "idcg": 6.3928,
+              "ndcg": 0.4693,
+              "evaluated_items": 3
+            },
+            "k5": {
+              "precision_at_k": 0.2,
+              "precision_ceiling": 1,
+              "dcg": 3,
+              "idcg": 8.8454,
+              "ndcg": 0.3392,
+              "evaluated_items": 5
+            },
+            "k10": {
+              "precision_at_k": 0.1,
+              "precision_ceiling": 0.5,
+              "dcg": 3,
+              "idcg": 10.4405,
+              "ndcg": 0.2873,
+              "evaluated_items": 10
+            }
+          },
+          "korean": {
+            "support": 2,
+            "k3": {
+              "precision_at_k": 0,
+              "precision_ceiling": 0.6667,
+              "dcg": 0,
+              "idcg": 5.3928,
+              "ndcg": 0,
+              "evaluated_items": 3
+            },
+            "k5": {
+              "precision_at_k": 0,
+              "precision_ceiling": 0.4,
+              "dcg": 0,
+              "idcg": 6.2103,
+              "ndcg": 0,
+              "evaluated_items": 5
+            },
+            "k10": {
+              "precision_at_k": 0.1,
+              "precision_ceiling": 0.2,
+              "dcg": 0.8672,
+              "idcg": 7.8054,
+              "ndcg": 0.1111,
+              "evaluated_items": 10
+            }
+          },
+          "queue": {
+            "support": 3,
+            "k3": {
+              "precision_at_k": 0.6667,
+              "precision_ceiling": 1,
+              "dcg": 4.8928,
+              "idcg": 6.3928,
+              "ndcg": 0.7654,
+              "evaluated_items": 3
+            },
+            "k5": {
+              "precision_at_k": 0.6,
+              "precision_ceiling": 0.6,
+              "dcg": 6.1848,
+              "idcg": 7.2103,
+              "ndcg": 0.8578,
+              "evaluated_items": 5
+            },
+            "k10": {
+              "precision_at_k": 0.3,
+              "precision_ceiling": 0.3,
+              "dcg": 6.1848,
+              "idcg": 8.8054,
+              "ndcg": 0.7024,
+              "evaluated_items": 7
+            }
+          },
+          "award": {
+            "support": 2,
+            "k3": {
+              "precision_at_k": 0.3333,
+              "precision_ceiling": 0.6667,
+              "dcg": 3,
+              "idcg": 5.3928,
+              "ndcg": 0.5563,
+              "evaluated_items": 3
+            },
+            "k5": {
+              "precision_at_k": 0.2,
+              "precision_ceiling": 0.4,
+              "dcg": 3,
+              "idcg": 6.2103,
+              "ndcg": 0.4831,
+              "evaluated_items": 5
+            },
+            "k10": {
+              "precision_at_k": 0.1,
+              "precision_ceiling": 0.2,
+              "dcg": 3,
+              "idcg": 7.8054,
+              "ndcg": 0.3843,
+              "evaluated_items": 10
+            }
+          },
+          "budget": {
+            "support": 5,
+            "k3": {
+              "precision_at_k": 0.6667,
+              "precision_ceiling": 1,
+              "dcg": 3.3928,
+              "idcg": 6.3928,
+              "ndcg": 0.5307,
+              "evaluated_items": 3
+            },
+            "k5": {
+              "precision_at_k": 0.6,
+              "precision_ceiling": 1,
+              "dcg": 4.5533,
+              "idcg": 8.8454,
+              "ndcg": 0.5148,
+              "evaluated_items": 5
+            },
+            "k10": {
+              "precision_at_k": 0.3,
+              "precision_ceiling": 0.5,
+              "dcg": 4.5533,
+              "idcg": 10.4405,
+              "ndcg": 0.4361,
+              "evaluated_items": 10
+            }
+          },
+          "table": {
+            "support": 4,
+            "k3": {
+              "precision_at_k": 0,
+              "precision_ceiling": 1,
+              "dcg": 0,
+              "idcg": 6.3928,
+              "ndcg": 0,
+              "evaluated_items": 3
+            },
+            "k5": {
+              "precision_at_k": 0,
+              "precision_ceiling": 0.8,
+              "dcg": 0,
+              "idcg": 8.0717,
+              "ndcg": 0,
+              "evaluated_items": 5
+            },
+            "k10": {
+              "precision_at_k": 0,
+              "precision_ceiling": 0.4,
+              "dcg": 0,
+              "idcg": 9.6668,
+              "ndcg": 0,
+              "evaluated_items": 10
+            }
+          },
+          "sns": {
+            "support": 5,
+            "k3": {
+              "precision_at_k": 0,
+              "precision_ceiling": 1,
+              "dcg": 0,
+              "idcg": 6.3928,
+              "ndcg": 0,
+              "evaluated_items": 3
+            },
+            "k5": {
+              "precision_at_k": 0.4,
+              "precision_ceiling": 1,
+              "dcg": 2.4526,
+              "idcg": 8.8454,
+              "ndcg": 0.2773,
+              "evaluated_items": 5
+            },
+            "k10": {
+              "precision_at_k": 0.3,
+              "precision_ceiling": 0.5,
+              "dcg": 3.7119,
+              "idcg": 10.4405,
+              "ndcg": 0.3555,
+              "evaluated_items": 10
+            }
+          },
+          "new": {
+            "support": 4,
+            "k3": {
+              "precision_at_k": 0.3333,
+              "precision_ceiling": 1,
+              "dcg": 3,
+              "idcg": 6.3928,
+              "ndcg": 0.4693,
+              "evaluated_items": 3
+            },
+            "k5": {
+              "precision_at_k": 0.2,
+              "precision_ceiling": 0.8,
+              "dcg": 3,
+              "idcg": 8.0717,
+              "ndcg": 0.3717,
+              "evaluated_items": 3
+            },
+            "k10": {
+              "precision_at_k": 0.1,
+              "precision_ceiling": 0.4,
+              "dcg": 3,
+              "idcg": 9.6668,
+              "ndcg": 0.3103,
+              "evaluated_items": 3
+            }
+          }
+        },
+        "truncated_sections": [],
+        "macro": {
+          "k3": {
+            "precision_at_k": 0.2917,
+            "ndcg": 0.3489
+          },
+          "k5": {
+            "precision_at_k": 0.275,
+            "ndcg": 0.3555
+          },
+          "k10": {
+            "precision_at_k": 0.1625,
+            "ndcg": 0.3234
+          }
+        }
+      }
+    },
+    "mmr_ablation": {
+      "lambda_0.4": {
+        "lambda": 0.4,
+        "preview_count": 53,
+        "duplicate_exposure_rate": 0,
+        "area_diversity": 0.3019,
+        "tag_diversity": 0.6981,
+        "macro_ndcg_at_3": 0.212,
+        "ndcg_by_category": {
+          "local": 0,
+          "korean": 0,
+          "queue": 0.2961,
+          "award": 0.5563,
+          "budget": 0.0782,
+          "table": 0,
+          "sns": 0.2961,
+          "new": 0.4693
+        }
+      },
+      "lambda_0.6": {
+        "lambda": 0.6,
+        "preview_count": 53,
+        "duplicate_exposure_rate": 0,
+        "area_diversity": 0.3019,
+        "tag_diversity": 0.6981,
+        "macro_ndcg_at_3": 0.212,
+        "ndcg_by_category": {
+          "local": 0,
+          "korean": 0,
+          "queue": 0.2961,
+          "award": 0.5563,
+          "budget": 0.0782,
+          "table": 0,
+          "sns": 0.2961,
+          "new": 0.4693
+        }
+      },
+      "lambda_0.8": {
+        "lambda": 0.8,
+        "preview_count": 53,
+        "duplicate_exposure_rate": 0,
+        "area_diversity": 0.3019,
+        "tag_diversity": 0.717,
+        "macro_ndcg_at_3": 0.212,
+        "ndcg_by_category": {
+          "local": 0,
+          "korean": 0,
+          "queue": 0.2961,
+          "award": 0.5563,
+          "budget": 0.0782,
+          "table": 0,
+          "sns": 0.2961,
+          "new": 0.4693
+        }
+      }
+    },
+    "failures": [
+      {
+        "place_key": "kyoto:daiichi-asahi",
+        "expected_category": "award",
+        "predicted_categories": [
+          "award",
+          "budget",
+          "local",
+          "queue",
+          "sns"
+        ],
+        "missed": null,
+        "unexpected": [
+          "local",
+          "sns"
+        ],
+        "supporting_claim": null,
+        "source_url": "https://award.tabelog.com/hyakumeiten/ramen_west/2025"
+      },
+      {
+        "place_key": "kyoto:daiichi-asahi",
+        "expected_category": "budget",
+        "predicted_categories": [
+          "award",
+          "budget",
+          "local",
+          "queue",
+          "sns"
+        ],
+        "missed": null,
+        "unexpected": [
+          "local",
+          "sns"
+        ],
+        "supporting_claim": "기본 라멘 ¥980",
+        "source_url": "https://www.honke-daiichiasahi.com/shop.html"
+      },
+      {
+        "place_key": "kyoto:daiichi-asahi",
+        "expected_category": "queue",
+        "predicted_categories": [
+          "award",
+          "budget",
+          "local",
+          "queue",
+          "sns"
+        ],
+        "missed": null,
+        "unexpected": [
+          "local",
+          "sns"
+        ],
+        "supporting_claim": null,
+        "source_url": "https://abc-magazine.asahi.co.jp/post-68613/"
+      },
+      {
+        "place_key": "kyoto:kojima-kawaramachi",
+        "expected_category": "new",
+        "predicted_categories": [
+          "budget",
+          "sns"
+        ],
+        "missed": "new",
+        "unexpected": [
+          "budget",
+          "sns"
+        ],
+        "supporting_claim": "2026-11-21 오픈",
+        "source_url": "https://prtimes.jp/main/html/rd/p/000000079.000172503.html"
+      },
+      {
+        "place_key": "kyoto:osm-node-4545936090",
+        "expected_category": "local",
+        "predicted_categories": [
+          "local",
+          "sns"
+        ],
+        "missed": null,
+        "unexpected": [
+          "sns"
+        ],
+        "supporting_claim": "교토시 공식 가이드가 소개한 채식 카페",
+        "source_url": "https://kyoto.travel/en/travel-inspiration/kyoto-vegan-food/"
+      },
+      {
+        "place_key": "nara:aoyama-malatang",
+        "expected_category": "new",
+        "predicted_categories": [],
+        "missed": "new",
+        "unexpected": [],
+        "supporting_claim": "2026-11-22 오픈",
+        "source_url": "https://kansai-kaiten.com/aoyamamalatang-naraomiya2611/"
+      },
+      {
+        "place_key": "nara:awa",
+        "expected_category": "local",
+        "predicted_categories": [
+          "award",
+          "budget",
+          "local",
+          "sns"
+        ],
+        "missed": null,
+        "unexpected": [
+          "award",
+          "budget",
+          "sns"
+        ],
+        "supporting_claim": null,
+        "source_url": "https://www.visitnara.jp/lists-and-stories/list/eat-local-where-to-try-traditional-nara-cuisine/"
+      },
+      {
+        "place_key": "nara:todaiji",
+        "expected_category": "sns",
+        "predicted_categories": [
+          "sns",
+          "trending"
+        ],
+        "missed": null,
+        "unexpected": [
+          "trending"
+        ],
+        "supporting_claim": "【奈良・東大寺の歴史】世界遺産・東大寺の“はじまりの場所”とは",
+        "source_url": "https://www.youtube.com/watch?v=COPXz0mXwaA"
+      },
+      {
+        "place_key": "osaka:fukutaro",
+        "expected_category": "award",
+        "predicted_categories": [
+          "award",
+          "budget",
+          "korean",
+          "local",
+          "queue",
+          "sns",
+          "trending"
+        ],
+        "missed": null,
+        "unexpected": [
+          "trending"
+        ],
+        "supporting_claim": null,
+        "source_url": "https://tabelog.com/osaka/A2701/A270202/27002665/"
+      },
+      {
+        "place_key": "osaka:fukutaro",
+        "expected_category": "budget",
+        "predicted_categories": [
+          "award",
+          "budget",
+          "korean",
+          "local",
+          "queue",
+          "sns",
+          "trending"
+        ],
+        "missed": null,
+        "unexpected": [
+          "trending"
+        ],
+        "supporting_claim": "떡·치즈 네기야키 ¥1,380",
+        "source_url": "https://osaka-info.jp/en/discover-kansai/osaka-gourmet/"
+      },
+      {
+        "place_key": "osaka:fukutaro",
+        "expected_category": "korean",
+        "predicted_categories": [
+          "award",
+          "budget",
+          "korean",
+          "local",
+          "queue",
+          "sns",
+          "trending"
+        ],
+        "missed": null,
+        "unexpected": [
+          "trending"
+        ],
+        "supporting_claim": null,
+        "source_url": "https://tteonago.kr/course/osaka-2/"
+      },
+      {
+        "place_key": "osaka:fukutaro",
+        "expected_category": "local",
+        "predicted_categories": [
+          "award",
+          "budget",
+          "korean",
+          "local",
+          "queue",
+          "sns",
+          "trending"
+        ],
+        "missed": null,
+        "unexpected": [
+          "trending"
+        ],
+        "supporting_claim": null,
+        "source_url": "https://osaka-info.jp/en/discover-kansai/osaka-gourmet/"
+      },
+      {
+        "place_key": "osaka:fukutaro",
+        "expected_category": "queue",
+        "predicted_categories": [
+          "award",
+          "budget",
+          "korean",
+          "local",
+          "queue",
+          "sns",
+          "trending"
+        ],
+        "missed": null,
+        "unexpected": [
+          "trending"
+        ],
+        "supporting_claim": null,
+        "source_url": "https://osaka-info.jp/en/discover-kansai/osaka-gourmet/"
+      },
+      {
+        "place_key": "osaka:fukutaro",
+        "expected_category": "sns",
+        "predicted_categories": [
+          "award",
+          "budget",
+          "korean",
+          "local",
+          "queue",
+          "sns",
+          "trending"
+        ],
+        "missed": null,
+        "unexpected": [
+          "trending"
+        ],
+        "supporting_claim": "説明内の訪問店に福太郎 本店を含む",
+        "source_url": "https://www.youtube.com/watch?v=1UfUo1yjE3s"
+      },
+      {
+        "place_key": "osaka:imai",
+        "expected_category": "budget",
+        "predicted_categories": [
+          "budget",
+          "korean",
+          "sns"
+        ],
+        "missed": null,
+        "unexpected": [
+          "sns"
+        ],
+        "supporting_claim": "기쓰네 우동 ¥930",
+        "source_url": "https://www.d-imai.com/shops/honten/"
+      },
+      {
+        "place_key": "osaka:imai",
+        "expected_category": "korean",
+        "predicted_categories": [
+          "budget",
+          "korean",
+          "sns"
+        ],
+        "missed": null,
+        "unexpected": [
+          "sns"
+        ],
+        "supporting_claim": null,
+        "source_url": "https://tteonago.kr/course/osaka-2/"
+      },
+      {
+        "place_key": "osaka:kogaryu",
+        "expected_category": "local",
+        "predicted_categories": [
+          "local",
+          "sns",
+          "table"
+        ],
+        "missed": null,
+        "unexpected": [
+          "sns"
+        ],
+        "supporting_claim": null,
+        "source_url": "https://osaka-info.jp/experience/ja/osaka/spot/210"
+      },
+      {
+        "place_key": "osaka:kogaryu",
+        "expected_category": "table",
+        "predicted_categories": [
+          "local",
+          "sns",
+          "table"
+        ],
+        "missed": null,
+        "unexpected": [
+          "sns"
+        ],
+        "supporting_claim": "향토 음식: 소스 마요 다코야키",
+        "source_url": "https://kougaryu.jp/shop/"
+      },
+      {
+        "place_key": "osaka:mizuno",
+        "expected_category": "table",
+        "predicted_categories": [
+          "sns",
+          "table"
+        ],
+        "missed": null,
+        "unexpected": [
+          "sns"
+        ],
+        "supporting_claim": "향토 음식: 오코노미야키",
+        "source_url": "https://www.mizuno-osaka.com/"
+      },
+      {
+        "place_key": "osaka:osm-node-2326954906",
+        "expected_category": "local",
+        "predicted_categories": [
+          "local",
+          "queue",
+          "sns"
+        ],
+        "missed": null,
+        "unexpected": [
+          "sns"
+        ],
+        "supporting_claim": "도톤보리 타코야키 가게로 소개",
+        "source_url": "https://osaka-info.jp/en/discover-kansai/osaka-gourmet/"
+      },
+      {
+        "place_key": "osaka:osm-node-2326954906",
+        "expected_category": "queue",
+        "predicted_categories": [
+          "local",
+          "queue",
+          "sns"
+        ],
+        "missed": null,
+        "unexpected": [
+          "sns"
+        ],
+        "supporting_claim": "바쁜 시간대에 줄이 길 수 있다고 안내",
+        "source_url": "https://osaka-info.jp/en/discover-kansai/osaka-gourmet/"
+      },
+      {
+        "place_key": "osaka:rikuro-fika",
+        "expected_category": "new",
+        "predicted_categories": [
+          "new",
+          "sns",
+          "trending"
+        ],
+        "missed": null,
+        "unexpected": [
+          "trending"
+        ],
+        "supporting_claim": "2026년 9월 24일 그랑프론트 오사카에 리쿠로오지상과 陸카페fika 오픈",
+        "source_url": "https://www.rikuro.co.jp/newsother/6184.html"
+      },
+      {
+        "place_key": "osaka:rikuro-fika",
+        "expected_category": "sns",
+        "predicted_categories": [
+          "new",
+          "sns",
+          "trending"
+        ],
+        "missed": null,
+        "unexpected": [
+          "trending"
+        ],
+        "supporting_claim": "目の前で焼き上がったチーズケーキが味わえるカフェも併設！ 梅田のグランフロント大阪に「りくろーおじさんの店」オープン",
+        "source_url": "https://www.youtube.com/watch?v=ivkwrqllIgs"
+      },
+      {
+        "place_key": "osaka:rikuro-umeda",
+        "expected_category": "budget",
+        "predicted_categories": [
+          "budget",
+          "sns",
+          "trending"
+        ],
+        "missed": null,
+        "unexpected": [
+          "sns",
+          "trending"
+        ],
+        "supporting_claim": "치즈케이크 ¼조각 ¥480",
+        "source_url": "https://prtimes.jp/main/html/rd/p/000000008.000179773.html"
+      },
+      {
+        "place_key": "osaka:rikuro-umeda",
+        "expected_category": "new",
+        "predicted_categories": [
+          "budget",
+          "sns",
+          "trending"
+        ],
+        "missed": "new",
+        "unexpected": [
+          "sns",
+          "trending"
+        ],
+        "supporting_claim": "2026-09-24 오픈",
+        "source_url": "https://prtimes.jp/main/html/rd/p/000000008.000179773.html"
+      }
+    ]
+  },
+  "holdout": {
+    "classification": {
+      "perCategory": {
+        "local": {
+          "support": 9,
+          "predicted_count": 7,
+          "tp": 6,
+          "fp": 1,
+          "fn": 3,
+          "precision": 0.8571,
+          "recall": 0.6667,
+          "f1": 0.75
+        },
+        "korean": {
+          "support": 1,
+          "predicted_count": 1,
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1,
+          "recall": 1,
+          "f1": 1
+        },
+        "queue": {
+          "support": 2,
+          "predicted_count": 2,
+          "tp": 2,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1,
+          "recall": 1,
+          "f1": 1
+        },
+        "award": {
+          "support": 1,
+          "predicted_count": 1,
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1,
+          "recall": 1,
+          "f1": 1
+        },
+        "budget": {
+          "support": 4,
+          "predicted_count": 4,
+          "tp": 3,
+          "fp": 1,
+          "fn": 1,
+          "precision": 0.75,
+          "recall": 0.75,
+          "f1": 0.75
+        },
+        "table": {
+          "support": 7,
+          "predicted_count": 7,
+          "tp": 7,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1,
+          "recall": 1,
+          "f1": 1
+        },
+        "sns": {
+          "support": 3,
+          "predicted_count": 15,
+          "tp": 3,
+          "fp": 12,
+          "fn": 0,
+          "precision": 0.2,
+          "recall": 1,
+          "f1": 0.3333
+        },
+        "trending": {
+          "support": 0,
+          "predicted_count": 2,
+          "tp": 0,
+          "fp": 2,
+          "fn": 0,
+          "precision": {
+            "value": "unavailable",
+            "reason": "이 split 에 해당 카테고리 골드 행이 0건"
+          },
+          "recall": {
+            "value": "unavailable",
+            "reason": "이 split 에 해당 카테고리 골드 행이 0건"
+          },
+          "f1": {
+            "value": "unavailable",
+            "reason": "이 split 에 해당 카테고리 골드 행이 0건"
+          }
+        },
+        "new": {
+          "support": 4,
+          "predicted_count": 0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 4,
+          "precision": 0,
+          "recall": 0,
+          "f1": 0
+        }
+      },
+      "micro": {
+        "tp": 23,
+        "fp": 16,
+        "fn": 8,
+        "precision": 0.5897,
+        "recall": 0.7419,
+        "f1": 0.6571,
+        "categories_with_support": 8
+      },
+      "scope": "gold-set-restricted"
+    },
+    "ranking": {
+      "perCategory": {
+        "local": {
+          "support": 9,
+          "k3": {
+            "precision_at_k": 0,
+            "precision_ceiling": 1,
+            "dcg": 0,
+            "idcg": 6.3928,
+            "ndcg": 0,
+            "evaluated_items": 3
+          },
+          "k5": {
+            "precision_at_k": 0,
+            "precision_ceiling": 1,
+            "dcg": 0,
+            "idcg": 8.8454,
+            "ndcg": 0,
+            "evaluated_items": 5
+          },
+          "k10": {
+            "precision_at_k": 0,
+            "precision_ceiling": 0.9,
+            "dcg": 0,
+            "idcg": 13.0525,
+            "ndcg": 0,
+            "evaluated_items": 10
+          }
+        },
+        "korean": {
+          "support": 1,
+          "k3": {
+            "precision_at_k": 0,
+            "precision_ceiling": 0.3333,
+            "dcg": 0,
+            "idcg": 4.1309,
+            "ndcg": 0,
+            "evaluated_items": 3
+          },
+          "k5": {
+            "precision_at_k": 0,
+            "precision_ceiling": 0.2,
+            "dcg": 0,
+            "idcg": 4.9485,
+            "ndcg": 0,
+            "evaluated_items": 5
+          },
+          "k10": {
+            "precision_at_k": 0,
+            "precision_ceiling": 0.1,
+            "dcg": 0,
+            "idcg": 6.5436,
+            "ndcg": 0,
+            "evaluated_items": 10
+          }
+        },
+        "queue": {
+          "support": 2,
+          "k3": {
+            "precision_at_k": 0,
+            "precision_ceiling": 0.6667,
+            "dcg": 0,
+            "idcg": 5.3928,
+            "ndcg": 0,
+            "evaluated_items": 3
+          },
+          "k5": {
+            "precision_at_k": 0.2,
+            "precision_ceiling": 0.4,
+            "dcg": 1.1606,
+            "idcg": 6.2103,
+            "ndcg": 0.1869,
+            "evaluated_items": 5
+          },
+          "k10": {
+            "precision_at_k": 0.2,
+            "precision_ceiling": 0.2,
+            "dcg": 2.2292,
+            "idcg": 7.8054,
+            "ndcg": 0.2856,
+            "evaluated_items": 7
+          }
+        },
+        "award": {
+          "support": 1,
+          "k3": {
+            "precision_at_k": 0,
+            "precision_ceiling": 0.3333,
+            "dcg": 0,
+            "idcg": 4.1309,
+            "ndcg": 0,
+            "evaluated_items": 3
+          },
+          "k5": {
+            "precision_at_k": 0,
+            "precision_ceiling": 0.2,
+            "dcg": 0,
+            "idcg": 4.9485,
+            "ndcg": 0,
+            "evaluated_items": 5
+          },
+          "k10": {
+            "precision_at_k": 0,
+            "precision_ceiling": 0.1,
+            "dcg": 0,
+            "idcg": 6.5436,
+            "ndcg": 0,
+            "evaluated_items": 10
+          }
+        },
+        "budget": {
+          "support": 4,
+          "k3": {
+            "precision_at_k": 0.3333,
+            "precision_ceiling": 1,
+            "dcg": 3,
+            "idcg": 6.3928,
+            "ndcg": 0.4693,
+            "evaluated_items": 3
+          },
+          "k5": {
+            "precision_at_k": 0.4,
+            "precision_ceiling": 0.8,
+            "dcg": 4.292,
+            "idcg": 8.0717,
+            "ndcg": 0.5317,
+            "evaluated_items": 5
+          },
+          "k10": {
+            "precision_at_k": 0.2,
+            "precision_ceiling": 0.4,
+            "dcg": 4.292,
+            "idcg": 9.6668,
+            "ndcg": 0.444,
+            "evaluated_items": 10
+          }
+        },
+        "table": {
+          "support": 7,
+          "k3": {
+            "precision_at_k": 0.6667,
+            "precision_ceiling": 1,
+            "dcg": 4.8928,
+            "idcg": 6.3928,
+            "ndcg": 0.7654,
+            "evaluated_items": 3
+          },
+          "k5": {
+            "precision_at_k": 0.4,
+            "precision_ceiling": 1,
+            "dcg": 4.8928,
+            "idcg": 8.8454,
+            "ndcg": 0.5531,
+            "evaluated_items": 5
+          },
+          "k10": {
+            "precision_at_k": 0.2,
+            "precision_ceiling": 0.7,
+            "dcg": 4.8928,
+            "idcg": 11.8196,
+            "ndcg": 0.414,
+            "evaluated_items": 10
+          }
+        },
+        "sns": {
+          "support": 3,
+          "k3": {
+            "precision_at_k": 0,
+            "precision_ceiling": 1,
+            "dcg": 0,
+            "idcg": 6.3928,
+            "ndcg": 0,
+            "evaluated_items": 3
+          },
+          "k5": {
+            "precision_at_k": 0,
+            "precision_ceiling": 0.6,
+            "dcg": 0,
+            "idcg": 7.2103,
+            "ndcg": 0,
+            "evaluated_items": 5
+          },
+          "k10": {
+            "precision_at_k": 0,
+            "precision_ceiling": 0.3,
+            "dcg": 0.3155,
+            "idcg": 8.8054,
+            "ndcg": 0.0358,
+            "evaluated_items": 10
+          }
+        },
+        "trending": {
+          "value": "unavailable",
+          "reason": "이 split 에 해당 카테고리 골드 행이 0건"
+        },
+        "new": {
+          "support": 4,
+          "k3": {
+            "precision_at_k": 0,
+            "precision_ceiling": 1,
+            "dcg": 0,
+            "idcg": 6.3928,
+            "ndcg": 0,
+            "evaluated_items": 3
+          },
+          "k5": {
+            "precision_at_k": 0,
+            "precision_ceiling": 0.8,
+            "dcg": 0,
+            "idcg": 8.0717,
+            "ndcg": 0,
+            "evaluated_items": 3
+          },
+          "k10": {
+            "precision_at_k": 0,
+            "precision_ceiling": 0.4,
+            "dcg": 0,
+            "idcg": 9.6668,
+            "ndcg": 0,
+            "evaluated_items": 3
+          }
+        }
+      },
+      "macro": {
+        "k3": {
+          "precision_at_k": 0.125,
+          "ndcg": 0.1543,
+          "categories": 8
+        },
+        "k5": {
+          "precision_at_k": 0.125,
+          "ndcg": 0.159,
+          "categories": 8
+        },
+        "k10": {
+          "precision_at_k": 0.075,
+          "ndcg": 0.1474,
+          "categories": 8
+        }
+      }
+    },
+    "rank_ablation": {
+      "lexical": {
+        "perCategory": {
+          "local": {
+            "support": 9,
+            "k3": {
+              "precision_at_k": 0,
+              "precision_ceiling": 1,
+              "dcg": 0,
+              "idcg": 6.3928,
+              "ndcg": 0,
+              "evaluated_items": 3
+            },
+            "k5": {
+              "precision_at_k": 0,
+              "precision_ceiling": 1,
+              "dcg": 0,
+              "idcg": 8.8454,
+              "ndcg": 0,
+              "evaluated_items": 5
+            },
+            "k10": {
+              "precision_at_k": 0,
+              "precision_ceiling": 0.9,
+              "dcg": 0,
+              "idcg": 13.0525,
+              "ndcg": 0,
+              "evaluated_items": 10
+            }
+          },
+          "korean": {
+            "support": 1,
+            "k3": {
+              "precision_at_k": 0,
+              "precision_ceiling": 0.3333,
+              "dcg": 0,
+              "idcg": 4.1309,
+              "ndcg": 0,
+              "evaluated_items": 3
+            },
+            "k5": {
+              "precision_at_k": 0,
+              "precision_ceiling": 0.2,
+              "dcg": 0,
+              "idcg": 4.9485,
+              "ndcg": 0,
+              "evaluated_items": 5
+            },
+            "k10": {
+              "precision_at_k": 0,
+              "precision_ceiling": 0.1,
+              "dcg": 0,
+              "idcg": 6.5436,
+              "ndcg": 0,
+              "evaluated_items": 10
+            }
+          },
+          "queue": {
+            "support": 2,
+            "k3": {
+              "precision_at_k": 0,
+              "precision_ceiling": 0.6667,
+              "dcg": 0,
+              "idcg": 5.3928,
+              "ndcg": 0,
+              "evaluated_items": 3
+            },
+            "k5": {
+              "precision_at_k": 0.2,
+              "precision_ceiling": 0.4,
+              "dcg": 1.1606,
+              "idcg": 6.2103,
+              "ndcg": 0.1869,
+              "evaluated_items": 5
+            },
+            "k10": {
+              "precision_at_k": 0.2,
+              "precision_ceiling": 0.2,
+              "dcg": 2.2292,
+              "idcg": 7.8054,
+              "ndcg": 0.2856,
+              "evaluated_items": 7
+            }
+          },
+          "award": {
+            "support": 1,
+            "k3": {
+              "precision_at_k": 0,
+              "precision_ceiling": 0.3333,
+              "dcg": 0,
+              "idcg": 4.1309,
+              "ndcg": 0,
+              "evaluated_items": 3
+            },
+            "k5": {
+              "precision_at_k": 0,
+              "precision_ceiling": 0.2,
+              "dcg": 0,
+              "idcg": 4.9485,
+              "ndcg": 0,
+              "evaluated_items": 5
+            },
+            "k10": {
+              "precision_at_k": 0,
+              "precision_ceiling": 0.1,
+              "dcg": 0,
+              "idcg": 6.5436,
+              "ndcg": 0,
+              "evaluated_items": 10
+            }
+          },
+          "budget": {
+            "support": 4,
+            "k3": {
+              "precision_at_k": 0.3333,
+              "precision_ceiling": 1,
+              "dcg": 3,
+              "idcg": 6.3928,
+              "ndcg": 0.4693,
+              "evaluated_items": 3
+            },
+            "k5": {
+              "precision_at_k": 0.4,
+              "precision_ceiling": 0.8,
+              "dcg": 4.292,
+              "idcg": 8.0717,
+              "ndcg": 0.5317,
+              "evaluated_items": 5
+            },
+            "k10": {
+              "precision_at_k": 0.2,
+              "precision_ceiling": 0.4,
+              "dcg": 4.292,
+              "idcg": 9.6668,
+              "ndcg": 0.444,
+              "evaluated_items": 10
+            }
+          },
+          "table": {
+            "support": 7,
+            "k3": {
+              "precision_at_k": 0.6667,
+              "precision_ceiling": 1,
+              "dcg": 4.8928,
+              "idcg": 6.3928,
+              "ndcg": 0.7654,
+              "evaluated_items": 3
+            },
+            "k5": {
+              "precision_at_k": 0.4,
+              "precision_ceiling": 1,
+              "dcg": 4.8928,
+              "idcg": 8.8454,
+              "ndcg": 0.5531,
+              "evaluated_items": 5
+            },
+            "k10": {
+              "precision_at_k": 0.2,
+              "precision_ceiling": 0.7,
+              "dcg": 4.8928,
+              "idcg": 11.8196,
+              "ndcg": 0.414,
+              "evaluated_items": 10
+            }
+          },
+          "sns": {
+            "support": 3,
+            "k3": {
+              "precision_at_k": 0,
+              "precision_ceiling": 1,
+              "dcg": 0,
+              "idcg": 6.3928,
+              "ndcg": 0,
+              "evaluated_items": 3
+            },
+            "k5": {
+              "precision_at_k": 0,
+              "precision_ceiling": 0.6,
+              "dcg": 0,
+              "idcg": 7.2103,
+              "ndcg": 0,
+              "evaluated_items": 5
+            },
+            "k10": {
+              "precision_at_k": 0.2,
+              "precision_ceiling": 0.3,
+              "dcg": 1.8136,
+              "idcg": 8.8054,
+              "ndcg": 0.206,
+              "evaluated_items": 10
+            }
+          },
+          "new": {
+            "support": 4,
+            "k3": {
+              "precision_at_k": 0,
+              "precision_ceiling": 1,
+              "dcg": 0,
+              "idcg": 6.3928,
+              "ndcg": 0,
+              "evaluated_items": 3
+            },
+            "k5": {
+              "precision_at_k": 0,
+              "precision_ceiling": 0.8,
+              "dcg": 0,
+              "idcg": 8.0717,
+              "ndcg": 0,
+              "evaluated_items": 3
+            },
+            "k10": {
+              "precision_at_k": 0,
+              "precision_ceiling": 0.4,
+              "dcg": 0,
+              "idcg": 9.6668,
+              "ndcg": 0,
+              "evaluated_items": 3
+            }
+          }
+        },
+        "truncated_sections": [],
+        "macro": {
+          "k3": {
+            "precision_at_k": 0.125,
+            "ndcg": 0.1543
+          },
+          "k5": {
+            "precision_at_k": 0.125,
+            "ndcg": 0.159
+          },
+          "k10": {
+            "precision_at_k": 0.1,
+            "ndcg": 0.1687
+          }
+        }
+      },
+      "source_weighted": {
+        "perCategory": {
+          "local": {
+            "support": 9,
+            "k3": {
+              "precision_at_k": 0,
+              "precision_ceiling": 1,
+              "dcg": 0,
+              "idcg": 6.3928,
+              "ndcg": 0,
+              "evaluated_items": 3
+            },
+            "k5": {
+              "precision_at_k": 0,
+              "precision_ceiling": 1,
+              "dcg": 0,
+              "idcg": 8.8454,
+              "ndcg": 0,
+              "evaluated_items": 5
+            },
+            "k10": {
+              "precision_at_k": 0,
+              "precision_ceiling": 0.9,
+              "dcg": 0,
+              "idcg": 13.0525,
+              "ndcg": 0,
+              "evaluated_items": 10
+            }
+          },
+          "korean": {
+            "support": 1,
+            "k3": {
+              "precision_at_k": 0,
+              "precision_ceiling": 0.3333,
+              "dcg": 0,
+              "idcg": 4.1309,
+              "ndcg": 0,
+              "evaluated_items": 3
+            },
+            "k5": {
+              "precision_at_k": 0,
+              "precision_ceiling": 0.2,
+              "dcg": 0,
+              "idcg": 4.9485,
+              "ndcg": 0,
+              "evaluated_items": 5
+            },
+            "k10": {
+              "precision_at_k": 0,
+              "precision_ceiling": 0.1,
+              "dcg": 0,
+              "idcg": 6.5436,
+              "ndcg": 0,
+              "evaluated_items": 10
+            }
+          },
+          "queue": {
+            "support": 2,
+            "k3": {
+              "precision_at_k": 0,
+              "precision_ceiling": 0.6667,
+              "dcg": 0,
+              "idcg": 5.3928,
+              "ndcg": 0,
+              "evaluated_items": 3
+            },
+            "k5": {
+              "precision_at_k": 0.2,
+              "precision_ceiling": 0.4,
+              "dcg": 1.1606,
+              "idcg": 6.2103,
+              "ndcg": 0.1869,
+              "evaluated_items": 5
+            },
+            "k10": {
+              "precision_at_k": 0.2,
+              "precision_ceiling": 0.2,
+              "dcg": 2.2292,
+              "idcg": 7.8054,
+              "ndcg": 0.2856,
+              "evaluated_items": 7
+            }
+          },
+          "award": {
+            "support": 1,
+            "k3": {
+              "precision_at_k": 0,
+              "precision_ceiling": 0.3333,
+              "dcg": 0,
+              "idcg": 4.1309,
+              "ndcg": 0,
+              "evaluated_items": 3
+            },
+            "k5": {
+              "precision_at_k": 0,
+              "precision_ceiling": 0.2,
+              "dcg": 0,
+              "idcg": 4.9485,
+              "ndcg": 0,
+              "evaluated_items": 5
+            },
+            "k10": {
+              "precision_at_k": 0,
+              "precision_ceiling": 0.1,
+              "dcg": 0,
+              "idcg": 6.5436,
+              "ndcg": 0,
+              "evaluated_items": 10
+            }
+          },
+          "budget": {
+            "support": 4,
+            "k3": {
+              "precision_at_k": 0.3333,
+              "precision_ceiling": 1,
+              "dcg": 3,
+              "idcg": 6.3928,
+              "ndcg": 0.4693,
+              "evaluated_items": 3
+            },
+            "k5": {
+              "precision_at_k": 0.4,
+              "precision_ceiling": 0.8,
+              "dcg": 4.292,
+              "idcg": 8.0717,
+              "ndcg": 0.5317,
+              "evaluated_items": 5
+            },
+            "k10": {
+              "precision_at_k": 0.2,
+              "precision_ceiling": 0.4,
+              "dcg": 4.292,
+              "idcg": 9.6668,
+              "ndcg": 0.444,
+              "evaluated_items": 10
+            }
+          },
+          "table": {
+            "support": 7,
+            "k3": {
+              "precision_at_k": 0,
+              "precision_ceiling": 1,
+              "dcg": 0,
+              "idcg": 6.3928,
+              "ndcg": 0,
+              "evaluated_items": 3
+            },
+            "k5": {
+              "precision_at_k": 0,
+              "precision_ceiling": 1,
+              "dcg": 0,
+              "idcg": 8.8454,
+              "ndcg": 0,
+              "evaluated_items": 5
+            },
+            "k10": {
+              "precision_at_k": 0,
+              "precision_ceiling": 0.7,
+              "dcg": 0,
+              "idcg": 11.8196,
+              "ndcg": 0,
+              "evaluated_items": 10
+            }
+          },
+          "sns": {
+            "support": 3,
+            "k3": {
+              "precision_at_k": 0,
+              "precision_ceiling": 1,
+              "dcg": 0,
+              "idcg": 6.3928,
+              "ndcg": 0,
+              "evaluated_items": 3
+            },
+            "k5": {
+              "precision_at_k": 0,
+              "precision_ceiling": 0.6,
+              "dcg": 0,
+              "idcg": 7.2103,
+              "ndcg": 0,
+              "evaluated_items": 5
+            },
+            "k10": {
+              "precision_at_k": 0.2,
+              "precision_ceiling": 0.3,
+              "dcg": 1.8136,
+              "idcg": 8.8054,
+              "ndcg": 0.206,
+              "evaluated_items": 10
+            }
+          },
+          "new": {
+            "support": 4,
+            "k3": {
+              "precision_at_k": 0,
+              "precision_ceiling": 1,
+              "dcg": 0,
+              "idcg": 6.3928,
+              "ndcg": 0,
+              "evaluated_items": 3
+            },
+            "k5": {
+              "precision_at_k": 0,
+              "precision_ceiling": 0.8,
+              "dcg": 0,
+              "idcg": 8.0717,
+              "ndcg": 0,
+              "evaluated_items": 3
+            },
+            "k10": {
+              "precision_at_k": 0,
+              "precision_ceiling": 0.4,
+              "dcg": 0,
+              "idcg": 9.6668,
+              "ndcg": 0,
+              "evaluated_items": 3
+            }
+          }
+        },
+        "truncated_sections": [],
+        "macro": {
+          "k3": {
+            "precision_at_k": 0.0417,
+            "ndcg": 0.0587
+          },
+          "k5": {
+            "precision_at_k": 0.075,
+            "ndcg": 0.0898
+          },
+          "k10": {
+            "precision_at_k": 0.075,
+            "ndcg": 0.1169
+          }
+        }
+      }
+    },
+    "mmr_ablation": {
+      "lambda_0.4": {
+        "lambda": 0.4,
+        "preview_count": 53,
+        "duplicate_exposure_rate": 0,
+        "area_diversity": 0.3019,
+        "tag_diversity": 0.6981,
+        "macro_ndcg_at_3": 0.1913,
+        "ndcg_by_category": {
+          "local": 0,
+          "korean": 0,
+          "queue": 0,
+          "award": 0,
+          "budget": 0.7654,
+          "table": 0.7654,
+          "sns": 0,
+          "new": 0
+        }
+      },
+      "lambda_0.6": {
+        "lambda": 0.6,
+        "preview_count": 53,
+        "duplicate_exposure_rate": 0,
+        "area_diversity": 0.3019,
+        "tag_diversity": 0.6981,
+        "macro_ndcg_at_3": 0.1913,
+        "ndcg_by_category": {
+          "local": 0,
+          "korean": 0,
+          "queue": 0,
+          "award": 0,
+          "budget": 0.7654,
+          "table": 0.7654,
+          "sns": 0,
+          "new": 0
+        }
+      },
+      "lambda_0.8": {
+        "lambda": 0.8,
+        "preview_count": 53,
+        "duplicate_exposure_rate": 0,
+        "area_diversity": 0.3019,
+        "tag_diversity": 0.717,
+        "macro_ndcg_at_3": 0.1913,
+        "ndcg_by_category": {
+          "local": 0,
+          "korean": 0,
+          "queue": 0,
+          "award": 0,
+          "budget": 0.7654,
+          "table": 0.7654,
+          "sns": 0,
+          "new": 0
+        }
+      }
+    },
+    "failures": [
+      {
+        "place_key": "kyoto:ichinoden-gion",
+        "expected_category": "new",
+        "predicted_categories": [],
+        "missed": "new",
+        "unexpected": [],
+        "supporting_claim": "2026-05-01 오픈",
+        "source_url": "https://prtimes.jp/main/html/rd/p/000000034.000031603.html"
+      },
+      {
+        "place_key": "kyoto:inari",
+        "expected_category": "sns",
+        "predicted_categories": [
+          "sns",
+          "trending"
+        ],
+        "missed": null,
+        "unexpected": [
+          "trending"
+        ],
+        "supporting_claim": "【伏見稲荷】初めてのお山巡り！いなり寿司を食べ比べ、気になる10店舗を全て食べ尽くしたら夜になりました",
+        "source_url": "https://www.youtube.com/watch?v=C4KVxA-FmrI"
+      },
+      {
+        "place_key": "kyoto:osm-node-13298704730",
+        "expected_category": "local",
+        "predicted_categories": [
+          "local",
+          "sns"
+        ],
+        "missed": null,
+        "unexpected": [
+          "sns"
+        ],
+        "supporting_claim": "교토시 공식 가이드가 소개한 채식 이자카야",
+        "source_url": "https://kyoto.travel/en/travel-inspiration/kyoto-vegan-food/"
+      },
+      {
+        "place_key": "kyoto:otagi",
+        "expected_category": "budget",
+        "predicted_categories": [
+          "sns"
+        ],
+        "missed": "budget",
+        "unexpected": [
+          "sns"
+        ],
+        "supporting_claim": "관람 ¥500",
+        "source_url": "https://kyoto.travel/en/itineraries/6-hidden-spots-to-visit-in-the-saga-arashiyama-area/"
+      },
+      {
+        "place_key": "kyoto:otagi",
+        "expected_category": "local",
+        "predicted_categories": [
+          "sns"
+        ],
+        "missed": "local",
+        "unexpected": [
+          "sns"
+        ],
+        "supporting_claim": null,
+        "source_url": "https://kyoto.travel/en/itineraries/6-hidden-spots-to-visit-in-the-saga-arashiyama-area/"
+      },
+      {
+        "place_key": "kyoto:samjo",
+        "expected_category": "new",
+        "predicted_categories": [
+          "sns"
+        ],
+        "missed": "new",
+        "unexpected": [
+          "sns"
+        ],
+        "supporting_claim": "2026-09-14 오픈",
+        "source_url": "https://prtimes.jp/main/html/rd/p/000000046.000122221.html"
+      },
+      {
+        "place_key": "kyoto:sunny-george",
+        "expected_category": "local",
+        "predicted_categories": [
+          "local",
+          "sns"
+        ],
+        "missed": null,
+        "unexpected": [
+          "sns"
+        ],
+        "supporting_claim": null,
+        "source_url": "https://kyoto.travel/en/travel-inspiration/kyoto-vegan-food/"
+      },
+      {
+        "place_key": "nara:isuien",
+        "expected_category": "local",
+        "predicted_categories": [
+          "sns"
+        ],
+        "missed": "local",
+        "unexpected": [
+          "sns"
+        ],
+        "supporting_claim": null,
+        "source_url": "https://www.visitnara.jp/lists-and-stories/story/great-gardens-of-nara/"
+      },
+      {
+        "place_key": "nara:park",
+        "expected_category": "sns",
+        "predicted_categories": [
+          "sns",
+          "trending"
+        ],
+        "missed": null,
+        "unexpected": [
+          "trending"
+        ],
+        "supporting_claim": "奈良公園 Nara Deer Park | かわいい鹿たち Cute Deer Feeding Experience | Japan Travel Vlog",
+        "source_url": "https://www.youtube.com/watch?v=BpC_jba4Nks"
+      },
+      {
+        "place_key": "nara:shizuka",
+        "expected_category": "korean",
+        "predicted_categories": [
+          "budget",
+          "korean",
+          "local",
+          "queue",
+          "sns"
+        ],
+        "missed": null,
+        "unexpected": [
+          "budget",
+          "local",
+          "sns"
+        ],
+        "supporting_claim": null,
+        "source_url": "https://www.tripstore.kr/blog/%EC%9D%BC%EB%B3%B8-%EB%82%98%EB%9D%BC-%EB%A7%9B%EC%A7%91-%EC%B6%94%EC%B2%9C-%EB%8B%B9%EC%9D%BC%EC%B9%98%EA%B8%B0"
+      },
+      {
+        "place_key": "nara:shizuka",
+        "expected_category": "queue",
+        "predicted_categories": [
+          "budget",
+          "korean",
+          "local",
+          "queue",
+          "sns"
+        ],
+        "missed": null,
+        "unexpected": [
+          "budget",
+          "local",
+          "sns"
+        ],
+        "supporting_claim": null,
+        "source_url": "https://www.visitnara.jp/venues/D00206/"
+      },
+      {
+        "place_key": "osaka:551",
+        "expected_category": "table",
+        "predicted_categories": [
+          "sns",
+          "table"
+        ],
+        "missed": null,
+        "unexpected": [
+          "sns"
+        ],
+        "supporting_claim": "향토 음식: 부타만(고기 찐빵)",
+        "source_url": "https://www.551horai.co.jp/"
+      },
+      {
+        "place_key": "osaka:aoi-napoli-ombra",
+        "expected_category": "budget",
+        "predicted_categories": [
+          "budget",
+          "sns"
+        ],
+        "missed": null,
+        "unexpected": [
+          "sns"
+        ],
+        "supporting_claim": "마르게리타 점심 ¥1,760",
+        "source_url": "https://ombra.aoinapoli.jp/en/"
+      },
+      {
+        "place_key": "osaka:aoi-napoli-ombra",
+        "expected_category": "new",
+        "predicted_categories": [
+          "budget",
+          "sns"
+        ],
+        "missed": "new",
+        "unexpected": [
+          "sns"
+        ],
+        "supporting_claim": "2026-11-20 오픈",
+        "source_url": "https://ombra.aoinapoli.jp/en/"
+      },
+      {
+        "place_key": "osaka:daruma",
+        "expected_category": "table",
+        "predicted_categories": [
+          "sns",
+          "table"
+        ],
+        "missed": null,
+        "unexpected": [
+          "sns"
+        ],
+        "supporting_claim": "향토 음식: 쿠시카츠",
+        "source_url": "https://www.kushikatu-daruma.com/"
+      },
+      {
+        "place_key": "osaka:hozenji",
+        "expected_category": "local",
+        "predicted_categories": [
+          "sns"
+        ],
+        "missed": "local",
+        "unexpected": [
+          "sns"
+        ],
+        "supporting_claim": null,
+        "source_url": "https://osaka-info.jp/en/special/kita-minami/course02/"
+      },
+      {
+        "place_key": "osaka:nonji-tenma",
+        "expected_category": "budget",
+        "predicted_categories": [
+          "budget",
+          "sns"
+        ],
+        "missed": null,
+        "unexpected": [
+          "sns"
+        ],
+        "supporting_claim": "믹스 오코노미야키 ¥1,628",
+        "source_url": "https://prtimes.jp/main/html/rd/p/000000002.000159454.html"
+      },
+      {
+        "place_key": "osaka:nonji-tenma",
+        "expected_category": "new",
+        "predicted_categories": [
+          "budget",
+          "sns"
+        ],
+        "missed": "new",
+        "unexpected": [
+          "sns"
+        ],
+        "supporting_claim": "2026-11-09 오픈",
+        "source_url": "https://prtimes.jp/main/html/rd/p/000000002.000159454.html"
+      },
+      {
+        "place_key": "osaka:taiyo-no-tou",
+        "expected_category": "local",
+        "predicted_categories": [
+          "local",
+          "sns"
+        ],
+        "missed": null,
+        "unexpected": [
+          "sns"
+        ],
+        "supporting_claim": null,
+        "source_url": "https://www.uniqlo.com/jp/ja/contents/shinten/UMEDA/DISCOVER_UMEDA_MAP.pdf"
+      }
+    ]
+  },
+  "selection": {
+    "tune_rank_ablation_winner": "lexical",
+    "tune_rank_ablation_delta_ndcg_at_10": 0.0305,
+    "holdout_observation_note": "위 선택을 holdout 에 적용한 값은 holdout 란에만 있다. 선택 근거로 쓰지 않았다.",
+    "tune_mmr_winner_by_ndcg": "lambda_0.4"
+  }
+}

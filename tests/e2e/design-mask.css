@@ -1,0 +1,13 @@
+/* Visual regression: 사진 로딩만 숨기고 레이아웃 박스는 유지한다. */
+img,
+video,
+iframe {
+  visibility: hidden !important;
+}
+.sync,
+.sync-error,
+.nextjs-toast,
+.__next-dev-overlay,
+[data-nextjs-toast] {
+  display: none !important;
+}

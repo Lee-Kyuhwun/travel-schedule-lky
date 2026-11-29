@@ -1,15 +1,15 @@
 ---
 title: Google 장소 좌표 DB 캐시
 type: concept
-updated: 2026-11-28
-sources: [src/lib/placeCoord.ts, src/lib/placeCoordCache.ts, src/lib/placeCoordCache.test.ts, src/Editor.tsx, src/places.ts, src/mapsLinkClient.ts, supabase/migrations/20261127134000_google_place_coords.sql, docs/GOOGLE_MAPS_API_OPTIMIZATION.md]
+updated: 2026-11-29
+sources: [src/lib/placeCoord.ts, src/lib/placeCoordCache.ts, src/lib/placeHydration.ts, src/lib/placeCoordCache.test.ts, src/Editor.tsx, src/places.ts, src/mapsLinkClient.ts, supabase/migrations/20261127134000_google_place_coords.sql, docs/GOOGLE_MAPS_API_OPTIMIZATION.md]
 ---
 
 # Google 장소 좌표 DB 캐시
 
 Google Places 응답 전체를 DB에 저장하면 반복 호출은 줄지만 **Google Maps Platform 약관 위반**이다. 공식 Service Specific Terms 15.3은 Places API에서 **latitude/longitude만 최대 30일** 캐시하도록 허용하고, `place_id`는 별도로 기간 제한 없이 저장할 수 있다. 이름·주소·평점·리뷰·사진 URL·검색 결과는 이 예외가 아니다. ([Service Specific Terms](https://cloud.google.com/maps-platform/terms/maps-service-terms), [Places 정책](https://developers.google.com/places/web-service/policies))
 
-그래서 **전체 응답 캐시는 의도적으로 만들지 않았고**, 허용된 좌표만 저장하는 L2 캐시를 구현했다. 이 캐시는 상세 이름/평점을 대체하지 않는다.
+그래서 **전체 응답 캐시는 의도적으로 만들지 않았고**, 허용된 좌표만 저장하는 L2 캐시를 구현했다. 2026-11-29부터는 이 좌표를 **사용자 별칭·PINLOG 추천 이름과 결합한 최소 카드**로 먼저 사용해, 새로고침 후 반복 GetPlace를 피한다 → [DB First](google-db-first.md). 이름·평점·사진 자체를 이 캐시가 대체하지는 않는다.
 
 ## 구조
 
@@ -63,7 +63,7 @@ Google Places 응답 전체를 DB에 저장하면 반복 호출은 줄지만 **G
 - 사용자가 입력한 alias/note는 Google 콘텐츠가 아닌 사용자 데이터이므로 DB에 남길 수 있다.
 
 **줄이지 못하는 것**
-- GetPlace의 이름·평점·사진·리뷰는 저장할 수 없으므로 상세 카드를 열 때는 Google 호출이 필요하다.
+- GetPlace의 이름·평점·사진·리뷰는 저장할 수 없으므로, **실제 Google 평점·사진을 처음 표시할 때**는 호출이 필요하다. 2026-11-29부터 저장 장소·보관함·추천 카드는 alias/자체 이름+좌표만으로 먼저 표시하고, 상세 카드의 `Google 정보 불러오기`를 눌렀을 때만 GetPlace를 호출한다.
 - 검색 결과 자체를 저장할 수 없으므로 같은 검색어라도 60초 메모리 TTL 이후에는 Google 검색이 필요하다.
 - **따라서 이 캐시를 "전체 Google 응답 캐시"나 "GetPlace 호출 0회"로 표현하지 않는다.**
 
@@ -85,6 +85,7 @@ Google Places 응답 전체를 DB에 저장하면 반복 호출은 줄지만 **G
 
 ## 링크
 
+- [Google Maps DB First 조회](google-db-first.md)
 - [Google 장소 데이터 규칙](google-places-policy.md)
 - [Google API 사용량 보호·모니터링](google-api-usage-guard.md)
 - [사용량 최적화 기술 문서](../../docs/GOOGLE_MAPS_API_OPTIMIZATION.md)

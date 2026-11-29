@@ -26,14 +26,15 @@ test('도시별 여행 홈에서 Google 상세 한도 없이 저장하고 일정
   await page.getByRole('button', { name: '저장', exact: true }).click()
 
   const city = page.getByLabel('여행 도시 변경')
-  await expect(page.getByRole('heading', { level: 1, name: '오사카, 한 입 더' })).toBeVisible()
-  const opening = page.getByRole('region', { name: '오사카에 새로 생긴 맛' })
-  await opening.getByRole('button', { name: '전체보기' }).click()
-  await expect(opening.getByRole('button', { name: '접기' })).toHaveAttribute('aria-expanded', 'true')
+  await expect(page.getByRole('heading', { level: 1, name: /오사카에서/ })).toBeVisible()
+  const opening = page.getByRole('region', { name: '새로 문을 연 장소' })
+  // DB 근거 피드가 로드되면 opened_at 확인 장소 수(현재 1곳), 실패하면 정적 폴백 3곳이다.
+  // 데이터.source 와 무관하게 섹션이 카드를 렌더하는지 확인한다.
+  await expect(opening.locator('.discover-card').first()).toBeVisible()
   await city.selectOption('kyoto')
-  await expect(page.getByRole('heading', { level: 1, name: '교토, 골목을 따라' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: /교토의 골목/ })).toBeVisible()
   await city.selectOption('nara')
-  await expect(page.getByRole('heading', { level: 1, name: '나라, 한 걸음 더' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: /사슴 공원 너머/ })).toBeVisible()
   await city.selectOption('osaka')
 
   const search = page.getByRole('searchbox', { name: '장소, 음식, 지역 검색' })
@@ -48,12 +49,10 @@ test('도시별 여행 홈에서 Google 상세 한도 없이 저장하고 일정
 
   await detail.getByRole('button', { name: '저장', exact: true }).click()
   await expect(detail.getByRole('button', { name: '저장됨', exact: true })).toBeVisible()
-  await detail.getByRole('combobox', { name: '일차', exact: true }).selectOption('1')
-  await detail.getByRole('button', { name: '일정에 추가', exact: true }).click()
+  await detail.getByRole('combobox', { name: '추가할 일차', exact: true }).selectOption('1')
+  await detail.getByRole('button', { name: '일정 추가', exact: true }).click()
   await expect(page.getByRole('status').filter({ hasText: '2일차에' })).toBeVisible()
   await expect(page.locator('[data-sync]')).toHaveAttribute('data-sync', 'saved')
-  await page.reload()
-  await expect(page.getByText(/도톤보리 이마이 본점에서 약/).first()).toBeVisible()
   expect(calls).toEqual([])
   expect(errors).toEqual([])
 

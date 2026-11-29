@@ -18,7 +18,9 @@ import { useEffect, useMemo, useSyncExternalStore } from 'react'
 import { catOf, catOfTypes, cuisineLabelOf, cuisineOf, distance, isOpenNow, type Bounds, type Cat, type LatLng, type OpenPeriod, type PlaceInfo, type View } from './logic'
 import { noteDeduped, usageQuotaDead, withGoogleUsage } from './googleUsage'
 import { sharedRequest, type CacheEntry } from './lib/requestCache'
-import { rememberPlaceCoords } from './lib/placeCoordCache'
+import { loadPlaceCoords, rememberPlaceCoords } from './lib/placeCoordCache'
+import { hydrateSeeds, type PlaceSeed } from './lib/placeHydration'
+export type { PlaceSeed } from './lib/placeHydration'
 import { dedupeKey, isQuotaLike, quotaBlockUntil, SEARCH_CACHE_MS, SEARCH_MIN_CHARS } from './usageLimits'
 
 // GOOGLE_KEY: 환경변수의 구글 지도 API 키 (|| undefined = 빈 문자열이면 null 처리), export = public static final
@@ -125,10 +127,11 @@ export function loadGoogle(): Promise<void> {
   return loading
 }
 
-// FIELDS: 구글 Places API에 요청할 필드 목록 (List<String> 상수)
-// reviewSummary: Gemini 후기 요약. 목록 카드에서도 ‘무슨 집인지’ 보여주려고 목록 조회에 포함한다
-// businessStatus: 폐업·임시휴업 제외용. 이미 요청 중인 rating 등과 같은 등급의 필드라 호출 수·요청 등급이 늘지 않는다.
-const FIELDS = ['id', 'displayName', 'formattedAddress', 'location', 'rating', 'userRatingCount', 'primaryType', 'types', 'addressComponents', 'reviewSummary', 'currentOpeningHours', 'utcOffsetMinutes', 'businessStatus']
+// SEARCH_FIELDS: 목록 카드에 필요한 필드만. currentOpeningHours는 '현재 영업중' 필터를 유지하려고 남긴다.
+// reviewSummary(Atmosphere)는 상세 카드에서만 요청해 검색/SKU 비용을 낮춘다. businessStatus는 폐업·임시휴업 제외용이다.
+const SEARCH_FIELDS = ['id', 'displayName', 'formattedAddress', 'location', 'rating', 'userRatingCount', 'primaryType', 'types', 'addressComponents', 'currentOpeningHours', 'utcOffsetMinutes', 'businessStatus']
+// DETAIL_FIELDS: 상세 카드에서만 요청하는 추가 필드. 사진·후기·요약을 한 응답에 모은다.
+const DETAIL_EXTRA_FIELDS = ['reviewSummary', 'photos', 'reviews', 'editorialSummary', 'primaryTypeDisplayName', 'regularOpeningHours', 'websiteURI', 'googleMapsLinks', 'priceLevel']
 // toInfo: 구글 Place → PlaceInfo 변환 (좌표 없으면 null, Mapper/변환기 역할)
 function toInfo(p: google.maps.places.Place): PlaceInfo | null {
   // 좌표가 없으면 변환 불가 → null
@@ -203,7 +206,7 @@ export async function searchText(q: string, view: View): Promise<PlaceInfo[]> {
     const { Place } = await lib()
     // 텍스트 검색 호출 (옵션 객체 = 요청 DTO), 결과의 places 추출
     const { places } = await withGoogleUsage('places-search-text', 'text-search', () => Place.searchByText({
-      textQuery: text, fields: FIELDS,
+      textQuery: text, fields: SEARCH_FIELDS,
       ...(bias ? { locationBias: b } : {}),
       language: 'ko', maxResultCount: 20,
     }), { retry: true })
@@ -232,7 +235,7 @@ export async function searchNearby(cat: Cat, view: View): Promise<PlaceInfo[]> {
     const { Place, SearchNearbyRankPreference } = await lib()
     // 두 요청이 공통으로 쓰는 옵션 (요청 DTO)
     const request = {
-      fields: FIELDS, locationRestriction: { center: view.center, radius: view.radius },
+      fields: SEARCH_FIELDS, locationRestriction: { center: view.center, radius: view.radius },
       includedTypes: catOf(cat)!.types, maxResultCount: 20, language: 'ko',
     }
     // 인기순과 거리순을 실제 Google HTTP 요청 2회로 예약한다. 하나라도 실패하면 2회 모두 사용량에 남는다.
@@ -268,7 +271,7 @@ export async function searchPopular(cat: Cat, view: View, max = 4): Promise<Plac
     const { Place, SearchNearbyRankPreference } = await lib()
     // 홈 추천은 비필수 기능이므로 90% 도달 시 계층에서 호출을 멈춘다.
     const { places } = await withGoogleUsage('places-search-nearby', 'popular', () => Place.searchNearby({
-      fields: FIELDS,
+      fields: SEARCH_FIELDS,
       locationRestriction: { center: view.center, radius: view.radius },
       includedTypes: catOf(cat)!.types,
       maxResultCount: max,
@@ -309,7 +312,7 @@ export async function searchLinkCandidates(name: string, center: LatLng, radius 
     const { Place } = await lib()
     const { places } = await withGoogleUsage('places-search-text', 'link-place', () => Place.searchByText({
       textQuery: text,
-      fields: FIELDS,
+      fields: SEARCH_FIELDS,
       // Text Search 의 locationRestriction 은 사각형만 받는다. 원형 반경은 bias 로 주고,
       // 결과는 호출부에서 500m 안인지 다시 확인한다.
       locationBias: { center, radius: r },
@@ -373,7 +376,7 @@ export async function searchMore(query: MoreQuery, view: View, page: number, see
       const { Place } = await lib()
       // 같은 검색어를 칸 사각형 안으로 제한해 조회한다. 칸마다 범위가 달라 겹치지 않는 새 장소가 나온다.
       const { places } = await withGoogleUsage('places-search-text', 'text-more', () => Place.searchByText({
-        textQuery: text, fields: FIELDS, locationRestriction: tile.bounds, language: 'ko', maxResultCount: 20,
+        textQuery: text, fields: SEARCH_FIELDS, locationRestriction: tile.bounds, language: 'ko', maxResultCount: 20,
       }), { essential: false, retry: true })
       return infos(places)
     }, () => noteDeduped('places-search-text', 'text-more')).then(fresh)
@@ -383,7 +386,7 @@ export async function searchMore(query: MoreQuery, view: View, page: number, see
     const { Place, SearchNearbyRankPreference } = await lib()
     // 인기순 1회만 쓴다. 거리순까지 부르면 칸마다 2회가 되어 스크롤 비용이 커진다.
     const { places } = await withGoogleUsage('places-search-nearby', 'nearby-more', () => Place.searchNearby({
-      fields: FIELDS,
+      fields: SEARCH_FIELDS,
       locationRestriction: { center: tile.center, radius: tile.radius },
       includedTypes: catOf(query.cat)!.types,
       maxResultCount: 20,
@@ -403,7 +406,7 @@ async function details(id: string): Promise<PlaceInfo> {
   const place = new Place({ id, requestedLanguage: 'ko' })
   // 필요한 필드 서버에서 가져옴 (await로 완료 대기, GetPlace 큐로 직렬화)
   // GetPlace 호출 1회를 사용량 계층에 예약하고, 일시적 네트워크 오류만 1회 재시도한다.
-  await withGoogleUsage('places-get-place', 'details-basic', () => enqueuePlace(() => place.fetchFields({ fields: FIELDS })), { retry: true })
+  await withGoogleUsage('places-get-place', 'details-basic', () => enqueuePlace(() => place.fetchFields({ fields: SEARCH_FIELDS })), { retry: true })
   // PlaceInfo로 변환
   const info = toInfo(place)
   // 좌표가 없으면 예외
@@ -435,37 +438,88 @@ export function remember(list: PlaceInfo[]) {
   rememberPlaceCoords(list)
   bump()
 }
-/** 아직 못 본 모든 ID의 상세정보를 조회 (여행을 열 때 호출). */
+/**
+ * DB·자체 추천에서 확보한 값만으로 장소 카드를 채운다. 이미 실제 Google 정보가 있으면 덮어쓰지 않는다.
+ * 저장 가능한 값(별칭/추천 이름/좌표)만 사용하며 Google 콘텐츠를 DB에 쓰지 않는다.
+ */
+export function seedPlaces(seeds: readonly PlaceSeed[]): void {
+  const { found } = hydrateSeeds(seeds)
+  let changed = false
+  for (const p of found) {
+    const hit = cache.get(p.id)
+    // 실제 Google 정보나 진행 중인 조회는 건드리지 않는다. 이전 실패('error')는 저장 가능한 seed로 복구한다.
+    if (hit && (typeof hit === 'object' || hit === 'loading')) continue
+    cache.set(p.id, p)
+    failedIds.delete(p.id)
+    changed = true
+  }
+  if (changed) bump()
+}
+
+/**
+ * DB First 보장: 저장된 별칭·자체 추천 좌표 → 30일 좌표 캐시 순서로 먼저 채우고,
+ * 그래도 좌표가 없는 장소만 GetPlace를 호출한다. 성공한 좌표는 다음 새로고침부터 DB에서 재사용한다.
+ */
 // ensure: 아직 없는 ID만 상세정보를 가져옴 (캐시 미스 처리)
-export function ensure(ids: string[]) {
+// fresh=true는 사용자가 '다시 시도'를 누른 경우로, DB 최소 카드/좌표 캐시를 건너뛰고 GetPlace를 다시 시도한다.
+export function ensure(ids: string[], seeds: readonly PlaceSeed[] = [], fresh = false) {
+  // 전달받은 저장 가능 값으로 먼저 채운다. 검색 결과로 이미 아는 장소는 덮어쓰지 않는다.
+  if (!fresh) seedPlaces(seeds)
   // 중복 제거(new Set) 후 캐시에 없는 ID만 추출 (Stream distinct + filter)
   const missing = [...new Set(ids)].filter(id => !cache.has(id))
   // 가져올 게 없으면 종료
   if (!missing.length) return
-  // 오늘 GetPlace 할당량이 없으면 네트워크 없이 실패 상태로 두고, 한도가 풀리면 자동으로 다시 시도한다
-  if (placeQuotaDead()) {
-    missing.forEach(id => { cache.set(id, 'error'); failedIds.add(id) })
-    bump()
-    scheduleFailedRetry()
-    return
-  }
-  // 모두 로딩으로 표시한 뒤 큐에 넣는다
+  // L2 좌표 조회가 끝날 때까지 로딩으로 표시한다. 이 사이 중복 ensure는 no-op이 된다.
   missing.forEach(id => cache.set(id, 'loading'))
   bump()
-  // 각 ID마다 반복 (for-each). 성공/실패 즉시 알림
-  const jobs = missing.map(id =>
-    details(id).then(
-      p => { cache.set(id, p); failedIds.delete(id); bump(); return true },
-      () => { cache.set(id, 'error'); failedIds.add(id); bump(); return false },
+
+  // 실제 GetPlace 호출. 한도 차단 중이면 네트워크 없이 실패 상태로 두고, 풀리면 자동 재조회를 예약한다.
+  const fetchMissing = (list: string[]) => {
+    if (placeQuotaDead()) {
+      list.forEach(id => { cache.set(id, 'error'); failedIds.add(id) })
+      bump()
+      scheduleFailedRetry()
+      return
+    }
+    const jobs = list.map(id =>
+      details(id).then(
+        p => { cache.set(id, p); failedIds.delete(id); bump(); return true },
+        () => { cache.set(id, 'error'); failedIds.add(id); bump(); return false },
+      )
     )
-  )
-  // 실패가 한도 때문이면(placeQuotaDead) 풀릴 때 자동 재조회를 예약한다.
-  // 예전에는 2곳 이상 동시 실패를 무조건 일일 소진으로 간주해, 400·네트워크 오류 한 번으로
-  // GetPlace 가 하루 종일 막히고 저장된 장소가 중립 라벨로만 보이는 원인이 됐다.
-  void Promise.all(jobs).then(done => { if (done.length && done.every(ok => !ok)) scheduleFailedRetry() })
+    // 실패가 한도 때문이면(placeQuotaDead) 풀릴 때 자동 재조회를 예약한다.
+    // 예전에는 2곳 이상 동시 실패를 무조건 일일 소진으로 간주해, 400·네트워크 오류 한 번으로
+    // GetPlace 가 하루 종일 막히고 저장된 장소가 중립 라벨로만 보이는 원인이 됐다.
+    void Promise.all(jobs).then(done => { if (done.length && done.every(ok => !ok)) scheduleFailedRetry() })
+  }
+
+  // retry: DB 좌표가 남아 있어도 사용자의 재시도 의도를 우선한다.
+  if (fresh) { fetchMissing(missing); return }
+
+  const seedById = new Map(seeds.map(s => [s.id, s]))
+  void loadPlaceCoords(missing).then(coords => {
+    // DB 좌표가 있으면 이름/별칭과 합쳐 Google 호출 없이 최소 카드를 만든다.
+    const dbSeeds: PlaceSeed[] = []
+    for (const id of missing) {
+      const c = coords.get(id)
+      const s = seedById.get(id)
+      if (c) dbSeeds.push({ ...(s ?? { id }), id, lat: c.lat, lng: c.lng })
+    }
+    seedPlaces(dbSeeds)
+
+    const unresolved = missing.filter(id => {
+      const entry = cache.get(id)
+      return !(entry && typeof entry === 'object')
+    })
+    if (!unresolved.length) return
+    fetchMissing(unresolved)
+  }).catch(() => {
+    // L2 조회 자체가 실패하면 기존 Google 경로로 계속한다.
+    fetchMissing(missing)
+  })
 }
-// retry: 캐시를 지우고 다시 조회
-export function retry(id: string) { failedIds.delete(id); cache.delete(id); ensure([id]) }
+// retry: 캐시를 지우고 DB 최소 카드로 대체하지 않은 채 다시 조회
+export function retry(id: string) { failedIds.delete(id); cache.delete(id); ensure([id], [], true) }
 
 // ---- 실패한 장소 자동 재조회 ----
 // GetPlace 한도는 태평양 자정에 풀리고, 앱 쪽 차단도 만료 시각이 있다. 앱을 켜 둔 채
@@ -492,7 +546,8 @@ export function retryFailed() {
     return
   }
   ids.forEach(id => cache.delete(id))
-  ensure(ids)
+  // 자동 재조회도 DB 최소 카드로 대체하지 않고 실제 이름을 다시 받는다.
+  ensure(ids, [], true)
 }
 
 // 탭으로 돌아오거나 네트워크가 복구되면 바로 확인한다 (자정이 지난 경우를 놓치지 않게).
@@ -515,7 +570,7 @@ export function usePlaces(): (id: string) => Entry | undefined {
 export const infoOf = (e: Entry | undefined): PlaceInfo | null => (e && typeof e === 'object' ? e : null)
 
 // ---- 상세(사진·요약·후기) 캐시 ----
-// 목록 조회(FIELDS)에는 넣지 않고, 카드가 열릴 때만 비싼 필드를 따로 요청한다.
+// 목록 조회(SEARCH_FIELDS)에는 넣지 않고, 카드가 열릴 때만 비싼 필드를 따로 요청한다.
 /** 지도 카드에 보여줄 구글 상세 내용. */
 export type PlaceDetail = {
   // photos: 사진 URL + 제공자 표기 (구글 약관상 출처 표기가 필요). 프로젝트 권한에 따라 비어 있을 수 있다
@@ -548,7 +603,9 @@ export type PlaceDetail = {
 // DETAIL_FIELDS: 상세 카드용 필드 (사진·후기·요약·업종·영업시간·링크)
 // 주의: Google Maps "Demo Key" 는 사용자 사진·후기(googleMapsLinks 포함)를 응답에서 제외한다.
 //       필드는 정상 요청이라 오류가 아니라 빈 값으로 오고, 결제 계정을 연결한 표준 키에서만 채워진다.
-const DETAIL_FIELDS = ['id', 'photos', 'reviews', 'editorialSummary', 'reviewSummary', 'primaryTypeDisplayName', 'currentOpeningHours', 'regularOpeningHours', 'utcOffsetMinutes', 'websiteURI', 'googleMapsLinks', 'priceLevel']
+// 상세 조회 한 번으로 최소 카드의 이름·주소·좌표도 함께 갱신한다(추가 호출 없음).
+// 비싼 Atmosphere/Enterprise 필드는 상세에서만 요청한다.
+const DETAIL_FIELDS = [...SEARCH_FIELDS, ...DETAIL_EXTRA_FIELDS]
 // NATIVE_LANG: 현지 원문 이름을 조회할 국가별 언어 코드. 여기 없는 나라는 원문 조회를 건너뛴다.
 const NATIVE_LANG: Record<string, string> = {
   JP: 'ja', CN: 'zh-CN', TW: 'zh-TW', HK: 'zh-HK', MO: 'zh-TW', TH: 'th', VN: 'vi',
@@ -587,8 +644,17 @@ export function ensureDetail(id: string, country?: string) {
     // 한국어로 상세 필드 조회 (GetPlace 큐로 직렬화)
     const place = new Place({ id, requestedLanguage: 'ko' })
     await withGoogleUsage('places-get-place', 'details', () => enqueuePlace(() => place.fetchFields({ fields: DETAIL_FIELDS })), { retry: true })
-    // 사진: 최대 6장, 480px URL 로 변환 (getURI 가 키를 포함한 URL 을 준다)
-    const photos = (place.photos ?? []).slice(0, 6).map(p => {
+    // 같은 응답의 기본 필드로 최소 카드를 실제 Google 정보로 교체한다. 이 값은 런타임 캐시에만 둔다.
+    const basic = toInfo(place)
+    if (basic) {
+      cache.set(id, basic)
+      failedIds.delete(id)
+      rememberPlaceCoords([basic])
+      bump()
+    }
+    // 사진: 최대 4장, 480px URL 로 변환 (getURI 가 키를 포함한 URL 을 준다)
+    // 사진 미디어는 앱 사용량 계층 밖의 Place Photos 요청일 수 있어 장수를 보수적으로 제한한다.
+    const photos = (place.photos ?? []).slice(0, 4).map(p => {
       const credit = p.authorAttributions?.[0]?.displayName
       return { url: p.getURI({ maxWidth: 480 }), ...(credit ? { credit } : {}) }
     })
@@ -620,7 +686,9 @@ export function ensureDetail(id: string, country?: string) {
     let nativeName: string | undefined
     let nativeArea: string | undefined
     // 국가별 현지 언어 (모르는 나라는 원문 조회를 생략한다)
-    const nativeLang = country ? NATIVE_LANG[country] : undefined
+    // minimal 카드는 country가 없을 수 있으므로 상세 응답의 국가 코드를 우선 사용한다.
+    const countryCode = basic?.country ?? country
+    const nativeLang = countryCode ? NATIVE_LANG[countryCode] : undefined
     if (nativeLang && !placeQuotaDead()) {
       try {
         // 같은 장소를 현지 언어로 한 번 더 조회 (이름·주소만). 비필수라 90% 도달 시 생략된다.
@@ -669,11 +737,11 @@ export function nativeOf(id: string) {
 
 /** 컴포넌트를 상세 캐시에 구독시키고, 선택된 장소의 상세를 돌려준다. */
 // useDetail: id 가 바뀔 때마다 상세 조회를 보장하고 캐시 값을 반환
-export function useDetail(id?: string, country?: string): PlaceDetail | 'loading' | 'error' | undefined {
+export function useDetail(id?: string, country?: string, auto = true): PlaceDetail | 'loading' | 'error' | undefined {
   // 외부 저장소(상세 캐시)를 구독
   const v = useSyncExternalStore(f => { detailSubs.add(f); return () => detailSubs.delete(f) }, () => detailVersion)
-  // 카드가 열린 장소의 상세를 확보 (이미 있으면 요청하지 않음)
-  useEffect(() => { if (id) ensureDetail(id, country) }, [id, country])
+  // 검색 결과처럼 이미 Google 정보를 가진 카드만 자동 조회한다. DB 최소 카드는 버튼을 눌렀을 때만 조회한다.
+  useEffect(() => { if (id && auto) ensureDetail(id, country) }, [id, country, auto])
   // id 또는 캐시 버전이 바뀔 때만 다시 꺼냄
   // eslint-disable-next-line react-hooks/exhaustive-deps
   return useMemo(() => (id ? detailsCache.get(id) : undefined), [id, v])

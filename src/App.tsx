@@ -24,6 +24,7 @@ import { CONVINI_BRANDS, CONVINI_THEMES, type ConviniBrand, type ConviniTheme } 
 import { Del } from './Sheet'
 // 표지/아이콘/로고 컴포넌트와 아이콘 상수
 import { Cover, I, Icon, Logo } from './Cover'
+import { BottomNavigation } from './ui'
 // 여행 탐색 홈·도시 상세 (Google 장소 실시간 탐색)
 import { CityPage, ExploreHome } from './Explore'
 // 보관함 지도 화면
@@ -166,7 +167,8 @@ export default function App() {
       {status === 'loading' ? <p className="empty boot" role="status">여행을 불러오는 중…</p> : inVault
         // 보관함: 저장한 장소를 지도·필터와 함께 본다. 뒤로 가면 마지막 여행으로 돌아간다
         ? <VaultScreen vault={state.vault} collections={state.collections} update={update}
-            onBack={() => { location.hash = state.lastTripId && state.trips.some(t => t.id === state.lastTripId) ? '#/trip/' + state.lastTripId : '' }} />
+            onBack={() => { location.hash = state.lastTripId && state.trips.some(t => t.id === state.lastTripId) ? '#/trip/' + state.lastTripId : '' }}
+            onExplore={() => { location.hash = '#/explore' }} />
         : inUsage
         // 개발자용 모니터: Google 호출을 발생시키지 않고 저장된 집계만 읽는다
         ? <UsageScreen onBack={() => { location.hash = '' }} />
@@ -296,12 +298,16 @@ function Home(p: {
       <header className="home-top">
         {/* 로고 컴포넌트 */}
         <Logo />
-        {/* 새 여행 버튼: onClick 에 콜백 연결 */}
-        <button type="button" className="btn" onClick={p.onExplore}><Icon d={I.search} size={16} />여행 탐색</button>
-        <button type="button" className="btn" onClick={p.onNew}><Icon d={I.plus} size={16} />새 여행</button>
-        {/* 로그인한 계정과 로그아웃 */}
-        <span className="who" title={p.email}>{p.email}</span>
-        <button type="button" className="btn" onClick={p.onSignOut}>로그아웃</button>
+        <div className="home-actions">
+          {/* 탐색·새 여행: 모바일에서는 아이콘만 남기고 라벨을 숨긴다 */}
+          <button type="button" className="btn ghost" aria-label="여행 탐색" onClick={p.onExplore}><Icon d={I.search} size={16} /><span>여행 탐색</span></button>
+          {/* 1024px+ 에서는 하단 내비 대신 헤더에서 보관함으로 이동한다. */}
+          <button type="button" className="btn ghost home-vault" onClick={p.onVault}><Icon d={I.bookmark} size={16} /><span>보관함</span></button>
+          <button type="button" className="btn primary" aria-label="새 여행" onClick={p.onNew}><Icon d={I.plus} size={16} /><span>새 여행</span></button>
+          {/* 로그인한 계정과 로그아웃 */}
+          <span className="who" title={p.email}>{p.email}</span>
+          <button type="button" className="btn ghost" onClick={p.onSignOut}>로그아웃</button>
+        </div>
       </header>
 
       {/* 인사 문구 영역 */}
@@ -398,6 +404,11 @@ function Home(p: {
         {/* 가져오기 결과 알림 (있을 때만, ok 여부로 스타일 분기) */}
         {p.notice && <p className={p.notice.ok ? 'ok' : 'error'} role="status">{p.notice.text}</p>}
       </footer>
+      <BottomNavigation label="주요 메뉴" items={[
+        { id: 'trips', label: '내 여행', icon: I.home, active: true },
+        { id: 'explore', label: '여행 탐색', icon: I.search, onClick: p.onExplore },
+        { id: 'vault', label: '보관함', icon: I.bookmark, onClick: p.onVault },
+      ]} />
     </div>
   )
 }

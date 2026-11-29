@@ -97,6 +97,82 @@ isOneToOne: false
                   Relationships: [
 
                   ]
+                },"curated_spot_keys": {
+                  Row: {
+                    "spot_key": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "spot_key": string
+                  }
+                  Update: {
+                    "spot_key"?: string
+                  }
+                  Relationships: [
+
+                  ]
+                },"discovery_evidence": {
+                  Row: {
+                    "ad_disclosure": boolean,"category": string,"checked_at": string,"claim": string | null,"created_at": string,"engagement": Json | null,"excerpt": string | null,"external_id": string | null,"id": string,"place_key": string,"platform": string | null,"published_at": string | null,"publisher": string,"source_kind": string,"source_label": string,"source_url": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "ad_disclosure"?: boolean,"category": string,"checked_at": string,"claim"?: string | null,"created_at"?: string,"engagement"?: Json | null,"excerpt"?: string | null,"external_id"?: string | null,"id"?: string,"place_key": string,"platform"?: string | null,"published_at"?: string | null,"publisher": string,"source_kind": string,"source_label": string,"source_url": string
+                  }
+                  Update: {
+                    "ad_disclosure"?: boolean,"category"?: string,"checked_at"?: string,"claim"?: string | null,"created_at"?: string,"engagement"?: Json | null,"excerpt"?: string | null,"external_id"?: string | null,"id"?: string,"place_key"?: string,"platform"?: string | null,"published_at"?: string | null,"publisher"?: string,"source_kind"?: string,"source_label"?: string,"source_url"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "discovery_evidence_place_key_fkey"
+      columns: ["place_key"]
+isOneToOne: false
+      referencedRelation: "discovery_places"
+      referencedColumns: ["place_key"]
+    }
+                  ]
+                },"discovery_places": {
+                  Row: {
+                    "active": boolean,"area": string,"city": string,"cuisine": string | null,"first_seen_at": string,"intro": string,"kind": string,"last_seen_at": string,"lat": number,"lng": number,"name_ja": string | null,"name_ko": string,"opened_at": string | null,"osm_id": number | null,"osm_type": string | null,"place_key": string,"price_range": string | null,"source_checked_at": string,"source_label": string,"source_license": string,"source_url": string,"tag": string,"website": string | null,"wiki": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "active"?: boolean,"area": string,"city": string,"cuisine"?: string | null,"first_seen_at"?: string,"intro": string,"kind": string,"last_seen_at"?: string,"lat": number,"lng": number,"name_ja"?: string | null,"name_ko": string,"opened_at"?: string | null,"osm_id"?: number | null,"osm_type"?: string | null,"place_key": string,"price_range"?: string | null,"source_checked_at": string,"source_label": string,"source_license": string,"source_url": string,"tag": string,"website"?: string | null,"wiki"?: string | null
+                  }
+                  Update: {
+                    "active"?: boolean,"area"?: string,"city"?: string,"cuisine"?: string | null,"first_seen_at"?: string,"intro"?: string,"kind"?: string,"last_seen_at"?: string,"lat"?: number,"lng"?: number,"name_ja"?: string | null,"name_ko"?: string,"opened_at"?: string | null,"osm_id"?: number | null,"osm_type"?: string | null,"place_key"?: string,"price_range"?: string | null,"source_checked_at"?: string,"source_label"?: string,"source_license"?: string,"source_url"?: string,"tag"?: string,"website"?: string | null,"wiki"?: string | null
+                  }
+                  Relationships: [
+
+                  ]
+                },"discovery_runs": {
+                  Row: {
+                    "errors": NonNullable<Json>,"finished_at": string | null,"id": string,"run_type": string,"started_at": string,"stats": NonNullable<Json>,"status": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "errors"?: NonNullable<Json>,"finished_at"?: string | null,"id"?: string,"run_type": string,"started_at"?: string,"stats"?: NonNullable<Json>,"status": string
+                  }
+                  Update: {
+                    "errors"?: NonNullable<Json>,"finished_at"?: string | null,"id"?: string,"run_type"?: string,"started_at"?: string,"stats"?: NonNullable<Json>,"status"?: string
+                  }
+                  Relationships: [
+
+                  ]
+                },"discovery_sources": {
+                  Row: {
+                    "city": string | null,"enabled": boolean,"failure_count": number,"items_seen": number,"label": string,"last_attempt_at": string | null,"last_error": string | null,"last_success_at": string | null,"platform": string,"source_key": string,"success_count": number,"updated_at": string,"url": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "city"?: string | null,"enabled"?: boolean,"failure_count"?: number,"items_seen"?: number,"label": string,"last_attempt_at"?: string | null,"last_error"?: string | null,"last_success_at"?: string | null,"platform": string,"source_key": string,"success_count"?: number,"updated_at"?: string,"url": string
+                  }
+                  Update: {
+                    "city"?: string | null,"enabled"?: boolean,"failure_count"?: number,"items_seen"?: number,"label"?: string,"last_attempt_at"?: string | null,"last_error"?: string | null,"last_success_at"?: string | null,"platform"?: string,"source_key"?: string,"success_count"?: number,"updated_at"?: string,"url"?: string
+                  }
+                  Relationships: [
+
+                  ]
                 },"expenses": {
                   Row: {
                     "amount": number,"created_at": string,"currency": string,"id": string,"position": number,"spent_on": string,"title": string,"trip_id": string,"updated_at": string
@@ -193,6 +269,20 @@ isOneToOne: false
                   Relationships: [
 
                   ]
+                },"google_api_usage_global_monthly": {
+                  Row: {
+                    "api": string,"blocked": number,"calls": number,"errors": number,"month": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "api": string,"blocked"?: number,"calls"?: number,"errors"?: number,"month": string
+                  }
+                  Update: {
+                    "api"?: string,"blocked"?: number,"calls"?: number,"errors"?: number,"month"?: string
+                  }
+                  Relationships: [
+
+                  ]
                 },"google_api_usage_minute": {
                   Row: {
                     "api": string,"calls": number,"minute": string,"user_id": string
@@ -203,6 +293,20 @@ isOneToOne: false
                   }
                   Update: {
                     "api"?: string,"calls"?: number,"minute"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+
+                  ]
+                },"google_api_usage_monthly": {
+                  Row: {
+                    "api": string,"blocked": number,"calls": number,"errors": number,"month": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "api": string,"blocked"?: number,"calls"?: number,"errors"?: number,"month": string,"user_id": string
+                  }
+                  Update: {
+                    "api"?: string,"blocked"?: number,"calls"?: number,"errors"?: number,"month"?: string,"user_id"?: string
                   }
                   Relationships: [
 
@@ -347,6 +451,20 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"translation_cache": {
+                  Row: {
+                    "provider": string,"source_hash": string,"source_text": string,"target_text": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "provider"?: string,"source_hash": string,"source_text": string,"target_text": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "provider"?: string,"source_hash"?: string,"source_text"?: string,"target_text"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+
+                  ]
                 },"trips": {
                   Row: {
                     "city": string,"country": string | null,"created_at": string,"end_date": string,"id": string,"name": string,"start_date": string,"updated_at": string,"user_id": string
@@ -379,8 +497,11 @@ isOneToOne: false
 "remember_curated_place":
 { Args: { "p_key": string,"p_place_id": string }; Returns: boolean
                            },
+"replace_discovery_open_evidence":
+{ Args: { "p_city": string,"p_rows": Json }; Returns: number
+                           },
 "reserve_google_api_call":
-{ Args: { "p_api": string,"p_api_daily"?: number,"p_api_minute"?: number,"p_feature"?: string,"p_global_daily"?: number,"p_units"?: number,"p_user_daily"?: number,"p_user_minute"?: number }; Returns: Json
+{ Args: { "p_api": string,"p_api_daily"?: number,"p_api_minute"?: number,"p_api_monthly"?: number,"p_feature"?: string,"p_global_daily"?: number,"p_global_monthly"?: number,"p_units"?: number,"p_user_daily"?: number,"p_user_minute"?: number,"p_user_monthly"?: number }; Returns: Json
                            },
 "save_library":
 { Args: { "p_collections": Json,"p_vault": Json }; Returns: undefined

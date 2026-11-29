@@ -85,6 +85,48 @@ const photos = {
     'Dimethylsulfoxid', 'by-sa/4.0',
     '나라 나카타니도에서 나무 절구에 쑥떡을 치는 모습',
   ),
+  'osaka:castle': photo(
+    'osaka-castle',
+    'Osaka_Castle_02bs3200.jpg',
+    '663highland', 'by/2.5',
+    '오사카성 천수각과 성곽',
+  ),
+  'osaka:kuromon': photo(
+    'osaka-kuromon',
+    'Kuromon-ichiba_in_201408.JPG',
+    'Mc681', 'by-sa/4.0',
+    '구로몬 시장의 점포와 간판',
+  ),
+  'osaka:shinsaibashi': photo(
+    'osaka-shinsaibashi',
+    'Shinsaibashi_Osaka_Japan01-r.jpg',
+    'Oilstreet', 'by/2.5',
+    '신사이바시스지 상점가의 아케이드',
+  ),
+  'kyoto:inari': photo(
+    'kyoto-inari',
+    'Hushimi_Inari_Roumon.jpg',
+    'Zeter114514', 'by-sa/4.0',
+    '후시미 이나리 대사의 붉은 도리이',
+  ),
+  'kyoto:nishiki': photo(
+    'kyoto-nishiki',
+    'A166_Japan_Kyoto_Customer_in_the_Nishiki_Galery_Market_(4764437764).jpg',
+    'DANIEL JULIE from Paris, France', 'by/2.0',
+    '니시키 시장의 점포를 둘러보는 사람들',
+  ),
+  'nara:todaiji': photo(
+    'nara-todaiji',
+    'Todaiji18s3200.jpg',
+    '663highland', 'by/2.5',
+    '도다이지 대불전',
+  ),
+  'nara:kasuga': photo(
+    'nara-kasuga',
+    'Kasuga-taisha11bs3200.jpg',
+    '663highland', 'by/2.5',
+    '가스가타이샤의 등롱과 회랑',
+  ),
   'dish:쿠시카츠': photo(
     'osaka-kushikatsu',
     'Kushikatsu_Daruma_(49252548502).jpg',

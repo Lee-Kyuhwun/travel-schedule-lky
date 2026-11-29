@@ -28,7 +28,8 @@
     "db:reset": "supabase db reset",
     "db:types": "supabase gen types typescript --local > src/lib/database.types.ts",
     "discovery:spots": "node --experimental-strip-types scripts/collect-spots.mjs",
-    "discovery:social": "node --experimental-strip-types scripts/collect-social.mjs"
+    "discovery:social": "node --experimental-strip-types scripts/collect-social.mjs",
+    "discovery:instagram": "node --experimental-strip-types scripts/curate-instagram.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

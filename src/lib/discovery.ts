@@ -6,6 +6,7 @@
  * 실패 원칙: API 가 없거나 실패하면 null 을 돌려주고 화면은 정적 편집 데이터로 폴백한다.
  */
 
+import type { InstagramPost } from '../instagram'
 import type { DiscoveryCategory, DiscoveryFeed, DiscoveryItem } from '../discoveryBuild'
 import type { SnsTrendFeed } from '../discoverySocial'
 import type { Spot, SpotEvidenceSource } from '../curation'
@@ -27,6 +28,8 @@ export type DiscoveryFeedData = DiscoveryFeed & {
   lastRun: DiscoveryRun | null
   /** SNS·현지 매체 트렌드. 수집 근거가 없으면 없을 수 있다. */
   sns?: SnsTrendFeed
+  /** 사람이 고른 Instagram 게시물(임베드 가능 확인·최근 재검증된 것만). */
+  instagram?: InstagramPost[]
 }
 
 const CACHE_MS = 5 * 60 * 1000

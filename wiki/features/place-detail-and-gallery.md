@@ -2,7 +2,7 @@
 title: 장소 상세 카드와 사진 갤러리
 type: feature
 updated: 2026-11-28
-sources: [src/PlaceDetail.tsx, src/TripHome.tsx, src/places.ts, src/styles.css, src/Editor.tsx, src/Explore.tsx, src/Vault.tsx, src/Sheet.tsx]
+sources: [src/PlaceDetail.tsx, src/copy.ts, src/TripHome.tsx, src/places.ts, src/styles.css, src/Editor.tsx, src/Explore.tsx, src/Vault.tsx, src/Sheet.tsx]
 ---
 
 # 장소 상세 카드와 사진 갤러리
@@ -24,6 +24,13 @@ sources: [src/PlaceDetail.tsx, src/TripHome.tsx, src/places.ts, src/styles.css, 
 - 평점·평가 수는 `ratingLabel()` 그대로(출처 Google). **없는 값을 만들지 않는다.**
 - 소개(editorialSummary)·후기 요약(Gemini)은 영어로 오므로 `useKoText` 로 한국어만 보여준다 → [가게 설명 한국어화](korean-translation.md).
 - 현지 원문 이름은 상세 조회에서 국가별 언어(JP=ja, CN/TW/HK=zh, TH=th, VN=vi)로 한 번 더 받아 `pd-native` 로 함께 보여준다 → [장소명 한국어 표시](../concepts/place-names-ko.md).
+
+## 이름 복사 (2026-11-28)
+- 머리의 한국어 제목(별칭이 있으면 별칭)과 현지 원문 각각에 작은 복사 아이콘을 둔다. `pd-name-row` 안에서 아이콘은 이름 바로 뒤에 붙고, 긴 이름은 줄바꿈하며 버튼은 잘리거나 겹치지 않는다. 현지 원문이 없거나 제목과 같으면 원문 행·버튼을 만들지 않는다.
+- `src/copy.ts` 의 `copyText()` 가 `navigator.clipboard.writeText` 를 먼저 쓰고, 권한 거부·비보안 컨텍스트·미지원이면 화면 밖 textarea + `document.execCommand('copy')` 로 폴백한다. 원래 포커스는 복사 후 복원한다. 공유 링크 복사도 같은 함수를 재사용한다.
+- 복사값은 화면에 보이는 이름 문자열뿐이다(평점·카테고리·주소 제외). 이름은 이미 화면에 있는 `alias ?? 한국어 이름` 과 상세 캐시의 `nativeName` 을 쓰므로 **추가 Google API 호출이 없다**. GetPlace 일일 한도가 소진돼도 저장된 제목은 복사할 수 있고, 현지 원문은 상세 캐시가 있을 때만 표시·복사된다.
+- 성공 시 정확히 `가게 이름이 복사되었어요` 를 1.8초 Toast 로 띄운다. 실패하면 `복사하지 못했어요. 이름을 길게 눌러 선택해 주세요.` 를 보여준다. Toast 는 `role="status"`·`aria-live="polite"` 이고, 모바일에서는 하단 내비 위, 600px 이상에서는 아래쪽 여백에 뜬다. 전용 `pd-toast-in` 키프레임으로 가로 중앙 정렬을 유지한다(공용 `fade` 의 `translateY` 가 `translateX(-50%)` 를 덮어쓰던 문제 수정).
+- 기본 아이콘 터치 영역은 36×36, `pointer: coarse` 에서는 40×40 이다. 280px·320px fixture 에서 짧은 이름은 아이콘이 바로 뒤에, 긴 한국어·일본어 이름과 현지 원문은 줄바꿈 후에도 버튼과 겹치지 않고 카드 안에 들어오며 가로 스크롤이 없음을 확인했다. 실제 터치 기기·폴더블과 실제 `nativeName` 응답은 **미확인**이다.
 
 ## 동작
 - 보관함 토글은 상태를 직접 바꾼다(낙관적 저장 경로). 해제하면 컬렉션에서도 함께 뺀다.

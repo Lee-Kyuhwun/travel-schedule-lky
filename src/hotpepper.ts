@@ -8,9 +8,13 @@
  * 정책: Hot Pepper 데이터는 DB/localStorage에 저장하지 않는다. 화면 상태(메모리)에만 둔다.
  */
 
+import { matchesKind, rankRecommended } from './ranking.ts'
+
 export type HotPepperShop = {
   id: string
   name: string
+  /** 가게명 읽기(가타카나·히라가나). 이름 비교용 */
+  kana?: string
   address?: string
   lat?: number
   lng?: number
@@ -71,12 +75,14 @@ export async function searchHotPepper(params: {
   lng: number
   range: number
   keyword?: string
+  /** 한 번에 받을 수(최대 100). 여행 홈은 전체 후보 정렬을 위해 100을 쓴다. */
+  count?: number
 }): Promise<HotPepperResult> {
   const qs = new URLSearchParams({
     lat: String(params.lat),
     lng: String(params.lng),
     range: String(params.range),
-    count: '20',
+    count: String(Math.min(100, Math.max(1, params.count ?? 20))),
     start: '1',
   })
   const keyword = params.keyword?.trim()
@@ -147,39 +153,89 @@ function meters(a: { lat: number; lng: number }, b: { lat: number; lng: number }
   return 2 * R * Math.asin(Math.sqrt(h))
 }
 
-/** 이름이 맞을 때 허용하는 거리(m) — 두 서비스의 좌표 차이(입구/건물 중심) 흡수 */
+/** 이름이 맞을 때 허용하는 거리(m) — 두 서비스의 좌표 차이(입구/건물 중심)를 흡수 */
 export const MIX_NAME_M = 80
-/** 이름이 달라도(한국어↔일본어 표기) 합치는 거리(m) — 이 반경 안에 서로 유일한 후보일 때만 */
-export const MIX_ALONE_M = 30
+
+// ── 가나 → 한글 음역 (일본어 외래어 표기법 기준의 단순화, 이름 비교 전용) ──
+const ROW: Record<string, [string, string]> = {
+  // 가나: [초성 자모, 중성 자모]
+  'ア': ['ㅇ', 'ㅏ'], 'イ': ['ㅇ', 'ㅣ'], 'ウ': ['ㅇ', 'ㅜ'], 'エ': ['ㅇ', 'ㅔ'], 'オ': ['ㅇ', 'ㅗ'],
+  'カ': ['ㅋ', 'ㅏ'], 'キ': ['ㅋ', 'ㅣ'], 'ク': ['ㅋ', 'ㅜ'], 'ケ': ['ㅋ', 'ㅔ'], 'コ': ['ㅋ', 'ㅗ'],
+  'ガ': ['ㄱ', 'ㅏ'], 'ギ': ['ㄱ', 'ㅣ'], 'グ': ['ㄱ', 'ㅜ'], 'ゲ': ['ㄱ', 'ㅔ'], 'ゴ': ['ㄱ', 'ㅗ'],
+  'サ': ['ㅅ', 'ㅏ'], 'シ': ['ㅅ', 'ㅣ'], 'ス': ['ㅅ', 'ㅡ'], 'セ': ['ㅅ', 'ㅔ'], 'ソ': ['ㅅ', 'ㅗ'],
+  'ザ': ['ㅈ', 'ㅏ'], 'ジ': ['ㅈ', 'ㅣ'], 'ズ': ['ㅈ', 'ㅡ'], 'ゼ': ['ㅈ', 'ㅔ'], 'ゾ': ['ㅈ', 'ㅗ'],
+  'タ': ['ㅌ', 'ㅏ'], 'チ': ['ㅊ', 'ㅣ'], 'ツ': ['ㅊ', 'ㅡ'], 'テ': ['ㅌ', 'ㅔ'], 'ト': ['ㅌ', 'ㅗ'],
+  'ダ': ['ㄷ', 'ㅏ'], 'ヂ': ['ㅈ', 'ㅣ'], 'ヅ': ['ㅈ', 'ㅡ'], 'デ': ['ㄷ', 'ㅔ'], 'ド': ['ㄷ', 'ㅗ'],
+  'ナ': ['ㄴ', 'ㅏ'], 'ニ': ['ㄴ', 'ㅣ'], 'ヌ': ['ㄴ', 'ㅜ'], 'ネ': ['ㄴ', 'ㅔ'], 'ノ': ['ㄴ', 'ㅗ'],
+  'ハ': ['ㅎ', 'ㅏ'], 'ヒ': ['ㅎ', 'ㅣ'], 'フ': ['ㅎ', 'ㅜ'], 'ヘ': ['ㅎ', 'ㅔ'], 'ホ': ['ㅎ', 'ㅗ'],
+  'バ': ['ㅂ', 'ㅏ'], 'ビ': ['ㅂ', 'ㅣ'], 'ブ': ['ㅂ', 'ㅜ'], 'ベ': ['ㅂ', 'ㅔ'], 'ボ': ['ㅂ', 'ㅗ'],
+  'パ': ['ㅍ', 'ㅏ'], 'ピ': ['ㅍ', 'ㅣ'], 'プ': ['ㅍ', 'ㅜ'], 'ペ': ['ㅍ', 'ㅔ'], 'ポ': ['ㅍ', 'ㅗ'],
+  'マ': ['ㅁ', 'ㅏ'], 'ミ': ['ㅁ', 'ㅣ'], 'ム': ['ㅁ', 'ㅜ'], 'メ': ['ㅁ', 'ㅔ'], 'モ': ['ㅁ', 'ㅗ'],
+  'ヤ': ['ㅇ', 'ㅑ'], 'ユ': ['ㅇ', 'ㅠ'], 'ヨ': ['ㅇ', 'ㅛ'],
+  'ラ': ['ㄹ', 'ㅏ'], 'リ': ['ㄹ', 'ㅣ'], 'ル': ['ㄹ', 'ㅜ'], 'レ': ['ㄹ', 'ㅔ'], 'ロ': ['ㄹ', 'ㅗ'],
+  'ワ': ['ㅇ', 'ㅘ'], 'ヲ': ['ㅇ', 'ㅗ'], 'ヴ': ['ㅂ', 'ㅜ'],
+}
+const L = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ'
+const V = 'ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ'
+const T = ['', 'ㄱ', 'ㄲ', 'ㄳ', 'ㄴ', 'ㄵ', 'ㄶ', 'ㄷ', 'ㄹ', 'ㄺ', 'ㄻ', 'ㄼ', 'ㄽ', 'ㄾ', 'ㄿ', 'ㅀ', 'ㅁ', 'ㅂ', 'ㅄ', 'ㅅ', 'ㅆ', 'ㅇ', 'ㅈ', 'ㅊ', 'ㅋ', 'ㅌ', 'ㅍ', 'ㅎ']
+// 작은 ャュョ: 앞 음절 모음을 ㅑㅠㅛ 로 바꾼다(チャ→챠). 한국 표기 관행(차)과의 차이는 비교 때 loosen() 으로 흡수한다.
+const SMALL_Y: Record<string, string> = { 'ャ': 'ㅑ', 'ュ': 'ㅠ', 'ョ': 'ㅛ' }
+
+/** 가타카나/히라가나 읽기를 한글로 옮긴다(이름 비교용 근사). 가나가 아닌 글자는 버린다. */
+export function kanaToHangul(kana: string): string {
+  const syl: { l: string; v: string; t: string }[] = []
+  for (const raw of kana.normalize('NFKC')) {
+    const code = raw.charCodeAt(0)
+    const c = code >= 0x3041 && code <= 0x3096 ? String.fromCharCode(code + 0x60) : raw // 히라가나 → 가타카나
+    const prev = syl[syl.length - 1]
+    // 장음 표기 생략(표기법): オウ·ョウ·ウウ의 ウ, エイ의 イ (예: ショウ→쇼, セイ→세)
+    if (prev && !prev.t && ((c === 'ウ' && 'ㅗㅛㅜㅠ'.includes(prev.v)) || (c === 'イ' && prev.v === 'ㅔ'))) continue
+    if (ROW[c]) { const [l, v] = ROW[c]; syl.push({ l, v, t: '' }) }
+    else if (SMALL_Y[c] && prev) prev.v = SMALL_Y[c]
+    else if (c === 'ン' && prev && !prev.t) prev.t = 'ㄴ'
+    else if (c === 'ッ' && prev && !prev.t) prev.t = 'ㅅ'
+    // ー(장음)·기타 기호는 표기에서 생략한다
+  }
+  return syl.map(({ l, v, t }) => String.fromCharCode(0xac00 + (L.indexOf(l) * 21 + V.indexOf(v)) * 28 + T.indexOf(t))).join('')
+}
+// 한국어 표기 관행 차이(챠/차, 츄/추, 쵸/초, 쟈/자, 쥬/주, 죠/조) 흡수
+const loosen = (s: string) => s.replace(/챠/g, '차').replace(/츄/g, '추').replace(/쵸/g, '초').replace(/쟈/g, '자').replace(/쥬/g, '주').replace(/죠/g, '조')
+
+/** 가게 이름 비교에서 근거로 쓰지 않는 장르어(음역 결과 기준) */
+const GENRE_WORDS = new Set(['라멘', '스시', '우동', '소바', '카레', '야키니쿠', '돈카츠', '규카츠', '쿠시카츠', '이자카야', '카페', '바', '쇼쿠도'])
+
+/** Google 이름과 Hot Pepper 가게가 같은 이름인지: 원문 비교 또는 읽기(가나)를 한글로 옮겨 비교. */
+export function sameShopName(googleName: string, h: Pick<HotPepperShop, 'name' | 'kana'>): boolean {
+  if (sameName(googleName, h.name)) return true
+  if (!h.kana) return false
+  const ko = loosen(kanaToHangul(h.kana))
+  if (ko.length < 2) return false
+  // 짧은 읽기(4글자 미만)는 포함 비교가 아무 가게에나 맞으므로(예: すし→'스시'가 '스시로'에 포함),
+  // 장르어가 아니고 Google 이름의 한 단어와 정확히 같을 때만 인정한다(예: '오코노미야키 미즈노' ⇄ ミヅノ).
+  if (ko.length < 4) {
+    if (GENRE_WORDS.has(ko)) return false
+    return loosen(googleName).split(/\s+/).some(t => nameKey(t) === nameKey(ko))
+  }
+  return sameName(loosen(googleName), ko)
+}
 
 export type Mixed<G> = { google?: G; hp?: HotPepperShop }
 
 /**
  * Google 목록 순서를 유지하며 Hot Pepper 가게를 덧입히고, 짝이 없는 Hot Pepper 가게는 뒤에 붙인다.
- * 매칭 규칙: ① 이름이 같고 MIX_NAME_M 이내 ② 이름이 달라도 MIX_ALONE_M 안에 서로 하나뿐인 후보.
+ * 매칭 규칙: 이름(원문 또는 가나 읽기 음역)이 같고 MIX_NAME_M 이내일 때만. 좌표가 가깝다는 이유만으로는 합치지 않는다
+ * (같은 건물의 다른 가게·같은 체인의 다른 지점 오병합 방지). 한 가게는 한 번만 짝이 된다(가까운 쌍 우선).
  */
 export function mixShops<G extends { id: string; name: string; lat: number; lng: number }>(google: readonly G[], hp: readonly HotPepperShop[]): Mixed<G>[] {
-  const pos = hp.map(h => (typeof h.lat === 'number' && typeof h.lng === 'number' ? { lat: h.lat, lng: h.lng } : null))
   const pair = new Map<number, number>() // google index → hp index
   const used = new Set<number>()
-  // ① 이름 + 거리 (가까운 쌍부터)
-  const named: { g: number; h: number; d: number }[] = []
+  const cands: { g: number; h: number; d: number }[] = []
   google.forEach((g, gi) => hp.forEach((h, hi) => {
-    const p = pos[hi]
-    if (!p) return
-    const d = meters(g, p)
-    if (d <= MIX_NAME_M && sameName(g.name, h.name)) named.push({ g: gi, h: hi, d })
+    if (typeof h.lat !== 'number' || typeof h.lng !== 'number') return
+    const d = meters(g, { lat: h.lat, lng: h.lng })
+    if (d <= MIX_NAME_M && sameShopName(g.name, h)) cands.push({ g: gi, h: hi, d })
   }))
-  named.sort((a, b) => a.d - b.d).forEach(({ g, h }) => { if (!pair.has(g) && !used.has(h)) { pair.set(g, h); used.add(h) } })
-  // ② 이름이 달라도 서로 유일한 근접 후보
-  const near = (gi: number) => hp.map((_, hi) => hi).filter(hi => pos[hi] && meters(google[gi], pos[hi]!) <= MIX_ALONE_M)
-  google.forEach((_, gi) => {
-    if (pair.has(gi)) return
-    const hs = near(gi)
-    if (hs.length !== 1 || used.has(hs[0])) return
-    const gs = google.map((_, i) => i).filter(i => meters(google[i], pos[hs[0]]!) <= MIX_ALONE_M)
-    if (gs.length === 1) { pair.set(gi, hs[0]); used.add(hs[0]) }
-  })
+  cands.sort((a, b) => a.d - b.d).forEach(({ g, h }) => { if (!pair.has(g) && !used.has(h)) { pair.set(g, h); used.add(h) } })
   return [
     ...google.map((g, gi) => (pair.has(gi) ? { google: g, hp: hp[pair.get(gi)!] } : { google: g })),
     ...hp.filter((_, hi) => !used.has(hi)).map(h => ({ hp: h })),
@@ -188,25 +244,37 @@ export function mixShops<G extends { id: string; name: string; lat: number; lng:
 
 // ───────── 목록 필터·정렬 (트리플 맛집 목록의 '추천순 ▾ / 영업중' 칩에 대응) ─────────
 export type MixSort = 'recommended' | 'rating' | 'reviews'
+/** 음식 종류: 일치 판정 키워드(한·일·영)와 Google 장소 타입 */
+export type FoodKind = { words: readonly string[]; types?: readonly string[] }
+type GoogleLike = { id: string; name: string; rating?: number; ratingCount?: number; openNow?: boolean; status?: 'closed' | 'temp'; types?: string[]; cuisineLabel?: string; gist?: { text: string } }
+
+/** 조합 항목이 고른 음식 종류와 맞는지(이름·장르·소개·Google 타입 근거). */
+export function mixedMatchesKind(m: Mixed<GoogleLike>, kind?: FoodKind): boolean {
+  return matchesKind([m.google?.name, m.google?.cuisineLabel, m.google?.gist?.text, m.hp?.name, m.hp?.kana, m.hp?.genre, m.hp?.catch], m.google?.types, kind)
+}
 
 /**
- * 조합 목록을 거르고 정렬한다. 원본 배열은 바꾸지 않는다.
- * - recommended: 받은 순서 그대로(Google 평점순 → Hot Pepper 추천순)
- * - rating / reviews: Google 평점·평가 수 내림차순. 값이 없는 항목(Hot Pepper 단독 등)은 원래 순서로 뒤에 둔다.
- * - openOnly: Google 이 '지금 영업 중'이라고 확인한 곳만. 영업 여부를 모르는 곳은 숨긴다(확인 안 된 정보를 참으로 보지 않음).
+ * 조합 목록을 거르고 정렬한다(받아 온 후보 전체 기준). 원본 배열은 바꾸지 않는다.
+ * - recommended: ranking.ts 의 rankRecommended(음식 종류 일치 → 경험적 베이즈 보정 평점). 폐업은 뺀다.
+ * - rating / reviews: Google 평점·평가 수 내림차순. 값이 없는 항목(Hot Pepper 단독 등)은 이름순으로 뒤에 둔다.
+ * - openOnly: Google 이 '지금 영업 중'이라고 확인한 곳만. 영업 여부를 모르는 곳은 숨긴다.
  */
-export function arrangeMixed<G extends { rating?: number; ratingCount?: number; openNow?: boolean }>(
-  items: readonly Mixed<G>[], sort: MixSort, openOnly: boolean,
-): Mixed<G>[] {
-  const list = openOnly ? items.filter(m => m.google?.openNow === true) : [...items]
-  if (sort === 'recommended') return list
+export function arrangeMixed<G extends GoogleLike>(items: readonly Mixed<G>[], sort: MixSort, openOnly: boolean, kind?: FoodKind): Mixed<G>[] {
+  const list = (openOnly ? items.filter(m => m.google?.openNow === true) : [...items]).filter(m => m.google?.status !== 'closed')
+  const keyOf = (m: Mixed<G>) => m.google?.id ?? 'hp:' + m.hp!.id
+  const nameOf = (m: Mixed<G>) => m.google?.name ?? m.hp!.name
+  if (sort === 'recommended') {
+    return rankRecommended(list.map(m => ({
+      item: m, key: keyOf(m), name: nameOf(m),
+      ratings: m.google?.rating != null && m.google.ratingCount ? { google: { value: m.google.rating, count: m.google.ratingCount } } : {},
+      kindMatch: mixedMatchesKind(m, kind),
+      ...(m.google?.status ? { status: m.google.status } : {}),
+    }))).map(r => r.item)
+  }
   const val = (m: Mixed<G>) => (sort === 'rating' ? m.google?.rating : m.google?.ratingCount)
-  // Array.prototype.sort 는 안정 정렬이라 값이 같으면 원래 순서가 유지된다
   return list.sort((a, b) => {
     const x = val(a), y = val(b)
-    if (x == null && y == null) return 0
-    if (x == null) return 1
-    if (y == null) return -1
-    return y - x
+    if (x == null || y == null) return (x == null ? 1 : 0) - (y == null ? 1 : 0) || nameOf(a).localeCompare(nameOf(b), 'ko') || keyOf(a).localeCompare(keyOf(b))
+    return y - x || nameOf(a).localeCompare(nameOf(b), 'ko') || keyOf(a).localeCompare(keyOf(b))
   })
 }

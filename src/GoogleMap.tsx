@@ -16,10 +16,12 @@ import { viewOf, type LatLng } from './logic'
 // 구글 지도 ID 상수와 SDK 로더 함수
 import { GOOGLE_MAP_ID, loadGoogle } from './places'
 // 핀 HTML 생성 함수들과 props/핀 타입
-import { ME_HTML, clusterHtml, pinHtml, rpinHtml, type MapProps, type Pin, type RPin } from './MapView'
+import { ME_HTML, clusterHtml, pinHtml, rpinHtml, stayHtml, type MapProps, type Pin, type RPin, type StayPin } from './MapView'
 
 // 그려진 객체: 마커 또는 폴리라인 중 하나 (유니온 타입 = sealed interface 와 유사)
 type Drawn = { marker: google.maps.marker.AdvancedMarkerElement } | { line: google.maps.Polyline }
+// optional stays 가 없을 때 매 렌더마다 새 배열을 만들지 않는다(마커 effect 반복 방지).
+const NO_STAYS: StayPin[] = []
 
 // 지도 컴포넌트 (함수 = 클래스, props = 생성자 인자 DTO)
 // memo: props 가 같으면 다시 렌더하지 않는다. 지도 객체는 useRef 에 살아 있으므로
@@ -83,6 +85,8 @@ function MapCanvas(props: MapProps) {
 
   // props 를 구조분해해 지역 변수로 꺼냄 (getter 여러 개 호출과 유사)
   const { pins, results, selectedId, selectedResultId, fitKey, focus, me, cluster } = props
+  // 숙소는 일정 핀과 별도 레이어다. 일차 탭·검색 필터와 무관하게 이 배열을 그대로 그린다.
+  const stays = props.stays ?? NO_STAYS
   // 마커 다시 그리기: 아래 배열의 값이 바뀔 때마다 실행
   useEffect(() => {
     // 현재 지도 객체 꺼내기
@@ -145,12 +149,15 @@ function MapCanvas(props: MapProps) {
       // 검색 결과 마커 추가 (선택되면 zIndex 높임, 클릭 시 onResult 호출)
       results.forEach(r => marker(r, rpinHtml(r, r.id === selectedResultId), r.name, r.id === selectedResultId ? 900 : 1, () => latest.current.onResult(r.id)))
     }
+    // 숙소 마커: 일정 번호 핀과 구분되는 침대 아이콘. 모든 숙소를 항상 그린다.
+    const onStay = latest.current.onStay
+    stays.forEach(s => marker(s, stayHtml(s.id === props.selectedStayId), `숙소 · ${s.name}`, s.id === props.selectedStayId ? 1100 : 600, onStay ? () => onStay(s.id) : undefined))
     // 일정 핀 마커 추가 (제목은 "N일차 번호. 이름", 클릭 시 onPin 호출)
     pins.forEach(p => marker(p, pinHtml(p, p.id === selectedId), `${p.day + 1}일차 ${p.n}. ${p.name}`, p.id === selectedId ? 1000 : 100, () => latest.current.onPin(p.id)))
     // 내 위치가 있으면 점 마커 추가
     if (me) marker(me, ME_HTML, '내 위치', 50)
   // 의존 배열: 이 값들이 바뀔 때만 위 콜백 재실행
-  }, [ready, pins, results, selectedId, selectedResultId, me, cluster, zoom])
+  }, [ready, pins, results, selectedId, selectedResultId, me, cluster, zoom, stays, props.selectedStayId])
 
   // 주어진 좌표들이 다 보이도록 지도 범위를 맞추는 함수
   const fit = (points: LatLng[]) => {
@@ -168,10 +175,12 @@ function MapCanvas(props: MapProps) {
     // 한 번만 실행: 맞춘 뒤 줌이 16 초과면 16 으로 제한
     google.maps.event.addListenerOnce(m, 'idle', () => { if ((m.getZoom() ?? 0) > 16) m.setZoom(16) })
   }
+  // 숙소 좌표가 L2 캐시에서 늦게 도착해도 지도 범위 안에 들어오도록 좌표 키를 둔다.
+  const stayFitKey = stays.map(s => `${s.lat},${s.lng}`).join('|')
   // eslint-disable-next-line react-hooks/exhaustive-deps -- 탭/여행 변경, 핀 추가/삭제 시에만 다시 맞춤(순서 변경은 제외)
-  // 준비/탭 변경/핀 개수 변경 시에만 일정 핀에 맞춘다.
+  // 준비/탭 변경/핀·숙소 추가 시에만 일정 핀과 숙소에 맞춘다.
   // 카테고리 변경·시트 열림은 fitKey 에 포함되지 않으므로 지도 카메라를 건드리지 않는다.
-  useEffect(() => fit(pins), [ready, fitKey, pins.length])
+  useEffect(() => fit([...pins, ...stays]), [ready, fitKey, pins.length, stayFitKey])
   // eslint-disable-next-line react-hooks/exhaustive-deps
   // focus 요청(key 변경)이 오면 해당 좌표들로 이동
   useEffect(() => { if (focus) fit(focus.points) }, [ready, focus?.key])

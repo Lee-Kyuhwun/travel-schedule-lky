@@ -16,11 +16,13 @@ import {
   type AppState, type Cat, type Item, type LatLng, type PlaceInfo, type Stop, type Trip, type View,
 } from './logic'
 // 장소 정보 조회/캐시/검색 관련 함수들 (서비스 계층과 유사)
-import { MORE_PAGES, ensure, infoOf, placeQuotaDead, remember, retryFailed, searchMore, searchNearby, searchText, usePlaces, type MoreQuery } from './places'
+import { MORE_PAGES, ensure, infoOf, placeQuotaDead, remember, retryFailed, searchErrorMessage, searchMore, searchNearby, searchText, usePlaces, type MoreQuery } from './places'
+import { curatedSpotForId } from './lib/curatedPlace'
 import { cachedPlaceCoord, loadPlaceCoords } from './lib/placeCoordCache'
 import type { PlaceCoord } from './lib/placeCoord'
+import { placeInfoOfFocus, resolveMapFocus, type MapPlaceTarget } from './lib/mapFocus'
 // 지도 props 타입과 핀 타입
-import type { MapProps, Pin } from './MapView'
+import type { MapProps, Pin, StayPin } from './MapView'
 // 구글 지도 컴포넌트
 import { GoogleMap } from './GoogleMap'
 // 바텀시트 컴포넌트와 관련 타입/함수
@@ -54,8 +56,12 @@ type Props = {
   onEditTrip: () => void
   // 여행 홈에서 넘어올 때 처음 보여줄 하위 화면 (기본: 일정)
   initialScreen?: 'plan' | 'explore' | 'tools'
-  // 여행 홈에서 '지도에서 보기'로 고른 장소 id (처음 한 번 지도 카드로 보여준다)
-  showPlaceId?: string
+  /** 편의점 도감에서 넘어올 때 사올 것 시트를 바로 연다. */
+  initialShoppingSheet?: boolean
+  // 여행 홈에서 '지도에서 보기'로 고른 장소와 이미 알고 있는 좌표 (처음 한 번 지도 카드로 보여준다)
+  showPlace?: MapPlaceTarget
+  // 지도 이동 요청을 한 번 처리한 뒤 부모의 ref를 비운다. 같은 장소가 다음 방문에 재실행되지 않게 한다.
+  onShowPlaceDone?: () => void
   // 모바일 공유로 받은 링크와 기본 일차. 시트의 링크 추가 폼을 자동으로 연다.
   // at 은 같은 URL 을 다시 공유해도 새 요청으로 구분하는 값이다.
   initialShare?: { url: string; day: number; at?: number }
@@ -95,7 +101,7 @@ function viewAround(list: PlaceInfo[], fallback: View): View {
 }
 
 // 여행 편집 화면 컴포넌트. props 를 구조분해로 받음
-export function Editor({ trip, state, update, onBack, onEditTrip, initialScreen = 'plan', showPlaceId, initialShare, onShareDone }: Props) {
+export function Editor({ trip, state, update, onBack, onEditTrip, initialScreen = 'plan', initialShoppingSheet = false, showPlace, onShowPlaceDone, initialShare, onShareDone }: Props) {
   // 일차 수
   const n = trip.days.length
   // 선택된 탭 상태: 'all' 또는 일차 인덱스
@@ -108,7 +114,7 @@ export function Editor({ trip, state, update, onBack, onEditTrip, initialScreen 
   const [picking, setPicking] = useState(false)
   const [picked, setPicked] = useState<string[]>([])
   // 열려 있는 바텀시트 모드 (null 이면 닫힘)
-  const [sheet, setSheet] = useState<SheetMode | null>(initialScreen === 'explore' ? { type: 'add', tab: 'place' } : null)
+  const [sheet, setSheet] = useState<SheetMode | null>(initialScreen === 'explore' ? { type: 'add', tab: 'place' } : initialShoppingSheet ? { type: 'shopping' } : null)
   // 항목을 추가할 대상 일차
   const [addDay, setAddDay] = useState(0)
   // 공유받은 링크(시트가 닫혀도 한 번만 전달하고 비운다)
@@ -190,31 +196,60 @@ export function Editor({ trip, state, update, onBack, onEditTrip, initialScreen 
   const req = useRef(0)
   // 마지막 검색 질의 (재시도용)
   const lastQuery = useRef<Query | null>(null)
-  // 첫 진입 위치를 한 번만 잡기 위한 플래그
-  const focused = useRef(false)
+  // 첫 진입 위치를 한 번만 잡기 위한 플래그. '지도에서 보기'가 있으면 도시 검색보다 우선한다.
+  const focused = useRef(!!showPlace)
   // 도시 이름으로 중심을 찾았는지
   const cityTried = useRef(false)
   // DB L2에서 읽은 장소 좌표(정책상 30일 허용). 지도 초기 위치 폴백에만 쓴다.
   const savedCoords = useRef(new Map<string, PlaceCoord>())
   // L2 읽기가 끝났을 때 초기 위치 effect를 한 번 더 실행하기 위한 버전
   const [coordTick, setCoordTick] = useState(0)
+  // L2 좌표 조회가 끝났는지. 좌표 없음 안내를 너무 일찍 띄우지 않기 위해 쓴다.
+  const [coordsReady, setCoordsReady] = useState(false)
+  // 좌표를 끝내 찾지 못했을 때 지도 위에 보여줄 안내
+  const [focusNote, setFocusNote] = useState('')
+  // 부모가 넘긴 이동 요청은 이 화면이 사는 동안 유지한다. 부모 ref를 비워도 핀 좌표 폴백으로 계속 쓴다.
+  const [focusTarget] = useState(showPlace)
 
   // 장소 정보 캐시 조회 함수 획득 (커스텀 훅)
   const get = usePlaces()
 
   // ---- 여행 홈에서 고른 장소를 지도에 바로 보여주기 (처음 한 번) ----
-  // 일정에 이미 있으면 그 항목을 선택하고, 아니면 탐색 결과 1건으로 띄워 상세 카드와 일차 추가를 그대로 쓴다.
+  // 상세 정보가 없어도 추천 좌표나 L2 캐시 좌표가 있으면 이동한다. 좌표가 전혀 없을 때만 안내한다.
   const homeShown = useRef(false)
   useEffect(() => {
-    if (homeShown.current || !showPlaceId) return
-    const p = infoOf(get(showPlaceId))
-    const it = trip.days.flat().find(x => x.kind === 'place' && x.placeId === showPlaceId)
-    if (!p) return // 정보가 아직 없으면 다음 렌더에서 다시 시도한다(여행 홈에서 이미 받아 둔 경우가 대부분)
+    if (homeShown.current || !focusTarget) return
+    const entry = get(focusTarget.id)
+    const info = infoOf(entry)
+    const cached = savedCoords.current.get(focusTarget.id) ?? cachedPlaceCoord(focusTarget.id)
+    const shown = resolveMapFocus(focusTarget, info, cached)
+    if (!shown) {
+      // 좌표가 없으면 L2 조회가 끝난 뒤 Place ID로 상세를 한 번 시도한다.
+      // Place ID만 넘어온 장소도 기존 DB·Google 조회를 거쳐 좌표를 확보할 수 있게 한다.
+      if (!coordsReady) return
+      if (entry === undefined) { ensure([focusTarget.id]); return }
+      if (entry === 'loading') return
+      homeShown.current = true
+      setFocusNote('이 장소의 좌표를 확인할 수 없어 지도로 이동하지 않았어요. Google 장소 한도가 풀린 뒤 다시 시도하거나 장소 탐색에서 검색해 주세요.')
+      onShowPlaceDone?.()
+      return
+    }
     homeShown.current = true; focused.current = true
-    if (it) setSel(it.id)
-    else { setExplore({ status: 'ok', title: '여행 홈에서 고른 장소', items: [p] }); setSelResult(p.id) }
-    setFocus({ points: [p], key: Date.now() })
-  }, [showPlaceId, get, trip.days])
+    const day = trip.days.findIndex(list => list.some(x => x.kind === 'place' && x.placeId === focusTarget.id))
+    if (day >= 0) {
+      const item = trip.days[day].find(x => x.kind === 'place' && x.placeId === focusTarget.id)
+      if (item) setSel(item.id)
+      setAddDay(day)
+      if (tab !== 'all') setTabRaw(day)
+    } else {
+      const p = placeInfoOfFocus(shown)
+      setExplore({ status: 'ok', title: '여행 홈에서 고른 장소', items: [p] })
+      setSelResult(p.id)
+    }
+    setFocus({ points: [shown.coord], key: Date.now() })
+    setFocusNote('')
+    onShowPlaceDone?.()
+  }, [focusTarget, get, trip.days, coordsReady, coordTick, tab, onShowPlaceDone])
   // 항목의 좌표 정보 반환: 상세가 없으면 허용된 L2 좌표로 폴백한다.
   // 이렇게 해야 Google 한도가 소진돼도 저장된 일정의 핀·동선이 사라지지 않는다.
   const coord = useCallback((it: Item) => {
@@ -222,14 +257,20 @@ export function Editor({ trip, state, update, onBack, onEditTrip, initialScreen 
     const p = infoOf(get(it.placeId))
     if (p) return p
     const c = savedCoords.current.get(it.placeId) ?? cachedPlaceCoord(it.placeId)
-    return c ? { lat: c.lat, lng: c.lng } : null
-  }, [get, coordTick])
+    if (c) return { lat: c.lat, lng: c.lng }
+    // 지도 이동 요청으로 받은 추천 좌표는 일정 핀에도 적용한다. L2에 아직 없는 장소도 보이게 한다.
+    if (focusTarget?.id === it.placeId) return resolveMapFocus(focusTarget, null, null)?.coord ?? null
+    return curatedSpotForId(it.placeId) ?? null
+  }, [get, coordTick, focusTarget])
   // 저장된 여행은 장소 ID 만 보관하므로, 여행을 열 때마다 다시 조회한다.
   // 일정/숙소의 장소 id 만 모음. 보관함은 VaultView/보관함 화면을 열 때 그때 조회한다
   // (여행만 열어도 보관함 전체 GetPlace 가 발생하던 낭비 제거).
   const ids = [...trip.days.flat().flatMap(it => (it.kind === 'place' ? [it.placeId] : [])), ...trip.stays.map(s => s.placeId)]
   // id 목록을 문자열 키로 만들어 변경 감지에 사용
   const idsKey = ids.join('|')
+  // 지도 이동 대상의 ID도 L2 좌표 조회에 포함한다. 일정에 없는 추천 장소도 캐시 좌표로 이동할 수 있다.
+  const coordIds = focusTarget ? [...ids, focusTarget.id] : ids
+  const coordIdsKey = idsKey + '|focus:' + (focusTarget?.id ?? '')
   // eslint-disable-next-line react-hooks/exhaustive-deps
   // id 목록이 바뀔 때마다 장소 정보를 확보 (라이프사이클 콜백)
   useEffect(() => ensure(ids), [idsKey])
@@ -237,13 +278,15 @@ export function Editor({ trip, state, update, onBack, onEditTrip, initialScreen 
   // 저장된 장소 좌표를 한 번의 batch로 읽는다. 실패해도 Google 경로는 그대로 동작한다.
   useEffect(() => {
     let alive = true
-    void loadPlaceCoords(ids).then(map => {
+    void loadPlaceCoords(coordIds).then(map => {
       if (!alive) return
       savedCoords.current = map
+      setCoordsReady(true)
       setCoordTick(v => v + 1)
     })
     return () => { alive = false }
-  }, [idsKey])
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- IDs의 내용이 바뀔 때만 다시 읽는다
+  }, [coordIdsKey])
 
   // ---- 첫 진입 지도 위치 ----
   // ① 여행 지역 안에 있으면 내 위치, ② 아니면 첫 일정 장소, ③ 숙소, ④ 도시 이름 검색, ⑤ 그래도 없으면 지도 기본값.
@@ -260,7 +303,7 @@ export function Editor({ trip, state, update, onBack, onEditTrip, initialScreen 
     // 기준점이 없으면 DB에 허용된 좌표만 먼저 사용한다. 이름·평점을 저장하지 않으므로
     // 상세 조회는 그대로 필요하지만, 상세 실패 시 불필요한 도시 Text Search를 줄일 수 있다.
     if (!base) {
-      const cached = ids.map(id => savedCoords.current.get(id) ?? cachedPlaceCoord(id)).find((c): c is PlaceCoord => !!c)
+      const cached = ids.map(id => savedCoords.current.get(id) ?? cachedPlaceCoord(id) ?? curatedSpotForId(id)).find(Boolean)
       if (cached) {
         focused.current = true
         setFocus({ points: [{ lat: cached.lat, lng: cached.lng }], key: Date.now() })
@@ -356,10 +399,26 @@ export function Editor({ trip, state, update, onBack, onEditTrip, initialScreen 
       })
     // 의존 배열: 이 값들이 바뀔 때만 재계산
     }), [trip.days, tab, coord])
-  // 탐색 결과를 지도용 핀 형태로 변환 (캐시). 필터가 켜지면 영업 중인 곳만 남긴다.
-  const results = useMemo(() => explore.items
-    .filter(p => !openOnly || p.openNow === true)
-    .map(p => ({ lat: p.lat, lng: p.lng, id: p.id, cat: p.cat, cuisine: p.cuisine, name: p.name })), [explore.items, openOnly])
+  // 저장한 숙소 핀: 현재 일차 탭과 무관하게 모든 숙소를 지도에 남긴다.
+  // 상세 조회가 늦거나 실패해도 L2 좌표가 있으면 표시한다.
+  const stayPins = useMemo<StayPin[]>(() => trip.stays.flatMap(s => {
+    const entry = get(s.placeId)
+    const info = infoOf(entry)
+    const coord = info ?? savedCoords.current.get(s.placeId) ?? cachedPlaceCoord(s.placeId)
+    if (!coord) return []
+    const vaultAlias = state.vault.find(v => v.placeId === s.placeId)?.alias
+    return [{ id: s.id, lat: coord.lat, lng: coord.lng, name: placeName(entry, s.alias ?? vaultAlias, '저장된 숙소') }]
+  }), [trip.stays, get, coordTick, state.vault])
+  // 숙소 수정 시트가 열려 있으면 해당 숙소 핀을 강조한다.
+  const selectedStayId = sheet?.type === 'add' && sheet.tab === 'stay' ? (sheet.editId ?? null) : null
+  // 탐색 결과를 지도용 핀 형태로 변환 (캐시). 필터가 켜지면 영업 중인 곳만 남기되,
+  // '지도에서 보기'로 직접 고른 장소는 필터와 무관하게 항상 표시한다.
+  const results = useMemo(() => {
+    const shown = explore.items.filter(p => !openOnly || p.openNow === true || p.id === selResult)
+    const picked = selResult ? explore.items.find(p => p.id === selResult) : undefined
+    const all = picked && !shown.some(p => p.id === picked.id) ? [...shown, picked] : shown
+    return all.map(p => ({ lat: p.lat, lng: p.lng, id: p.id, cat: p.cat, cuisine: p.cuisine, name: p.name }))
+  }, [explore.items, openOnly, selResult])
   // 조회에 실패한 장소 id 목록 (Set 으로 중복 제거 후 필터)
   const failed = [...new Set(ids)].filter(id => get(id) === 'error')
   // 지도에서 누른 장소의 상세 카드: 방금 고른 탐색 결과를 먼저, 없으면 선택한 일정 항목을 보여준다.
@@ -370,9 +429,14 @@ export function Editor({ trip, state, update, onBack, onEditTrip, initialScreen 
     // 일정 핀이면 그 항목의 장소 정보(별칭 포함)를 사용
     const it = trip.days.flat().find(x => x.id === sel)
     if (!it || it.kind !== 'place') return null
-    const p = infoOf(get(it.placeId))
+    // 상세 조회가 한도로 실패해도, 사용자가 '지도에서 보기'로 고른 장소라면
+    // 이미 확보한 좌표와 이름으로 간략 카드를 보여준다.
+    const curated = curatedSpotForId(it.placeId)
+    const target = focusTarget?.id === it.placeId ? focusTarget : curated && { id: it.placeId, lat: curated.lat, lng: curated.lng, name: curated.ko }
+    const focus = target ? resolveMapFocus(target, null, savedCoords.current.get(it.placeId) ?? cachedPlaceCoord(it.placeId)) : null
+    const p = infoOf(get(it.placeId)) ?? (focus ? placeInfoOfFocus(focus) : null)
     return p ? { p, alias: it.alias, inPlan: true } : null
-  }, [explore.items, selResult, trip.days, sel, get])
+  }, [explore.items, selResult, trip.days, sel, get, focusTarget, coordTick])
   // 상세 카드의 장소가 이미 보관함에 있는지
   const saved = !!detail && state.vault.some(v => v.placeId === detail.p.id)
 
@@ -525,7 +589,7 @@ export function Editor({ trip, state, update, onBack, onEditTrip, initialScreen 
     // 실패 시
     } catch (e) {
       // 최신 요청일 때만 에러 상태 표시
-      if (my === req.current) setExplore({ status: 'error', title, items: [], message: (e as Error).message })
+      if (my === req.current) setExplore({ status: 'error', title, items: [], message: searchErrorMessage(e) })
     }
   }
   // ---- 스크롤로 장소 더 불러오기 ----
@@ -689,10 +753,11 @@ export function Editor({ trip, state, update, onBack, onEditTrip, initialScreen 
         {/* fitKey 는 여행·일차 탭만 반영한다. 예전에는 시트 열림 여부(':sheet')까지 넣어
             카테고리를 누를 때마다(시트가 열리며) fit(pins) 가 실행돼 지도가 일정 핀 전체로
             튀었다. 시트는 지도 카메라와 무관하므로 키에서 뺀다. */}
-        <MapImpl pins={pins} results={results} selectedId={sel} selectedResultId={selResult} fitKey={trip.id + ':' + tab}
+        <MapImpl pins={pins} results={results} stays={stayPins} selectedId={sel} selectedResultId={selResult} selectedStayId={selectedStayId} fitKey={trip.id + ':' + tab}
           focus={focus} me={me}
           onPin={onMapPin}
           onResult={selectResult}
+          onStay={id => openSheet({ type: 'add', tab: 'stay', editId: id })}
           onView={onMapView} />
         {/* 지도 위에 얹는 UI */}
         <div className="map-ui">
@@ -710,6 +775,8 @@ export function Editor({ trip, state, update, onBack, onEditTrip, initialScreen 
           <CategoryChips cat={cat} onPick={pickCat} />
           {/* 위치 관련 안내 메시지 (있을 때만) */}
           {geo.msg && <p className="map-note" role="status">{geo.msg} <button type="button" className="link" onClick={() => setGeo({})}>닫기</button></p>}
+          {/* 지도 이동 요청의 좌표를 찾지 못했을 때 잘못된 위치로 이동하지 않고 알린다. */}
+          {focusNote && <p className="map-note" role="alert">{focusNote} <button type="button" className="link" onClick={() => setFocusNote('')}>닫기</button></p>}
         </div>
         {/* 지도가 움직였고 로딩 중이 아니면 이 지역 재검색 버튼 표시 (상세 카드가 열리면 자리 양보) */}
         {moved && !detail && explore.status !== 'loading' && (

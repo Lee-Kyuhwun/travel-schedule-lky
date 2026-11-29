@@ -338,3 +338,85 @@ append-only. 항상 맨 아래에 추가한다. 형식은 [SCHEMA](SCHEMA.md#log
 - 저장소 이력에서 프레젠테이션·캡처·생성 스크립트와 전용 가이드를 제거하고, 최적화 벤치마크를 `benchmarks/`로 옮겼다.
 - Wiki의 적응형 측정 스냅샷은 유지하고, 삭제된 원본 경로 링크를 저장소 내 미리보기로 바꿨다.
 - 검증: `npm run check` 97/97, `npm run build`, `npm run wiki:check`, `node benchmarks/bench-realistic.mjs`.
+
+## [2026-11-28] ingest | Git 저장소 위생과 .gitignore 정리
+- **변경**: `.claude/launch.json`을 Git 추적에서 제거하고 로컬 파일은 유지했다. `.gitignore`를 Next.js·TypeScript·Supabase·Vercel 기준으로 재분류해 빌드·캐시·테스트·환경변수·로그·백업·Vercel·AI 도구 설정을 파일 유형별로 나눴다. 포트폴리오·HiringPanel·`.portfolio-local`·`.freebuff`는 루트 ignore로 재등록을 막았다.
+- **판단**: `.claude/launch.json`은 `npm run dev`와 중복되는 로컬 실행 설정이고 코드·문서 참조가 없어 추적 대상에서 뺐다. `.portfolio-local/`·`.hiring-panel/`은 이미 비추적이며 서비스 코드가 아니므로 삭제하지 않고 로컬 보존한다. `.env.example`은 추적하고 실제 `.env` 계열은 제외한다. `.git` 이력 재작성은 하지 않았다.
+- **검증**: `git ls-files` 초기 200 → `.claude` 제거 199 → 신규 Wiki 1개 포함 최종 200. 제거 150B. `git ls-files -ci --exclude-standard` 없음. `git check-ignore`로 `.claude/launch.json`·`.freebuff/`·`.env.local`·`.next/`·`tsconfig.tsbuildinfo`·`supabase/.temp/`·`.hiring-panel/`·`.portfolio-local/`·`.vercel/`·테스트 산출물 제외 확인. 인덱스 기반 임시 체크아웃에서 `npm ci`(53 packages), `npm run check` 97/97, `npm run build` 13 routes 통과. 실제 키 패턴은 없고 과거 `AIza` 검색은 `src/googleUsage.ts`의 마스킹 정규식이다.
+- **갱신**: `wiki/concepts/repository-hygiene.md`(신규), `wiki/index.md`, `wiki/log.md`.
+- 근거: `.gitignore`, `.claude/launch.json`, `AGENTS.md`, `package.json`.
+- **한계**: 커밋·Push하지 않았다. 작업 중 다른 세션의 `src/hotpepper.ts`·`src/hotpepper.test.ts`·`src/logic.ts`·`src/places.ts`·`src/app/api/v1/hotpepper/route.ts`·`src/ranking.ts` 변경은 건드리지 않았고 클린 체크아웃에도 포함하지 않았다. `npm run test:rls`·E2E는 미실행.
+
+## [2026-11-28] feat | 장소 상세 이름·현지 원문 복사
+- **변경**: 상세 머리의 제목과 현지 원문 행에 작은 복사 아이콘을 넣었다. `placeNameCopies()` 가 화면 제목(`alias ?? 한국어 이름`)과 상세 캐시의 `nativeName` 만 각각 담고, 비었거나 같은 값은 버튼을 만들지 않는다. `copyText()` 는 Clipboard API 우선, 실패·미지원 시 textarea + `execCommand` 폴백을 쓰며 포커스를 복원한다. 기존 공유 링크 복사도 이 함수를 재사용한다.
+- **UI**: 이름 바로 뒤에 36×36 아이콘(`pointer: coarse` 40×40)을 두고, 긴 이름은 `overflow-wrap:anywhere` 로 줄바꿈하되 버튼은 `flex:none` 으로 고정했다. 토스트는 정확히 `가게 이름이 복사되었어요`(1.8초, `role=status`, 모바일 하단 내비 위), 실패 시 `복사하지 못했어요...` 안내다. 공용 `fade` 키프레임의 `translateY` 가 토스트의 `translateX(-50%)` 를 덮어써 280px 에서 오른쪽으로 넘치던 문제를 전용 `pd-toast-in` 으로 고쳤다.
+- **비용**: 이름은 이미 렌더된 값과 상세 캐시만 쓰므로 추가 Google Places 호출·저장 데이터 변경이 없다. GetPlace 일일 한도 소진 상태에서도 저장된 제목은 복사되고, 현지 원문은 캐시가 있을 때만 표시된다.
+- **검증**: `npm run check` → tsc 0, **107/108**(`logic.test.ts` 34/34 통과, `src/hotpepper.test.ts:34` 의 동시 작업 병합 테스트 1건 실패). `npm run build` → Next.js 16.4.6, 13 routes. 브라우저 fixture 280/320px 에서 짧은 이름은 아이콘이 바로 뒤, 긴 한국어·일본어·현지 원문은 겹침·잘림·가로 스크롤 없음(카드 248/288px). 실제 Clipboard 성공, Clipboard 거부 + `execCommand` 성공, 둘 다 실패 세 경로의 토스트를 확인했고, Toast 첫 프레임 rect 가 `x=55.6, right=224.4`(뷰포트 280)로 중앙 정렬됨을 확인했다. 임시 `pd-preview` 라우트는 삭제했다.
+- **한계**: 실제 앱의 일본어 원문 상세 카드는 GetPlace 일일 한도 소진으로 열지 못했다. 실제 모바일·폴더블 터치 기기와 `pointer: coarse` 40px 규칙은 코드로만 확인했고, 실제 터치로 누르지 않았다. 전체 테스트의 Hot Pepper 실패는 이번 변경과 무관한 동시 작업 파일이다.
+- **갱신**: `wiki/features/place-detail-and-gallery.md`, `wiki/concepts/place-names-ko.md`, `wiki/index.md`, `wiki/issues.md`, `wiki/log.md`.
+- 근거: `src/copy.ts`, `src/PlaceDetail.tsx`, `src/Cover.tsx`, `src/styles.css`, `src/logic.test.ts`.
+
+## [2026-11-28] fix | 추천 장소 '지도에서 보기' 좌표 폴백
+- **원인**: `Editor`의 `homeShown` effect가 `infoOf(showPlaceId)`가 있을 때만 focus/선택을 설정했다. GetPlace 일일 한도 소진으로 상세가 `error`이면 `null`이라 조기 반환했고, 추천 `Spot`의 좌표도 화면까지 전달되지 않았다. 상세(사진·평점)와 지도 이동이 같은 `PlaceInfo`에 묶여 있었다.
+- **수정**: `src/lib/mapFocus.ts`에 `MapPlaceTarget`·`coordOfTarget`·`resolveMapFocus`·`placeInfoOfFocus`를 추가하고 여행 홈·`Editor`·`Vault`가 공통으로 사용한다. 좌표 우선순위는 런타임 상세 → L2 `google_place_coords` → 추천 좌표이며, 모두 없으면 이동하지 않고 안내한다. Place ID만 있으면 L2 조회 후 `ensure([id])` 1회만 시도한다. 일정에 없는 대상은 최소 탐색 결과 카드로 표시하고, `openOnly` 필터에서도 선택 대상을 강제로 남긴다. `showPlace`는 소비 후 부모 ref를 비우며, 지도 초기화 전 요청은 기존 `GoogleMap`의 `ready` effect가 보존한다.
+- **API**: 좌표가 있으면 지도 이동 시 Google Places 0회·Supabase L2 SELECT 1 batch. Place ID-only·L2 miss·한도 여유일 때만 GetPlace 1회. 한도 소진 시 Google 0회·안내. 수정 전에는 상세 실패 시 이동 자체가 없었다.
+- **검증**: `npm run check` → tsc 0, **110/110**. 실제 브라우저(320×950, 한도 소진, 오사카 2026 여행)에서 `미즈노`·`리쿠로오지상 난바 본점`·일정 내 `이치란 도톤보리점`의 지도 탭·상세 카드·줌 15 요청 확인, 두 추천 이동에서 Places 호출 없음. `#/vault`는 보관함 0곳이라 미검증.
+- **한계**: 로컬 Map ID가 없어 `DEMO_MAP_ID` 고급 마커 오류가 있었고 재진입 후 `.gm-pin` 0개로 AdvancedMarker 시각 렌더를 일관되게 확인하지 못했다. 정상 Google 응답·Place ID-only UI·좌표 없음 안내 UI·폴더블/데스크톱·Vault 카테고리 카메라는 브라우저에서 재현하지 못했고 단위 테스트·코드 경로로만 확인했다. E2E는 추가하지 않았다.
+- **갱신**: `wiki/features/map-focus-from-recommendation.md`(신규), `wiki/features/map-place-card-and-search.md`, `wiki/features/trip-home.md`, `wiki/features/vault-map.md`, `wiki/index.md`, `wiki/log.md`.
+- 근거: `src/lib/mapFocus.ts`, `src/App.tsx`, `src/TripHome.tsx`, `src/Editor.tsx`, `src/Vault.tsx`, `src/logic.test.ts`, `src/GoogleMap.tsx`, `src/lib/placeCoordCache.ts`.
+
+## [2026-11-28] revert | 여행 홈 매거진 UI를 기존 트리플 스타일로 복구
+- 사용자 요청으로 최근 매거진형 여행 홈 개편을 되돌렸다. `src/TripHome.tsx` 는 HEAD 의 히어로·카테고리 칩·가로 스크롤 카드·테마 코스·지역 추천 구조로 복구했고, `src/styles.css` 에서 `.thm-*` 매거진 블록과 새 음식 종류 필터 스타일을 제거했다.
+- 유지한 것: 지도 좌표 폴백(`MapPlaceTarget`·`resolveMapFocus`), 장소 이름 복사, 추천 장소 데이터·랭킹 로직, Hot Pepper 조합. `App.tsx` 는 기존 `TripHome` 의 place_id 콜백을 `MapPlaceTarget` 으로 변환해 지도 이동 수정과 호환되게 했다.
+- 검증: `npm run check` 통과(113/113). 브라우저에서 390×844 여행 홈이 기존 히어로·칩·가로 카드·하단 5칸 내비로 렌더되고, 1280×800 에서 76px 레일·1180px 본문·가로 넘침 0임을 확인했다. 매거진 마스트(`.thm-mast`)는 더 이상 렌더되지 않는다.
+- 한계: 실제 Galaxy Z Fold 기기와 전체 화면 회귀는 이번 롤백에서 다시 검증하지 않았다. 폴더블·대화면 적응형 개선은 별도 작업으로 남는다.
+
+
+## [2026-11-28] ingest | 오사카·교토·나라 여행 홈을 도시별 발견 화면으로 재설계
+
+- 여행 홈의 도시 검색·일정 진입·편집 섹션을 재배치하고 60곳과 9개 코스를 발행했다. 신규 오픈·최근 소개·방문 영상·현지 가이드·가격·대기·타베로그를 근거별로 분리했다.
+- 스키마 변경 없이 실제 Google Place ID를 재사용해 한도 소진 중에도 장소를 저장하고 일차에 넣는다. Chrome 전후 세 폭, 로컬 Supabase 복원, 진입 Google 0회 및 사진 조회 감소를 기록했다.
+- 갱신 페이지: [여행 홈](features/trip-home.md), [추천 장소 데이터 소스와 UI 레퍼런스](concepts/recommendation-data-sources.md), [전후 화면](artifacts/trip-discovery/README.md).
+
+## [2026-11-28] ingest | 맛집 추천순 알고리즘 고도화(경험적 베이즈)·타베로그 연동 조사
+- 개선 전 문제를 확인했다: 평점→리뷰수 단순 정렬로 저리뷰 고평점이 1위, 종류 무관·타 도시 가게 혼입, Hot Pepper 응답 순서 의존, 좌표만으로 병합, 20+20 부분 정렬, 폐업 미확인.
+- 구현: `src/ranking.ts` 를 새로 만들었다(종류 일치 그룹 → 경험적 베이즈 사후 평균 → 출처별 백분위, 결정적 동점 처리). 병합은 이름·가나 음역 근거가 있을 때만(80m) 한다. Google `businessStatus`·`types` 를 받는다. Hot Pepper 는 100건·`name_kana` 를 받는다. 음식 종류 칩, 15km 후보 반경, 20개씩 더 보기, 추천 기준 `i` 안내를 넣고 안내 문구를 삭제했다.
+- 조사: deep-research 로 베이지안·EB·Wilson·log 가산·백분위·다중 출처 비교, σ 근거(Yelp 별점 분포 SD≈1.40), 타베로그 약관(제8·9·6조) → 합법 데이터 경로 없음.
+- 검증: `npm run check` 108/108, `npm run build` 컴파일 성공, `npm run bench:ranking`(10~1000곳·40회, NDCG@10 개선 전 0.47~0.84 → 최종 0.85~0.96, 체인 비율 상승은 한계로 기록), 실데이터 15조회(호출 1+1, GetPlace 0, 병합 4건 오병합 0). 독립 리뷰 APPROVE, MEDIUM 2건(짧은 읽기 오병합, そば 오탐)은 반영했다. 임시 검증 여행은 삭제했다.
+- 갱신: `wiki/concepts/restaurant-ranking.md`(신규), `wiki/features/trip-home.md`, `wiki/index.md`.
+
+## [2026-11-28] feat | 일본 편의점 도감·쇼핑 연동
+
+- 여행 홈에 편의점 콘텐츠 6묶음(필수·SNS 픽·신상·한정·한국행 선반 5개 + 브랜드 5개)을 넣고, 전체 도감 `#/trip/<id>/convini`·테마/브랜드 딥링크·상세를 추가했다. 33개 상품, 5브랜드, 11카테고리, 실제 사진 5장(Commons CC0/CC BY-SA).
+- 데이터 권한: 영맛살의 `?api=public-data`는 이용약관·라이선스·재사용 허가가 없고 All rights reserved라 연동·복제하지 않았다. 공식 세븐일레븐·로손·패밀리마트 페이지의 상품명·가격·지역·출시일만 수동 정리하고 설명은 새로 썼다. 세븐일레븐은 `X-Frame-Options: SAMEORIGIN`/CSP `frame-ancestors 'self'`, 영맛살도 임베드 제한이라 iframe을 우회하지 않고 새 탭 링크로 연결했다. 트리플 가이드는 403으로 실제 UI 미열람.
+- 인기 순위 근거가 없어 인기순을 숨기고 `SNS 픽`을 편집 선택으로 표시했다. 판매 상태와 매장 재고를 분리했고, 가격은 세금 포함 표시가·세전 참고가, 원화는 수동 환율일 때만 계산한다.
+- 사올 것: `shopItemOf`/`appendProduct`가 이름·사진·가격·판매처·원본·사용 목적·일본어 메모를 입력하고 원본 링크/이름+매장으로 중복을 막는다. `20261128200000_shopping_source.sql`로 nullable `source_url`/`source_label`/`use_for`를 추가하고 `save_trip`을 재정의했다. 로컬·원격 Supabase(`fpaipezxxykjxbzkptpb`) 적용 확인.
+- 검증: `npm run check` 129/129, `git diff --check` 0. Playwright Chromium으로 검색·브랜드/카테고리/한정 필터·가격 정렬·상세·일본어 복사·외부 링크·사올 것 추가(수량/메모/한국행)·가격 260/수량 3/메모 수정·구매 완료·새로고침 유지·홈 6묶음·테마/브랜드 딥링크·344/390/673/1280px(1/2/3/5열, 넘침 0, 673px 상세 649 이하)를 확인했다. 페이지 오류·콘솔 오류·앱 origin 4xx/5xx 0. 임시 계정/여행 삭제.
+- 한계: 공식 페이지 변경을 자동 추적하지 않는 수동 큐레이션, 매장 재고 API 없음, 사진 5장(일부 대표 사진), SNS 인기 근거 없음, 실제 Fold 힌지 미검증, 운영 배포는 하지 않음.
+- 갱신: `wiki/features/convini-guide.md`(신규), `wiki/features/shopping-list.md`, `wiki/features/trip-home.md`, `wiki/index.md`, `wiki/overview.md`.
+
+## [2026-11-29] fix | Hot Pepper 단독 가게의 SearchText 한도 원문 노출
+
+- 원인: Hot Pepper 단독 가게를 열면 `findNear()`가 Google `SearchText`를 호출한다. 일일 한도가 소진되면 Google이 `RESOURCE_EXHAUSTED ... SearchTextRequest per day`를 반환하고, `TripHome.openMixed()`가 `(e as Error).message`를 그대로 `Pick.message`에 넣어 모달에 원문이 보였다. `withGoogleUsage()`는 429를 `places-search-text` 차단으로 기록하고 있었지만 화면 매핑이 없었다.
+- 수정: `places.ts`에 `SEARCH_QUOTA_MESSAGE`, `searchQuotaDead()`, `searchErrorMessage()`를 추가했다. `searchErrorMessage()`는 `searchQuotaDead()`/`isQuotaLike()`면 “오늘 Google 장소 검색 한도를 모두 사용했어요. 내일 다시 시도해 주세요.”를, 그 외에는 일반 안내를 반환한다. `TripHome`의 Hot Pepper 모달은 여기에 “Hot Pepper 정보는 그대로 확인할 수 있어요.”를 덧붙이고 red `error` 대신 `hint`로 표시한다. 같은 원문 노출을 `Editor` 탐색, `Explore` 검색, `Sheet` 숙소 검색에서도 제거했다. 차단 중에는 실시간 목록의 `다시 시도`를 숨긴다.
+- 동작: 차단 상태에서는 `withGoogleUsage()`가 Places 검색 요청 전에 거부하므로 같은 오류를 반복 호출하지 않는다. Hot Pepper 소개·사진·원본 링크는 모달에 남고, Google Place ID가 없으므로 일정 추가만 막힌다.
+- 검증: `npm run check` 130/130, `git diff --check` 0. Playwright Chromium에서 `places-search-text`·`places-search-nearby`를 localStorage로 차단하고 Hot Pepper 응답을 mock해 카페 목록 → 단독 가게 모달을 열었다. 안내 문구 표시, `RESOURCE_EXHAUSTED`/`PLACES_SEARCH_TEXT`/`project_number` 원문 없음, 빨간 오류 0, Hot Pepper 원본 링크 유지, Places 검색 요청 0을 확인했다. 임시 계정/여행은 삭제했다.
+- 한계: 실제 Google 429를 새로 발생시키지 않고 차단 상태를 주입해 UI를 재현했다. Google 할당량은 태평양 자정까지 풀리지 않으므로 그동안 Hot Pepper 단독 가게의 일정 추가는 불가능하다. 앱이 Google Cloud 실제 한도를 늘리지는 않는다.
+- 갱신: `wiki/features/trip-home.md`, `wiki/concepts/google-places-policy.md`, `wiki/index.md`, `wiki/log.md`.
+
+## [2026-11-29] ingest | 여행 홈을 트리플 도시 홈식 콘텐츠 IA로 재설계
+- **변경**: `src/TripDiscovery.tsx` 재작성. 섹션 19개 나열 → 질문형 머리·주제 바로가기·챕터 5개(지금 뜨는 / 믿고 가는 맛집 탭 + 필수 음식 / 카페·디저트 / 숨은 명소·쇼핑·계절 / 내 일정 주변·코스·지역). 매거진·랭킹·세로 4:5 SNS 카드·이미지 그리드·가로 스크롤을 콘텐츠 성격별로 쓴다. 섹션마다 `근거 확인`/`일반 추천` + 선정 기준, 번호는 계산한 순서에만.
+- **트렌드 점수**: `src/trend.ts` `trendSignals()` 추가(최근 언급·독립 출처·공개 인기도·최신성·지역/종류 일치·평점 신뢰도, 없는 지표는 분모에서 제외). `요즘 뜨는 맛집` 정렬에 사용. 테스트 1건 추가.
+- **사진·성능**: `SpotPhoto`(배포 WebP → 위키 대표 이미지 지연 요청 → 없으면 숨김), 첫 챕터 외 IntersectionObserver 지연 렌더, 10개씩 더 보기. `TripHome.tsx` 는 피드 호출부·사진·지역 섹션만 바꿨다(편의점 도감 `ConviniHome` 위치 유지).
+- **검증**: `npm run check` 130/130, `npm run build` 통과. 브라우저(375/690/1440) 가로 넘침 0, 진입 Google·city-image 0건, 한도 소진 상태 상세 → 2일차 추가 DB 확인 후 테스트 항목 삭제, 탭·전체보기·저장 토글 확인. 교토·나라 화면·실기기 폴더블은 미검증.
+- **갱신**: `wiki/features/trip-home.md`, `wiki/index.md`, `wiki/artifacts/trip-home-v3/README.md`(신규, 전후 캡처 11장), `wiki/log.md`.
+- **코드 리뷰(react-reviewer) 반영**: 버튼 안 출처 링크 제거, 바로가기 시 챕터 강제 렌더, 평점을 점수에서 빼고 동점 정렬로만, NaN 방어, 사진 슬롯 레이아웃 흔들림, 출처 잘림, 제목 위계 h2/h3/h4, 순위 숨김 텍스트, 빈 챕터 숨김, 저장 라벨, 탭 Home/End. 보류: 탭 목록 페이지네이션(탭당 최대 7곳), 렌더마다 rankDiscovery 재계산(측정 전 메모이제이션 안 함).
+
+## [2026-11-29] feat | 저장 숙소를 지도에 전용 마커로 상시 표시
+
+- 변경: `trip.stays`를 `StayPin`으로 변환해 `MapProps.stays`로 전달하고, `GoogleMap`이 일정 번호 핀·검색 결과와 별도 레이어로 침대 아이콘 마커를 그리게 했다. 일차 탭과 검색 필터에 관계없이 모든 숙소가 지도에 남는다.
+- 구현: `MapView`의 `StayPin`/`stayHtml`/`.lpin`, `GoogleMap`의 숙소 마커·`fit([...pins, ...stays])`, `Editor`의 `stayPins`·`selectedStayId`·`onStay`. 별칭 → Google 상세 → 보관함 별칭 순서로 이름을 정하고, 좌표는 기존 상세/L2 캐시를 재사용한다.
+- 상호작용: 마커를 누르면 해당 숙소 수정 시트가 열리고 `.lpin.sel`로 강조된다. 숙소 수정 시 `sheet.editId`와 선택 상태를 맞췄다.
+- 검증: `npm run check` 130/130, `git diff --check` 0. Playwright Chromium 390px에서 테스트 계정·여행·숙소를 만들고 L2 좌표를 넣어 1/2/3일차 탭 모두 `.lpin` 1개, 침대 SVG 1개, 클릭 후 `.lpin.sel` 1개, 페이지 오류 0을 확인했다. 임시 계정·여행·장소·좌표는 삭제했다.
+- 한계: 실제 Google 장소 상세를 새로 조회하는 경로와 물리 Fold 기기는 확인하지 않았다. 숙소 좌표가 어디에도 없으면 마커를 그릴 수 없다.
+- 갱신: `wiki/features/stay-multi-day.md`, `wiki/index.md`, `wiki/log.md`.

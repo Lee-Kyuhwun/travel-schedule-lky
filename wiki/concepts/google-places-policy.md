@@ -1,7 +1,7 @@
 ---
 title: Google 장소 데이터 규칙
 type: concept
-updated: 2026-11-28
+updated: 2026-11-29
 sources: [docs/database.md, README.md, src/places.ts, src/googleUsage.ts, src/usageLimits.ts, src/logic.ts, src/lib/requestCache.ts, src/Sheet.tsx, src/Explore.tsx, src/PlaceDetail.tsx, src/lib/mapsLink.ts, src/mapsLinkClient.ts, 1fed483, 6173ae3]
 ---
 
@@ -34,6 +34,7 @@ sources: [docs/database.md, README.md, src/places.ts, src/googleUsage.ts, src/us
 - `SearchText` 400: `locationBias` 사각형의 폭이 180°를 넘으면 `Invalid rectangle viewport`(400) 다. 도시 이름으로 처음 지도 위치를 잡을 때 쓰던 전 세계 범위(east 180 / west -180)가 원인이었다. `searchText()` 는 **빈 검색어를 요청하지 않고**, 폭이 180°를 넘는 bias 는 생략한다.
 - 한계: 회로 차단은 429 **반복**을 막을 뿐 Google 할당량을 늘리지 않는다. 지속적으로 상세를 보려면 결제 계정을 연결한 표준 키가 필요하다. 앱 쪽에서는 보관함 지연 조회·동일 요청 병합·60초 캐시로 호출을 줄였다. 검증 중 앱 활동으로 Nearby 성공 12 units·GetPlace `RESOURCE_EXHAUSTED` 1건이 모니터에 기록됐지만, 통제된 429 재현은 하지 않았다.
 - 앱이 확인한 SearchText/Nearby/Maps JS의 공식 일일 한도는 없다. 따라서 앱 기본 한도는 GetPlace 100 외에는 0(제한 없음)이며, Google Cloud Console 할당량이 최종 기준이다. 전체 구조는 [Google API 사용량 보호](google-api-usage-guard.md).
+- **SearchText 일일 429 UI 처리 (2026-11-28 수정)**: `withGoogleUsage('places-search-text', …)`가 429에서 `places-search-text` 차단을 기록하지만, 여행 홈의 Hot Pepper 단독 가게 모달은 `e.message`를 그대로 렌더해 `RESOURCE_EXHAUSTED ... SearchTextRequest per day` 원문이 보였다. `places.ts`의 `searchErrorMessage()`가 `searchQuotaDead()`/`isQuotaLike()`로 한도 소진을 판정해 “오늘 Google 장소 검색 한도를 모두 사용했어요…” 안내로 바꾸고, Hot Pepper 정보는 유지한다. 같은 원문 노출을 `Editor` 탐색·`Explore` 검색·숙소 검색에서도 제거했다. 차단 중에는 Places 검색 요청을 보내지 않고 재시도 버튼도 숨긴다. 실제 Google 429 재현 대신 localStorage 차단 상태와 Hot Pepper mock으로 확인했다.
 
 ## 개인·비공개·비상업 앱도 같은 약관 (2026-11-28 질의)
 - Google Maps Platform 약관과 Places 정책에는 개인용·비상업·비공개 예외가 없다(찾은 범위 안에서). API 키로 호출하는 순간 같은 캐싱 제한이 적용된다. 따라서 Google 장소명을 자동으로 DB 에 저장하는 것은 비공개 개인 앱에서도 위반이다.

@@ -33,6 +33,17 @@ export const GOOGLE_MAP_ID: string = process.env.NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID 
 // 콘솔에 429 가 반복되지 않게 한다. 다음 방문에도 유지되도록 localStorage 에 기록한다.
 const QUOTA_KEY = 'pinlog.placeQuotaUntil'
 export const PLACE_QUOTA_MESSAGE = '오늘 Google 장소 조회 한도를 모두 사용했어요. 내일 다시 불러와 주세요.'
+// SearchText/Nearby 검색 한도는 GetPlace와 별도다. Google 원문 오류를 UI에 노출하지 않고
+// 같은 날짜의 차단 상태를 확인해 안내 문구로 바꾼다.
+export const SEARCH_QUOTA_MESSAGE = '오늘 Google 장소 검색 한도를 모두 사용했어요. 내일 다시 시도해 주세요.'
+export function searchQuotaDead(): boolean {
+  return usageQuotaDead('places-search-text') || usageQuotaDead('places-search-nearby')
+}
+/** 검색 실패를 사용자 문구로 바꾼다. Google의 RESOURCE_EXHAUSTED 원문은 화면에 내보내지 않는다. */
+export function searchErrorMessage(e: unknown): string {
+  if (searchQuotaDead() || isQuotaLike(e)) return SEARCH_QUOTA_MESSAGE
+  return '장소 정보를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.'
+}
 
 let quotaUntil: number | null = null
 
@@ -116,7 +127,8 @@ export function loadGoogle(): Promise<void> {
 
 // FIELDS: 구글 Places API에 요청할 필드 목록 (List<String> 상수)
 // reviewSummary: Gemini 후기 요약. 목록 카드에서도 ‘무슨 집인지’ 보여주려고 목록 조회에 포함한다
-const FIELDS = ['id', 'displayName', 'formattedAddress', 'location', 'rating', 'userRatingCount', 'primaryType', 'types', 'addressComponents', 'reviewSummary', 'currentOpeningHours', 'utcOffsetMinutes']
+// businessStatus: 폐업·임시휴업 제외용. 이미 요청 중인 rating 등과 같은 등급의 필드라 호출 수·요청 등급이 늘지 않는다.
+const FIELDS = ['id', 'displayName', 'formattedAddress', 'location', 'rating', 'userRatingCount', 'primaryType', 'types', 'addressComponents', 'reviewSummary', 'currentOpeningHours', 'utcOffsetMinutes', 'businessStatus']
 // toInfo: 구글 Place → PlaceInfo 변환 (좌표 없으면 null, Mapper/변환기 역할)
 function toInfo(p: google.maps.places.Place): PlaceInfo | null {
   // 좌표가 없으면 변환 불가 → null
@@ -149,6 +161,10 @@ function toInfo(p: google.maps.places.Place): PlaceInfo | null {
     ...(openNow === undefined ? {} : { openNow }),
     // 지역명: 시/군 없으면 광역 단위 사용
     area: (comp('locality') ?? comp('administrative_area_level_1'))?.longText ?? undefined,
+    // 영업 상태: 폐업/임시휴업만 표시(정상 영업은 생략). 추천순 후보 선정에 쓴다.
+    ...(String(p.businessStatus) === 'CLOSED_PERMANENTLY' ? { status: 'closed' as const } : String(p.businessStatus) === 'CLOSED_TEMPORARILY' ? { status: 'temp' as const } : {}),
+    // Google 장소 타입(음식 종류 일치 판정용, 런타임만)
+    types: types.filter(Boolean),
     // Gemini 후기 요약 (없으면 필드 자체를 넣지 않음)
     ...(p.reviewSummary?.text
       ? { gist: { text: p.reviewSummary.text, ...(p.reviewSummary.disclosureText ? { note: p.reviewSummary.disclosureText } : {}) } }

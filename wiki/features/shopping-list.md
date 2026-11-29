@@ -2,12 +2,12 @@
 title: 사올 것 리스트
 type: feature
 updated: 2026-11-28
-sources: [7e4b4d9, supabase/migrations/20261125120000_shopping.sql, supabase/migrations/20261128130000_shopping_taxfree.sql, src/image.ts, src/Sheet.tsx, src/logic.ts, src/logic.test.ts, src/lib/db.ts]
+sources: [7e4b4d9, supabase/migrations/20261125120000_shopping.sql, supabase/migrations/20261128130000_shopping_taxfree.sql, supabase/migrations/20261128200000_shopping_source.sql, src/image.ts, src/Sheet.tsx, src/logic.ts, src/logic.test.ts, src/lib/db.ts, src/convini.ts, src/ConviniScreen.tsx]
 ---
 
 # 사올 것 리스트
 
-여행별 쇼핑 품목을 **사진·가격·수량·매장·면세·메모**와 함께 관리하는 기능. 단순 체크리스트가 아니라, 일본 여행에서 매장별 면세 기준과 환급 후 예산을 미리 가늠하는 **쇼핑 예산 도구**다. 준비물(`checklist_items`)과 의미가 달라 별도 테이블 `shopping_items`를 쓴다.
+여행별 쇼핑 품목을 **사진·가격·수량·매장·면세·메모·원본 링크·사용 목적**과 함께 관리하는 기능. 단순 체크리스트가 아니라, 일본 여행에서 매장별 면세 기준과 환급 후 예산을 미리 가늠하는 **쇼핑 예산 도구**다. 준비물(`checklist_items`)과 의미가 달라 별도 테이블 `shopping_items`를 쓴다.
 
 ## 데이터
 
@@ -34,6 +34,20 @@ sources: [7e4b4d9, supabase/migrations/20261125120000_shopping.sql, supabase/mig
 - RLS는 부모 여행 소유자만 접근하는 기존 규칙 그대로다. 새 테이블·새 정책은 만들지 않았다.
 
 `save_trip(p jsonb)`은 `create or replace`로 다시 정의해 새 쇼핑 컬럼을 저장한다. 기존 `stays.day_indexes` 저장도 함께 유지한다. 쇼핑 행은 기존처럼 여행 단위로 지우고 다시 넣는 방식이라, 저장은 RPC 1회다.
+
+### 편의점 도감 원본·사용 목적 (2026-11-28)
+
+`20261128200000_shopping_source.sql`이 nullable 컬럼 3개를 더한다. 기존 행과 이전 앱 버전은 그대로 호환된다.
+
+| 컬럼 | 앱 필드 | 의미 |
+|---|---|---|
+| `source_url` | `sourceUrl` | 상품 정보를 확인한 공식 `https://` 원본(1~1000자) |
+| `source_label` | `sourceLabel` | 원본 표시 이름(1~100자) |
+| `use_for` | `useFor` | `eat` 현지에서 먹기 / `bring` 한국에 가져오기 / `null` 미지정 |
+
+`src/convini.ts`의 `shopItemOf()`가 상품명·가격(세금 포함)·판매처(브랜드 라벨)·원본 링크·사용 목적·일본어명 메모를 채우고, `appendProduct()`가 원본 링크 또는 `상품명+판매처`로 중복을 막는다. 카드와 상세가 같은 함수를 쓴다. `store`에 브랜드 라벨이 들어가므로 기존 `shopGroups()`가 브랜드별로 묶고, 예산·면세 계산은 기존 `shopAmount()`·`shopGroups()`·`shopSummary()`를 그대로 탄다. 면세는 자동 적용하지 않는다.
+
+자세한 데이터 권한·화면·검증은 [일본 편의점 도감과 사올 것 연동](convini-guide.md)에 있다.
 
 ## 면세 계산
 
@@ -97,7 +111,7 @@ sources: [7e4b4d9, supabase/migrations/20261125120000_shopping.sql, supabase/mig
 - 면세 제외 상품, 완료/예정 금액, `pendingTax`·`pendingRefund`
 - 기존 데이터 호환과 잘못된 새 필드 제거
 
-`src/lib/db.test.ts`는 `NULL` 새 컬럼 fixture → 앱 모델 매핑을, `tests/rls.test.ts`는 새 컬럼이 `save_trip`으로 저장되는지를 검증하도록 갱신했다. 전체 단위 테스트는 **74/74 통과**했다. RLS 통합 테스트는 로컬 Supabase/.env.local 준비가 없어 실행하지 못했다.
+`src/lib/db.test.ts`는 `NULL` 새 컬럼 fixture → 앱 모델 매핑을, `tests/rls.test.ts`는 새 컬럼이 `save_trip`으로 저장되는지를 검증하도록 갱신했다. 2026-11-28 기준 전체 단위 테스트는 **129/129 통과**했다(`npm run check`). RLS 통합 테스트는 로컬 Supabase/.env.local 준비가 없어 실행하지 못했다.
 
 ## 한계
 

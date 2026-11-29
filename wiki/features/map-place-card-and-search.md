@@ -83,6 +83,13 @@ sources: [1fed483, 6173ae3, src/Editor.tsx, src/Sheet.tsx, src/SearchControls.ts
 - 지도 첫 위치를 도시 이름으로 잡을 때 전 세계 범위를 `locationBias` 로 보내 400 이 났다. 폭 180° 초과 시 bias 를 생략하고 빈 검색어는 요청하지 않는다.
 - 원인·한계는 [Google 장소 데이터 규칙](../concepts/google-places-policy.md).
 
+## 상세 실패와 무관한 지도 이동 (2026-11-28)
+- 증상: 여행 홈 추천 상세에서 `지도에서 보기` 를 눌러도 지도 탭만 열리고 카메라·선택 카드가 바뀌지 않았다. GetPlace 한도 소진으로 상세가 `error` 인 것이 방아쇠였지만, 근본 원인은 `Editor` 의 `homeShown` effect 가 `infoOf(showPlaceId)` 가 truthy 일 때만 focus/선택을 설정한 것이다.
+- 상세 조회와 지도 이동을 분리했다. 화면은 `MapPlaceTarget`(`id`·추천 좌표·이름)을 넘기고, `src/lib/mapFocus.ts` 의 `resolveMapFocus` 가 런타임 상세 → L2 좌표 → 추천 좌표 순으로 해석한다. 좌표가 없으면 이동하지 않고 안내한다.
+- Place ID만 있으면 L2를 먼저 읽고, 없을 때만 `ensure([id])` 를 한 번 시도한다. 한도 차단 중에는 네트워크 없이 안내만 한다. 상세가 없으면 `placeInfoOfFocus` 로 이름·좌표만 담은 카드를 열어 저장·일정 추가 UI를 재사용한다.
+- 카테고리 필터(`openOnly`)와 무관하게 선택한 결과를 목록·핀에 강제 포함한다. 카테고리 변경은 `setFocus` 를 부르지 않아 카메라를 유지한다(위 카메라 절과 같은 정책).
+- 검증: `npm run check` 110/110, 브라우저 320px에서 한도 소진 상태로 `미즈노`·`리쿠로오지상 난바 본점`·일정 내 `이치란 도톤보리점` 의 카드·이동 확인. AdvancedMarker는 `DEMO_MAP_ID` 오류로 일관되게 확인하지 못했다. 전체 원인·호출 횟수·한계는 [추천 장소의 '지도에서 보기'와 좌표 폴백](map-focus-from-recommendation.md).
+
 ## 가게 이름 필수 입력·저장 (2026-11-28)
 - Google Places 이름은 저장 금지(Place ID만 영구, 좌표 30일). 이 앱은 **사용자가 직접 입력한 가게 이름만** `itinerary_items.alias`/`saved_places.alias`로 저장한다. 입력 필드에 Google 이름을 자동으로 채우지 않는다.
 - `src/Sheet.tsx` 장소 카드: 일정 추가 폼과 보관함 저장 폼 모두 `가게 이름 (필수)`. 이름이 없으면 저장 버튼을 비활성화하고, 보관함 저장 시 이름 입력 폼을 연다.

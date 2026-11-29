@@ -16,7 +16,7 @@ import {
   type AppState, type Cat, type Collection, type Flight, type Item, type PlaceInfo, type PlaceRef, type ShopGroup, type ShopItem, type ShopPriceMode, type Stay, type Trip,
 } from './logic'
 // import: 장소 캐시 모듈의 조회 함수와 Entry 타입
-import { ensure, infoOf, nativeOf, placeQuotaDead, retry, type Entry, PLACE_QUOTA_MESSAGE } from './places'
+import { ensure, infoOf, nativeOf, placeQuotaDead, retry, searchErrorMessage, type Entry, PLACE_QUOTA_MESSAGE } from './places'
 // import: 일정을 PNG 이미지로 그려주는 함수
 import { renderTripImage } from './exportImage'
 // import: Google 지도 공유 링크 분석·미리보기·일차 추가 UI
@@ -552,7 +552,7 @@ function PlaceTab({ c, explore, more, onLoadMore, openOnly, setOpenOnly, selecte
           {/* error: 에러 문구와 재시도 버튼 */}
           {explore.status === 'error' && (
             <div className="empty" role="alert">
-              <p className="error">장소를 불러오지 못했어요. {explore.message}</p>
+              <p className="error">{explore.message || '장소를 불러오지 못했어요.'}</p>
               <button type="button" className="btn" onClick={onRetry}>다시 시도</button>
             </div>
           )}
@@ -861,7 +861,7 @@ function StayForm({ c, editId }: { c: Ctx; editId?: string }) {
     // 예외 처리
     } catch (e) {
       // 최신 요청일 때만 에러 메시지 설정
-      if (my === req.current) setErr(`숙소를 검색하지 못했어요. ${(e as Error).message}`)
+      if (my === req.current) setErr(searchErrorMessage(e))
     // finally: 최신 요청이면 검색 중 표시 해제
     } finally { if (my === req.current) setBusy(false) }
   }
@@ -1179,6 +1179,7 @@ const money = (n: number, currency: string) => {
 }
 // 직접 입력한 환율은 계정이 아니라 이 브라우저에만 저장한다 (민감정보 아님, DB 조회 0회).
 const FX_KEY = 'pinlog.fx.jpy100krw'
+const USE_FOR_LABEL = { eat: '현지에서 먹기', bring: '한국에 가져오기' } as const
 // 1엔 단위 금액 표시. Intl 의 JPY 표기는 'JP¥'라서 여행 화면에서는 ¥로 통일한다.
 const yen = (n: number) => `¥${Math.round(n).toLocaleString('ko-KR')}`
 // 매장 묶음의 상태를 짧은 배지 문구로 바꾼다.
@@ -1203,6 +1204,7 @@ function Shopping({ c }: { c: Ctx }) {
   const [store, setStore] = useState('')
   // 구매 날짜는 비워 둔다. 날짜를 모르면 기본값으로 단정하지 않고 "확인 필요"로 계산한다.
   const [purchasedOn, setPurchasedOn] = useState('')
+  const [useFor, setUseFor] = useState<'' | 'eat' | 'bring'>('')
   const [memo, setMemo] = useState('')
   const [feePct, setFeePct] = useState('')
   const [done, setDone] = useState(false)
@@ -1270,7 +1272,7 @@ function Shopping({ c }: { c: Ctx }) {
   // 폼 초기화: 새 상품 기본값으로 되돌린다.
   const reset = () => {
     setText(''); setQty('1'); setPrice(''); setPriceMode('included'); setRateChoice('10'); setRateValue('')
-    setTaxFree('unknown'); setTaxFreeCounter(''); setStore(''); setPurchasedOn(''); setMemo('')
+    setTaxFree('unknown'); setTaxFreeCounter(''); setStore(''); setPurchasedOn(''); setUseFor(''); setMemo('')
     setFeePct(''); setDone(false); setImage(undefined); setEditing(null); setErr('')
   }
   // 수정 시작: 기존 값을 폼에 채운다. 가격이 없던 예전 상품도 그대로 수정할 수 있다.
@@ -1283,7 +1285,7 @@ function Shopping({ c }: { c: Ctx }) {
     setRateValue(rate === 10 || rate === 8 ? '' : String(rate))
     setTaxFree(x.taxFree === true ? 'yes' : x.taxFree === false ? 'no' : 'unknown')
     setTaxFreeCounter(x.taxFreeCounter ?? ''); setStore(x.store ?? ''); setPurchasedOn(x.purchasedOn ?? '')
-    setMemo(x.memo ?? ''); setFeePct(x.refundFeePct ? String(x.refundFeePct) : ''); setDone(x.done); setImage(x.image); setErr('')
+    setUseFor(x.useFor ?? ''); setMemo(x.memo ?? ''); setFeePct(x.refundFeePct ? String(x.refundFeePct) : ''); setDone(x.done); setImage(x.image); setErr('')
   }
   // 추가/수정 저장. 빈 선택 필드는 키 자체를 만들지 않아 DB·백업이 깔끔하다.
   const save = (ev: FormEvent) => {
@@ -1294,6 +1296,11 @@ function Shopping({ c }: { c: Ctx }) {
     if (priceNum !== undefined && !rateOk) { setErr('소비세율은 0~100 사이 숫자로 입력해 주세요.'); return }
     if (!feeOk) { setErr('환급 수수료는 0~100 사이 숫자로 입력해 주세요.'); return }
     const v: ShopItem = { id: editing ?? uid(), text: name, done }
+    // 수정할 때 원본 링크·출처는 폼에 없는 메타데이터라 기존 값을 그대로 보존한다.
+    const before = editing ? list.find(y => y.id === editing) : undefined
+    if (before?.sourceUrl) v.sourceUrl = before.sourceUrl
+    if (before?.sourceLabel) v.sourceLabel = before.sourceLabel
+    if (useFor) v.useFor = useFor
     if (qtyNum > 1) v.qty = qtyNum
     if (image) v.image = image
     if (priceNum !== undefined) {
@@ -1346,6 +1353,12 @@ function Shopping({ c }: { c: Ctx }) {
             </div>
           )}
           {x.memo && <p className="shop-memo">{x.memo}</p>}
+          {(x.useFor || x.sourceUrl) && (
+            <div className="shop-tags">
+              {x.useFor && <span className={'shop-tag use-' + x.useFor}>{USE_FOR_LABEL[x.useFor]}</span>}
+              {x.sourceUrl && <a className="shop-source" href={x.sourceUrl} target="_blank" rel="noreferrer">{x.sourceLabel ?? '상품 정보'} ↗</a>}
+            </div>
+          )}
           {(x.taxFree !== undefined || (g.status === 'met' && a)) && (
             <div className="shop-tags">
               {x.taxFree === true && <span className="shop-tag on">면세 가능</span>}
@@ -1405,7 +1418,16 @@ function Shopping({ c }: { c: Ctx }) {
           <Field label="구매 예정 매장"><input value={store} onChange={e => setStore(e.target.value)} maxLength={100} placeholder="예: 돈키호테 난바" /></Field>
           <Field label="구매 날짜 (선택)"><input type="date" value={purchasedOn} onChange={e => setPurchasedOn(e.target.value)} /></Field>
         </div>
+        <Field label="사용 목적">
+          <select value={useFor} onChange={e => setUseFor(e.target.value as '' | 'eat' | 'bring')}>
+            <option value="">미지정</option><option value="eat">현지에서 먹기</option><option value="bring">한국에 가져오기</option>
+          </select>
+        </Field>
         <Field label="메모"><textarea rows={2} value={memo} onChange={e => setMemo(e.target.value)} maxLength={1000} placeholder="색상·사이즈·품번·구매 요청 사항" /></Field>
+        {editing && (() => {
+          const source = list.find(y => y.id === editing)
+          return source?.sourceUrl ? <p className="hint">원본: <a href={source.sourceUrl} target="_blank" rel="noreferrer">{source.sourceLabel ?? source.sourceUrl} ↗</a></p> : null
+        })()}
         <details className="shop-advanced">
           <summary>통합 면세 카운터 (선택)</summary>
           <Field label="카운터 이름"><input value={taxFreeCounter} onChange={e => setTaxFreeCounter(e.target.value)} maxLength={100} placeholder="예: JTB 면세 카운터" /></Field>

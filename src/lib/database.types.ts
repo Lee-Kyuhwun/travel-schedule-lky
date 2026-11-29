@@ -303,14 +303,14 @@ isOneToOne: false
                   ]
                 },"shopping_items": {
                   Row: {
-                    "created_at": string,"done": boolean,"id": string,"image": string | null,"memo": string | null,"position": number,"price_mode": string | null,"price_yen": number | null,"purchased_on": string | null,"qty": number | null,"refund_fee_pct": number | null,"store": string | null,"tax_free": boolean | null,"tax_free_counter": string | null,"tax_rate": number | null,"text": string,"trip_id": string,"updated_at": string
+                    "created_at": string,"done": boolean,"id": string,"image": string | null,"memo": string | null,"position": number,"price_mode": string | null,"price_yen": number | null,"purchased_on": string | null,"qty": number | null,"refund_fee_pct": number | null,"source_label": string | null,"source_url": string | null,"store": string | null,"tax_free": boolean | null,"tax_free_counter": string | null,"tax_rate": number | null,"text": string,"trip_id": string,"updated_at": string,"use_for": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"done"?: boolean,"id"?: string,"image"?: string | null,"memo"?: string | null,"position": number,"price_mode"?: string | null,"price_yen"?: number | null,"purchased_on"?: string | null,"qty"?: number | null,"refund_fee_pct"?: number | null,"store"?: string | null,"tax_free"?: boolean | null,"tax_free_counter"?: string | null,"tax_rate"?: number | null,"text": string,"trip_id": string,"updated_at"?: string
+                    "created_at"?: string,"done"?: boolean,"id"?: string,"image"?: string | null,"memo"?: string | null,"position": number,"price_mode"?: string | null,"price_yen"?: number | null,"purchased_on"?: string | null,"qty"?: number | null,"refund_fee_pct"?: number | null,"source_label"?: string | null,"source_url"?: string | null,"store"?: string | null,"tax_free"?: boolean | null,"tax_free_counter"?: string | null,"tax_rate"?: number | null,"text": string,"trip_id": string,"updated_at"?: string,"use_for"?: string | null
                   }
                   Update: {
-                    "created_at"?: string,"done"?: boolean,"id"?: string,"image"?: string | null,"memo"?: string | null,"position"?: number,"price_mode"?: string | null,"price_yen"?: number | null,"purchased_on"?: string | null,"qty"?: number | null,"refund_fee_pct"?: number | null,"store"?: string | null,"tax_free"?: boolean | null,"tax_free_counter"?: string | null,"tax_rate"?: number | null,"text"?: string,"trip_id"?: string,"updated_at"?: string
+                    "created_at"?: string,"done"?: boolean,"id"?: string,"image"?: string | null,"memo"?: string | null,"position"?: number,"price_mode"?: string | null,"price_yen"?: number | null,"purchased_on"?: string | null,"qty"?: number | null,"refund_fee_pct"?: number | null,"source_label"?: string | null,"source_url"?: string | null,"store"?: string | null,"tax_free"?: boolean | null,"tax_free_counter"?: string | null,"tax_rate"?: number | null,"text"?: string,"trip_id"?: string,"updated_at"?: string,"use_for"?: string | null
                   }
                   Relationships: [
                     {

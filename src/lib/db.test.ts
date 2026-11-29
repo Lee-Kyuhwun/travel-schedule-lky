@@ -25,8 +25,8 @@ const row: TripRow = {
   stays: [{ id: 's1', position: 0, alias: null, check_in: '2026-12-11', check_out: '2026-12-13', day_indexes: [], places: { provider_place_id: 'H1' } }],
   checklist_items: [{ id: 'c2', position: 1, text: '환전', done: false }, { id: 'c1', position: 0, text: '여권', done: true }],
   shopping_items: [
-    { id: 's2', position: 1, text: '치약', done: true, qty: null, image: null, price_yen: null, price_mode: null, tax_rate: null, tax_free: null, tax_free_counter: null, store: null, purchased_on: null, memo: null, refund_fee_pct: null },
-    { id: 's1', position: 0, text: '립밤', done: false, qty: 2, image: 'data:image/jpeg;base64,AAAA', price_yen: 11000, price_mode: 'included', tax_rate: 10, tax_free: true, tax_free_counter: null, store: '돈키호테', purchased_on: '2026-12-12', memo: '무향', refund_fee_pct: 15 },
+    { id: 's2', position: 1, text: '치약', done: true, qty: null, image: null, price_yen: null, price_mode: null, tax_rate: null, tax_free: null, tax_free_counter: null, store: null, purchased_on: null, memo: null, refund_fee_pct: null, source_url: null, source_label: null, use_for: null },
+    { id: 's1', position: 0, text: '립밤', done: false, qty: 2, image: 'data:image/jpeg;base64,AAAA', price_yen: 11000, price_mode: 'included', tax_rate: 10, tax_free: true, tax_free_counter: null, store: '돈키호테', purchased_on: '2026-12-12', memo: '무향', refund_fee_pct: 15, source_url: 'https://example.com/item', source_label: '공식 상품 페이지', use_for: 'bring' },
   ],
   expenses: [{ id: 'e1', position: 0, spent_on: '2026-12-11', title: '패스', amount: 5600, currency: 'JPY' }],
 }
@@ -44,7 +44,7 @@ test('행을 일차·순서대로 조립하고 시각은 HH:MM 으로 바꾼다'
   assert.equal(t.flights[0].depTime, '09:35')
   assert.deepEqual(t.checklist.map(c => c.text), ['여권', '환전'])
   assert.deepEqual(t.shopping, [
-    { id: 's1', text: '립밤', done: false, qty: 2, image: 'data:image/jpeg;base64,AAAA', price: 11000, priceMode: 'included', taxRate: 10, taxFree: true, store: '돈키호테', purchasedOn: '2026-12-12', memo: '무향', refundFeePct: 15 },
+    { id: 's1', text: '립밤', done: false, qty: 2, image: 'data:image/jpeg;base64,AAAA', price: 11000, priceMode: 'included', taxRate: 10, taxFree: true, store: '돈키호테', purchasedOn: '2026-12-12', memo: '무향', sourceUrl: 'https://example.com/item', sourceLabel: '공식 상품 페이지', useFor: 'bring', refundFeePct: 15 },
     { id: 's2', text: '치약', done: true }, // null qty/image/면세 필드는 키를 만들지 않는다
   ])
   assert.deepEqual(t.stays[0], { id: 's1', placeId: 'H1', checkIn: '2026-12-11', checkOut: '2026-12-13' })

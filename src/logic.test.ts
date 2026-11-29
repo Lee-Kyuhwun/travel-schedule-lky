@@ -16,6 +16,9 @@ import {
   addDays, catOfTypes, cuisineLabelOf, cuisineOf, dayCount, placeUrl, dirUrl, distance, fmtDist, legs, ratingLabel, resizeDays, moveItemsToDay, saveToVault, sortResults,
   freshIds, shopAmount, shopGroups, shopSummary, stayDayIndexes, suggestOrder, tabelogLink, validateState, viewOf, isOpenNow, type AppState, type Item, type LatLng, type OpenPeriod, type PlaceInfo, type ShopItem,
 } from './logic.ts'
+// 상세 이름 복사 목록 (클립보드 호출 없이 순수 함수만 테스트)
+import { placeNameCopies } from './copy.ts'
+import { coordOfTarget, placeInfoOfFocus, resolveMapFocus } from './lib/mapFocus.ts'
 
 // at: 장소 id → 좌표 테스트용 고정 데이터 (Map<String, LatLng>)
 const at: Record<string, LatLng> = { a: { lat: 0, lng: 0 }, near: { lat: 0, lng: 1 }, timed: { lat: 0, lng: 5 }, far: { lat: 0, lng: 9 }, b: { lat: 0, lng: 1 }, c: { lat: 0, lng: 2 } }
@@ -440,14 +443,26 @@ test('면세 제외 상품과 구매 완료·예정 금액을 구분한다', () 
   assert.equal(s.afterRefund, 8800)
 })
 
+// 상세 이름 복사: 화면 제목과 현지 원문만 각각 담고, 같거나 빈 값은 버튼을 만들지 않는다.
+test('상세 이름 복사는 평점·주소 없이 이름과 현지 원문만 담는다', () => {
+  assert.deepEqual(placeNameCopies('멘야 쇼스케', '麺や 醤すけ'), [
+    { key: 'primary', value: '멘야 쇼스케' },
+    { key: 'native', value: '麺や 醤すけ' },
+  ])
+  // 일본어 원문이 없으면 확인 가능한 이름 하나만 남는다.
+  assert.deepEqual(placeNameCopies('  긴 이름  ', ''), [{ key: 'primary', value: '긴 이름' }])
+  // 같은 이름이면 복사 버튼을 중복하지 않는다.
+  assert.deepEqual(placeNameCopies('같은 이름', ' 같은 이름 '), [{ key: 'primary', value: '같은 이름' }])
+})
+
 // validateState: 새 쇼핑 필드를 보존하고 범위를 벗어난 값은 필드째 버린다
 test('쇼핑 가격·면세 필드는 검증 후 유지되고 잘못된 값은 버린다', () => {
   const v = validateState({ version: 2, trips: [{ id: 't', name: 'a', city: '', start: '2026-12-11', end: '2026-12-11', days: [[]],
     shopping: [
-      { id: 's1', text: '립밤', done: false, price: 11000, priceMode: 'included', taxRate: 10, taxFree: true, taxFreeCounter: 'C', store: '돈키호테', purchasedOn: '2026-12-11', memo: '무향', refundFeePct: 15 },
-      { id: 's2', text: '치약', done: false, price: -1, priceMode: 'included', taxRate: 101, taxFree: 'yes', taxFreeCounter: 'x'.repeat(101), store: 'y'.repeat(101), purchasedOn: '2026-13-01', memo: 'z'.repeat(1001), refundFeePct: 101 },
+      { id: 's1', text: '립밤', done: false, price: 11000, priceMode: 'included', taxRate: 10, taxFree: true, taxFreeCounter: 'C', store: '돈키호테', purchasedOn: '2026-12-11', memo: '무향', refundFeePct: 15, image: '/convini/pino.jpg', sourceUrl: 'https://example.com/p', sourceLabel: '공식 상품 페이지', useFor: 'bring' },
+      { id: 's2', text: '치약', done: false, price: -1, priceMode: 'included', taxRate: 101, taxFree: 'yes', taxFreeCounter: 'x'.repeat(101), store: 'y'.repeat(101), purchasedOn: '2026-13-01', memo: 'z'.repeat(1001), refundFeePct: 101, image: 'data:text/html;base64,AAAA', sourceUrl: 'http://example.com/p', sourceLabel: 'y'.repeat(101), useFor: 'gift' },
     ] }] })
-  assert.deepEqual(v.trips[0].shopping[0], { id: 's1', text: '립밤', done: false, price: 11000, priceMode: 'included', taxRate: 10, taxFree: true, taxFreeCounter: 'C', store: '돈키호테', purchasedOn: '2026-12-11', memo: '무향', refundFeePct: 15 })
+  assert.deepEqual(v.trips[0].shopping[0], { id: 's1', text: '립밤', done: false, price: 11000, priceMode: 'included', taxRate: 10, taxFree: true, taxFreeCounter: 'C', store: '돈키호테', purchasedOn: '2026-12-11', memo: '무향', image: '/convini/pino.jpg', sourceUrl: 'https://example.com/p', sourceLabel: '공식 상품 페이지', useFor: 'bring', refundFeePct: 15 })
   // 가격·세율·수수료·면세 여부·문자열 길이·날짜가 모두 잘못되면 기본 항목만 남는다.
   assert.deepEqual(v.trips[0].shopping[1], { id: 's2', text: '치약', done: false, priceMode: 'included' })
 })
@@ -490,4 +505,27 @@ test('숙소 일차는 가져오기 검증에서 유지된다', () => {
   assert.deepEqual(v.trips[0].stays[0].days, [0, 2])
   // 쓸 수 있는 일차가 없으면 키 자체를 만들지 않는다 (날짜로 계산)
   assert.equal(v.trips[0].stays[1].days, undefined)
+})
+
+// '지도에서 보기': 상세 조회가 실패해도 이미 확보한 좌표로 이동할 수 있어야 한다.
+test('지도 이동 좌표는 상세 → L2 캐시 → 추천 좌표 순서로 고른다', () => {
+  const target = { id: 'p1', lat: 34.6687, lng: 135.504 }
+  const cached = { id: 'p1', lat: 34.67, lng: 135.5, expiresAt: Date.now() + 1000 }
+  // 런타임 상세가 있으면 그 좌표가 가장 정확하다.
+  assert.deepEqual(coordOfTarget(target, info({ id: 'p1', lat: 34.1, lng: 135.1 }), cached), { lat: 34.1, lng: 135.1 })
+  // 상세가 없으면 30일 좌표 캐시를 쓴다 (Google 한도 소진 상태).
+  assert.deepEqual(coordOfTarget(target, null, cached), { lat: 34.67, lng: 135.5 })
+  // 캐시도 없으면 여행 홈 추천 장소가 가진 좌표를 쓴다.
+  assert.deepEqual(coordOfTarget(target, null, null), { lat: 34.6687, lng: 135.504 })
+})
+
+test('좌표가 없거나 잘못되면 지도로 이동하지 않고 상세 없이도 안내용 이름을 만든다', () => {
+  // 위도 범위를 벗어난 값과 빈 ID는 좌표로 인정하지 않는다.
+  assert.equal(coordOfTarget({ id: '', lat: 34.6, lng: 135.5 }, null, null), null)
+  assert.equal(coordOfTarget({ id: 'p1', lat: 999, lng: 135.5 }, null, null), null)
+  assert.equal(resolveMapFocus({ id: 'p1' }, null, null), null)
+  // 상세가 없어도 추천 이름과 좌표만으로 지도 카드의 최소 PlaceInfo를 만들 수 있다.
+  const focus = resolveMapFocus({ id: 'p1', lat: 34.6, lng: 135.5, name: '추천 가게' }, null, null)
+  assert.equal(focus?.name, '추천 가게')
+  assert.equal(focus && placeInfoOfFocus(focus).name, '추천 가게')
 })

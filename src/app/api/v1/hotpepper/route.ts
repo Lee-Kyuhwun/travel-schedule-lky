@@ -56,6 +56,9 @@ function toShop(v: unknown): HotPepperShop | null {
   const lng = asNumber(s.lng)
 
   const shop: HotPepperShop = { id, name }
+  // 가게명 읽기(가타카나). Google 한국어 이름과 같은 가게인지 비교할 때 쓴다.
+  const kana = asText(s.name_kana)
+  if (kana) shop.kana = kana
   const address = asText(s.address)
   if (address) shop.address = address
   if (lat !== undefined) shop.lat = lat
@@ -97,7 +100,8 @@ export async function GET(req: Request) {
   const lat = asNumber(url.searchParams.get('lat'))
   const lng = asNumber(url.searchParams.get('lng'))
   const range = Number(url.searchParams.get('range') ?? '3')
-  const count = Math.min(20, Math.max(1, Number(url.searchParams.get('count') ?? '20')))
+  // Hot Pepper 는 1회 최대 100건. 화면이 전체 후보를 한 번에 받아 정렬한 뒤 잘라 보여주도록 100까지 허용한다(N+1 방지).
+  const count = Math.min(100, Math.max(1, Number(url.searchParams.get('count') ?? '20')))
   const start = Math.max(1, Number(url.searchParams.get('start') ?? '1'))
   const keyword = (url.searchParams.get('keyword') ?? '').trim().slice(0, 80)
 

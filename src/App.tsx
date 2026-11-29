@@ -18,6 +18,8 @@ import { useStore } from './store'
 import { Editor } from './Editor'
 // 여행 홈 (여행을 고르면 지도보다 먼저 보이는 콘텐츠 화면)
 import { TripHome, type MapScreen } from './TripHome'
+import { ConviniGuide } from './ConviniScreen'
+import { CONVINI_BRANDS, CONVINI_THEMES, type ConviniBrand, type ConviniTheme } from './convini'
 // 삭제 버튼 컴포넌트
 import { Del } from './Sheet'
 // 표지/아이콘/로고 컴포넌트와 아이콘 상수
@@ -32,6 +34,7 @@ import { UsageScreen } from './Usage'
 import { cityOf } from './cities'
 // 모바일 공유로 받은 URL을 로그인 전후에 이어 주는 저장소
 import { takeShareUrl } from './lib/share'
+import type { MapPlaceTarget } from './lib/mapFocus'
 
 // 여행 생성/수정 폼 데이터 타입 (DTO 클래스 역할)
 type TripForm = { name: string; city: string; country: string; start: string; end: string; moveTo: number }
@@ -46,8 +49,8 @@ export default function App() {
   const [dialog, setDialog] = useState<{ trip?: Trip } | null>(null)
   // 가져오기 결과 알림 메시지 상태
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null)
-  // 여행 홈에서 '지도에서 보기'로 넘긴 장소 id (지도 화면이 처음 열릴 때 한 번 읽는다)
-  const showPlace = useRef<string | undefined>(undefined)
+  // 여행 홈에서 '지도에서 보기'로 넘긴 장소와 이미 알고 있는 좌표 (지도 화면이 처음 열릴 때 한 번 읽는다)
+  const showPlace = useRef<MapPlaceTarget | undefined>(undefined)
   // 공유 링크: 로그인 후 한 번 읽어 여행·일차를 고르게 한다.
   const [share, setShare] = useState<{ url: string } | null>(null)
   const shareRead = useRef(false)
@@ -74,9 +77,18 @@ export default function App() {
 
   // 해시 라우팅: #/trip/<id> · #/explore · #/city/<id> · #/vault · #/usage · 그 외는 내 여행 홈
   // #/trip/<id> = 여행 홈, #/trip/<id>/plan|explore|tools = 지도 화면(Editor)의 하위 화면
-  const tripMatch = hash.match(/^#\/trip\/([^/]+)(?:\/(plan|explore|tools))?$/)
+  const tripMatch = hash.match(/^#\/trip\/([^/]+)(?:\/(plan|explore|tools|shopping))?$/)
   const trip = state.trips.find(t => t.id === tripMatch?.[1])
-  const mapScreen = tripMatch?.[2] as MapScreen | undefined
+  const tripScreen = tripMatch?.[2]
+  const mapScreen: MapScreen | undefined = tripScreen === 'plan' || tripScreen === 'explore' || tripScreen === 'tools' ? tripScreen : undefined
+  const openShopping = tripScreen === 'shopping'
+  // 편의점 도감: #/trip/<id>/convini/theme/<theme> 또는 /brand/<brand>
+  const conviniMatch = hash.match(/^#\/trip\/([^/]+)\/convini(?:\/(theme|brand)\/([a-z-]+))?$/)
+  const conviniTrip = state.trips.find(t => t.id === conviniMatch?.[1])
+  const conviniTheme: ConviniTheme | undefined = conviniMatch?.[2] === 'theme'
+    ? CONVINI_THEMES.find(t => t.id === conviniMatch[3])?.id : undefined
+  const conviniBrand: ConviniBrand | undefined = conviniMatch?.[2] === 'brand'
+    ? CONVINI_BRANDS.find(b => b.id === conviniMatch[3])?.id : undefined
   // 도시 상세 (#/city/osaka)
   const city = cityOf(hash.match(/^#\/city\/(.+)$/)?.[1] ?? '')
   // 여행 탐색 홈 / 보관함
@@ -165,15 +177,24 @@ export default function App() {
         // 여행 탐색 홈
         ? <ExploreHome state={state} update={update} onOpenCity={id => { location.hash = '#/city/' + id }} onOpenTrip={open}
             onOpenVault={() => { location.hash = '#/vault' }} onBack={() => { location.hash = '' }} />
-        : trip && mapScreen
-        ? <Editor key={trip.id} trip={trip} state={state} update={update} initialScreen={mapScreen} showPlaceId={showPlace.current}
+        : conviniTrip
+        ? <ConviniGuide key={conviniTrip.id + ':' + (conviniTheme ?? '') + ':' + (conviniBrand ?? '')}
+            trip={conviniTrip} update={update} initialTheme={conviniTheme} initialBrand={conviniBrand}
+            onBack={() => { location.hash = '#/trip/' + conviniTrip.id }}
+            onOpenShopping={() => { location.hash = `#/trip/${conviniTrip.id}/shopping` }} />
+        : trip && (mapScreen || openShopping)
+        ? <Editor key={trip.id + (openShopping ? ':shopping' : '')} trip={trip} state={state} update={update}
+            initialScreen={mapScreen ?? 'tools'} initialShoppingSheet={openShopping} showPlace={showPlace.current}
+            onShowPlaceDone={() => { showPlace.current = undefined }}
             initialShare={shareTarget?.tripId === trip.id ? { url: shareTarget.url, day: shareTarget.day, at: shareTarget.at } : undefined}
             onShareDone={() => setShareTarget(null)}
             onBack={() => { location.hash = '#/trip/' + trip.id }} onEditTrip={() => setDialog({ trip })} />
         : trip
         ? <TripHome key={trip.id} trip={trip} state={state} update={update} onBack={() => { location.hash = '' }}
             onOpenVault={() => { location.hash = '#/vault' }}
-            onOpenMap={(screen, placeId) => { showPlace.current = placeId; location.hash = `#/trip/${trip.id}/${screen}` }} />
+            onOpenMap={(screen, place) => { showPlace.current = place; location.hash = `#/trip/${trip.id}/${screen}` }}
+            onOpenConvini={(theme, brand) => { location.hash = `#/trip/${trip.id}/convini${theme ? `/theme/${theme}` : brand ? `/brand/${brand}` : ''}` }}
+            onOpenShopping={() => { location.hash = `#/trip/${trip.id}/shopping` }} />
         : <Home state={state} notice={notice} email={email} onSignOut={() => void signOut()} onOpen={open} onNew={() => setDialog({})} onEdit={t => setDialog({ trip: t })}
             onDelete={id => update(s => { s.trips = s.trips.filter(t => t.id !== id) })} onExport={exportJson} onImport={importJson}
             onExplore={() => { location.hash = '#/explore' }} onVault={() => { location.hash = '#/vault' }} onUsage={() => { location.hash = '#/usage' }} />}

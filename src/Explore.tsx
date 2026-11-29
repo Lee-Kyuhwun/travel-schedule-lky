@@ -17,7 +17,7 @@ import {
   addDays, catOf, ratingLabel, sortResults, uid,
   type AppState, type Cat, type PlaceInfo,
 } from './logic'
-import { remember, searchNearby, searchPopular, searchText, usePlaces, infoOf, placeQuotaDead, retry, type Entry, PLACE_QUOTA_MESSAGE } from './places'
+import { remember, searchNearby, searchPopular, searchText, usePlaces, infoOf, placeQuotaDead, retry, searchErrorMessage, type Entry, PLACE_QUOTA_MESSAGE } from './places'
 import { useCityPhoto } from './photos'
 import { CITIES, SEASONS, cityOf, cityView, goodNow, inSeason, seasonOf, type City } from './cities'
 import { CAT_ICON, Cover, I, Icon, Logo, iconOf } from './Cover'
@@ -251,7 +251,7 @@ function PopularPlaces({ state, update, onOpenCity }: { state: AppState; update:
     } catch (e) {
       setData(d => ({ ...d, [key]: 'error' }))
       // 90% 보호 중지/일일 소진이면 서버 오류가 아니라 안내 문구를 보여준다.
-      setFail((e as Error).message || '불러오지 못했어요.')
+      setFail(searchErrorMessage(e))
     }
   }, [pick])
 
@@ -358,7 +358,7 @@ export function CityPage({ city, state, update, onBack }: CityProps) {
       setItems(list)
       setStatus(list.length ? 'ok' : 'empty')
     } catch (e) {
-      if (my === req.current) { setErr((e as Error).message); setStatus('error') }
+      if (my === req.current) { setErr(searchErrorMessage(e)); setStatus('error') }
     }
   }, [view])
 
@@ -409,7 +409,7 @@ export function CityPage({ city, state, update, onBack }: CityProps) {
       {status === 'empty' && <p className="empty">결과가 없어요. 다른 카테고리나 검색어로 찾아보세요.</p>}
       {status === 'error' && (
         <div className="empty" role="alert">
-          <p className="error">장소를 불러오지 못했어요. {err}</p>
+          <p className="error">{err || '장소를 불러오지 못했어요.'}</p>
           <button type="button" className="btn" onClick={() => void load(cat, q.trim() || undefined)}>다시 시도</button>
         </div>
       )}

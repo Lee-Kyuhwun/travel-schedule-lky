@@ -11,13 +11,14 @@
 // 장소 상세 카드 (트리플 앱 참고).
 // 지도 카드·보관함·여행 탐색에서 같은 모양을 쓰도록 한 곳에 모았다.
 // 사진은 Google Places 사진 URL 을 그대로 쓰고(저장하지 않음), 출처(작성자)를 사진마다 표기한다.
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { catOf, placeUrl, ratingLabel, type PlaceInfo } from './logic'
 import { I, Icon } from './Cover'
 import { nativeOf, placeQuotaDead, retryDetail, useDetail, PLACE_QUOTA_MESSAGE } from './places'
 import { useCommonsPhotos } from './photos'
 import { useKoText } from './translate'
 import { useKoName } from './placeName'
+import { copyText, placeNameCopies } from './copy'
 
 // 상세 카드에 필요한 값들. 일정에 추가가 필요 없는 화면(보관함)은 add 를 넘기지 않는다.
 export type PlaceDetailProps = {
@@ -57,7 +58,7 @@ const SHARE = 'M12 15V4M8 8l4-4 4 4M5 12v7h14v-7'
 async function share(title: string, url: string, note: (m: string) => void) {
   try {
     if (navigator.share) { await navigator.share({ title, url }); return }
-    await navigator.clipboard.writeText(url)
+    if (!(await copyText(url))) throw new Error('copy failed')
     note('링크를 복사했어요.')
   } catch (e) {
     if ((e as Error).name !== 'AbortError') note('공유하지 못했어요. 브라우저 주소창의 링크를 이용해 주세요.')
@@ -81,6 +82,10 @@ export function PlaceDetail({ place: p, alias, saved, onToggleSave, onClose, add
   const cat = catOf(p.cat)?.label ?? '장소'
   // 제목: 별칭 > 한국어 이름
   const title = alias ?? name
+  // 화면 제목과 현지 원문을 각각 복사한다. 같은 이름이면 버튼을 중복해서 만들지 않는다.
+  const copies = placeNameCopies(title, native)
+  const primaryCopy = copies.find(c => c.key === 'primary')
+  const nativeCopy = copies.find(c => c.key === 'native')
   // 저장할 때 사용자가 입력하는 가게 이름. Google 이름은 자동으로 채우지 않는다.
   const [entryName, setEntryName] = useState(alias ?? '')
   // 다른 장소로 바뀌면 입력값을 그 장소의 별칭으로 되돌린다.
@@ -103,10 +108,30 @@ export function PlaceDetail({ place: p, alias, saved, onToggleSave, onClose, add
   // 실제로 그릴 수 있는 사진만 남긴다. 하나도 없으면 갤러리 영역 자체를 렌더하지 않는다.
   // 기본 이미지·깨진 이미지 아이콘·빈 영역을 남기지 않기 위함이다.
   const usable = shots.filter(ph => !broken.includes(ph.url) && !brokenPhotos.has(ph.url))
-  // 현지에서 길묻기 패널 / 공유 결과 안내
+  // 현지에서 길묻기 패널 / 공유 결과 안내 / 이름 복사 Toast
   const [ask, setAsk] = useState(false)
   const [shareMsg, setShareMsg] = useState('')
-  useEffect(() => { setAsk(false); setShareMsg('') }, [p.id])
+  const [toast, setToast] = useState<{ id: number; text: string } | null>(null)
+  const toastSeq = useRef(0)
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  // 다른 장소로 바뀌면 이전 안내와 Toast 예약을 정리한다.
+  useEffect(() => {
+    setAsk(false); setShareMsg(''); setToast(null)
+    if (toastTimer.current) clearTimeout(toastTimer.current)
+  }, [p.id])
+  // 카드가 닫힌 뒤 늦게 온 복사 결과가 Toast 를 띄우지 않게 정리한다.
+  useEffect(() => () => { if (toastTimer.current) clearTimeout(toastTimer.current) }, [])
+
+  function notify(text: string) {
+    setToast({ id: ++toastSeq.current, text })
+    if (toastTimer.current) clearTimeout(toastTimer.current)
+    toastTimer.current = setTimeout(() => setToast(null), 1800)
+  }
+
+  async function copyName(text: string) {
+    const ok = await copyText(text)
+    notify(ok ? '가게 이름이 복사되었어요' : '복사하지 못했어요. 이름을 길게 눌러 선택해 주세요.')
+  }
 
   return (
     <section className="place-detail" aria-label={`${title} 상세`}>
@@ -116,8 +141,24 @@ export function PlaceDetail({ place: p, alias, saved, onToggleSave, onClose, add
       {/* ① 머리: 이름 → 원어명 → 분류 · 지역 → 평점 (트리플 상세의 이름·원어·리뷰 수·지역 순서) */}
       <div className="pd-head">
         <div>
-          <b className="pd-title">{title}</b>
-          {native && native !== title && <small className="pd-native">{native}</small>}
+          <div className="pd-name-row">
+            <b className="pd-title">{title}</b>
+            {primaryCopy && (
+              <button type="button" className="pd-copy" aria-label="가게 이름 복사" title="가게 이름 복사"
+                onClick={() => void copyName(primaryCopy.value)}>
+                <Icon d={I.copy} size={15} />
+              </button>
+            )}
+          </div>
+          {nativeCopy && (
+            <div className="pd-name-row">
+              <small className="pd-native">{native}</small>
+              <button type="button" className="pd-copy" aria-label="현지 원문 복사" title="현지 원문 복사"
+                onClick={() => void copyName(nativeCopy.value)}>
+                <Icon d={I.copy} size={15} />
+              </button>
+            </div>
+          )}
           <small className="pd-meta">{[p.cuisineLabel ?? cat, p.area].filter(Boolean).join(' · ')}</small>
           <span className="pd-rating">
             {p.rating != null
@@ -260,6 +301,9 @@ export function PlaceDetail({ place: p, alias, saved, onToggleSave, onClose, add
           ))}
         </ul>
       )}
+
+      {/* 복사 결과: 화면을 가리지 않는 짧은 Toast (1.8초) */}
+      {toast && <div key={toast.id} className="pd-toast" role="status" aria-live="polite" aria-atomic="true">{toast.text}</div>}
     </section>
   )
 }

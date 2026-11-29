@@ -2,7 +2,7 @@
 title: 보관함과 지도 연동
 type: feature
 updated: 2026-11-28
-sources: [src/Vault.tsx, src/Sheet.tsx, src/SearchControls.tsx, src/GoogleMap.tsx, src/MapView.tsx, src/App.tsx, src/Editor.tsx, src/googleUsage.ts, src/styles.css]
+sources: [src/Vault.tsx, src/Sheet.tsx, src/SearchControls.tsx, src/GoogleMap.tsx, src/MapView.tsx, src/App.tsx, src/Editor.tsx, src/lib/mapFocus.ts, src/lib/placeCoordCache.ts, src/googleUsage.ts, src/styles.css]
 ---
 
 # 보관함과 지도 연동
@@ -32,6 +32,13 @@ sources: [src/Vault.tsx, src/Sheet.tsx, src/SearchControls.tsx, src/GoogleMap.ts
 - 여행 편집 화면에 진입했다는 이유로 `state.vault` 전체를 `ensure()`하지 않는다. 일정·숙소만 조회한다.
 - `VaultScreen` 또는 하단 시트의 보관함 탭(`VaultView`)을 **실제로 열 때** 저장 장소의 Place ID를 조회한다. 그래서 보관함 10곳이 있는 여행을 열기만 하면 GetPlace 0회다.
 - 목록에서 선택하거나 지도 마커를 바꾸는 것만으로 상세를 다시 조회하지 않는다. 상세 카드는 `useDetail` 로 열릴 때만 요청한다.
+
+## 좌표 폴백·카메라 (2026-11-28)
+- 보관함 진입 시 저장 Place ID를 `google_place_coords` 에서 **1 batch**로 읽는다. 목록 선택·마커 강조는 `resolveMapFocus` 로 상세 → L2 좌표 순으로 해석하므로 GetPlace 한도가 소진돼도 이미 저장된 좌표로 이동한다.
+- 좌표가 없으면 `pick()` 이 엉뚱한 위치로 이동하지 않고 안내를 띄운다. L2 조회가 아직 끝나지 않았으면 `pendingSel` 에 담아 두었다가 완료 뒤 한 번 재시도한다.
+- 상세가 없을 때는 `placeInfoOfFocus` 로 이름·좌표만 담은 `PlaceInfo` 를 만들어 기존 `PlaceDetail` 카드를 연다. 보관함 해제·일정 추가 UI는 그대로 동작한다.
+- 카메라 fit 은 최초 데이터 로드 1회(`vault:pending` → `vault:fitted`)만 한다. 카테고리·컬렉션 변경은 `setFocus` 를 부르지 않아 중심·확대를 유지한다.
+- 미확인: 검증 세션의 보관함이 0곳이라 실제 저장 장소 선택·카테고리 변경을 브라우저에서 재현하지 못했다. 코드 경로와 `npm run check` 110/110 만 확인했다. 상세 원인·공통화는 [추천 장소의 '지도에서 보기'와 좌표 폴백](map-focus-from-recommendation.md).
 
 ## 주의
 - 카테고리는 저장하지 않는다(Google 데이터 비저장 원칙). `usePlaces()` 캐시에서 실시간으로 읽어 거른다 → [Google 장소 데이터 규칙](../concepts/google-places-policy.md).

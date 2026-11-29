@@ -11,9 +11,12 @@
 // 보관함(저장한 장소) 화면 — 목록과 지도를 함께 본다.
 // 카테고리 필터, 지도 마커(확대 수준에 따라 클러스터), 목록 선택 시 지도 이동·강조,
 // 마커 클릭 시 상세 카드. 저장/삭제는 상태를 바꾸면 즉시 반영된다(낙관적 저장 경로 그대로).
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { CATS, catOf, ratingLabel, type AppState, type Cat, type Collection, type PlaceRef } from './logic'
 import { ensure, infoOf, placeQuotaDead, retry, usePlaces, type Entry } from './places'
+import { cachedPlaceCoord, loadPlaceCoords } from './lib/placeCoordCache'
+import type { PlaceCoord } from './lib/placeCoord'
+import { placeInfoOfFocus, resolveMapFocus } from './lib/mapFocus'
 import { GoogleMap } from './GoogleMap'
 import type { MapProps } from './MapView'
 import { CAT_ICON, I, Icon, iconOf } from './Cover'
@@ -38,10 +41,32 @@ export function VaultScreen({ vault, collections, update, onBack }: Props) {
   const [sel, setSel] = useState<string | null>(null)
   // 카메라 이동 요청 (목록에서 고를 때)
   const [focus, setFocus] = useState<MapProps['focus']>(null)
+  // Google 상세가 한도로 실패해도 DB에 저장된 좌표로 지도·목록을 보여주기 위한 캐시
+  const [coordTick, setCoordTick] = useState(0)
+  const [coordsReady, setCoordsReady] = useState(false)
+  // 좌표를 찾지 못했을 때 잘못된 위치로 이동하지 않고 안내한다.
+  const [focusNote, setFocusNote] = useState('')
+  // L2 좌표 읽기가 끝난 뒤 선택을 이어서 처리하기 위해 보관한다.
+  const [pendingSel, setPendingSel] = useState<string | null>(null)
+  const savedCoords = useRef(new Map<string, PlaceCoord>())
+  // 보관함 최초 데이터가 들어올 때 한 번만 지도 범위를 맞춘다. 카테고리 변경은 카메라를 유지한다.
+  const fitted = useRef(false)
   // 보관함 장소 id 목록을 문자열 키로 (조회 트리거)
   const idsKey = vault.map(v => v.placeId).join('|')
   // id 목록이 바뀔 때만 상세를 확보한다
   useEffect(() => { ensure(vault.map(v => v.placeId)) }, [idsKey, vault])
+  // 저장된 좌표(30일 허용)를 한 번의 batch로 읽는다. Google 상세 조회와 독립적이다.
+  useEffect(() => {
+    let alive = true
+    setCoordsReady(false)
+    void loadPlaceCoords(vault.map(v => v.placeId)).then(map => {
+      if (!alive) return
+      savedCoords.current = new Map([...savedCoords.current, ...map])
+      setCoordsReady(true)
+      setCoordTick(v => v + 1)
+    })
+    return () => { alive = false }
+  }, [idsKey])
 
   const active = collections.find(x => x.id === col)
   // 조건에 맞는 장소 (카테고리는 실시간 조회 값으로 거른다 — 저장하지 않는 원칙 유지)
@@ -49,19 +74,37 @@ export function VaultScreen({ vault, collections, update, onBack }: Props) {
     (!cat || infoOf(get(v.placeId))?.cat === cat) && (!active || active.placeIds.includes(v.placeId)),
   ), [vault, cat, active, get])
 
-  // 지도 마커: 조건에 맞는 장소만
-  const results = useMemo(() => list.flatMap(v => {
-    const p = infoOf(get(v.placeId))
-    return p ? [{ lat: p.lat, lng: p.lng, id: p.id, cat: p.cat, cuisine: p.cuisine, name: v.alias ?? p.name }] : []
-  }), [list, get])
+  // 지도 마커: 상세가 없어도 L2 좌표가 있으면 표시한다.
+  const results = useMemo(() => {
+    const pinOf = (v: PlaceRef) => {
+      const p = infoOf(get(v.placeId))
+      const f = resolveMapFocus(
+        { id: v.placeId, ...(v.alias ? { name: v.alias } : {}) },
+        p,
+        savedCoords.current.get(v.placeId) ?? cachedPlaceCoord(v.placeId),
+      )
+      return f ? { lat: f.coord.lat, lng: f.coord.lng, id: v.placeId, cat: p?.cat, cuisine: p?.cuisine, name: v.alias ?? p?.name ?? f.name } : null
+    }
+    const pins = list.flatMap(v => { const r = pinOf(v); return r ? [r] : [] })
+    // 카테고리 필터로 목록에서 빠져도 사용자가 고른 장소는 지도에 남긴다.
+    const picked = sel ? vault.find(v => v.placeId === sel) : undefined
+    const r = picked ? pinOf(picked) : null
+    return r && !pins.some(p => p.id === r.id) ? [...pins, r] : pins
+  }, [list, get, sel, vault, coordTick])
 
   // 상세로 보여줄 장소
   const detail = useMemo(() => {
     if (!sel) return null
     const ref = vault.find(v => v.placeId === sel)
     const p = infoOf(get(sel))
-    return p ? { p, alias: ref?.alias } : null
-  }, [sel, vault, get])
+    if (p) return { p, alias: ref?.alias }
+    const f = ref ? resolveMapFocus(
+      { id: sel, ...(ref.alias ? { name: ref.alias } : {}) },
+      null,
+      savedCoords.current.get(sel) ?? cachedPlaceCoord(sel),
+    ) : null
+    return f ? { p: placeInfoOfFocus(f), alias: ref?.alias } : null
+  }, [sel, vault, get, coordTick])
 
   // 보관함에서 빼기 (컬렉션에서도 함께 제거 — DB FK 규칙과 같다)
   const remove = (id: string) => update(s => {
@@ -71,9 +114,36 @@ export function VaultScreen({ vault, collections, update, onBack }: Props) {
   // 목록에서 고르면 지도 중심을 옮기고 상세를 연다
   const pick = (id: string) => {
     setSel(id)
+    setFocusNote('')
+    const ref = vault.find(v => v.placeId === id)
     const p = infoOf(get(id))
-    if (p) setFocus({ points: [p], key: Date.now() })
+    const f = resolveMapFocus(
+      { id, ...(ref?.alias ? { name: ref.alias } : {}) },
+      p,
+      savedCoords.current.get(id) ?? cachedPlaceCoord(id),
+    )
+    if (f) setFocus({ points: [f.coord], key: Date.now() })
+    // L2 좌표를 아직 읽는 중이면 완료 후 한 번 더 시도한다.
+    else if (!coordsReady) setPendingSel(id)
+    else setFocusNote('이 장소의 좌표를 확인할 수 없어 지도로 이동하지 않았어요. Google 장소 한도가 풀린 뒤 다시 시도해 주세요.')
   }
+  // L2 좌표 읽기가 끝난 뒤, 좌표가 없어 보류했던 선택을 한 번 처리한다.
+  useEffect(() => {
+    if (!pendingSel || !coordsReady) return
+    const ref = vault.find(v => v.placeId === pendingSel)
+    const f = resolveMapFocus(
+      { id: pendingSel, ...(ref?.alias ? { name: ref.alias } : {}) },
+      infoOf(get(pendingSel)),
+      savedCoords.current.get(pendingSel) ?? cachedPlaceCoord(pendingSel),
+    )
+    if (f) { setFocus({ points: [f.coord], key: Date.now() }); setFocusNote('') }
+    else setFocusNote('이 장소의 좌표를 확인할 수 없어 지도로 이동하지 않았어요. Google 장소 한도가 풀린 뒤 다시 시도해 주세요.')
+    setPendingSel(null)
+  }, [pendingSel, coordsReady, coordTick, get, vault])
+
+  // 결과가 처음 준비됐을 때만 fit 하고, 이후 카테고리 변경에는 중심·확대를 유지한다.
+  if (!fitted.current && results.length) fitted.current = true
+  const fitKey = fitted.current ? 'vault:fitted' : 'vault:pending'
 
   return (
     <div className="vault-screen">
@@ -82,13 +152,14 @@ export function VaultScreen({ vault, collections, update, onBack }: Props) {
         <h1>보관함</h1>
         <span className="pill">{vault.length}곳</span>
       </header>
+      {focusNote && <p className="map-note" role="alert">{focusNote} <button type="button" className="link" onClick={() => setFocusNote('')}>닫기</button></p>}
 
       <div className="vault-body">
         {/* 지도: 겹치는 마커는 묶어서 표시, 클릭하면 상세 */}
         <div className="vault-map">
           <GoogleMap
             pins={[]} results={results} selectedId={null} selectedResultId={sel}
-            fitKey={'vault:' + cat + ':' + col + ':' + results.length} focus={focus} me={null} cluster
+            fitKey={fitKey} focus={focus} me={null} cluster
             onPin={() => {}} onResult={id => setSel(id)} onView={() => {}}
           />
           {/* 선택한 장소 상세 */}

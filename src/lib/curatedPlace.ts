@@ -1,7 +1,7 @@
 /**
  * @file curatedPlace.ts — 편집 추천 장소(curation.ts) → Google place_id 연결
  *
- * 역할: 여행 홈 카드를 누를 때만 추천 장소를 Google 장소와 연결한다. 찾은 place_id 는 메모리(L1) → Supabase(L2)에 남겨
+ * 역할: 검증한 고정 Place ID를 우선 사용하고, 아직 연결되지 않은 장소만 사용자가 열 때 조회한다. 찾은 place_id 는 메모리(L1) → Supabase(L2)에 남겨
  *       다음 접속·다른 사용자도 Text Search 없이 바로 일정에 넣게 한다.
  * 저장 규칙: Google 정책상 place_id 만 무기한 저장 가능. 이름·주소·평점은 places.ts 런타임 캐시에만 둔다.
  * 의존성: `places.ts`(searchText·remember, 사용량 보호 포함), `curation.ts`(pickNearest), `supabase/client.ts`.
@@ -13,18 +13,26 @@
 
 import { getSupabase } from './supabase/client'
 import { remember, searchText } from '../places'
-import { pickNearest, type Spot } from '../curation'
+import { pickNearest, spotOf, type Spot } from '../curation'
+import { DISCOVERY_PLACE_IDS } from '../discoveryPlaceIds'
 
 const ids = new Map<string, string>()
 const running = new Map<string, Promise<string | null>>()
 const loadedKeys = new Set<string>()
 
 /** 이미 연결된 place_id (없으면 undefined). 렌더 중 동기 조회용. */
-export const curatedIdOf = (key: string) => ids.get(key)
+export const curatedIdOf = (key: string) => DISCOVERY_PLACE_IDS[key] ?? ids.get(key)
+
+/** 일정·지도에서 Place ID로 발행된 편집 좌표를 되찾는다. */
+const spotKeysById = new Map(Object.entries(DISCOVERY_PLACE_IDS).flatMap(([key, id]) => id ? [[id, key]] : []))
+export const curatedSpotForId = (id: string) => {
+  const key = spotKeysById.get(id)
+  return key ? spotOf(key) : undefined
+}
 
 /** 여러 추천 장소의 place_id 를 Supabase 에서 한 번에 읽는다(Google 호출 없음). 실패하면 조용히 넘어간다. */
 export async function loadCuratedIds(keys: readonly string[]): Promise<void> {
-  const missing = keys.filter(k => !ids.has(k) && !loadedKeys.has(k))
+  const missing = keys.filter(k => !curatedIdOf(k) && !loadedKeys.has(k))
   if (!missing.length) return
   missing.forEach(k => loadedKeys.add(k))
   try {
@@ -58,7 +66,7 @@ export async function findNear(query: string, at: { lat: number; lng: number }, 
  * 같은 장소를 동시에 두 번 눌러도 검색은 한 번만 한다.
  */
 export function resolveSpot(spot: Spot): Promise<string | null> {
-  const hit = ids.get(spot.key)
+  const hit = curatedIdOf(spot.key)
   if (hit) return Promise.resolve(hit)
   const busy = running.get(spot.key)
   if (busy) return busy

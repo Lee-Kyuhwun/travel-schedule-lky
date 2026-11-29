@@ -2,7 +2,7 @@
 title: 추천 장소 데이터 소스와 UI 레퍼런스
 type: concept
 updated: 2026-11-28
-sources: [src/curation.ts, src/lib/curatedPlace.ts, supabase/migrations/20261128120000_curated_place_ids.sql, wiki/concepts/google-places-policy.md, wiki/concepts/map-api-alternatives.md]
+sources: [src/TripDiscovery.tsx, src/discoveryEvidence.ts, src/discoveryPlaceIds.ts, src/discoveryPhotos.ts, src/trend.ts, src/curation.ts, src/lib/curatedPlace.ts, supabase/migrations/20261128120000_curated_place_ids.sql, wiki/concepts/google-places-policy.md, wiki/concepts/map-api-alternatives.md]
 ---
 
 # 추천 장소 데이터 소스와 UI 레퍼런스
@@ -120,3 +120,27 @@ sources: [src/curation.ts, src/lib/curatedPlace.ts, supabase/migrations/20261128
   - 앱 홈 아이콘 바로가기: 대상 기능이 없다(항공권·투어 예약 등).
   - 오프라인 가이드: 기능 범위 밖.
 - 트리플 로고·사진·문구는 쓰지 않았다(배치와 정보 구조만 참고).
+
+
+## 도시별 발견 홈 재조사 (2026-11-28)
+
+### 관찰한 화면과 선택
+
+| 자료 | 관찰과 적용 |
+|---|---|
+| [트리플 공식 목업](https://media.triple.guide/triple-cms/c_limit%2Cf_auto%2Ch_1024%2Cw_1024/3198cbd3-ef85-4649-a6a7-d71e39229ff4.jpeg), [여행 UX 여정 캡처](https://journey-to-inspiration.tistory.com/49), [트리플 화면 분석](https://iamsangji.tistory.com/entry/UX-STUDY7-TRAVEL-TECH), [트리플 리뷰](https://nowgnoheel.tistory.com/151) | 선택된 도시 제목, 상단 검색과 일정 진입, 본문 카테고리, 가이드·카페·식당, 반복 방문용 하단 메뉴가 확인된다. 세부 가이드에는 방문 팁이 있다. 짧은 메타 정보와 제목 대비, 행 끝 쪽 정사각형 썸네일, 가로 탐색의 일부 카드 노출을 참고했다. 캡처의 실제 CSS 높이·여백은 미확인이다. |
+| [트리플 공식 사이트](https://triple.guide/), [App Store](https://apps.apple.com/kr/app/id1225499481), [2025 메인 홈 개편 발표](https://www.yanoljagroup.com/ko/press_release/view?id=1468), [앱 사용 영상](https://www.youtube.com/watch?v=vkw9ClijpBE) | 공식 사이트의 NOL 이동과 앱 종료를 확인했다. 개편 발표의 전역 홈 영감 피드·숏폼은 도시 홈 배치의 근거에서 분리했다. 사용 영상은 앱 소개와 일정 챕터를 확인했으며 실제 재생은 미확인이다. |
+| [TripNaru 오사카](https://tripnaru.com/ko/scenes?city=OSA), [Eatsploration 목업](https://www.amandaliew.design/work/eatsploration), [Time Out Osaka](https://www.timeout.com/osaka/restaurants/must-go-restaurants-osaka-city), [Osaka Metro NiNE 코스](https://metronine.osaka/en/metro-course/info-course/) | TripNaru 검색 인덱스에서 도시 범위의 영상, 게시 날짜·집계 확인일·원본 재생을 확인했다. 직링크의 시각 렌더는 미확인이다. Eatsploration의 도시 검색과 가로형 이야기 카드, Time Out의 제목·작성자·추천 사유, Metro의 인접 코스를 참고했다. |
+| [Pinterest 도톤보리 음식 지도](https://www.pinterest.com/pin/next-adventure--259942209729660160/), [Behance FoodCation](https://www.behance.net/gallery/80448873/FoodCation-APP-UX-Case-Study), [교토시 Instagram 소개](https://plus.kyoto.travel/entry/recommendInstagram) | Pinterest의 동네 묶음과 교토 공식 안내의 세로 이미지·게시 날짜 패턴을 참고했다. Behance는 검색 요약만 확인했고 원본 접속은 403이었다. |
+
+기존 PINLOG의 대표 음식과 맛집 목록은 비슷한 크기의 카드와 목록이 연속했고 첫 화면에서 도시 검색이나 일정 주변 탐색으로 이어지지 않았다. 새 디자인은 2.2:1 모바일 도시 사진, 16:9 데스크톱 사진, 4:5 방문 영상 카드, 정사각형 보조 썸네일과 글 중심 신규 오픈 블록을 혼합했다. 제목과 메뉴·가격·지역의 위계를 글꼴과 여백으로 표현했다. PINLOG의 색상·아이콘·별도 사진을 사용했다. [브라우저 전후 보기](../artifacts/trip-discovery/README.md).
+
+### 추천 근거와 성능·비용
+
+- 발행 데이터는 직접 쓴 소개, 좌표, 실제 Google Place ID, 출처와 확인일을 분리한다. 기사·관광청·매장 메뉴·원본 영상·타베로그 선정 발표에서 확인한 사실을 기록한다. Google 리뷰 수와 SNS 반응은 합산하지 않는다. [Google Places 저장·표기 규칙](https://developers.google.com/maps/documentation/places/web-service/policies).
+- 신규 오픈은 180일과 날짜 근거를 요구한다. 최근 소개는 120일 안에 서로 다른 매체·방문 채널 2곳을 요구한다. 공식 매장의 공지나 기사 전재는 독립 발행처로 세지 않는다. 내부 정렬은 날짜 감쇠 최대 40, 발행처 최대 21, 확인 최신성 최대 15를 사용한다. 도시·음식 일치는 통과 조건이다. 그 세션에 평가 30건 이상과 평점 3.2 미만이 모두 있는 후보는 신상·최근 소개에서 제외한다. 평점을 새로 요청하지 않는다.
+- 일반 맛집 인기 결과는 기존 Google·Hot Pepper 추천순 경로에 남았다. SNS 방문 영상은 해당 장소의 원본 방문 기록과 게시일을 요구한다. 인기도를 확인한 경우에도 플랫폼·통계 필드·원본 URL·조회 확인일이 있는 공개 값만 다루고 비교는 같은 플랫폼·필드 안으로 제한한다. 이번에 확보한 수치는 집계 시점이 불명확해 발행하지 않았다. 한국어 기사 소개는 한국인 방문 비율이나 인기를 나타내지 않는다. 타베로그 공개 선정은 연도와 부문을 붙이고 보다 최근의 점수는 원본에서 확인하도록 연결한다.
+- Instagram oEmbed는 공개 콘텐츠 표시용이다. TikTok Display API는 계정 권한이 필요하고 Research API는 연구 자격을 요구한다. 네이버 블로그 검색 API는 제목·링크·게시일을 반환하며 반응 수는 제공하지 않는다. 일부 원본은 접근이 제한되어 이번 버전은 외부 링크를 채택했다. YouTube는 공식 API에서 게시일과 공개 통계를 제공하지만, API 저장 통계는 30일 내 갱신 조건이 있고 별도 출처와 섞어 계산하는 지표에는 제약이 있다. [Instagram oEmbed](https://developers.facebook.com/docs/graph-api/reference/instagram-oembed/) · [TikTok Display API](https://developers.tiktok.com/docs/en/display-api-get-started) · [TikTok 임베드](https://developers.tiktok.com/docs/en/embed-player) · [네이버 블로그 검색 API](https://developers.naver.com/docs/serviceapi/search/blog/blog.md) · [YouTube 통계](https://developers.google.com/youtube/data/reference/rest/v3/videos) · [YouTube 개발자 정책](https://developers.google.com/youtube/terms/developer-policies).
+- 지도 연결을 위해 출시 전에 ID 전용 Text Search와 Maps Resolution을 사용했다. Google 공개 요금표 기준 두 경로는 ID 전용 무료 SKU다. 동일 푸드홀의 개별 판매점 2곳과 더 큰 공원의 하위 숲 1곳은 정확한 개별 ID를 구분할 수 없어 후보에서 제외했다. 폐점한 교토 오와리야와 이치란 본관도 현재 추천에서 제외하고 이치란 별관을 확인했다. DB 스키마 변경 없이 기존 저장 모델을 사용한다. [Google 기본 요금표](https://developers.google.com/maps/billing-and-pricing/pricing) · [Maps Resolution](https://developers.google.com/maps/ai/maps-experience-agent-tools/resolution-api).
+- 메인 진입의 데이터 갱신은 배포한 정적 카탈로그와 이미지로 충분하다. 원본은 배포 전에 수동 재확인하고 신상·최근 소개는 시간 창을 넘으면 자동 제외한다. 메뉴 가격과 계절 정보는 출처 갱신 시 확인일을 같이 갱신한다. Google이 허용한 Place ID만 정적으로 저장하며 기존 좌표 캐시의 30일 만료를 유지한다. Hot Pepper는 사용자가 눌렀을 때 기존 서버 5분 캐시 경로를 쓰고 결과는 20개씩 표시한다. 검색 결과는 진입 시 미리 가져오지 않는다.
+- 사진은 Wikimedia Commons의 개별 파일 라이선스를 확인하고 WebP 크기 조정 후 저작자·원본·라이선스·편집 사실을 화면과 코드에 표시했다. 관광기관 홍보 사진과 SNS 게시물은 복제하지 않고 원본으로 연결한다. [Commons 재사용 안내](https://commons.wikimedia.org/wiki/Commons:Reusing_content_outside_Wikimedia).

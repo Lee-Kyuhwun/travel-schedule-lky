@@ -1,8 +1,8 @@
 ---
 title: 장소명 한국어 표시
 type: concept
-updated: 2026-11-27
-sources: [src/placeName.tsx, src/translate.ts, src/places.ts, src/app/api/v1/translate/route.ts]
+updated: 2026-11-28
+sources: [src/placeName.tsx, src/translate.ts, src/places.ts, src/copy.ts, src/PlaceDetail.tsx, src/app/api/v1/translate/route.ts]
 ---
 
 # 장소명 한국어 표시
@@ -22,6 +22,10 @@ sources: [src/placeName.tsx, src/translate.ts, src/places.ts, src/app/api/v1/tra
 
 ## 적용 범위
 지도 카드·탐색 결과·보관함 목록·도시 탐색 카드·일정 목록(`useKoName`). 사용자가 붙인 **별칭이 있으면 별칭이 항상 우선**이다.
+
+## 이름 복사 (2026-11-28)
+- 상세 머리의 제목과 현지 원문은 각각 복사 버튼을 가진다. 제목은 화면과 같은 `alias ?? 한국어 이름`, 원문은 상세 캐시의 `nativeName` 이며, 둘이 같거나 원문이 없으면 버튼을 중복하지 않는다.
+- 복사는 표시 중인 문자열만 클립보드에 넣고 번역·Google API 를 새로 호출하지 않는다. 상세 캐시가 없어 원문이 비어 있어도 저장된 제목은 복사된다 → [장소 상세](../features/place-detail-and-gallery.md).
 
 ## 함정
 - gtx 는 비공식 엔드포인트라 막힐 수 있다 → 실패 시 원문 표시로 자연스럽게 후퇴한다([issues](../issues.md)).

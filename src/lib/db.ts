@@ -26,6 +26,7 @@ export type TripRow = {
     id: string; position: number; text: string; done: boolean; qty: number | null; image: string | null
     price_yen: number | null; price_mode: string | null; tax_rate: number | null; tax_free: boolean | null
     tax_free_counter: string | null; store: string | null; purchased_on: string | null; memo: string | null; refund_fee_pct: number | null
+    source_url: string | null; source_label: string | null; use_for: string | null
   }[]
   expenses: { id: string; position: number; spent_on: string; title: string; amount: number; currency: string }[]
 }
@@ -38,7 +39,7 @@ const TRIP_SELECT = `id, name, city, country, start_date, end_date,
   flights(id, position, flight_no, from_code, dep_date, dep_time, to_code, arr_date, arr_time),
   stays(id, position, alias, check_in, check_out, day_indexes, places(provider_place_id)),
   checklist_items(id, position, text, done),
-  shopping_items(id, position, text, done, qty, image, price_yen, price_mode, tax_rate, tax_free, tax_free_counter, store, purchased_on, memo, refund_fee_pct),
+  shopping_items(id, position, text, done, qty, image, price_yen, price_mode, tax_rate, tax_free, tax_free_counter, store, purchased_on, memo, refund_fee_pct, source_url, source_label, use_for),
   expenses(id, position, spent_on, title, amount, currency)`
 
 // position 오름차순 정렬용 비교자 (Comparator.comparingInt)
@@ -87,6 +88,9 @@ export function toTrip(r: TripRow): Trip {
       ...(s.store ? { store: s.store } : {}),
       ...(s.purchased_on ? { purchasedOn: s.purchased_on } : {}),
       ...(s.memo ? { memo: s.memo } : {}),
+      ...(s.source_url ? { sourceUrl: s.source_url } : {}),
+      ...(s.source_label ? { sourceLabel: s.source_label } : {}),
+      ...(s.use_for === 'eat' || s.use_for === 'bring' ? { useFor: s.use_for } : {}),
       ...(s.refund_fee_pct != null && Number(s.refund_fee_pct) > 0 ? { refundFeePct: Number(s.refund_fee_pct) } : {}),
     })),
     expenses: [...r.expenses].sort(byPos).map(e => ({ id: e.id, date: e.spent_on, title: e.title, amount: Number(e.amount), currency: e.currency })),

@@ -25,7 +25,7 @@ export type ShopPriceMode = 'included' | 'excluded'
 export type ShopItem = {
   // id: 행 식별자, text: 품목 이름, done: 담았는지(샀는지) 여부
   id: string; text: string; done: boolean; qty?: number
-  // image: 목록용으로 줄인 사진(data:image/... URL). 없으면 아이콘으로 표시
+  // image: data URL(사용자 사진), https URL, 또는 앱이 소유한 /convini/*.jpg 경로. 없으면 아이콘
   image?: string
   /** 1엔 단위 정수. priceMode 가 없으면 세금 포함가로 본다. */
   price?: number
@@ -43,6 +43,12 @@ export type ShopItem = {
   purchasedOn?: string
   /** 색상·사이즈·품번·요청 사항 등 자유 메모 */
   memo?: string
+  /** 상품 정보를 확인한 원본 페이지(https). 편의점 도감에서 자동 입력한다. */
+  sourceUrl?: string
+  /** 원본 페이지 표시 이름. 예: 세븐일레븐 공식 상품 페이지 */
+  sourceLabel?: string
+  /** 현지에서 먹을 상품(eat)인지 한국에 가져올 상품(bring)인지. 미지정 가능. */
+  useFor?: 'eat' | 'bring'
   /** 환급 대행 수수료(세액 기준 %). 없으면 0으로 계산한다. */
   refundFeePct?: number
 }
@@ -283,6 +289,10 @@ export type PlaceInfo = {
   gist?: { text: string; note?: string }
   /** 검색 시점의 현재 영업 여부. Google 콘텐츠라 DB에 저장하지 않고 런타임 검색 캐시에만 둔다. */
   openNow?: boolean
+  /** Google 영업 상태: 'closed' 폐업, 'temp' 임시 휴업. 정상 영업이면 생략. 런타임 전용. */
+  status?: 'closed' | 'temp'
+  /** Google 장소 타입(예: ramen_restaurant). 음식 종류 일치 판정용, 런타임 전용. */
+  types?: string[]
   /** 이 장소의 검증된 타베로그 페이지를 알 때만 설정. */
   // tabelogUrl: 검증된 타베로그 URL이 있을 때만 채움
   tabelogUrl?: string
@@ -892,9 +902,9 @@ export function validateState(x: unknown): AppState {
       shopping: arr(o.shopping ?? [], '쇼핑 목록 오류').map(s => {
         // 쇼핑 항목 객체 검증
         const p = obj(s, '쇼핑 항목 형식 오류')
-        // 사진은 압축된 data URL 또는 https URL 만, 400KB 이하만 허용 (그 외는 버린다)
+        // 사진은 압축된 data URL, https URL, 앱이 소유한 /convini/*.jpg 만 400KB 이하로 허용한다.
         const image = typeof p.image === 'string' && p.image.length <= 400_000 &&
-          /^(data:image\/(png|jpeg|webp);base64,|https:\/\/)/.test(p.image) ? p.image : undefined
+          /^(data:image\/(png|jpeg|webp);base64,|https:\/\/|\/convini\/[a-z0-9-]+\.(?:jpg|jpeg|png|webp)$)/.test(p.image) ? p.image : undefined
         // 선택 문자열: 앞뒤 공백을 지우고 최대 길이를 넘는 값은 버린다 (DB CHECK 와 같은 규칙).
         const text = (v: unknown, max: number) => {
           if (typeof v !== 'string') return undefined
@@ -912,6 +922,10 @@ export function validateState(x: unknown): AppState {
         const taxFreeCounter = text(p.taxFreeCounter, 100)
         const store = text(p.store, 100)
         const memo = text(p.memo, 1000)
+        const sourceLabel = text(p.sourceLabel, 100)
+        // 원본 링크는 https만 허용한다. javascript: 같은 스킴이 목록 링크로 들어오지 않게 한다.
+        const sourceUrl = typeof p.sourceUrl === 'string' && p.sourceUrl.length <= 1000 && /^https:\/\//.test(p.sourceUrl)
+          ? p.sourceUrl : undefined
         return {
           id: str(p.id, '쇼핑 항목 id 누락'), text: str(p.text, '쇼핑 항목 내용 누락'), done: !!p.done,
           ...(typeof p.qty === 'number' && p.qty >= 1 && p.qty <= 999 ? { qty: Math.round(p.qty) } : {}),
@@ -924,6 +938,9 @@ export function validateState(x: unknown): AppState {
           ...(store ? { store } : {}),
           ...(isDate(p.purchasedOn) ? { purchasedOn: p.purchasedOn } : {}),
           ...(memo ? { memo } : {}),
+          ...(sourceUrl ? { sourceUrl } : {}),
+          ...(sourceLabel ? { sourceLabel } : {}),
+          ...(p.useFor === 'eat' || p.useFor === 'bring' ? { useFor: p.useFor } : {}),
           ...(refundFeePct ? { refundFeePct } : {}),
         }
       }),

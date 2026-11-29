@@ -55,6 +55,7 @@ sources: [README.md, docs/adr-0001-nextjs-supabase.md, docs/database.md, package
 - [일정 장소 일차 이동](features/itinerary-day-move.md)
 - [구글 지도 공유 링크로 장소 추가](features/maps-link-import.md)
 - [꾹 눌러 선택 삭제](features/long-press-select-delete.md)
+- [일본 편의점 도감과 사올 것 연동](features/convini-guide.md)
 - [사올 것 리스트](features/shopping-list.md)
 - [항공사 이름·비행 시간](features/flight-info.md)
 - [가게 설명 한국어화](features/korean-translation.md)

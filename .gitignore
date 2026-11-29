@@ -1,31 +1,57 @@
-# 의존성 / 빌드 산출물
-node_modules/
-.next/
-out/
-dist/
-*.tsbuildinfo
-next-env.d.ts
+# 의존성
+/node_modules/
 
-# 환경변수 (키/비밀값) — .env.example 만 커밋
+# Next.js 빌드·캐시
+/.next/
+/out/
+/dist/
+/build/
+/.turbo/
+/.cache/
+*.tsbuildinfo
+/next-env.d.ts
+
+# 테스트·커버리지·Playwright
+/coverage/
+/.nyc_output/
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/
+
+# 환경변수·인증서 (예시만 추적)
 .env
 .env.*
 !.env.example
+*.pem
 
-# OS / 에디터 / 로그
+# 로컬 Supabase
+/supabase/.temp/
+/supabase/.branches/
+
+# OS·에디터·로그·임시/백업 파일
 .DS_Store
+Thumbs.db
 *.log
-.idea/
-.vscode/
-.claude/settings.local.json
+*.tmp
+*.swp
+*.swo
+*~
+*.bak
+*.orig
+*.rej
+/.idea/
+/.vscode/
 
-# 테스트 산출물 / 로컬 Supabase 임시 파일
-test-results/
-playwright-report/
-supabase/.temp/
-supabase/.branches/
+# Vercel 로컬 메타데이터
+/.vercel/
 
-# 로컬 포트폴리오 산출물 (서비스 코드 아님)
+# 포트폴리오·채용 자료 (서비스 코드 아님, 로컬 보존)
 /portfolio/
 /.portfolio-local/
 /.hiring-panel/
 /docs/PORTFOLIO_GUIDE.md
+
+# AI 에이전트·로컬 도구 설정 (공통 규칙은 루트 AGENTS.md·CLAUDE.md)
+/.claude/
+/.freebuff/

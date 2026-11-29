@@ -1,8 +1,8 @@
 ---
 title: 숙소 여러 일차 표시
 type: feature
-updated: 2026-11-27
-sources: [src/logic.ts, src/Sheet.tsx, src/Editor.tsx, supabase/migrations/20261127120000_stay_days.sql]
+updated: 2026-11-29
+sources: [src/logic.ts, src/Sheet.tsx, src/Editor.tsx, src/MapView.tsx, src/GoogleMap.tsx, src/styles.css, supabase/migrations/20261127120000_stay_days.sql]
 ---
 
 # 숙소 여러 일차 표시
@@ -17,6 +17,13 @@ sources: [src/logic.ts, src/Sheet.tsx, src/Editor.tsx, supabase/migrations/20261
 ## 화면
 - 숙소 폼: 체크인·체크아웃 아래에 일차 체크박스 칩. 날짜를 바꾸면 (사용자가 직접 고치기 전까지) 자동으로 다시 선택되고, `체크인~체크아웃으로 자동 선택` 버튼으로 언제든 되돌릴 수 있다.
 - 일정 목록: 각 일차 섹션 위에 그날 머무는 숙소 줄(`.day-stay`)을 보여준다. 체크인이면 `체크인`, 체크아웃이면 `체크아웃`, 아니면 `숙박` 배지. 누르면 숙소 수정 시트가 열린다.
+
+## 지도 숙소 마커 (2026-11-29)
+- `Editor`가 `trip.stays`를 `StayPin`으로 바꿔 `MapProps.stays`에 넘긴다. `GoogleMap`은 일정 번호 핀(`pins`)·검색 결과(`results`)와 **별도 레이어**로 그려서 일차 탭, 검색 필터, `openOnly`와 무관하게 모든 저장 숙소가 남는다.
+- 표시: 34px 짙은 사각형에 침대 SVG(`.lpin`). 일정 번호 핀과 색·모양이 다르고, 숙소 수정 시트가 열린 숙소는 `.lpin.sel`로 강조한다. 마커를 누르면 해당 숙소의 수정 시트가 열린다.
+- 이름: 사용자 별칭 → Google 상세 이름 → 보관함 별칭 → `저장된 숙소`. 좌표: Google 상세 → 메모리/L2 `google_place_coords` → 캐시. 새 API 호출 없이 기존 `ensure`·좌표 캐시 경로를 재사용한다.
+- 카메라: 기존 `fit`에 숙소 좌표도 포함해 처음 좌표가 늦게 도착해도 지도 범위 안에 들어오게 했다. 숙소가 없으면 기존 일정 핀 동작과 같다.
+- 검증: `npm run check` 130/130. Playwright Chromium 390px에서 테스트 계정·여행·숙소를 만들고 좌표를 L2에 넣어 확인했다. 1/2/3일차 탭 모두 `.lpin` 1개, 침대 SVG 1개, 마커 클릭 후 `.lpin.sel` 1개, 페이지 오류 0. 실제 Google 장소 상세를 새로 조회하는 경로와 물리 기기는 미검증이다.
 
 ## 함정
 - `save_trip` RPC 는 숙소 행을 **지우고 다시 넣는다**. 그래서 RPC 에 `day_indexes` 를 같이 넣지 않으면 저장할 때마다 선택이 사라진다 → 마이그레이션에서 함수를 재정의했다.

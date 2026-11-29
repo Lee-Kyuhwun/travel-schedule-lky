@@ -99,6 +99,8 @@ export function Cover({ seed }: { seed: string }) {
 // 아이콘 이름 → SVG path 문자열 맵 (상수 Map<String,String>)
 export const I = {
   back: 'M15 5l-7 7 7 7', home: 'M4 11l8-7 8 7v9H4z', cal: 'M5 6h14v14H5zM5 10h14M9 3v4M15 3v4', arrow: 'M5 12h14M13 6l6 6-6 6', close: 'M6 6l12 12M18 6L6 18', up: 'M6 15l6-6 6 6', down: 'M6 9l6 6 6-6',
+  // 복사: 앞뒤로 겹친 사각형
+  copy: 'M8 8h11v11H8zM5 16H4V4h12v1',
   edit: 'M4 20h4L19 9l-4-4L4 16z', plus: 'M12 5v14M5 12h14', check: 'M5 12l5 5 9-10',
   // 더보기: 가로 점 세 개
   more: 'M6 12h.01M12 12h.01M18 12h.01',

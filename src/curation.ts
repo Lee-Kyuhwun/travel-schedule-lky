@@ -13,6 +13,7 @@
  * 학습 문법: 리터럴 유니온 타입, as const, Array.filter/map/sort, Date 계산.
  */
 
+import { NEW_DISCOVERY_SPOTS } from './discoveryEvidence.ts'
 import { CITIES, type City } from './cities.ts'
 import { distance, type PlaceInfo } from './logic.ts'
 
@@ -21,6 +22,9 @@ export type Kind = 'food' | 'cafe' | 'dessert' | 'sight' | 'shopping'
 
 /** 출처: 표시 이름 + 확인 가능한 URL. */
 export type Source = { label: string; url: string }
+
+/** 편집 데이터 확인일. 화면과 위키가 같은 날짜를 쓰도록 한 곳에 둔다. */
+export const CURATION_CHECKED_AT = '2026-11-28'
 
 /** 편집 추천 장소 한 곳. */
 export type Spot = {
@@ -43,10 +47,14 @@ export type Spot = {
   source: Source
   /** 대표 이미지가 있는 한국어 위키백과 문서명 (없으면 사진 숨김) */
   wiki?: string
+  /** 공개 보도로 확인한 오픈 날짜(YYYY-MM-DD). 모르면 넣지 않는다. */
+  openedAt?: string
+  /** 가게가 직접 운영하는 공개 채널(공식 Instagram 등). 수치·게시물은 복제하지 않고 링크만 둔다. */
+  social?: Source
 }
 
 /** 여행지 대표 음식. 누르면 그 음식으로 도시 안을 검색한다. */
-export type Dish = { name: string; ja: string; intro: string; wiki: string }
+export type Dish = { name: string; ja: string; intro: string; wiki: string; kind?: string }
 
 /** 테마 코스: 같은 도시의 추천 장소 key 를 방문 순서대로. */
 export type Course = { id: string; city: string; title: string; intro: string; stops: string[] }
@@ -58,6 +66,22 @@ export type CityGuide = {
   tips: string[]
   dishes: Dish[]
   official: Source
+}
+
+/**
+ * 여행 홈의 편집 섹션. 같은 장소가 서로 다른 근거를 충족하면 필요한 섹션에 보인다.
+ * layout 은 콘텐츠 성격에 맞춘 표현 방식이며, 트렌드 수치가 아니라 공개 근거의 종류를 설명한다.
+ */
+export type EditorialMode = 'opening' | 'recent' | 'social' | 'local' | 'queue' | 'award' | 'budget' | 'korean' | 'season' | 'editorial'
+
+export type EditorialSection = {
+  id: string
+  city: string
+  title: string
+  deck: string
+  layout: 'feature' | 'rank' | 'rail' | 'grid' | 'social'
+  mode: EditorialMode
+  keys: string[]
 }
 
 const W = (title: string): Source => ({ label: '위키백과', url: 'https://ko.wikipedia.org/wiki/' + encodeURIComponent(title.replace(/ /g, '_')) })
@@ -79,11 +103,11 @@ export const GUIDES: CityGuide[] = [
       '미나미와 키타는 지하철 미도스지선으로 10분 남짓이라 숙소는 둘 중 하나에 두면 편하다.',
     ],
     dishes: [
-      { name: '다코야키', ja: 'たこ焼き', intro: '문어를 넣고 둥글게 구운 오사카 대표 길거리 음식', wiki: '다코야키' },
-      { name: '오코노미야키', ja: 'お好み焼き', intro: '양배추 반죽을 철판에 구워 소스와 마요네즈로 마무리', wiki: '오코노미야키' },
-      { name: '쿠시카츠', ja: '串カツ', intro: '꼬치에 끼운 재료를 튀겨 소스에 한 번만 찍어 먹는다', wiki: '쿠시카츠' },
-      { name: '규카츠', ja: '牛カツ', intro: '겉만 튀긴 소고기 커틀릿을 작은 화로에 직접 익혀 먹는다', wiki: '규카츠' },
-      { name: '돈코쓰 라멘', ja: '豚骨ラーメン', intro: '돼지뼈를 오래 끓인 진한 국물의 라멘', wiki: '돈코쓰 라멘' },
+      { name: '다코야키', ja: 'たこ焼き', intro: '문어를 넣고 둥글게 구운 오사카 대표 길거리 음식', wiki: '다코야키', kind: 'takoyaki' },
+      { name: '오코노미야키', ja: 'お好み焼き', intro: '양배추 반죽을 철판에 구워 소스와 마요네즈로 마무리', wiki: '오코노미야키', kind: 'okonomiyaki' },
+      { name: '쿠시카츠', ja: '串カツ', intro: '꼬치에 끼운 재료를 튀겨 소스에 한 번만 찍어 먹는다', wiki: '쿠시카츠', kind: 'kushikatsu' },
+      { name: '규카츠', ja: '牛カツ', intro: '겉만 튀긴 소고기 커틀릿을 작은 화로에 직접 익혀 먹는다', wiki: '규카츠', kind: 'gyukatsu' },
+      { name: '돈코쓰 라멘', ja: '豚骨ラーメン', intro: '돼지뼈를 오래 끓인 진한 국물의 라멘', wiki: '돈코쓰 라멘', kind: 'ramen' },
     ],
   },
   {
@@ -95,6 +119,8 @@ export const GUIDES: CityGuide[] = [
       { name: '기타야마', intro: '킨카쿠지 등 북쪽 사찰. 버스로 이동한다.' },
       { name: '아라시야마', intro: '대나무 숲과 강변. 반나절 이상 잡는 편이 좋다.' },
       { name: '후시미', intro: '붉은 도리이가 이어지는 신사. 이른 아침이 한산하다.' },
+      { name: '교토역', intro: '열차를 타고 내리는 길에 라멘 한 그릇과 역 주변 상점을 들르기 좋다.' },
+      { name: '시조·오미야', intro: '교토역 서쪽의 생활 골목. 아침 식사와 로컬 가게가 조용히 이어진다.' },
     ],
     tips: [
       '시내는 버스가 촘촘하지만 성수기에는 막히니 지하철·게이한·한큐 전철을 섞어 쓴다.',
@@ -111,22 +137,28 @@ export const GUIDES: CityGuide[] = [
     areas: [
       { name: '나라 공원', intro: '사슴이 다니는 공원 안에 도다이지·가스가타이샤·고후쿠지가 모여 있다.' },
       { name: '나라마치', intro: '옛 상가 건물이 남은 골목. 카페와 기념품 가게가 많다.' },
+      { name: '오미야', intro: 'JR 나라역에서 신오미야역으로 이어지는 생활 상권.' },
     ],
     tips: [
       '오사카 난바에서 긴테쓰 나라역까지 약 40분. 역에서 나라 공원까지 걸어서 5~10분이다.',
       '사슴 센베는 공원 안 노점에서 판다. 종이·비닐은 사슴이 먹지 않게 가방에 넣어 둔다.',
     ],
-    dishes: [],
+    dishes: [
+      { name: '감잎 초밥', ja: '柿の葉寿司', intro: '고등어 또는 연어 초밥을 감잎에 싸서 향을 입힌 나라의 향토 음식', wiki: '스시' },
+      { name: '가마메시', ja: '釜めし', intro: '작은 솥에 쌀과 제철 재료를 함께 익혀 내는 솥밥', wiki: '솥밥' },
+      { name: '쑥 모치', ja: 'よもぎ餅', intro: '쑥을 넣은 떡에 단팥을 넣고 콩가루를 묻힌 간식', wiki: '모치' },
+    ],
   },
 ]
 
 export const SPOTS: Spot[] = [
+  ...NEW_DISCOVERY_SPOTS,
   // ── 오사카 ──
   { key: 'osaka:kukuru', city: 'osaka', kind: 'food', ko: '다코야키 쿠쿠루 도톤보리 본점', ja: 'たこ家道頓堀くくる 本店', area: '미나미', tag: '다코야키', intro: '큼직한 문어가 들어간 다코야키. 도톤보리 한가운데라 지나가며 들르기 좋다.', lat: 34.6687, lng: 135.5040, source: site('https://dotonbori-kukuru.com/') },
   { key: 'osaka:mizuno', city: 'osaka', kind: 'food', ko: '미즈노', ja: '美津の', area: '미나미', tag: '오코노미야키', intro: '도톤보리 골목의 오래된 오코노미야키 가게. 마를 갈아 넣은 반죽이 특징이다.', lat: 34.6684, lng: 135.5025, source: site('https://www.mizuno-osaka.com/') },
-  { key: 'osaka:ichiran', city: 'osaka', kind: 'food', ko: '이치란 도톤보리점', ja: '一蘭 道頓堀店', area: '미나미', tag: '돈코쓰 라멘', intro: '칸막이 1인석에서 맛의 농도를 골라 먹는 돈코쓰 라멘 체인.', lat: 34.6688, lng: 135.5031, source: site('https://ichiran.com/') },
+  { key: 'osaka:ichiran-annex', city: 'osaka', kind: 'food', ko: '이치란 도톤보리 별관', ja: '一蘭 道頓堀店 別館', area: '미나미', tag: '돈코쓰 라멘', intro: '도톤보리 1초메의 별관에서 육수의 농도와 매운맛을 골라 먹는 돈코쓰 라멘.', lat: 34.668435, lng: 135.503224, source: site('https://ichiran.com/shop/kinki/dotonbori-south/') },
   { key: 'osaka:motomura', city: 'osaka', kind: 'food', ko: '규카츠 모토무라 난바점', ja: '牛かつ もと村 なんば店', area: '미나미', tag: '규카츠', intro: '겉만 바삭하게 튀긴 소고기를 1인 화로에 원하는 만큼 익혀 먹는다.', lat: 34.6652, lng: 135.5010, source: site('https://www.gyukatsu-motomura.com/') },
-  { key: 'osaka:551', city: 'osaka', kind: 'food', ko: '551 호라이 본점', ja: '551蓬莱 本店', area: '미나미', tag: '부타만(고기 찐빵)', intro: '오사카 사람들이 선물로 사 가는 돼지고기 찐빵. 줄이 길어도 회전이 빠르다.', lat: 34.6661, lng: 135.5017, source: site('https://www.551horai.co.jp/') },
+  { key: 'osaka:551', city: 'osaka', kind: 'food', ko: '551 호라이 본점', ja: '551蓬莱 本店', area: '미나미', tag: '부타만(고기 찐빵)', intro: '돼지고기와 양파를 넣어 찐 부타만. 포장해 가기 좋은 오사카 간식이다.', lat: 34.6661, lng: 135.5017, source: site('https://www.551horai.co.jp/') },
   { key: 'osaka:daruma', city: 'osaka', kind: 'food', ko: '쿠시카츠 다루마 신세카이 총본점', ja: '串かつだるま 新世界総本店', area: '신세카이·덴노지', tag: '쿠시카츠', intro: '신세카이에서 시작한 쿠시카츠 가게. 공용 소스는 한 번만 찍는 것이 규칙이다.', lat: 34.6519, lng: 135.5061, source: site('https://www.kushikatu-daruma.com/') },
   { key: 'osaka:rikuro', city: 'osaka', kind: 'dessert', ko: '리쿠로오지상 난바 본점', ja: 'りくろーおじさんの店 なんば本店', area: '미나미', tag: '치즈케이크', intro: '갓 구운 수플레 치즈케이크. 굽는 시간마다 종이 울린다.', lat: 34.6649, lng: 135.5016, source: site('https://www.rikuro.co.jp/') },
   { key: 'osaka:castle', city: 'osaka', kind: 'sight', ko: '오사카성 천수각', ja: '大阪城天守閣', area: '오사카성', tag: '성·공원', intro: '천수각 안은 역사 박물관, 꼭대기는 전망대다. 해자를 따라 공원을 한 바퀴 걷기 좋다.', lat: 34.6873, lng: 135.5259, source: site('https://www.osakacastle.net/'), wiki: '오사카성' },
@@ -139,6 +171,8 @@ export const SPOTS: Spot[] = [
   { key: 'osaka:kuromon', city: 'osaka', kind: 'shopping', ko: '구로몬 시장', ja: '黒門市場', area: '미나미', tag: '시장·해산물', intro: '해산물·과일 노점이 늘어선 시장. 그 자리에서 구워 주는 가게가 많다.', lat: 34.6654, lng: 135.5066, source: W('구로몬 시장'), wiki: '구로몬 시장' },
   { key: 'osaka:shinsaibashi', city: 'osaka', kind: 'shopping', ko: '신사이바시스지 상점가', ja: '心斎橋筋商店街', area: '미나미', tag: '아케이드 쇼핑', intro: '지붕 덮인 긴 상점가. 드러그스토어와 브랜드 매장이 이어져 비 오는 날에도 걷기 좋다.', lat: 34.6726, lng: 135.5013, source: site('https://www.shinsaibashi.or.jp/'), wiki: '신사이바시스지' },
   { key: 'osaka:denden', city: 'osaka', kind: 'shopping', ko: '덴덴타운', ja: '日本橋でんでんタウン', area: '미나미', tag: '전자제품·서브컬처', intro: '전자제품·피규어·게임 가게가 모인 거리. 난바에서 걸어갈 수 있다.', lat: 34.6598, lng: 135.5063, source: W('덴덴타운'), wiki: '덴덴타운' },
+  { key: 'osaka:nonji-tenma', city: 'osaka', kind: 'food', ko: '노지 덴만점', ja: 'お好み焼き・鉄板焼き のんじ 天満店', area: '키타', tag: '오코노미야키·철판요리', intro: '40년 넘게 이어온 오코노미야키 가게에서 시작한 새 브랜드. 2026년 11월 9일 텐진바시스지 상점가에 문을 열었다.', lat: 34.7068, lng: 135.5120, source: { label: '주간 오사카 니치니치 신문', url: 'https://weekly-osakanichi2.net/archives/60513' }, openedAt: '2026-11-09', social: { label: '공식 Instagram', url: 'https://www.instagram.com/okonomiyaki.nonji/' } },
+  { key: 'osaka:aoi-napoli-ombra', city: 'osaka', kind: 'food', ko: '아오이 나폴리 옴브라', ja: 'AOI NAPOLI OMBRA', area: '키타', tag: '화덕 피자·이탈리안', intro: '우메키타 공원 ‘우메키타노 모리’ 안에 2026년 11월 20일 문을 연 화덕 피자 전문점. 공원을 바라보는 2층 좌석이 있다.', lat: 34.7058, lng: 135.4928, source: { label: '주간 오사카 니치니치 신문', url: 'https://weekly-osakanichi2.net/archives/59857' }, openedAt: '2026-11-20' },
 
   // ── 교토 ──
   { key: 'kyoto:inari', city: 'kyoto', kind: 'sight', ko: '후시미 이나리 대사', ja: '伏見稲荷大社', area: '후시미', tag: '신사·센본도리이', intro: '산을 따라 붉은 도리이 수천 개가 이어진다. 정상까지 왕복 2~3시간.', lat: 34.9671, lng: 135.7727, source: site('https://inari.jp/'), wiki: '후시미 이나리 대사' },
@@ -150,11 +184,13 @@ export const SPOTS: Spot[] = [
   { key: 'kyoto:nijo', city: 'kyoto', kind: 'sight', ko: '니조성', ja: '二条城', area: '가와라마치', tag: '성·세계유산', intro: '걸으면 새 소리가 나는 복도로 알려진 쇼군의 성.', lat: 35.0142, lng: 135.7482, source: W('니조성'), wiki: '니조성' },
   { key: 'kyoto:heian', city: 'kyoto', kind: 'sight', ko: '헤이안 신궁', ja: '平安神宮', area: '히가시야마', tag: '신사', intro: '거대한 붉은 도리이와 넓은 경내. 뒤편 정원은 벚꽃 철에 특히 붐빈다.', lat: 35.0160, lng: 135.7824, source: W('헤이안 신궁'), wiki: '헤이안 신궁' },
   { key: 'kyoto:nishiki', city: 'kyoto', kind: 'shopping', ko: '니시키 시장', ja: '錦市場', area: '가와라마치', tag: '시장·먹거리', intro: '좁고 긴 식재료 시장. 절임 반찬·두유 도넛 같은 간식을 맛보며 걷는다.', lat: 35.0050, lng: 135.7650, source: site('https://www.kyoto-nishiki.or.jp/'), wiki: '니시키 시장' },
-  { key: 'kyoto:owariya', city: 'kyoto', kind: 'food', ko: '혼케 오와리야 본점', ja: '本家尾張屋 本店', area: '가와라마치', tag: '소바', intro: '오래된 소바 가게. 여러 층 찬합에 담긴 호라이 소바가 대표 메뉴다.', lat: 35.0117, lng: 135.7590, source: site('https://honke-owariya.co.jp/') },
   { key: 'kyoto:ippodo', city: 'kyoto', kind: 'cafe', ko: '잇포도 차호 교토 본점', ja: '一保堂茶舗 京都本店', area: '가와라마치', tag: '일본차·찻집', intro: '교토 녹차 전문점. 매장 안 찻집에서 직접 우린 차와 화과자를 맛볼 수 있다.', lat: 35.0130, lng: 135.7672, source: site('https://www.ippodo-tea.co.jp/') },
   { key: 'kyoto:tsujiri', city: 'kyoto', kind: 'dessert', ko: '기온 쓰지리 본점', ja: '祇園辻利 祇園本店', area: '히가시야마', tag: '말차 디저트', intro: '우지 차 전문점의 말차 소프트아이스크림·파르페. 기온 산책 중간에 들르기 좋다.', lat: 35.0038, lng: 135.7745, source: site('https://www.giontsujiri.co.jp/') },
   { key: 'kyoto:arabica', city: 'kyoto', kind: 'cafe', ko: '% 아라비카 교토 아라시야마', ja: '% ARABICA 京都嵐山', area: '아라시야마', tag: '스페셜티 커피', intro: '강변을 바라보는 작은 커피 스탠드. 아라시야마 산책 시작점으로 많이 찾는다.', lat: 35.0135, lng: 135.6770, source: site('https://arabica.com/en/') },
   { key: 'kyoto:arashiyama', city: 'kyoto', kind: 'sight', ko: '아라시야마 대나무 숲길', ja: '嵐山 竹林の小径', area: '아라시야마', tag: '산책로', intro: '키 큰 대나무 사이로 난 산책길. 이른 아침에 가야 사진 찍기 좋다.', lat: 35.0170, lng: 135.6713, source: W('아라시야마') },
+  { key: 'kyoto:ichinoden-gion', city: 'kyoto', kind: 'food', ko: '교토 이치노덴 기온 하나레', ja: '京都一の傳 祇園ハナレ', area: '히가시야마', tag: '사이쿄즈케 정식', intro: '1927년에 문을 연 사이쿄즈케 전문점이 2026년 5월 1일 기온의 마치야에 연 별채. 은대구 사이쿄즈케 정식을 중심으로 낸다.', lat: 34.9988, lng: 135.7755, source: { label: 'Leaf KYOTO', url: 'https://www.leafkyoto.net/store/260613-kyoto-ichinoden' }, openedAt: '2026-05-01' },
+  { key: 'kyoto:samjo', city: 'kyoto', kind: 'food', ko: '삼조 교토', ja: 'Samjo Kyoto', area: '시조·오미야', tag: '한식 브런치', intro: '와규 육수와 한식 가정식을 아침에 내는 브런치 전문점. 2026년 9월 14일 교토에 첫 간사이 매장을 열었다.', lat: 34.9905, lng: 135.7520, source: { label: 'Leaf KYOTO', url: 'https://www.leafkyoto.net/en/store/260908-kyoto-samjo' }, openedAt: '2026-09-14' },
+  { key: 'kyoto:kojima-kawaramachi', city: 'kyoto', kind: 'food', ko: '야키니쿠 코지마 하나레 교토 가와라마치', ja: '焼肉こじま 離れ 京都河原町', area: '가와라마치', tag: '야키니쿠·함박', intro: '1978년 오사카 하비키노에서 시작한 야키니쿠 가게의 교토 첫 매장. 2026년 11월 21일 시조카라스마 근처에 문을 열었다.', lat: 35.0032, lng: 135.7595, source: { label: '야키니쿠 코지마 개점 발표', url: 'https://prtimes.jp/main/html/rd/p/000000079.000172503.html' }, openedAt: '2026-11-21' },
 
   // ── 나라 ──
   { key: 'nara:park', city: 'nara', kind: 'sight', ko: '나라 공원', ja: '奈良公園', area: '나라 공원', tag: '공원·사슴', intro: '사슴이 자유롭게 다니는 넓은 공원. 주요 사찰이 모두 걸어갈 거리에 있다.', lat: 34.6851, lng: 135.8430, source: W('나라 공원'), wiki: '나라 공원' },
@@ -166,13 +202,34 @@ export const SPOTS: Spot[] = [
 
 export const COURSES: Course[] = [
   { id: 'osaka-minami-food', city: 'osaka', title: '미나미 먹거리 한 바퀴', intro: '시장에서 시작해 도톤보리 간식과 오코노미야키로 마무리', stops: ['osaka:kuromon', 'osaka:551', 'osaka:kukuru', 'osaka:mizuno', 'osaka:rikuro'] },
-  { id: 'osaka-first-day', city: 'osaka', title: '처음 오사카 하루 코스', intro: '성 산책 → 우메다 전망대 → 도톤보리 야경', stops: ['osaka:castle', 'osaka:sky', 'osaka:dotonbori', 'osaka:ichiran'] },
+  { id: 'osaka-first-day', city: 'osaka', title: '처음 오사카 하루 코스', intro: '성 산책 → 우메다 전망대 → 도톤보리 야경', stops: ['osaka:castle', 'osaka:sky', 'osaka:dotonbori', 'osaka:ichiran-annex'] },
   { id: 'osaka-retro', city: 'osaka', title: '신세카이 레트로 반나절', intro: '쓰텐카쿠와 쿠시카츠, 하루카스 전망대', stops: ['osaka:shinsekai', 'osaka:daruma', 'osaka:harukas'] },
   { id: 'kyoto-higashiyama', city: 'kyoto', title: '히가시야마 사찰과 골목', intro: '기요미즈데라에서 돌계단 골목을 지나 기온까지', stops: ['kyoto:kiyomizu', 'kyoto:sannenzaka', 'kyoto:tsujiri', 'kyoto:gion', 'kyoto:heian'] },
-  { id: 'kyoto-arashiyama', city: 'kyoto', title: '아라시야마 반나절', intro: '커피 한 잔 들고 강변과 대나무 숲길', stops: ['kyoto:arabica', 'kyoto:arashiyama'] },
-  { id: 'kyoto-classic', city: 'kyoto', title: '교토 명소 하루', intro: '이른 아침 후시미 이나리 → 시장 점심 → 금각사', stops: ['kyoto:inari', 'kyoto:nishiki', 'kyoto:owariya', 'kyoto:kinkakuji'] },
+  { id: 'kyoto-arashiyama', city: 'kyoto', title: '아라시야마 반나절', intro: '강가에서 커피를 마시고 대나무길을 지나 오타기까지', stops: ['kyoto:arabica', 'kyoto:arashiyama', 'kyoto:otagi'] },
+  { id: 'kyoto-classic', city: 'kyoto', title: '교토 명소 하루', intro: '이른 아침 후시미 이나리 → 시장 점심 → 금각사', stops: ['kyoto:inari', 'kyoto:nishiki', 'kyoto:kinkakuji'] },
   { id: 'nara-deer', city: 'nara', title: '사슴과 대불, 나라 당일치기', intro: '고후쿠지에서 공원을 지나 대불과 신사, 쑥떡으로 마무리', stops: ['nara:kofukuji', 'nara:park', 'nara:todaiji', 'nara:kasuga', 'nara:nakatanidou'] },
+  { id: 'osaka-kita-discover', city: 'osaka', title: '우메다에서 나카자키초까지', intro: '우메다의 새 화덕 피자집과 나카자키초의 오래된 카페', stops: ['osaka:aoi-napoli-ombra', 'osaka:rikuro-umeda', 'osaka:taiyo-no-tou'] },
+  { id: 'nara-naramachi', city: 'nara', title: '나라마치 한나절', intro: '감잎 초밥과 오래된 사찰, 사케 상점까지', stops: ['nara:hiraso', 'nara:gangoji', 'nara:harushika', 'nara:mochiidono'] },
 ]
+
+/**
+ * 맛집 음식 종류(검색어·일치 판정). words 는 한·일·영 표기, types 는 Google 장소 타입(공식 타입이 있는 종류만).
+ * 일치 판정: 이름·장르·소개·Google 타입 중 하나에 근거가 있어야 '일치'로 본다(ranking.ts matchesKind).
+ */
+export const FOOD_KINDS = [
+  { id: 'ramen', label: '라멘', ja: 'ラーメン', words: ['ラーメン', 'らーめん', '拉麺', 'ramen', '라멘', '라면', '츠케멘', 'つけ麺'], types: ['ramen_restaurant'] },
+  { id: 'sushi', label: '스시', ja: '寿司', words: ['寿司', '鮨', 'すし', 'スシ', 'sushi', '스시', '초밥'], types: ['sushi_restaurant'] },
+  { id: 'gyukatsu', label: '규카츠', ja: '牛カツ', words: ['牛カツ', '牛かつ', 'gyukatsu', 'gyu-katsu', '규카츠', '규카쓰'] },
+  { id: 'tonkatsu', label: '돈카츠', ja: 'とんかつ', words: ['とんかつ', 'トンカツ', '豚カツ', 'tonkatsu', '돈카츠', '돈가스', '돈까스'], types: ['tonkatsu_restaurant'] },
+  { id: 'kushikatsu', label: '쿠시카츠', ja: '串カツ', words: ['串カツ', '串かつ', '串揚げ', 'kushikatsu', '쿠시카츠', '쿠시카쓰', '구시카쓰'] },
+  { id: 'okonomiyaki', label: '오코노미야키', ja: 'お好み焼き', words: ['お好み焼', 'okonomiyaki', '오코노미야키', '오코노미야끼'] },
+  { id: 'takoyaki', label: '다코야키', ja: 'たこ焼き', words: ['たこ焼', 'タコ焼', 'takoyaki', '다코야키', '타코야키', '타코야끼'] },
+  { id: 'yakiniku', label: '야키니쿠', ja: '焼肉', words: ['焼肉', 'yakiniku', '야키니쿠', '야끼니꾸'], types: ['yakiniku_restaurant'] },
+  // 'そば'는 '근처'라는 일반어와 겹쳐 오탐이 나므로 넣지 않는다(蕎麦·そば処 로 판정)
+  { id: 'udon', label: '우동·소바', ja: 'うどん', words: ['うどん', '饂飩', '蕎麦', 'そば処', 'udon', 'soba', '우동', '소바'] },
+] as const
+export type FoodKindId = (typeof FOOD_KINDS)[number]['id']
+export const foodKindOf = (id?: string) => FOOD_KINDS.find(k => k.id === id)
 
 /** 카테고리 칩. 숙소는 큐레이션 없이 Google 실시간 결과만 보여준다. */
 export const HOME_CATS = [
@@ -235,4 +292,74 @@ export function pickNearest(list: readonly PlaceInfo[], spot: Pick<Spot, 'lat' |
     if (d < bestD) { best = p; bestD = d }
   }
   return bestD <= maxM ? best : null
+}
+
+/**
+ * 여행지별로 시작 섹션과 주제별 탐색 순서를 정한다.
+ */
+const shelf = (city: string, id: string, title: string, deck: string, layout: EditorialSection['layout'], mode: EditorialMode, keys: string): EditorialSection =>
+  ({ city, id: city + '-' + id, title, deck, layout, mode, keys: keys.split(' ').map(key => city + ':' + key) })
+
+export const EDITORIAL_SECTIONS: EditorialSection[] = [
+  shelf('osaka', 'new', '오사카에 새로 생긴 맛', '오픈 날짜를 확인한 새 가게. 우메다와 덴마에서 골랐어요.', 'feature', 'opening', 'aoi-napoli-ombra nonji-tenma rikuro-umeda'),
+  shelf('osaka', 'clips', '영상으로 먼저 맛보기', '우메다의 치즈케이크와 센니치마에의 철판 요리를 담은 방문 영상.', 'social', 'social', 'rikuro-umeda fukutaro'),
+  shelf('osaka', 'recent', '요즘 공개 매체가 다룬 곳', '최근 120일에 독립 출처가 두 곳 이상 확인된 장소.', 'rail', 'recent', 'rikuro-umeda aoi-napoli-ombra'),
+  shelf('osaka', 'table', '오사카식 한 끼', '오코노미야키, 쿠시카츠, 다코야키를 골라 먹는 순서.', 'rank', 'editorial', 'mizuno daruma kogaryu kukuru 551 motomura ichiran-annex'),
+  shelf('osaka', 'local', '현지 매체와 관광 가이드의 추천', '공개 기사와 지역 가이드에서 소개한 가게.', 'rank', 'local', 'fukutaro kogaryu taiyo-no-tou'),
+  shelf('osaka', 'korean', '한국어 여행 글에서 만난 가게', '한국어로 읽을 수 있는 여행 코스의 소개 장소.', 'rank', 'korean', 'imai fukutaro'),
+  shelf('osaka', 'budget', '가격을 알고 가는 한 끼', '가게가 공개한 메뉴 가격을 확인했어요.', 'rank', 'budget', 'imai fukutaro'),
+  shelf('osaka', 'queue', '대기 안내가 있는 맛집', '관광 가이드 또는 매장이 대기를 안내하는 곳.', 'rank', 'queue', 'fukutaro'),
+  shelf('osaka', 'award', '타베로그가 선정한 맛집', '공개된 선정 명단의 연도와 원문을 볼 수 있어요.', 'rank', 'award', 'fukutaro'),
+  shelf('osaka', 'sweet', '카페와 디저트로 잠깐 쉬기', '나카자키초의 오래된 카페와 갓 구운 치즈케이크.', 'rail', 'editorial', 'taiyo-no-tou rikuro'),
+  shelf('osaka', 'walk', '큰길에서 한 블록 더', '호젠지 돌길부터 해 질 무렵의 전망대까지.', 'grid', 'editorial', 'hozenji dotonbori castle shinsekai sky harukas kaiyukan usj'),
+  shelf('osaka', 'shopping', '시장과 아케이드 쇼핑', '해산물 시장, 지붕 있는 상점가, 피규어 거리.', 'rail', 'editorial', 'kuromon shinsaibashi denden'),
+  shelf('osaka', 'season', '계절에 다시 가고 싶은 곳', '계절마다 달라지는 풍경을 가진 산책 장소.', 'rail', 'season', 'taiyo-no-tou castle'),
+
+  shelf('kyoto', 'new', '교토에 새로 문을 연 곳', '오픈일을 확인한 가게에서 생선 요리와 브런치를 즐겨보세요.', 'feature', 'opening', 'ichinoden-gion samjo kojima-kawaramachi'),
+  shelf('kyoto', 'local', '교토 여행 가이드의 식탁', '지역 가이드와 공개 매체가 소개한 식사와 카페.', 'rank', 'local', 'daiichi-asahi francois sunny-george'),
+  shelf('kyoto', 'clips', '영상으로 보는 교토의 찻집', '공개 방문 영상에서 프랑수아의 분위기를 먼저 살펴보세요.', 'social', 'social', 'francois'),
+  shelf('kyoto', 'recent', '요즘 공개 매체가 다룬 곳', '최근 120일에 독립 출처가 두 곳 이상 확인된 장소.', 'rail', 'recent', 'ichinoden-gion samjo kojima-kawaramachi'),
+  shelf('kyoto', 'cafes', '커피, 푸딩, 말차 사이', '아라시야마 강변부터 기온과 도심 찻집까지.', 'rail', 'editorial', 'arabica francois tsujiri ippodo sunny-george'),
+  shelf('kyoto', 'budget', '교토역에서 가격을 알고 먹기', '공식 메뉴가 있는 식사와 간식.', 'rank', 'budget', 'daiichi-asahi francois'),
+  shelf('kyoto', 'award', '타베로그가 선정한 교토 한 끼', '라멘·카페 부문의 공개 선정 명단.', 'rank', 'award', 'daiichi-asahi francois'),
+  shelf('kyoto', 'walk', '사찰과 골목을 따라', '오타기의 나한상부터 기온의 오래된 격자 창까지.', 'grid', 'editorial', 'otagi inari kiyomizu gion kinkakuji ginkakuji nijo heian arashiyama'),
+  shelf('kyoto', 'shopping', '한 봉지씩 사서 돌아오기', '시장 먹거리와 히가시야마 기념품 골목.', 'rail', 'editorial', 'nishiki sannenzaka'),
+  shelf('kyoto', 'season', '교토의 계절 산책', '단풍과 벚꽃을 볼 수 있는 정원과 사찰.', 'grid', 'season', 'eikando heian'),
+
+  shelf('nara', 'new', '오미야에서 새로 맛보기', '공개 기사에서 오픈을 확인한 나라의 새 가게.', 'feature', 'opening', 'aoyama-malatang'),
+  shelf('nara', 'clips', '떡을 치는 소리가 들리면', '나라마치의 쑥떡 가게를 찾아간 공개 영상.', 'social', 'social', 'nakatanidou'),
+  shelf('nara', 'recent', '요즘 공개 매체가 다룬 곳', '최근 120일에 독립 출처가 두 곳 이상 확인된 장소.', 'rail', 'recent', 'aoyama-malatang nakatanidou'),
+  shelf('nara', 'local', '나라에서 먹는 나라의 음식', '공식 관광 가이드에서 소개한 야마토 채소와 감잎 초밥.', 'rank', 'local', 'awa hiraso shizuka'),
+  shelf('nara', 'korean', '한국어로 보는 나라 맛집', '한국어 여행 매체가 소개한 솥밥집.', 'rank', 'korean', 'shizuka'),
+  shelf('nara', 'queue', '대기 안내를 보고 가는 솥밥집', '나라현 관광 가이드에서 대기를 안내한 식당.', 'rank', 'queue', 'shizuka'),
+  shelf('nara', 'sweet', '쑥떡과 계절 화과자', '나라마치에 들렀다면 떡 한 조각이나 차 한 잔.', 'rail', 'editorial', 'nakatanidou kashiya'),
+  shelf('nara', 'budget', '나라마치 간식값 확인하기', '매장이 공개한 쑥떡 가격.', 'rank', 'budget', 'nakatanidou'),
+  shelf('nara', 'walk', '사슴 공원 너머로', '근처의 정원과 세계유산 사찰까지 이어 걷기.', 'grid', 'editorial', 'gangoji park todaiji kofukuji kasuga isuien'),
+  shelf('nara', 'shopping', '나라마치에서 고르는 기념품', '현지 사케와 작은 상점, 공방을 찾아보세요.', 'rail', 'editorial', 'harushika mochiidono'),
+  shelf('nara', 'season', '나라 공원 옆 계절 정원', '단풍이 드는 연못을 한 바퀴.', 'grid', 'season', 'isuien kashiya'),
+]
+
+export const editorialOf = (city: string) => EDITORIAL_SECTIONS.filter(s => s.city === city)
+
+/** 섹션의 key 를 실제 장소로 바꾼다. 없는 key 는 테스트가 잡는다. */
+export const editorialSpots = (section: EditorialSection) =>
+  section.keys.map(spotOf).filter((s): s is Spot => Boolean(s))
+
+export type NearbyPick = { spot: Spot; from: string; meters: number }
+export type NearbyAnchor = Pick<Spot, 'lat' | 'lng'> & { name: string }
+
+/** 이미 확보한 일정 좌표에서 1.6km 안의 추천을 직선거리로 정렬한다. */
+export function nearbySpots(city: string, anchors: readonly NearbyAnchor[], exclude: ReadonlySet<string>): NearbyPick[] {
+  if (!anchors.length) return []
+  const found: NearbyPick[] = []
+  for (const spot of SPOTS) {
+    if (spot.city !== city || exclude.has(spot.key)) continue
+    let nearest: NearbyPick | null = null
+    for (const anchor of anchors) {
+      const meters = distance(anchor, spot)
+      if (meters <= 1600 && (!nearest || meters < nearest.meters)) nearest = { spot, from: anchor.name, meters }
+    }
+    if (nearest) found.push(nearest)
+  }
+  return found.sort((a, b) => a.meters - b.meters)
 }

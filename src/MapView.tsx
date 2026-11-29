@@ -12,7 +12,7 @@
 // 타입만 import (Java의 import 와 비슷하지만 컴파일 후 사라짐)
 import { type Cat, type Cuisine, type LatLng, type View } from './logic'
 // 카테고리별 아이콘 SVG 경로 맵 (Map<String,String> 상수)
-import { iconOf } from './Cover'
+import { I, iconOf } from './Cover'
 
 /** 일정 장소: 번호가 있고 일차별 색상으로 표시. */
 // Pin = LatLng 필드 + 추가 필드 (& 는 상속/합성, DTO 정의와 유사)
@@ -20,6 +20,8 @@ export type Pin = LatLng & { id: string; n: number; day: number; color: string; 
 /** 탐색 결과: 카테고리 아이콘으로 표시. */
 // 검색 결과 핀 DTO. cat? 는 있을 수도 없을 수도 있는 필드(nullable)
 export type RPin = LatLng & { id: string; cat?: Cat; cuisine?: Cuisine; name: string }
+/** 숙소: 일차 탭과 무관하게 지도에 남는 침대 아이콘 핀. */
+export type StayPin = LatLng & { id: string; name: string }
 
 // GoogleMap 컴포넌트가 받는 props (생성자 인자 DTO / interface)
 export type MapProps = {
@@ -27,6 +29,12 @@ export type MapProps = {
   pins: Pin[]
   // 검색 결과 핀 목록
   results: RPin[]
+  /** 저장한 숙소. 일차 탭·검색 필터와 무관하게 항상 그린다. */
+  stays?: StayPin[]
+  /** 숙소 수정 시트가 열린 숙소 id. 해당 핀을 강조한다. */
+  selectedStayId?: string | null
+  /** 숙소 핀 클릭 콜백. */
+  onStay?: (id: string) => void
   // 선택된 일정 핀 id (없으면 null)
   selectedId: string | null
   // 선택된 검색 결과 id (없으면 null)
@@ -55,6 +63,9 @@ export const pinHtml = (p: Pin, sel: boolean) => `<span class="pin${sel ? ' sel'
 // 검색 결과 핀의 HTML 문자열 생성 (카테고리 SVG 아이콘 포함)
 export const rpinHtml = (r: RPin, sel: boolean) =>
   `<span class="rpin${sel ? ' sel' : ''}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${iconOf(r)}"/></svg></span>`
+// 저장한 숙소 핀: 일반 일정 번호/검색 카테고리와 구분되는 침대 아이콘
+export const stayHtml = (sel: boolean) =>
+  `<span class="lpin${sel ? ' sel' : ''}" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${I.bed}"/></svg></span>`
 // 내 위치를 나타내는 점 HTML 상수
 export const ME_HTML = '<span class="me-dot"></span>'
 // 클러스터 마커: 묶인 장소 수를 보여준다 (누르면 확대)

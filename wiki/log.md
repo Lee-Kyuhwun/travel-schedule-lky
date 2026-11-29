@@ -533,3 +533,9 @@ append-only. 항상 맨 아래에 추가한다. 형식은 [SCHEMA](SCHEMA.md#log
 - **구현**: `youtubeVideosToEntries`(+테스트), `collect-social.mjs` 의 `youtube-search` 소스와 30일 TTL 삭제, `sources.json` 질의 10개, `src/instagram.ts`·oEmbed 라우트·`InstagramEmbed.tsx`(+테스트 3건, 총 단위 173/173), `YOUTUBE_API_KEY` 환경변수.
 - **검증**: `npm run check` 통과(tsc 0, 173/173), `npm run build` 통과(`/api/v1/instagram-embed` 포함), 수집 스크립트 문법 검사. **미검증**: 실제 YouTube API 호출, 실제 Instagram 게시물 oEmbed, 워크플로 수동 실행.
 - **남은 일(사용자)**: `prod` 환경에 `YOUTUBE_API_KEY` secret 등록, `INSTAGRAM_POSTS` 에 고른 공개 게시물 URL 추가, 워크플로 main 반영 후 수동 실행.
+
+## [2026-11-29] ingest | 수집 스크립트 키 점검 추가 — Actions 첫 실행 'permission denied for table discovery_runs'
+- **증상**: `discovery-collect` 첫 실행이 OSM 수집 첫 쓰기(`discovery_runs` insert)에서 `permission denied for table discovery_runs` 로 실패(2회 재실행 동일).
+- **원인 판단(미확정)**: 마이그레이션은 `anon`·`authenticated` 쓰기만 회수하고 `service_role` 은 건드리지 않아, 키가 service_role 이 아닌 경우(anon/publishable 키를 `SUPABASE_SERVICE_ROLE_KEY` 에 넣음)가 가장 유력하다. 사용자의 실제 키 값은 확인하지 못했다. 다른 가능성: 운영 DB 에서 service_role 테이블 권한 누락(`grant all … to service_role` 로 해결).
+- **변경**: `scripts/lib/supabaseKey.mjs` 추가, `collect-discovery/spots/social` 시작 시 프로젝트 호스트와 키 종류(JWT role·sb_secret·sb_publishable)만 출력하고, 쓰기 권한이 없는 키가 확실하면 즉시 중단한다. 키 값은 출력하지 않는다. 가짜 키 2종으로 중단 동작 확인.
+- **미검증**: 실제 운영 키로 실행, 권한 누락 가설.

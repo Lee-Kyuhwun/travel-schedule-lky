@@ -43,6 +43,18 @@ jobs:
             exit 0
           fi
           npm run discovery:social
+      - name: Re-verify curated Instagram posts
+        # 큐(data/social/instagram-queue.json)가 비어 있어도 안전하다. 임베드가 깨진 게시물의 근거는 지우고, 지워진 큐 항목도 반영한다.
+        continue-on-error: true
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_SERVICE_ROLE_KEY" ]; then
+            echo "SUPABASE secrets are not set; skipping."
+            exit 0
+          fi
+          npm run discovery:instagram
 
   osm:
     # 매월 cron 이거나, 수동 실행에서 osm 을 켰을 때만 돈다.

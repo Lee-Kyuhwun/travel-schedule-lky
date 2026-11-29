@@ -14,6 +14,7 @@ import { createClient } from '../../../../lib/supabase/server'
 import { buildDiscoveryFeed, type DiscoveryCategory, type EvidenceRow, type PlaceRow } from '../../../../discoveryBuild'
 import { buildSnsTrendFeed, type SnsSourceStatus, type SocialPlatform } from '../../../../discoverySocial'
 import type { CityId } from '../../../../discoveryOsm'
+import { instagramPostsFromEvidence } from '../../../../instagram'
 
 const CITY_IDS: readonly CityId[] = ['osaka', 'kyoto', 'nara']
 const CATEGORY_IDS: readonly DiscoveryCategory[] = ['local', 'korean', 'queue', 'award', 'budget', 'table', 'sns', 'trending', 'new']
@@ -161,6 +162,13 @@ export async function GET(req: Request) {
     // 근거 1,700행 시대에 응답이 200KB를 넘어 모바일 첫 로딩을 해친다.
     const sns = buildSnsTrendFeed({ city, places, evidence, today, limit: 6, sources: snsSources })
 
+    // 사람이 고른 Instagram 게시물(큐 스크립트가 oEmbed 로 임베드 가능을 확인해 쌓은 근거). 최근 3주 안에 재확인된 것만 내려간다.
+    const placeById = new Map(places.map(place => [place.place_key, place]))
+    const instagram = instagramPostsFromEvidence(evidence, key => {
+      const place = placeById.get(key)
+      return place && place.city === city && place.active ? (place.name_ko || place.name_ja) : null
+    }, today)
+
     // 미리보기·전체 목록·SNS 카드에 나갈 place_id 만 한 번에 읽는다. 없으면 카드 클릭 때 기존 Text Search 경로가 찾는다.
     const itemKeys = [...new Set([
       ...feed.sections.flatMap(section => section.items.map(item => item.key)),
@@ -195,6 +203,7 @@ export async function GET(req: Request) {
       lastRun: runResult.data ?? null,
       sns,
       snsSources,
+      instagram,
     })
   } catch (error) {
     console.error('discovery route failed', error instanceof Error ? error.message : error)

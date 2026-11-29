@@ -1,0 +1,4 @@
+{
+  "_help": "사람이 직접 고른 공개 Instagram 게시물 큐. 한 줄마다 city, place_key(discovery_places 의 키), url(/p/… 또는 /reel/…), postedAt(게시물 화면에서 확인한 날짜), note(우리가 쓴 한 줄 안내. 게시물 내용을 복사하지 않는다), ad(광고·협찬 표시가 있으면 true) 를 적는다. 이 파일이 기준이다: 목록에서 지우면 다음 실행에서 DB 근거도 삭제된다(게시물 삭제 요청 처리 경로). 실행: npm run discovery:instagram [-- --dry-run]",
+  "items": []
+}

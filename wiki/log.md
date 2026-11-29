@@ -545,3 +545,9 @@ append-only. 항상 맨 아래에 추가한다. 형식은 [SCHEMA](SCHEMA.md#log
 - **직접 측정(로컬, 2026-11-29)**: User-Agent 없이 호출하면 overpass-api.de 가 406. UA 를 붙이면 도심(난바) 0.02° 타일 1개가 44초에 391KB 로 성공 → 서버가 느린 날이라 0.04° 타일(면적 4배)은 요청 제한시간 안에 끝나지 못한다. 스크립트는 UA 를 이미 보낸다.
 - **변경**: 워크플로를 `social`(매주, 20분 상한)과 `osm`(매월 또는 수동 입력 `osm`, 45분 상한)으로 분리. OSM 은 타일 0.02°·시도 3회·`DISCOVERY_RESUME=1`, `data/checkpoints` 를 actions/cache 로 이어받아 상한에 끊겨도 성공 타일은 재요청하지 않는다.
 - **미검증**: 변경한 워크플로의 실제 실행, 0.02° 타일 전체(도시 합계 약 150타일 추정, 시간 미측정), 운영 DB 에 카탈로그가 이미 있는지.
+
+## [2026-11-29] ingest | Instagram 근거 프로세스 구축 — 사람이 고른 게시물 큐 → oEmbed 임베드 확인 → DB 근거 → 팝업
+- **방법**: `/ecc:dev-team` 4역할(PM·Architect·Dev·QA) 검토. 합의: Instagram 은 발견이 아니라 큐레이션 근거 도구, (b) 큐 기반만 구축, (a) 공식 계정 링크는 보유율 측정 전 보류, (c) 작업 시트는 병목일 때만. 표현은 '트렌드'가 아니라 '직접 고른'.
+- **구현**: `src/instagram.ts` 재작성(허용 목록 제거 → DB 근거 기준), `scripts/curate-instagram.mjs`(+`npm run discovery:instagram`, 워크플로 social job 단계), `data/social/instagram-queue.json`(빈 큐), 임베드 라우트가 DB 근거 조회, `/api/v1/discovery` 에 `instagram`, 섹션 문구 변경. 단위 175/175(Instagram 5건), tsc 0, 빌드 통과.
+- **약관 경계를 코드로 고정**: 저장 필드 화이트리스트 테스트, oEmbed 응답 본문 비저장, 광고 표시는 사람이 적고 true 면 저장 안 함, 근거 삭제 경로(큐에서 제거).
+- **미검증**: 실제 oEmbed 응답·embed.js, 스크립트의 운영 DB 실행, 근거가 실제로 쌓였을 때의 화면.

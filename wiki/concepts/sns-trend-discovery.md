@@ -126,8 +126,14 @@ RSS/Atom 수집(서버 스크립트)
 ### Instagram: 목록 수집은 불가, 고른 게시물 1건 임베드만
 - `instagram.com` 해시태그·검색 페이지는 `X-Frame-Options: DENY` 라 iframe 불가(직접 측정, 단일 출처). 공식 해시태그 검색은 Business/Creator 계정·앱 심사·사업자 인증이 필요하고 7일 30개 해시태그 제한이 있어 개인 프로젝트로는 채택하지 않았다. 스크래핑은 Meta 약관이 서면 허가 없이 금지한다.
 - 공식 oEmbed 는 게시물 URL 하나만 받는다. 2026-06-15 Meta 블로그 기준 토큰 없이 호출 가능. 내용은 화면 표시용으로만 쓸 수 있어 **저장하지 않는다**.
-- 구현: `src/instagram.ts`(사람이 고른 `INSTAGRAM_POSTS` + URL 검증), `src/app/api/v1/instagram-embed/route.ts`(목록에 있는 URL 만 oEmbed 호출, 로그인 필요, `no-store`), `src/InstagramEmbed.tsx`(Modal 팝업), `TripHome` 의 SNS 섹션 아래. **목록이 비어 있으면 섹션이 보이지 않는다.** 실제 게시물 URL 은 사람이 확인해 `INSTAGRAM_POSTS` 에 넣어야 한다(임의로 만들지 않았다).
-- 테스트: `src/instagram.test.ts` 3건(형식·허용 목록·유사 도메인 거부). **미검증**: 실제 게시물로 oEmbed 응답·embed.js 렌더(목록이 비어 있어 시험하지 못함), 토큰 없는 호출의 한도.
+- **프로세스(팀 4역할 검토 반영)**: Instagram 은 *발견* 도구가 아니라 *사람이 고른 근거를 쌓는* 도구다. 인기 순위·트렌드로 말하지 않는다(화면 문구도 "직접 고른 게시물").
+  1. 사람이 공개 게시물 URL·게시일·한 줄 메모·광고 여부를 `data/social/instagram-queue.json` 에 적는다(큐가 기준).
+  2. `npm run discovery:instagram`(주간 워크플로 `social` job 에 포함)이 항목을 검증하고(주소·도시·장소 존재·날짜·광고 표시), 공식 oEmbed 로 **임베드 가능 여부만** 확인한다. 응답 본문은 읽지 않고 버린다(오류 코드 숫자만 봄).
+  3. 가능하면 `discovery_evidence` 에 저장(platform=instagram): URL·메모·게시일·shortcode·확인일뿐이다. 불가(삭제·비공개·임베드 끔, 오류 코드 2207047)면 근거 삭제, 한도·장애면 판단 보류(연속 3번이면 중단). 큐에서 지운 URL 의 근거도 삭제한다 → 게시물 삭제 요청 처리 경로.
+  4. 여행 홈은 최근 3주 안에 재확인된 근거만 "직접 고른 {도시} Instagram 게시물" 섹션으로 보여 주고, 팝업(Modal)에서 `/api/v1/instagram-embed` 가 DB 근거에 있는 URL 만 oEmbed 로 가져온다(임의 URL 프록시 아님).
+- 코드: `src/instagram.ts`(순수 함수·저장 필드 화이트리스트·`checkEmbeddable`), `scripts/curate-instagram.mjs`, `src/app/api/v1/instagram-embed/route.ts`, `src/InstagramEmbed.tsx`, `/api/v1/discovery` 의 `instagram` 필드. 테스트 `src/instagram.test.ts`(저장 필드 고정, oEmbed 본문 비저장, 한도·장애 보류, 광고·잘못된 주소 거부).
+- **하지 않은 것**: OSM `contact:instagram`·Wikidata P2003 의 *가게 공식 계정* 링크(컬럼 마이그레이션 필요, 보유율을 먼저 재야 함 — 미측정), 해시태그·검색 링크 작업 시트(URL 고르기가 병목일 때만).
+- **한계**: 사람이 URL 을 고르므로 규모는 수십 건 수준이다. 큐가 비어 있으면 섹션이 나타나지 않는다. **미검증**: 실제 게시물로 oEmbed 응답(200 / 오류 코드 2207047)·embed.js 렌더, 토큰 없는 호출 한도, 스크립트의 실제 DB 실행(로컬에 service role 키 없음).
 
 ### YouTube Data API 검색 수집
 - `data/social/sources.json` 의 `type: "youtube-search"` 소스(도시별 질의 3~4개) → `scripts/collect-social.mjs` 의 `fetchYoutubeSearch` → `youtubeVideosToEntries`(순수 함수, `src/discoverySocial.ts`)로 제목·링크·게시일·채널·조회수만 변환한다.

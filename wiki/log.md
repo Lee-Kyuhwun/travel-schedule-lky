@@ -539,3 +539,9 @@ append-only. 항상 맨 아래에 추가한다. 형식은 [SCHEMA](SCHEMA.md#log
 - **원인 판단(미확정)**: 마이그레이션은 `anon`·`authenticated` 쓰기만 회수하고 `service_role` 은 건드리지 않아, 키가 service_role 이 아닌 경우(anon/publishable 키를 `SUPABASE_SERVICE_ROLE_KEY` 에 넣음)가 가장 유력하다. 사용자의 실제 키 값은 확인하지 못했다. 다른 가능성: 운영 DB 에서 service_role 테이블 권한 누락(`grant all … to service_role` 로 해결).
 - **변경**: `scripts/lib/supabaseKey.mjs` 추가, `collect-discovery/spots/social` 시작 시 프로젝트 호스트와 키 종류(JWT role·sb_secret·sb_publishable)만 출력하고, 쓰기 권한이 없는 키가 확실하면 즉시 중단한다. 키 값은 출력하지 않는다. 가짜 키 2종으로 중단 동작 확인.
 - **미검증**: 실제 운영 키로 실행, 권한 누락 가설.
+
+## [2026-11-29] ingest | discovery-collect 분리 — Overpass 502/504·시간 초과로 20분 넘게 걸리던 문제
+- **증상**: 키 문제 해결 후 첫 실행이 OSM 단계에서 Overpass 공개 서버 3곳의 502/504·시간 초과를 반복하며 20분 넘게 진행, 뒤 단계(SNS·YouTube)는 시작도 못 함(OSM 단계가 실패하면 이후 단계가 건너뛰어지는 구조).
+- **직접 측정(로컬, 2026-11-29)**: User-Agent 없이 호출하면 overpass-api.de 가 406. UA 를 붙이면 도심(난바) 0.02° 타일 1개가 44초에 391KB 로 성공 → 서버가 느린 날이라 0.04° 타일(면적 4배)은 요청 제한시간 안에 끝나지 못한다. 스크립트는 UA 를 이미 보낸다.
+- **변경**: 워크플로를 `social`(매주, 20분 상한)과 `osm`(매월 또는 수동 입력 `osm`, 45분 상한)으로 분리. OSM 은 타일 0.02°·시도 3회·`DISCOVERY_RESUME=1`, `data/checkpoints` 를 actions/cache 로 이어받아 상한에 끊겨도 성공 타일은 재요청하지 않는다.
+- **미검증**: 변경한 워크플로의 실제 실행, 0.02° 타일 전체(도시 합계 약 150타일 추정, 시간 미측정), 운영 DB 에 카탈로그가 이미 있는지.

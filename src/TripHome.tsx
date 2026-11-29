@@ -32,6 +32,7 @@ import { PlaceDetail } from './PlaceDetail'
 import { addPlace, toggleSave } from './Explore'
 import { DiscoveryCard, DiscoveryCover, DiscoveryFeed, DiscoveryHeader, DiscoveryShelf, SpotEvidence, SpotPhoto } from './TripDiscovery'
 import { SnsTrendSection } from './SnsTrend'
+import { InstagramSection } from './InstagramEmbed'
 import { rememberPlaceCoords } from './lib/placeCoordCache'
 import { DISCOVERY_EVIDENCE } from './discoveryEvidence'
 import { appendDiscoveryPage, loadDiscovery, toSpot, type DiscoveryFeedData } from './lib/discovery'
@@ -380,6 +381,7 @@ export function TripHome({ trip, state, update, onBack, onOpenMap, onOpenVault, 
             <DiscoveryCover key={city.id + '-cover'} city={city} date={fmtPeriod(trip.start, trip.end)} dday={dday} onPlan={() => onOpenMap('plan')} />
             {discovery?.sns && <SnsTrendSection key={city.id + '-sns'} cityName={city.name} feed={discovery.sns}
               actions={actions} today={today} dayLabel={`${day + 1}일차`} />}
+            <InstagramSection key={city.id + '-ig'} cityId={city.id} cityName={city.name} />
             <DiscoveryFeed key={city.id + '-feed'} city={city} today={today} rating={rating} actions={actions} live={discovery ?? undefined}
               onPage={page => setDiscovery(previous => previous ? appendDiscoveryPage(previous, page) : previous)}
               dishes={guide?.dishes ?? []} onDish={searchDish} nearby={nearby} plannedCount={planned.length}

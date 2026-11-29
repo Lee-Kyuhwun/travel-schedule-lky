@@ -26,6 +26,51 @@ export type FeedEntry = {
   url: string
   publishedAt: string | null
   summary?: string
+  /** 영상마다 채널이 다른 API 검색 결과용. RSS 는 소스 설정의 발행처를 쓴다. */
+  publisher?: string
+  /** 플랫폼 API 가 준 실측 조회수. 값·상한·측정일이 모두 있어야 앱이 계산한다. */
+  engagement?: { value: number; max: number; capturedAt: string; metric: 'views' }
+}
+
+/** YouTube Data API videos.list 응답의 필요한 필드만. */
+export type YoutubeVideo = {
+  id?: string
+  snippet?: { title?: string; description?: string; channelTitle?: string; publishedAt?: string }
+  statistics?: { viewCount?: string }
+}
+
+/**
+ * YouTube Data API 결과를 수집기가 읽는 FeedEntry 로 바꾼다.
+ * 저장하는 것은 제목·링크·게시일·채널명·조회수뿐이며, 조회수는 같은 묶음의 최댓값을 상한으로 둔다.
+ * 조회수가 숨겨졌거나 0이면 engagement 를 만들지 않는다(없는 값을 만들지 않는다).
+ * 개발자 정책상 API 데이터는 30일 안에 갱신하거나 지워야 하므로 호출자가 checked_at 으로 TTL 을 관리한다.
+ */
+export function youtubeVideosToEntries(videos: YoutubeVideo[], today: string): FeedEntry[] {
+  const seen = new Set<string>()
+  const rows: { id: string; title: string; summary: string; publishedAt: string | null; publisher: string; views: number }[] = []
+  for (const video of videos) {
+    const id = typeof video.id === 'string' ? video.id : ''
+    const title = video.snippet?.title?.trim()
+    if (!/^[\w-]{6,20}$/.test(id) || !title || seen.has(id)) continue
+    seen.add(id)
+    const views = Number(video.statistics?.viewCount)
+    rows.push({
+      id, title,
+      summary: (video.snippet?.description ?? '').slice(0, 300),
+      publishedAt: video.snippet?.publishedAt?.slice(0, 10) ?? null,
+      publisher: video.snippet?.channelTitle?.trim() || 'YouTube',
+      views: Number.isFinite(views) && views > 0 ? views : 0,
+    })
+  }
+  const max = Math.max(0, ...rows.map(row => row.views))
+  return rows.map(row => ({
+    title: row.title,
+    url: `https://www.youtube.com/watch?v=${row.id}`,
+    publishedAt: row.publishedAt,
+    summary: row.summary,
+    publisher: row.publisher,
+    ...(row.views > 0 ? { engagement: { value: row.views, max, capturedAt: today, metric: 'views' as const } } : {}),
+  }))
 }
 
 export type SocialSourceConfig = {

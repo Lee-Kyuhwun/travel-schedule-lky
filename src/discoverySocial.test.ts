@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 import {
   buildSnsTrendFeed, canonicalPostUrl, dedupeEvidence, extractCandidateNames, hasAdDisclosure,
   inferCity, isAllowedOriginalUrl, kindCounts, matchPostToPlaces, normalizePlaceName,
-  parseFeed, parseOpeningDate, platformOfUrl, snsTrendSignals,
+  parseFeed, parseOpeningDate, platformOfUrl, snsTrendSignals, youtubeVideosToEntries,
 } from './discoverySocial.ts'
 import type { EvidenceRow, PlaceRow } from './discoveryBuild.ts'
 
@@ -176,4 +176,22 @@ test('도시 추론은 관서 전역 피드 제목에서 도시를 찾는다', (
   assert.equal(inferCity('京都・嵐山の紅葉'), 'kyoto')
   assert.equal(inferCity('奈良公園の鹿'), 'nara')
   assert.equal(inferCity('神戸の夜景'), null)
+})
+
+test('YouTube API 결과는 제목·링크·게시일·채널·실측 조회수만 담고, 없는 값은 만들지 않는다', () => {
+  const entries = youtubeVideosToEntries([
+    { id: 'abc123XYZ_-', snippet: { title: '大阪の新店カフェ', description: 'd'.repeat(400), channelTitle: '맛집채널', publishedAt: '2026-11-01T09:00:00Z' }, statistics: { viewCount: '12000' } },
+    { id: 'def456UVW_-', snippet: { title: '京都ランチ', channelTitle: '', publishedAt: '2026-10-20T00:00:00Z' }, statistics: {} },
+    { id: 'abc123XYZ_-', snippet: { title: '중복 영상' } },
+    { id: '', snippet: { title: 'id 없음' } },
+    { id: 'ghi789RST_-', snippet: { title: '   ' } },
+  ], TODAY)
+  assert.equal(entries.length, 2)
+  assert.equal(entries[0]?.url, 'https://www.youtube.com/watch?v=abc123XYZ_-')
+  assert.equal(entries[0]?.publishedAt, '2026-11-01')
+  assert.equal(entries[0]?.summary?.length, 300)
+  assert.deepEqual(entries[0]?.engagement, { value: 12000, max: 12000, capturedAt: TODAY, metric: 'views' })
+  assert.equal(entries[1]?.engagement, undefined) // 조회수를 숨긴 영상에 반응 수치를 만들지 않는다
+  assert.equal(entries[1]?.publisher, 'YouTube')
+  assert.equal(isAllowedOriginalUrl('youtube', entries[0]!.url), true)
 })

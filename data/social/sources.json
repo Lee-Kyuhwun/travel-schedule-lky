@@ -35,6 +35,53 @@
       "city": null,
       "publisher": "Lmaga.jp",
       "sourceKind": "editorial"
+    },
+    {
+      "key": "youtube-search-osaka",
+      "label": "YouTube 검색: 오사카 맛집·카페",
+      "type": "youtube-search",
+      "platform": "youtube",
+      "url": "https://www.googleapis.com/youtube/v3/search",
+      "city": "osaka",
+      "publisher": "YouTube 검색",
+      "sourceKind": "social",
+      "queries": [
+        "大阪 グルメ 新店",
+        "大阪 カフェ 話題",
+        "大阪 ランチ おすすめ",
+        "오사카 맛집 추천"
+      ]
+    },
+    {
+      "key": "youtube-search-kyoto",
+      "label": "YouTube 검색: 교토 맛집·카페",
+      "type": "youtube-search",
+      "platform": "youtube",
+      "url": "https://www.googleapis.com/youtube/v3/search",
+      "city": "kyoto",
+      "publisher": "YouTube 검색",
+      "sourceKind": "social",
+      "queries": [
+        "京都 グルメ 新店",
+        "京都 カフェ 話題",
+        "京都 ランチ おすすめ",
+        "교토 맛집 추천"
+      ]
+    },
+    {
+      "key": "youtube-search-nara",
+      "label": "YouTube 검색: 나라 맛집·카페",
+      "type": "youtube-search",
+      "platform": "youtube",
+      "url": "https://www.googleapis.com/youtube/v3/search",
+      "city": "nara",
+      "publisher": "YouTube 검색",
+      "sourceKind": "social",
+      "queries": [
+        "奈良 グルメ おすすめ",
+        "奈良 カフェ 話題",
+        "나라 맛집 추천"
+      ]
     }
   ]
 }

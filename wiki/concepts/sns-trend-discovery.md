@@ -118,3 +118,20 @@ RSS/Atom 수집(서버 스크립트)
 - 수동 30건의 장소 식별은 기존 key에 직접 연결한 것이라 대규모 자동 매칭 precision을 측정한 값이 아니다. 자동 매칭은 제목 기반 규칙과 단위 테스트 범위다.
 - SNS 근거는 13곳으로 아직 적다. 교토·나라 화면 전체, 실제 Fold, 원격 Supabase 마이그레이션·배포는 미검증이다.
 - `discovery_places` 전체 15,713곳 중 SNS 근거가 있는 곳은 13곳이다. 나머지는 기존 맛집·관광 후보이며 SNS 카드로 노출되지 않는다.
+
+## YouTube Data API 수집과 Instagram 게시물 임베드 (2026-11-29 추가)
+
+조사 결과(2026-11-29, 공식 문서 + 직접 헤더 확인)에 따라 두 경로를 추가했다. 장소·근거 저장 구조는 그대로다.
+
+### Instagram: 목록 수집은 불가, 고른 게시물 1건 임베드만
+- `instagram.com` 해시태그·검색 페이지는 `X-Frame-Options: DENY` 라 iframe 불가(직접 측정, 단일 출처). 공식 해시태그 검색은 Business/Creator 계정·앱 심사·사업자 인증이 필요하고 7일 30개 해시태그 제한이 있어 개인 프로젝트로는 채택하지 않았다. 스크래핑은 Meta 약관이 서면 허가 없이 금지한다.
+- 공식 oEmbed 는 게시물 URL 하나만 받는다. 2026-06-15 Meta 블로그 기준 토큰 없이 호출 가능. 내용은 화면 표시용으로만 쓸 수 있어 **저장하지 않는다**.
+- 구현: `src/instagram.ts`(사람이 고른 `INSTAGRAM_POSTS` + URL 검증), `src/app/api/v1/instagram-embed/route.ts`(목록에 있는 URL 만 oEmbed 호출, 로그인 필요, `no-store`), `src/InstagramEmbed.tsx`(Modal 팝업), `TripHome` 의 SNS 섹션 아래. **목록이 비어 있으면 섹션이 보이지 않는다.** 실제 게시물 URL 은 사람이 확인해 `INSTAGRAM_POSTS` 에 넣어야 한다(임의로 만들지 않았다).
+- 테스트: `src/instagram.test.ts` 3건(형식·허용 목록·유사 도메인 거부). **미검증**: 실제 게시물로 oEmbed 응답·embed.js 렌더(목록이 비어 있어 시험하지 못함), 토큰 없는 호출의 한도.
+
+### YouTube Data API 검색 수집
+- `data/social/sources.json` 의 `type: "youtube-search"` 소스(도시별 질의 3~4개) → `scripts/collect-social.mjs` 의 `fetchYoutubeSearch` → `youtubeVideosToEntries`(순수 함수, `src/discoverySocial.ts`)로 제목·링크·게시일·채널·조회수만 변환한다.
+- `YOUTUBE_API_KEY` 가 없으면 그 소스만 건너뛴다(RSS 수집은 계속). 키는 쿼리에만 쓰고 로그·DB·에러에 남기지 않는다. 워크플로의 `collect` job 은 `environment: prod` 를 선언한다(secret 이 환경 secret 에 있어 선언해야 읽힌다).
+- 조회수는 `engagement {value,max,capturedAt}` 로 저장한다. max 는 같은 묶음의 최댓값. 숨겨졌거나 0이면 만들지 않는다. 기존 30일 이내 측정일 규칙이 그대로 적용돼 `인기 근거 확인` 문구가 처음으로 켜질 수 있다.
+- 개발자 정책상 API 데이터는 30일 안에 갱신하거나 지워야 한다. 근거 행의 `source_label` 이 `YouTube API · ` 로 시작하고, 실행할 때마다 `checked_at` 이 30일 지난 행을 삭제한다(이번 실행에서 다시 본 행은 upsert 로 갱신). 쿼터: 도시 3개 × 질의 3~4개 = 검색 10회 + videos.list 3회 안팎(하루 한도 100회 대비 여유).
+- **미검증**: 실제 API 호출(키가 없어 실행하지 못함), 제목 매칭률(영상 제목이 장소명을 담는 비율), 공식 쿼터 단위(서드파티 글만 있고 공식 페이지는 검색 호출당 1·하루 100회로 적혀 있다는 보고가 있으나 직접 확인하지 못함), 로컬 `--dry-run`(로컬 `.env.local` 에 service role 키가 없음).

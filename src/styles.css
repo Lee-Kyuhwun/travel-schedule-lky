@@ -1733,3 +1733,9 @@ input, select, textarea { background: var(--color-bg); border-color: var(--line-
 @media (prefers-reduced-motion: reduce) {
   .cv-rail { scroll-behavior: auto; }
 }
+
+/* Instagram 임베드 팝업: 공식 임베드가 자체 폭을 가지므로 모달 안에서 넘치지 않게만 한다 */
+.ig-post { display: grid; gap: 8px; }
+.ig-note { margin: 0; color: var(--color-muted); font-size: 13px; }
+.ig-embed { max-width: 100%; overflow-x: auto; }
+.ig-embed .instagram-media { margin: 0 auto !important; max-width: 100% !important; min-width: 0 !important; }

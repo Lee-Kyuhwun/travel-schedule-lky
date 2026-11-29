@@ -1,0 +1,63 @@
+{
+  "places": [
+    {
+      "key": "osaka:osm-node-2326954906",
+      "city": "osaka",
+      "evidenceOnly": true,
+      "evidence": [
+        {
+          "category": "local",
+          "label": "오사카 관광국 오사카 미식 안내",
+          "url": "https://osaka-info.jp/en/discover-kansai/osaka-gourmet/",
+          "publisher": "Osaka Convention & Tourism Bureau",
+          "kind": "official",
+          "checkedAt": "2026-11-29",
+          "claim": "도톤보리 타코야키 가게로 소개"
+        },
+        {
+          "category": "queue",
+          "label": "오사카 관광국 오사카 미식 안내",
+          "url": "https://osaka-info.jp/en/discover-kansai/osaka-gourmet/",
+          "publisher": "Osaka Convention & Tourism Bureau",
+          "kind": "official",
+          "checkedAt": "2026-11-29",
+          "claim": "바쁜 시간대에 줄이 길 수 있다고 안내"
+        }
+      ]
+    },
+    {
+      "key": "kyoto:osm-node-4545936090",
+      "city": "kyoto",
+      "evidenceOnly": true,
+      "evidence": [
+        {
+          "category": "local",
+          "label": "교토시 공식 여행 가이드 비건 음식",
+          "url": "https://kyoto.travel/en/travel-inspiration/kyoto-vegan-food/",
+          "publisher": "Kyoto City Tourism Association",
+          "kind": "official",
+          "publishedAt": "2026-10-06",
+          "checkedAt": "2026-11-29",
+          "claim": "교토시 공식 가이드가 소개한 채식 카페"
+        }
+      ]
+    },
+    {
+      "key": "kyoto:osm-node-13298704730",
+      "city": "kyoto",
+      "evidenceOnly": true,
+      "evidence": [
+        {
+          "category": "local",
+          "label": "교토시 공식 여행 가이드 비건 음식",
+          "url": "https://kyoto.travel/en/travel-inspiration/kyoto-vegan-food/",
+          "publisher": "Kyoto City Tourism Association",
+          "kind": "official",
+          "publishedAt": "2026-10-06",
+          "checkedAt": "2026-11-29",
+          "claim": "교토시 공식 가이드가 소개한 채식 이자카야"
+        }
+      ]
+    }
+  ]
+}

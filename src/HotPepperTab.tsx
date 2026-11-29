@@ -12,6 +12,9 @@
 
 import { useEffect, useState, type FormEvent } from 'react'
 import { HotPepperError, hotPepperMapUrl, type HotPepperResult, type HotPepperShop } from './hotpepper'
+import { displayShop } from './jaKo'
+import { useKoName } from './placeName'
+import { copyText } from './copy'
 
 type State = {
   status: 'loading' | 'ok' | 'empty' | 'error' | 'setup'
@@ -34,20 +37,34 @@ function toError(e: unknown): State {
 /** Hot Pepper 결과 한 건. 외부 링크와 출처만 제공하고 저장 동작은 없다. */
 function ShopCard({ shop }: { shop: HotPepperShop }) {
   const mapUrl = hotPepperMapUrl(shop)
+  const view = displayShop(shop)
+  const fallback = useKoName(view.nameKo ? undefined : shop.name)
+  const name = view.nameKo || fallback || shop.name
   // 사진이 없거나 로딩에 실패하면 이미지 영역을 렌더하지 않는다(기본 타일·깨진 아이콘 금지).
   const [noPhoto, setNoPhoto] = useState(false)
+  const [copied, setCopied] = useState(false)
   return (
     <li className="hp-card">
       {shop.photo && !noPhoto && (
-        <img className="hp-photo" src={shop.photo} alt={`${shop.name} 사진`} loading="lazy" onError={() => setNoPhoto(true)} />
+        <img className="hp-photo" src={shop.photo} alt={`${name} 사진`} loading="lazy" onError={() => setNoPhoto(true)} />
       )}
       <div className="hp-body">
-        <b lang="ja">{shop.name}</b>
-        {(shop.genre || shop.budget) && <small>{[shop.genre, shop.budget].filter(Boolean).join(' · ')}</small>}
-        {shop.address && <small lang="ja">{shop.address}</small>}
-        {shop.catch && <small className="hp-catch" lang="ja">{shop.catch}</small>}
-        {shop.open && <small>영업시간: <span lang="ja">{shop.open}</span></small>}
-        {shop.close && <small>휴무: <span lang="ja">{shop.close}</span></small>}
+        <b>{name}</b>
+        {view.nameJa && view.nameJa !== name && (
+          <small lang="ja">
+            {view.nameJa}{' '}
+            <button type="button" className="link" aria-label={`일본어 원문 복사: ${view.nameJa}`}
+              onClick={() => { void copyText(view.nameJa).then(ok => { if (ok) { setCopied(true); setTimeout(() => setCopied(false), 1500) } }) }}>
+              {copied ? '복사됨' : '복사'}
+            </button>
+          </small>
+        )}
+        {(view.cuisine || view.area || view.budget) && (
+          <small>{[view.cuisine, view.area, view.budget].filter(Boolean).join(' · ')}</small>
+        )}
+        {view.summary && <small className="hp-catch">{view.summary}</small>}
+        {view.hours && <small>영업시간: {view.hours}</small>}
+        {view.close && <small>휴무: {view.close}</small>}
         <span className="pcard-links">
           {shop.url && <a className="link" href={shop.url} target="_blank" rel="noreferrer">Hot Pepper에서 보기</a>}
           {mapUrl && <a className="link" href={mapUrl} target="_blank" rel="noreferrer">지도에서 보기</a>}
@@ -94,7 +111,7 @@ export function HotPepperTab({ search }: { search: (keyword: string) => Promise<
   return (
     <>
       <div className="hp-head">
-        <p className="hint"><b>Hot Pepper</b> · 지도 중심 주변 · 일본 지역 · 저장되지 않는 실시간 조회</p>
+        <p className="hint"><b>Hot Pepper</b> · 지도 중심 주변 · 저장되지 않는 실시간 조회</p>
         <form className="hp-search" onSubmit={submit}>
           <input
             value={keyword}

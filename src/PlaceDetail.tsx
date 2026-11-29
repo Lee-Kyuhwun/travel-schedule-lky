@@ -68,8 +68,9 @@ async function share(title: string, url: string, note: (m: string) => void) {
 export function PlaceDetail({ place: p, alias, saved, onToggleSave, onClose, add, inPlan }: PlaceDetailProps) {
   // 한국어 이름 (한자·로마자 이름이면 서버에서 음역; 실패하면 원래 이름)
   const name = useKoName(p.name)
-  // 상세(사진·후기·영업시간·현지 이름) — 카드가 열릴 때 한 번만 조회한다
-  const rich = useDetail(p.id, p.country)
+  // 검색 결과는 카드가 열릴 때 상세를 한 번 조회한다.
+  // DB·자체 추천으로 만든 최소 카드는 자동 호출하지 않고, 아래 버튼을 눌렀을 때만 GetPlace를 쓴다.
+  const rich = useDetail(p.id, p.country, !p.minimal)
   const rd = rich && typeof rich === 'object' ? rich : null
   // 검색 시점 또는 상세 조회 시점의 현재 영업 여부
   const openNow = rd?.openNow ?? p.openNow
@@ -96,7 +97,8 @@ export function PlaceDetail({ place: p, alias, saved, onToggleSave, onClose, add
   // 훅이므로 조건문 밖(컴포넌트 최상위)에서 호출한다.
   const googlePhotos = rd?.photos ?? []
   // Google 상세가 실패해도 좌표는 알고 있으므로 Commons 는 계속 시도한다
-  const commons = useCommonsPhotos(p, native, rd ? googlePhotos.length === 0 : rich === 'error')
+  // Google 상세를 아직 부르지 않은 최소 카드에서도 무료 Commons 사진은 먼저 보여준다.
+  const commons = useCommonsPhotos(p, native, rd ? googlePhotos.length === 0 : rich === 'error' || p.minimal === true)
   // 갤러리 후보: Google 우선, 없으면 Commons. 두 소스를 같은 모양으로 맞춘다.
   const shots: { url: string; credit?: string; page?: string; license?: string }[] = googlePhotos.length
     ? googlePhotos.map(ph => ({ url: ph.url, credit: ph.credit }))
@@ -202,6 +204,17 @@ export function PlaceDetail({ place: p, alias, saved, onToggleSave, onClose, add
 
       {/* 불러오는 중/실패 상태 */}
       {rich === 'loading' && <p className="hint">장소 정보 불러오는 중…</p>}
+      {p.minimal && rich !== 'loading' && rich !== 'error' && (
+        <p className="hint pd-minimal">
+          저장된 이름·좌표로 표시하고 있어요. 평점·사진·영업시간은 필요할 때만 불러옵니다.
+          {' '}
+          <button type="button" className="link" onClick={() => retryDetail(p.id, p.country)}>Google 정보 불러오기</button>
+        </p>
+      )}
+      {/* 최소 카드도 한도 상태를 숨기지 않는다. 버튼을 누르기 전에 왜 평점·사진이 없는지 알 수 있다. */}
+      {p.minimal && rich !== 'loading' && rich !== 'error' && placeQuotaDead() && (
+        <p className="hint">{PLACE_QUOTA_MESSAGE}</p>
+      )}
       {rich === 'error' && (
         placeQuotaDead()
           ? <p className="hint">{PLACE_QUOTA_MESSAGE}</p>

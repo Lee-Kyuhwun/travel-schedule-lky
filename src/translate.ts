@@ -11,6 +11,7 @@
 // 구글 Gemini 후기 요약·편집 요약은 영어(en-US)로만 내려온다.
 // 화면에는 한국어만 보여주기 위해 서버 번역 라우트를 거쳐 한국어로 바꾸고, 실패하면 아무것도 표시하지 않는다.
 import { useEffect, useState } from 'react'
+import { staticKo } from './jaKo'
 
 // 번역 결과 캐시 (같은 문장은 세션 동안 한 번만 번역)
 const cache = new Map<string, string>()
@@ -34,17 +35,26 @@ function pump() {
 const hasKo = (s: string) => /[가-힣]/.test(s)
 
 // translateKo: 서버 라우트로 번역 요청 (실패하면 빈 문자열). 장소명 번역(placeName.ts)도 같은 캐시·대기열을 쓴다
-export function translateKo(text: string): Promise<string> {
+// persist 는 OSM 처럼 재사용이 허용된 원문에만 켠다. Google/Hot Pepper 원문은 메모리에만 둔다.
+export function translateKo(text: string, options?: { persist?: boolean }): Promise<string> {
+  // 음식 종류·제공 조건처럼 반복되는 용어는 번역 API 대신 정적 사전을 먼저 쓴다.
+  const fixed = staticKo(text)
+  if (fixed) {
+    cache.set(text, fixed)
+    return Promise.resolve(fixed)
+  }
+  const persist = options?.persist === true
   const hit = cache.get(text)
   if (hit !== undefined) return Promise.resolve(hit)
-  const running = inflight.get(text)
+  const key = `${persist ? 'db' : 'mem'}:${text}`
+  const running = inflight.get(key)
   if (running) return running
   const p = new Promise<string>(resolve => {
     queue.push(() => {
       fetch('/api/v1/translate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text }),
+        body: JSON.stringify(persist ? { text, persist: true } : { text }),
       })
         .then(res => (res.ok ? res.json() : { text: '' }))
         .then((json: { text?: string }) => {
@@ -57,14 +67,14 @@ export function translateKo(text: string): Promise<string> {
           resolve('')
         })
         .finally(() => {
-          inflight.delete(text)
+          inflight.delete(key)
           active--
           pump()
         })
     })
     pump()
   })
-  inflight.set(text, p)
+  inflight.set(key, p)
   return p
 }
 

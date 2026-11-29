@@ -1,0 +1,250 @@
+{
+  "ok": true,
+  "generatedAt": "2026-11-29T07:24:11.275Z",
+  "source": {
+    "city": "nara",
+    "payloadPath": "/tmp/nara-ok-payload.json",
+    "fetched": false,
+    "tiles": 0,
+    "tilesOk": 0,
+    "tilesFailed": 0,
+    "endpoints": [
+      "https://overpass-api.de/api/interpreter",
+      "https://overpass.kumi.systems/api/interpreter",
+      "https://overpass.private.coffee/api/interpreter"
+    ]
+  },
+  "stats": {
+    "candidates": 75,
+    "named": 73,
+    "withCoords": 73,
+    "skippedNoName": 2,
+    "skippedNoCoords": 0,
+    "merged": 1,
+    "deduped": 72,
+    "skippedMergeReasons": {
+      "name_conflict": 13,
+      "branch_conflict": 0,
+      "distance": 0,
+      "address_conflict": 0,
+      "contact_conflict": 0,
+      "weak_evidence": 1
+    }
+  },
+  "mergeCount": 1,
+  "suspectMergeCount": 0,
+  "suspectMergeRate": 0,
+  "skippedCount": 14,
+  "merged": [
+    {
+      "keptPlaceKey": "nara:osm-way-422114751",
+      "droppedPlaceKey": "nara:osm-node-4218420200",
+      "keptName": "ママロール",
+      "droppedName": "ママロール",
+      "keptOsmId": "way/422114751",
+      "droppedOsmId": "node/4218420200",
+      "distanceM": 3.0242165,
+      "reason": "merged_duplicate",
+      "evidence": [
+        "same_name_with_branch",
+        "distance_3.0m_lte_25m",
+        "very_close_same_name_no_conflict"
+      ],
+      "audit": {
+        "verdict": "safe",
+        "reason": "같은 이름 + 10m 이내 + 충돌 신호 없음",
+        "signals": [
+          "same_name_with_branch",
+          "distance_3.0m_lte_25m",
+          "very_close_same_name_no_conflict"
+        ]
+      }
+    }
+  ],
+  "skipped": [
+    {
+      "keptPlaceKey": "nara:osm-way-344632496",
+      "droppedPlaceKey": "nara:osm-way-364078195",
+      "keptName": "まる万食堂",
+      "droppedName": "大和流たこ焼",
+      "keptOsmId": "way/344632496",
+      "droppedOsmId": "way/364078195",
+      "distanceM": 23.9910617,
+      "reason": "name_conflict",
+      "evidence": [
+        "normalized_name_with_branch_differs"
+      ]
+    },
+    {
+      "keptPlaceKey": "nara:osm-way-364078195",
+      "droppedPlaceKey": "nara:osm-way-364078196",
+      "keptName": "大和流たこ焼",
+      "droppedName": "天ぷら やぶ",
+      "keptOsmId": "way/364078195",
+      "droppedOsmId": "way/364078196",
+      "distanceM": 23.4899561,
+      "reason": "name_conflict",
+      "evidence": [
+        "normalized_name_with_branch_differs"
+      ]
+    },
+    {
+      "keptPlaceKey": "nara:osm-node-12582310155",
+      "droppedPlaceKey": "nara:osm-node-14000350566",
+      "keptName": "しゃぶ葉",
+      "droppedName": "資さんうどん",
+      "keptOsmId": "node/12582310155",
+      "droppedOsmId": "node/14000350566",
+      "distanceM": 16.3174937,
+      "reason": "name_conflict",
+      "evidence": [
+        "normalized_name_with_branch_differs"
+      ]
+    },
+    {
+      "keptPlaceKey": "nara:osm-node-3681746641",
+      "droppedPlaceKey": "nara:osm-node-3681747389",
+      "keptName": "ほっかほっか亭",
+      "droppedName": "炭火焼き 豆たん",
+      "keptOsmId": "node/3681746641",
+      "droppedOsmId": "node/3681747389",
+      "distanceM": 6.9423312,
+      "reason": "name_conflict",
+      "evidence": [
+        "normalized_name_with_branch_differs"
+      ]
+    },
+    {
+      "keptPlaceKey": "nara:osm-node-4092453274",
+      "droppedPlaceKey": "nara:osm-node-4634876416",
+      "keptName": "K coffee",
+      "droppedName": "つむぎ",
+      "keptOsmId": "node/4092453274",
+      "droppedOsmId": "node/4634876416",
+      "distanceM": 18.2323041,
+      "reason": "name_conflict",
+      "evidence": [
+        "normalized_name_with_branch_differs"
+      ]
+    },
+    {
+      "keptPlaceKey": "nara:osm-way-364078195",
+      "droppedPlaceKey": "nara:osm-way-364078210",
+      "keptName": "大和流たこ焼",
+      "droppedName": "美どり食堂",
+      "keptOsmId": "way/364078195",
+      "droppedOsmId": "way/364078210",
+      "distanceM": 8.3241029,
+      "reason": "name_conflict",
+      "evidence": [
+        "normalized_name_with_branch_differs"
+      ]
+    },
+    {
+      "keptPlaceKey": "nara:osm-way-364078196",
+      "droppedPlaceKey": "nara:osm-way-364078210",
+      "keptName": "天ぷら やぶ",
+      "droppedName": "美どり食堂",
+      "keptOsmId": "way/364078196",
+      "droppedOsmId": "way/364078210",
+      "distanceM": 17.0189276,
+      "reason": "name_conflict",
+      "evidence": [
+        "normalized_name_with_branch_differs"
+      ]
+    },
+    {
+      "keptPlaceKey": "nara:osm-node-13142161501",
+      "droppedPlaceKey": "nara:osm-node-5795264757",
+      "keptName": "Dam Gia Quan",
+      "droppedName": "やっこ寿し",
+      "keptOsmId": "node/13142161501",
+      "droppedOsmId": "node/5795264757",
+      "distanceM": 5.6086048,
+      "reason": "name_conflict",
+      "evidence": [
+        "normalized_name_with_branch_differs"
+      ]
+    },
+    {
+      "keptPlaceKey": "nara:osm-node-11404951569",
+      "droppedPlaceKey": "nara:osm-node-5795265659",
+      "keptName": "Cafe Siesta",
+      "droppedName": "鳥焼肉 俺の家",
+      "keptOsmId": "node/11404951569",
+      "droppedOsmId": "node/5795265659",
+      "distanceM": 22.9431551,
+      "reason": "name_conflict",
+      "evidence": [
+        "normalized_name_with_branch_differs"
+      ]
+    },
+    {
+      "keptPlaceKey": "nara:osm-node-5802895559",
+      "droppedPlaceKey": "nara:osm-node-5802905259",
+      "keptName": "Bon やなぎ店",
+      "droppedName": "柳楽陽だまりCafe",
+      "keptOsmId": "node/5802895559",
+      "droppedOsmId": "node/5802905259",
+      "distanceM": 21.7736545,
+      "reason": "name_conflict",
+      "evidence": [
+        "normalized_name_with_branch_differs"
+      ]
+    },
+    {
+      "keptPlaceKey": "nara:osm-node-5802910154",
+      "droppedPlaceKey": "nara:osm-node-5802910653",
+      "keptName": "柿の葉ずし 総本家 平宗",
+      "droppedName": "イノ",
+      "keptOsmId": "node/5802910154",
+      "droppedOsmId": "node/5802910653",
+      "distanceM": 15.2718558,
+      "reason": "name_conflict",
+      "evidence": [
+        "normalized_name_with_branch_differs"
+      ]
+    },
+    {
+      "keptPlaceKey": "nara:osm-node-5802895559",
+      "droppedPlaceKey": "nara:osm-node-5802911257",
+      "keptName": "Bon やなぎ店",
+      "droppedName": "Bon やなぎ店",
+      "keptOsmId": "node/5802895559",
+      "droppedOsmId": "node/5802911257",
+      "distanceM": 20.5008963,
+      "reason": "weak_evidence",
+      "evidence": [
+        "same_name_with_branch",
+        "distance_20.5m_lte_25m",
+        "no_shared_address_or_contact"
+      ]
+    },
+    {
+      "keptPlaceKey": "nara:osm-node-5802905259",
+      "droppedPlaceKey": "nara:osm-node-5802911257",
+      "keptName": "柳楽陽だまりCafe",
+      "droppedName": "Bon やなぎ店",
+      "keptOsmId": "node/5802905259",
+      "droppedOsmId": "node/5802911257",
+      "distanceM": 9.3868621,
+      "reason": "name_conflict",
+      "evidence": [
+        "normalized_name_with_branch_differs"
+      ]
+    },
+    {
+      "keptPlaceKey": "nara:osm-node-6277955416",
+      "droppedPlaceKey": "nara:osm-node-6277958387",
+      "keptName": "亀すし",
+      "droppedName": "みかさ屋食堂",
+      "keptOsmId": "node/6277955416",
+      "droppedOsmId": "node/6277958387",
+      "distanceM": 17.9646045,
+      "reason": "name_conflict",
+      "evidence": [
+        "normalized_name_with_branch_differs"
+      ]
+    }
+  ]
+}

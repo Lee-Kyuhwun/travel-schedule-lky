@@ -13,24 +13,28 @@
 // 마커 클릭 시 상세 카드. 저장/삭제는 상태를 바꾸면 즉시 반영된다(낙관적 저장 경로 그대로).
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { CATS, catOf, ratingLabel, type AppState, type Cat, type Collection, type PlaceRef } from './logic'
-import { ensure, infoOf, placeQuotaDead, retry, usePlaces, type Entry } from './places'
+import { ensure, infoOf, placeQuotaDead, retry, usePlaces, type Entry, type PlaceSeed } from './places'
+import { curatedSpotForId } from './lib/curatedPlace'
 import { cachedPlaceCoord, loadPlaceCoords } from './lib/placeCoordCache'
 import type { PlaceCoord } from './lib/placeCoord'
 import { placeInfoOfFocus, resolveMapFocus } from './lib/mapFocus'
 import { GoogleMap } from './GoogleMap'
 import type { MapProps } from './MapView'
-import { CAT_ICON, I, Icon, iconOf } from './Cover'
+import { CAT_ICON, Icon, iconOf } from './Cover'
 import { PlaceDetail } from './PlaceDetail'
 import { useKoName } from './placeName'
+import { Button, EmptyState, FilterChip, Header, PlaceCard, PlaceList } from './ui'
 
 type Props = {
   vault: PlaceRef[]
   collections: Collection[]
   update: (fn: (d: AppState) => void) => void
   onBack: () => void
+  /** 비어 있을 때 여행 탐색으로 보낸다. */
+  onExplore?: () => void
 }
 
-export function VaultScreen({ vault, collections, update, onBack }: Props) {
+export function VaultScreen({ vault, collections, update, onBack, onExplore }: Props) {
   // 장소 정보 캐시 (Google). 저장된 것은 Place ID 뿐이라 열 때마다 다시 조회한다
   const get = usePlaces()
   // 카테고리 필터 ('' = 전체)
@@ -53,8 +57,22 @@ export function VaultScreen({ vault, collections, update, onBack }: Props) {
   const fitted = useRef(false)
   // 보관함 장소 id 목록을 문자열 키로 (조회 트리거)
   const idsKey = vault.map(v => v.placeId).join('|')
-  // id 목록이 바뀔 때만 상세를 확보한다
-  useEffect(() => { ensure(vault.map(v => v.placeId)) }, [idsKey, vault])
+  // 보관함 별칭과 PINLOG 추천 이름/좌표를 먼저 사용한다. Google 상세는 카드에서 요청할 때만 조회한다.
+  const seeds = useMemo<PlaceSeed[]>(() => vault.map(v => {
+    const spot = curatedSpotForId(v.placeId)
+    const cat = spot
+      ? (spot.kind === 'food' ? 'restaurant' : spot.kind === 'cafe' || spot.kind === 'dessert' ? 'cafe' : spot.kind === 'sight' ? 'sight' : spot.kind === 'shopping' ? 'shopping' : undefined)
+      : undefined
+    const name = v.alias ?? spot?.ko
+    return {
+      id: v.placeId,
+      ...(name ? { name } : {}),
+      ...(spot ? { lat: spot.lat, lng: spot.lng, country: 'JP', ...(cat ? { cat } : {}) } : {}),
+    }
+  }), [vault])
+  const seedsKey = seeds.map(s => `${s.id}:${s.name ?? ''}:${s.lat ?? ''}:${s.lng ?? ''}`).join('|')
+  // id/별칭/좌표가 바뀔 때만 최소 카드를 보장한다.
+  useEffect(() => { ensure(vault.map(v => v.placeId), seeds) }, [idsKey, seedsKey]) // eslint-disable-line react-hooks/exhaustive-deps
   // 저장된 좌표(30일 허용)를 한 번의 batch로 읽는다. Google 상세 조회와 독립적이다.
   useEffect(() => {
     let alive = true
@@ -145,13 +163,20 @@ export function VaultScreen({ vault, collections, update, onBack }: Props) {
   if (!fitted.current && results.length) fitted.current = true
   const fitKey = fitted.current ? 'vault:fitted' : 'vault:pending'
 
+  if (!vault.length) return (
+    <div className="vault-screen">
+      <Header className="vault-head" title="보관함" meta="0곳" onBack={onBack} backLabel="뒤로" />
+      <EmptyState
+        title="보관함이 비어 있어요."
+        description="마음에 드는 장소를 찾아 보관함에 저장하면 지도와 목록으로 모아볼 수 있어요."
+        action={onExplore ? <Button variant="primary" onClick={onExplore}>여행 탐색</Button> : undefined}
+      />
+    </div>
+  )
+
   return (
     <div className="vault-screen">
-      <header className="vault-head">
-        <button type="button" className="icon" aria-label="뒤로" onClick={onBack}><Icon d={I.back} size={22} /></button>
-        <h1>보관함</h1>
-        <span className="pill">{vault.length}곳</span>
-      </header>
+      <Header className="vault-head" title="보관함" meta={`${vault.length}곳`} onBack={onBack} backLabel="뒤로" />
       {focusNote && <p className="map-note" role="alert">{focusNote} <button type="button" className="link" onClick={() => setFocusNote('')}>닫기</button></p>}
 
       <div className="vault-body">
@@ -176,37 +201,37 @@ export function VaultScreen({ vault, collections, update, onBack }: Props) {
         <div className="vault-side">
           {/* 카테고리 필터 */}
           <div className="vault-chips" role="group" aria-label="카테고리 필터">
-            <button type="button" className={cat === '' ? 'on' : ''} aria-pressed={cat === ''} onClick={() => setCat('')}>전체</button>
+            <FilterChip active={cat === ''} onClick={() => setCat('')}>전체</FilterChip>
             {CATS.map(c => (
-              <button key={c.id} type="button" className={cat === c.id ? 'on' : ''} aria-pressed={cat === c.id} onClick={() => setCat(c.id)}>
+              <FilterChip key={c.id} active={cat === c.id} onClick={() => setCat(c.id)}>
                 <Icon d={CAT_ICON[c.id]} size={14} />{c.label}
-              </button>
+              </FilterChip>
             ))}
           </div>
           {/* 컬렉션 필터 (있을 때만) */}
           {collections.length > 0 && (
             <div className="vault-chips" role="group" aria-label="컬렉션 필터">
-              <button type="button" className={col === '' ? 'on' : ''} aria-pressed={col === ''} onClick={() => setCol('')}>모든 컬렉션</button>
+              <FilterChip active={col === ''} onClick={() => setCol('')}>모든 컬렉션</FilterChip>
               {collections.map(k => (
-                <button key={k.id} type="button" className={col === k.id ? 'on' : ''} aria-pressed={col === k.id} onClick={() => setCol(k.id)}>
+                <FilterChip key={k.id} active={col === k.id} onClick={() => setCol(k.id)}>
                   {k.name} <small>{k.placeIds.length}</small>
-                </button>
+                </FilterChip>
               ))}
             </div>
           )}
 
           {/* 목록 */}
           {!vault.length
-            ? <p className="empty">보관함이 비어 있어요. 장소를 찾아 <b>보관함에 저장</b>을 눌러보세요.</p>
+            ? <EmptyState title={<>보관함이 비어 있어요. 장소를 찾아 <b>보관함에 저장</b>을 눌러보세요.</>} />
             : !list.length
-              ? <p className="empty">조건에 맞는 저장 장소가 없어요.</p>
+              ? <EmptyState title="조건에 맞는 저장 장소가 없어요." />
               : (
-                <ul className="list vault-list">
+                <PlaceList className="vault-list" label="저장한 장소">
                   {list.map(v => (
                     <VaultRow key={v.placeId} placeId={v.placeId} alias={v.alias} note={v.note} entry={get(v.placeId)}
                       selected={sel === v.placeId} onPick={() => pick(v.placeId)} onRemove={() => remove(v.placeId)} />
                   ))}
-                </ul>
+                </PlaceList>
               )}
         </div>
       </div>
@@ -223,21 +248,21 @@ function VaultRow({ placeId, alias, note, entry, selected, onPick, onRemove }: {
   const ko = useKoName(p?.name)
   const name = alias ?? ko ?? '저장한 장소'
   return (
-    <li className={'vault-row' + (selected ? ' sel' : '')}>
-      <button type="button" className="vault-row-main" onClick={onPick} aria-pressed={selected}>
-        <span className="tile"><Icon d={iconOf(p ?? {})} /></span>
-        <div>
-          <b>{name}</b>
-          {p?.cuisineLabel && <small className="pcard-cuisine">{p.cuisineLabel}</small>}
-          {p && <small>{catOf(p.cat)?.label ?? '장소'} · {p.address}</small>}
-          {p && <small className={'rating' + (p.rating == null ? ' none' : '')}>{ratingLabel(p)}</small>}
-          {note && <small className="note">{note}</small>}
-          {entry === 'error' && (placeQuotaDead()
-            ? <small className="hint">Google 상세 정보는 지금 표시할 수 없어요. 저장한 장소는 그대로 남아 있어요.</small>
-            : <small className="error">정보를 불러오지 못했어요. <button type="button" className="link" onClick={() => retry(placeId)}>다시 시도</button></small>)}
-        </div>
-      </button>
-      <button type="button" className="btn" aria-label={`${name} 보관함에서 빼기`} onClick={onRemove}>빼기</button>
-    </li>
+    <PlaceCard
+      title={name}
+      meta={p ? `${catOf(p.cat)?.label ?? '장소'} · ${p.address}` : undefined}
+      description={p?.cuisineLabel ?? (p ? ratingLabel(p) : undefined)}
+      media={<span className="tile"><Icon d={iconOf(p ?? {})} /></span>}
+      selected={selected}
+      onOpen={onPick}
+      openLabel={`${name} 지도에서 보기`}
+      note={<>
+        {note && <span className="ui-place-card-desc">{note}</span>}
+        {entry === 'error' && (placeQuotaDead()
+          ? <span className="hint">Google 상세 정보는 지금 표시할 수 없어요. 저장한 장소는 그대로 남아 있어요.</span>
+          : <span className="error">정보를 불러오지 못했어요. <button type="button" className="link" onClick={() => retry(placeId)}>다시 시도</button></span>)}
+      </>}
+      action={<Button aria-label={`${name} 보관함에서 빼기`} onClick={onRemove}>빼기</Button>}
+    />
   )
 }

@@ -1,13 +1,24 @@
 ---
 title: 알려진 문제·낡은 문서·빈 곳
 type: issue
-updated: 2026-11-28
-sources: [README.md, docs/database.md, src/]
+updated: 2026-11-29
+sources: [README.md, docs/database.md, src/, src/discoverySocial.ts, src/SnsTrend.tsx]
 ---
 
 # 알려진 문제·낡은 문서·빈 곳
 
 해결하면 항목을 지우지 말고 `해결(날짜, 커밋)` 으로 표시한다.
+
+## Google DB First·월간 예산 (2026-11-29)
+- [ ] **운영 Supabase 미적용**: `20261129140000_google_usage_monthly.sql`은 로컬 DB에만 적용했다. 원격에 적용하기 전에는 새 앱 코드의 11인자 `reserve_google_api_call` 호출이 실패해 로컬 폴백으로 떨어진다. 배포 전 `supabase db push` 대상 확인 필요.
+- [ ] **사진 미디어가 앱 카운터 밖**: 상세 응답의 photo URI를 `<img>`로 읽는 요청은 `withGoogleUsage`를 거치지 않는다. Place Photos SKU 청구 여부·횟수는 Google Cloud 사용량에서 별도 확인해야 한다 → [DB First](concepts/google-db-first.md).
+- [ ] **실제 429·월간 소진 미재현**: 2026-11-29 검증은 로컬 RPC와 Mock 벤치마크다. 실제 Google 429, 월간 무료 구간 소진, Vercel 다중 인스턴스 경쟁은 재현하지 않았다.
+- [x] **DB First UI 일부 확인(2026-11-29)**: Playwright `trip-discovery.spec.ts` desktop/mobile 2/2로 추천 최소 카드, quota 안내, 저장·일정 추가를 확인했다. 다만 실제 저장 여행을 새로고침해 L2 좌표로 복원되는 경로와 `Google 정보 불러오기`의 실제 성공 응답은 로그인 실데이터로 확인하지 않았다.
+- [ ] **기존 flow E2E 불일치**: `flow.spec.ts`는 여행 생성 후 편집 화면 제목을 기대하지만 현재 앱은 TripHome으로 이동한다. 이번 DB First 변경과 별개로 테스트 기대값 정리가 필요하다.
+
+## 동시 편집으로 인한 쇼핑 모델 불일치 (2026-11-29)
+- [ ] **최종 타입·단위 테스트 실패**: 다른 편집 세션이 15:26~15:27에 `src/logic.ts`의 `ShopItem`을 축소하고 `src/Sheet.tsx`·`src/convini.ts`를 수정했지만 `src/logic.test.ts`·`src/convini.test.ts`·`src/lib/db.test.ts`와 `Sheet.tsx`의 쇼핑 UI는 이전 API(`shopAmount`, `shopGroups`, `shopSummary`, `qty`, `priceMode`, `taxRate`, `taxFree`, `store`, `useFor`)를 그대로 참조한다. 15:33 `npx tsc --noEmit` 실패, `npm test` 119/122. 디자인 작업은 이 파일들을 되돌리지 않았다. 쇼핑 모델 변경을 마친 세션이 UI·테스트·DB 매핑을 함께 정리해야 한다.
+- [ ] **디자인 최종 검증 차단**: 위 때문에 최종 트리에서 `npm run build`와 전체 `npm test`를 통과로 기록할 수 없다. 디자인 계층은 `design:check`·`wiki:check` PASS, 디자인 변경 시점에는 tsc 0·164/164·build 성공이었다. → [디자인 시스템](features/design-system.md) §9.
 
 ## 낡은 문서
 - [ ] **README.md**: 구조 섹션이 `src/demo.ts`(현재 없음)와 Leaflet 데모 지도를 설명하고, `구조` 제목이 두 번 나온다. ADR 은 데모 모드를 제거했다고 적었다. (2026-11-27 확인)
@@ -84,7 +95,7 @@ sources: [README.md, docs/database.md, src/]
 - [ ] **메뉴 수준 정보 없음**: `一蘭`의 돈코츠, `美津の`의 오코노미야키처럼 Google 타입·상호명에 없는 조리법은 표시하지 않는다. 리뷰 요약을 파싱해 추측하지 않는다. 사용자 예시와 달리 `美津の`는 `japanese_restaurant`만 있으면 라벨을 숨기는 것이 정상 동작이다.
 - [ ] **브라우저 시각 검증 없음**: 검색 카드·지도 상세·보관함에서 새 라벨 줄의 320px 모바일·폴더블 힌지·태블릿 줄바꿈/높이를 실제 클릭으로 확인하지 않았다. `npm run check`(61/61)·`npm run build`만 통과했다.
 - [ ] **음식 종류 필터 미구현**: 기존 카테고리 칩만 유지한다. 세부 필터가 필요하면 라벨 문자열이 아니라 확인된 Google 타입 키를 클라이언트에서 거르는 방식으로 추가 검토한다(추가 API 0회).
-- [ ] **Hot Pepper 장르 한국어화 없음**: Hot Pepper 탭의 `genre`는 일본어 원문 그대로다. Google `cuisineLabelOf`와 별도 매핑이 필요하다.
+- [x] **Hot Pepper 장르 한국어화 없음 (2026-11-29 해결)**: 여행 홈 라이브 목록·상세와 `HotPepperTab`이 `displayShop`의 `jaKo.ts` 정적 분류를 쓴다. 오사카 라이브 20행·상세에서 일본어 이름/음식 종류 잔여 0, 상세 원문 복사 확인. Hot Pepper 탭 자체를 브라우저에서 열어 본 검증은 아직 없다.
 - [ ] **영구 분류 캐시 없음**: Google 콘텐츠 정책상 `cuisineLabel`을 DB/localStorage에 저장하지 않는다. 오프라인·할당량 소진 시 라벨은 보이지 않는다.
 
 ## 일차 이동 (2026-11-28)
@@ -105,3 +116,22 @@ sources: [README.md, docs/database.md, src/]
 - [ ] **실제 현지 원문 미검증**: GetPlace 일일 한도 소진으로 실제 앱의 `nativeName` 행과 복사 버튼을 열지 못했다. fixture 로 한국어·일본어 긴 이름 레이아웃만 확인했고, 실제 응답의 원문 유무·표시는 **미확인**이다 → [장소 상세](features/place-detail-and-gallery.md).
 - [ ] **실기기 터치 미검증**: `pointer: coarse` 40×40 규칙은 CSS 코드로만 확인했다. 실제 모바일·폴더블에서 터치 영역과 토스트 위치를 눌러 확인하지 않았다.
 - [ ] **전체 테스트 1건 실패(다른 작업)**: 2026-11-28 `npm run check` 는 tsc 0, 테스트 107/108 이었다. `src/hotpepper.test.ts:34` 의 표기·가나 읽기 병합 기대값이 실제 `G1/H1` 분리와 달라 실패했다. 이번 이름 복사 변경과 무관한 동시 작업 파일이며, 해당 작업에서 수정이 필요하다.
+
+## 디자인 시스템 v5 (2026-11-29)
+- [x] **320px 홈 헤더 잘림**: `max-width:359px`에서 로고·검색·로그아웃 간격을 줄이고 `새 여행` 라벨을 아이콘으로 축약해 가로 넘침 0.
+- [x] **편의점 390px 헤더·거터**: `.cv-home/.cv-guide`에 `padding-inline`을 적용하고 599px 이하 헤더를 1열로 바꿔 `내 사올 것` 버튼이 화면 밖으로 나가던 문제를 고쳤다.
+- [x] **보관함 0곳 레이아웃**: 빈 상태에서 지도·필터를 렌더하지 않고 EmptyState + `여행 탐색` CTA만 보여 준다. 1280px에서 버튼이 세로로 늘어나던 grid stretch도 `align-content:center`로 수정했다.
+- [x] **저장 상태 배지**: `저장됨`이 화면 상단에 계속 떠 있던 것을 시각적으로 숨기고, `저장 중/실패`만 보이게 했다. `data-sync`는 E2E를 위해 DOM에 남긴다.
+- [x] **SNS 중복 active**: 주제 `전체`와 종류 `모든 종류`가 동시에 파란 링으로 보이던 중복 칩을 제거하고, 종류 칩을 다시 누르면 전체로 돌아가게 했다.
+- [x] **2560px 홈 하단 내비**: 1024px+에서 하단 3개 내비를 숨기고 헤더 `보관함` 링크로 대체해 내비가 화면 전체를 가로지르던 문제를 없앴다.
+- [ ] **실제 Galaxy Z Fold 미검증**: 673/841 viewport와 CSS 힌지 규칙만 확인했다. 물리 힌지·접기·터치 목표는 미확인이다 → [디자인 시스템](features/design-system.md).
+- [ ] **2020 트리플 공식 픽셀 미확정**: 공개 자료로 hex·폰트·간격을 확정할 수 없다. PINLOG 토큰은 구조 기반 자체 토큰이며 트리플 공식 값이 아니다 → [트리플 레퍼런스](concepts/triple-ui-reference.md).
+- [ ] **CI 미실행**: `.github/workflows/design-check.yml`은 로컬에서 파일만 검토했고 GitHub Actions에서 실행하지 않았다. 인증 Visual Regression은 `E2E_DESIGN_*` secret이 없으면 skip한다.
+- [ ] **Visual Regression 마스킹**: 사진·지도는 `design-mask.css`로 가려 레이아웃만 비교한다. 사진 내용·색은 실제 캡처를 사람이 검토해야 한다 → [디자인 v5 스크린샷](artifacts/design-v5/README.md).
+
+## SNS 트렌드 장소 발견 (2026-11-29)
+- [ ] **SNS API 자격 없음**: Instagram·TikTok·네이버 블로그는 공식 자격이 없어 자동 수집하지 않는다. 수동 원본 링크 등록만 가능하다 → [SNS 트렌드](concepts/sns-trend-discovery.md).
+- [ ] **YouTube 반응 지표 없음**: Data API 키가 없어 조회수·좋아요·언급 증가율을 저장하지 못했다. `popularityVerified`는 전부 false이고 화면은 `최근 소개`다. Google 리뷰 수로 대체하지 않는다.
+- [ ] **SNS 규모가 작음**: 최근 120일 13곳/33행. 교토 2곳·나라 4곳뿐이라 빈 주제 섹션이 생길 수 있다. 자동 제목 매칭의 대규모 precision은 측정하지 않았다.
+- [ ] **원격·실기기 미검증**: 원격 Supabase migration·배포, 실제 Galaxy Z Fold를 확인하지 않았다. 673×841은 CSS 뷰포트이며 물리 힌지·접기 동작은 아니다.
+- [ ] **flow E2E 불일치**: 기존 `flow.spec.ts`는 여행 생성 후 편집 화면 제목을 기대하지만 현재 앱은 TripHome으로 이동한다. 2026-11-29 러너 재시작으로 상세 결과가 유실됐고, 이번 SNS 변경과 별개다.

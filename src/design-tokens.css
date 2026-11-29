@@ -1,0 +1,190 @@
+/*
+ * PINLOG design tokens — single source of truth.
+ * 근거: DESIGN.md §1~2. 2020 트리플 화면 구조·내비게이션은 3자 분석,
+ * 2025 공식 개편은 콘텐츠 탐색 참고, 2026 oh-my-design 관측값은 방향 참고일 뿐
+ * 트리플 공식 토큰이 아니다.
+ * 브랜드 블루 #368FFF는 흰 글자 대비 3.22:1이라 작은 본문에 쓰지 않는다.
+ * 작은 액션은 --color-action(#1F6FE5, 4.70:1), 파란 글자는 --color-action-ink(6.65:1)를 쓴다.
+ */
+:root {
+  color-scheme: light;
+
+  /* Brand */
+  --color-brand: #368fff;
+  --color-sky: #1aadf6;
+  --color-teal: #0ecedb;
+  --color-action: #1f6fe5;
+  --color-action-pressed: #185ec4;
+  --color-action-ink: #0b57c2;
+  --color-action-soft: #f1f7ff;
+  --color-action-wash: rgba(54, 143, 255, 0.08);
+  --color-teal-ink: #08727a;
+
+  /* Surfaces */
+  --color-bg: #ffffff;
+  --color-surface: #f5f6f7;
+  --color-surface-subtle: #f7f8f9;
+  --color-surface-raised: #ffffff;
+  --color-overlay: rgba(15, 23, 34, 0.52);
+  --color-overlay-strong: rgba(15, 23, 34, 0.72);
+  --color-on-dark: #ffffff;
+  --color-on-dark-muted: rgba(255, 255, 255, 0.78);
+
+  /* Text */
+  --color-heading: #1b1d1f;
+  --color-body: #3a3e41;
+  --color-muted: #686e75;
+  --color-subtle: #7e848a;
+  --color-on-primary: #ffffff;
+
+  /* Borders */
+  --color-border: #e8eaec;
+  --color-border-strong: #d4d8dc;
+  --color-border-control: #8a929b;
+
+  /* Semantic (all text colors >= 4.5:1 on white) */
+  --color-danger: #b02a30;
+  --color-danger-soft: #fff1f1;
+  --color-danger-border: #f0c7c9;
+  --color-success: #157347;
+  --color-success-soft: #eef8f2;
+  --color-warning: #8a5805;
+  --color-warning-soft: #fff7e8;
+  --color-warning-border: #ead7b3;
+
+  /* Convenience-store brand marks (content identity, not theme accents) */
+  --color-brand-seven: #b52b1f;
+  --color-brand-seven-soft: #fff0ee;
+  --color-brand-family: #087a4b;
+  --color-brand-family-soft: #e9f8f0;
+  --color-brand-lawson: #1b5fae;
+  --color-brand-lawson-soft: #edf4ff;
+  --color-brand-ministop: #0a6c88;
+  --color-brand-ministop-soft: #e9f7fb;
+  --color-brand-other: #4b5563;
+  --color-brand-other-soft: #f3f4f6;
+
+  /* Map / media exceptions */
+  --color-map-bg: #e8eaed;
+  --color-map-me: #1a73e8;
+  --color-map-me-halo: rgba(26, 115, 232, 0.25);
+  --color-map-label: #1c1e20;
+  --color-media-bg: #eef1f4;
+  --color-photo-shade: rgba(15, 23, 34, 0.78);
+  --color-photo-shade-soft: rgba(15, 23, 34, 0.18);
+  --color-photo-caption: rgba(15, 23, 34, 0.6);
+  --color-glass: rgba(255, 255, 255, 0.94);
+
+  /* Typography */
+  --font-sans: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Segoe UI", "Noto Sans KR", "Malgun Gothic", sans-serif;
+  --font-head: var(--font-sans);
+  --font-body: var(--font-sans);
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --type-caption: 12px;
+  --type-meta: 13px;
+  --type-body: 15px;
+  --type-card-title: 16px;
+  --type-heading: 20px;
+  --type-section: 22px;
+  --type-title: 28px;
+  --type-display: 34px;
+  --type-hero: 40px;
+  --leading-tight: 1.2;
+  --leading-title: 1.3;
+  --leading-body: 1.55;
+  --leading-relaxed: 1.65;
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+  --weight-heavy: 800;
+
+  /* Spacing: 4px base */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 28px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+  --space-20: 80px;
+
+  /* Shape */
+  --radius-xs: 4px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+  --radius-pill: 999px;
+
+  /* Controls */
+  --control-sm: 36px;
+  --control-md: 44px;
+  --control-lg: 52px;
+  --control-xl: 56px;
+  --icon-sm: 16px;
+  --icon-md: 20px;
+  --icon-lg: 24px;
+
+  /* Layout */
+  --layout-max: 1200px;
+  --layout-reading: 720px;
+  --layout-gutter: 20px;
+  --layout-rail: 72px;
+  --layout-list: 380px;
+  --layout-sheet: 420px;
+
+  /* Elevation: use sparingly; borders separate first */
+  --shadow-rest: 0 1px 2px rgba(20, 30, 40, 0.04);
+  --shadow-raised: 0 4px 12px rgba(20, 30, 40, 0.08);
+  --shadow-floating: 0 6px 20px rgba(20, 30, 40, 0.12);
+  --shadow-modal: 0 16px 48px rgba(20, 30, 40, 0.18);
+  --shadow-sheet: 0 -8px 24px rgba(20, 30, 40, 0.1);
+
+  /* Motion */
+  --dur-fast: 120ms;
+  --dur: 180ms;
+  --dur-slow: 240ms;
+  --ease: cubic-bezier(0.2, 0.7, 0.3, 1);
+
+  /* Legacy aliases kept while components migrate. Do not add new names. */
+  --bg: var(--color-bg);
+  --surface: var(--color-surface-raised);
+  --surface-2: var(--color-surface);
+  --inset: var(--color-surface-subtle);
+  --line: var(--color-border);
+  --line-strong: var(--color-border-strong);
+  --text: var(--color-heading);
+  --muted: var(--color-muted);
+  --accent: var(--color-action);
+  --accent-deep: var(--color-action-ink);
+  --accent-ink: var(--color-on-primary);
+  --accent-ghost: var(--color-action-wash);
+  --accent-glow: rgba(31, 111, 229, 0.3);
+  --danger: var(--color-danger);
+  --danger-ghost: var(--color-danger-soft);
+  --font-head: var(--font-sans);
+  --font-body: var(--font-sans);
+  --fs-xs: var(--type-caption);
+  --fs-sm: var(--type-meta);
+  --fs-md: var(--type-body);
+  --fs-lg: var(--type-heading);
+  --fs-xl: var(--type-display);
+  --s-1: var(--space-1);
+  --s-2: var(--space-2);
+  --s-3: var(--space-3);
+  --s-4: var(--space-4);
+  --s-5: var(--space-6);
+  --s-6: var(--space-10);
+  --r-sm: var(--radius-sm);
+  --r-md: var(--radius-md);
+  --r-lg: var(--radius-md);
+  --r-xl: var(--radius-lg);
+  --r-pill: var(--radius-pill);
+  --list-w: 460px;
+  --sheet-w: 380px;
+}

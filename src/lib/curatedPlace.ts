@@ -23,6 +23,11 @@ const loadedKeys = new Set<string>()
 /** 이미 연결된 place_id (없으면 undefined). 렌더 중 동기 조회용. */
 export const curatedIdOf = (key: string) => DISCOVERY_PLACE_IDS[key] ?? ids.get(key)
 
+/** 서버가 이미 찾아 둔 place_id 를 L1 캐시에 등록한다. 카드 첫 클릭의 Text Search 를 줄인다. */
+export function registerCuratedIds(rows: readonly { key: string; placeId?: string }[]): void {
+  for (const row of rows) if (row.placeId) ids.set(row.key, row.placeId)
+}
+
 /** 일정·지도에서 Place ID로 발행된 편집 좌표를 되찾는다. */
 const spotKeysById = new Map(Object.entries(DISCOVERY_PLACE_IDS).flatMap(([key, id]) => id ? [[id, key]] : []))
 export const curatedSpotForId = (id: string) => {

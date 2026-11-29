@@ -285,6 +285,8 @@ export type PlaceInfo = {
   cuisineLabel?: string
   // source는 문자열 리터럴 타입 (항상 "google"만 가능)
   source: 'google'; country?: string; area?: string
+  /** true면 DB·자체 추천의 이름/좌표만으로 만든 최소 정보. 평점·사진은 아직 조회하지 않았다. */
+  minimal?: true
   // gist: 구글 Gemini 후기 요약 (지도 카드와 목록 카드에서 함께 보여준다)
   gist?: { text: string; note?: string }
   /** 검색 시점의 현재 영업 여부. Google 콘텐츠라 DB에 저장하지 않고 런타임 검색 캐시에만 둔다. */
@@ -357,7 +359,8 @@ export type Trip = {
 export type AppState = { version: 2; trips: Trip[]; vault: PlaceRef[]; collections: Collection[]; lastTripId?: string }
 
 // DAY_COLORS: 일차별 색상 상수 배열 (static final List<String>)
-export const DAY_COLORS = ['#8b5cf6', '#ed1572', '#1f9bc5', '#f59e0b', '#10b981', '#ef4444', '#6366f1']
+// 일차 구분 색: 지도 핀·타임라인 데이터 시각화 전용 팔레트. design-tokens.css 의 파랑·틸·슬레이트 범위 안에서만 고른다.
+export const DAY_COLORS = ['#1e40af', '#0369a1', '#0f766e', '#475569', '#1d4ed8', '#0e7490', '#334155']
 // uid: 랜덤 8자리 id 생성 (36진수 문자열 변환 후 잘라냄, UUID 대용)
 export const uid = (): string => crypto.randomUUID() // DB 기본키가 UUID 이므로 (Java 의 UUID.randomUUID())
 

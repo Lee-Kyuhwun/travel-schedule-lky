@@ -1,0 +1,582 @@
+{
+ "source": "https://global.kyoto.travel/resource/global/download/68-pdf.pdf",
+ "license": "교토시 종합 관광안내소 배포물(2026-07-31)",
+ "retrieved_at": "2026-11-29",
+ "method": "공개 목록 HTML/API/PDF에서 이름·주소·좌표·선정 정보를 직접 파싱",
+ "records": [
+  {
+   "name": "たん熊 北店",
+   "address": "リーガロイヤルホテル内",
+   "tel": "361-3815",
+   "closed": "火・水",
+   "lat": 35.0052187,
+   "lng": 135.7700554,
+   "geo_title": null,
+   "url": "https://global.kyoto.travel/resource/global/download/68-pdf.pdf"
+  },
+  {
+   "name": "美濃吉",
+   "address": "京都新阪急ホテル内",
+   "tel": "343-5327",
+   "closed": "なし",
+   "lat": 35.0100629,
+   "lng": 135.7852159,
+   "geo_title": null,
+   "url": "https://global.kyoto.travel/resource/global/download/68-pdf.pdf"
+  },
+  {
+   "name": "松山閣",
+   "address": "右・鳴滝宇多野谷20",
+   "tel": "461-4970",
+   "closed": "不定休",
+   "lat": 35.047386,
+   "lng": 135.712921,
+   "geo_title": "京都府京都市右京区鳴滝宇多野谷２０番地",
+   "url": "https://global.kyoto.travel/resource/global/download/68-pdf.pdf"
+  },
+  {
+   "name": "和久傳",
+   "address": "伊勢丹11階",
+   "tel": "365-1000",
+   "closed": "なし",
+   "lat": 35.04085,
+   "lng": 135.7475985,
+   "geo_title": null,
+   "url": "https://global.kyoto.travel/resource/global/download/68-pdf.pdf"
+  },
+  {
+   "name": "錦鶴（きんかく）",
+   "address": "北・衣笠馬場町43",
+   "tel": "462-4949",
+   "closed": "不定休（要予約）",
+   "lat": 35.037766,
+   "lng": 135.731171,
+   "geo_title": "京都府京都市北区衣笠馬場町４３番地",
+   "url": "https://global.kyoto.travel/resource/global/download/68-pdf.pdf"
+  },
+  {
+   "name": "然林房",
+   "address": "北・鷹峯北鷹峯町40",
+   "tel": "491-2231",
+   "closed": "なし",
+   "lat": 35.054616,
+   "lng": 135.7290212,
+   "geo_title": null,
+   "url": "https://global.kyoto.travel/resource/global/download/68-pdf.pdf"
+  },
+  {
+   "name": "畑かく",
+   "address": "上・上御霊前通烏丸西入",
+   "tel": "441-0610",
+   "closed": "月曜",
+   "lat": null,
+   "lng": null,
+   "geo_title": null,
+   "url": "https://global.kyoto.travel/resource/global/download/68-pdf.pdf"
+  },
+  {
+   "name": "萬重",
+   "address": "上・大宮通上立売下る",
+   "tel": "441-2131",
+   "closed": "不定休",
+   "lat": 35.0341446,
+   "lng": 135.7602635,
+   "geo_title": null,
+   "url": "https://global.kyoto.travel/resource/global/download/68-pdf.pdf"
+  },
+  {
+   "name": "天㐂",
+   "address": "上・千本通今出川上る",
+   "tel": "461-4146",
+   "closed": "月曜（祝日除く）",
+   "lat": 35.0002772,
+   "lng": 135.7589009,
+   "geo_title": null,
+   "url": "https://global.kyoto.travel/resource/global/download/68-pdf.pdf"
+  },
+  {
+   "name": "西陣魚新",
+   "address": "上・中筋通浄福寺西",
+   "tel": "441-0753",
+   "closed": "年末年始",
+   "lat": 35.027277,
+   "lng": 135.734636,
+   "geo_title": null,
+   "url": "https://global.kyoto.travel/resource/global/download/68-pdf.pdf"
+  },
+  {
+   "name": "萬亀楼",
+   "address": "上・猪熊通出水上る",
+   "tel": "441-5020",
+   "closed": "水曜",
+   "lat": 35.02417,
+   "lng": 135.750565,
+   "geo_title": "京都府京都市上京区猪熊",
+   "url": "https://global.kyoto.travel/resource/global/download/68-pdf.pdf"
+  },
+  {
+   "name": "おかもと紅梅庵",
+   "address": "上・今出川通御前東入",
+   "tel": "462-1335",
+   "closed": "火曜、夏季休業",
+   "lat": null,
+   "lng": null,
+   "geo_title": null,
+   "url": "https://global.kyoto.travel/resource/global/download/68-pdf.pdf"
+  },
+  {
+   "name": "美山荘",
+   "address": "左・花背原地町375",
+   "tel": "746-0231",
+   "closed": "不定休、年末年始（12/21～1/5）",
+   "lat": null,
+   "lng": null,
+   "geo_title": null,
+   "url": "https://global.kyoto.travel/resource/global/download/68-pdf.pdf"
+  },
+  {
+   "name": "右源太",
+   "address": "左・鞍馬貴船町76",
+   "tel": "741-2146",
+   "closed": "不定休",
+   "lat": null,
+   "lng": null,
+   "geo_title": null,
+   "url": "https://global.kyoto.travel/resource/global/download/68-pdf.pdf"
+  },
+  {
+   "name": "仲よし",
+   "address": "左・鞍馬貴船町71",
+   "tel": "741-2000",
+   "closed": "なし",
+   "lat": null,
+   "lng": null,
+   "geo_title": null,
+   "url": "https://global.kyoto.travel/resource/global/download/68-pdf.pdf"
+  },
+  {
+   "name": "ひろや",
+   "address": "左・鞍馬貴船町56",
+   "tel": "741-2401",
+   "closed": "不定休",
+   "lat": null,
+   "lng": null,
+   "geo_title": null,
+   "url": "https://global.kyoto.travel/resource/global/download/68-pdf.pdf"
+  },
+  {
+   "name": "㐂らく",
+   "address": "左・鞍馬貴船町47",
+   "tel": "741-2037",
+   "closed": "不定休",
+   "lat": 35.0164973,
+   "lng": 135.7515903,
+   "geo_title": null,
+   "url": "https://global.kyoto.travel/resource/global/download/68-pdf.pdf"
+  },
+  {
+   "name": "ふじや",
+   "address": "左・鞍馬貴船町貴船神社鳥居前",
+   "tel": "741-2501",
+   "closed": "不定休",
+   "lat": null,
+   "lng": null,
+   "geo_title": null,
+   "url": "https://global.kyoto.travel/resource/global/download/68-pdf.pdf"
+  },
+  {
+   "name": "芹生",
+   "address": "左・大原三千院畔",
+   "tel": "744-2301",
+   "closed": "不定休",
+   "lat": null,
+   "lng": null,
+   "geo_title": null,
+   "url": "https://global.kyoto.travel/resource/global/download/68-pdf.pdf"
+  },
+  {
+   "name": "山ばな平八茶屋",
+   "address": "左・山端川岸町8-1",
+   "tel": "781-5008",
+   "closed": "水曜、夏季・冬季休業",
+   "lat": 35.0539834,
+   "lng": 135.7910596,
+   "geo_title": null,
+   "url": "https://global.kyoto.travel/resource/global/download/68-pdf.pdf"
+  },
+  {
+   "name": "下鴨茶寮",
+   "address": "左・下鴨宮河町62",
+   "tel": "701-5185",
+   "closed": "火曜",
+   "lat": 35.0341627,
+   "lng": 135.7739561,
+   "geo_title": null,
+   "url": "https://global.kyoto.travel/resource/global/download/68-pdf.pdf"
+  },
+  {
+   "name": "菊水",
+   "address": "左・南禅寺福地町31",
+   "tel": "771-4101",
+   "closed": "なし",
+   "lat": 35.0040065,
+   "lng": 135.7722921,
+   "geo_title": null,
+   "url": "https://global.kyoto.travel/resource/global/download/68-pdf.pdf"
+  },
+  {
+   "name": "瓢亭本店",
+   "address": "左・南禅寺草川町35",
+   "tel": "771-4116",
+   "closed": "水曜",
+   "lat": 35.01141,
+   "lng": 135.786011,
+   "geo_title": "京都府京都市左京区南禅寺草川町３５番地",
+   "url": "https://global.kyoto.travel/resource/global/download/68-pdf.pdf"
+  },
+  {
+   "name": "六盛",
+   "address": "左・岡崎西天王町71",
+   "tel": "751-6171",
+   "closed": "月曜（祝日除く）他不定休、年末年始",
+   "lat": 35.0119193,
+   "lng": 135.7837203,
+   "geo_title": null,
+   "url": "https://global.kyoto.travel/resource/global/download/68-pdf.pdf"
+  },
+  {
+   "name": "つる家<休業中>",
+   "address": "左・岡崎東天王町30",
+   "tel": "761-0171",
+   "closed": "休業中",
+   "lat": 35.016514,
+   "lng": 135.791153,
+   "geo_title": "京都府京都市左京区岡崎東天王町３０番地",
+   "url": "https://global.kyoto.travel/resource/global/download/68-pdf.pdf"
+  },
+  {
+   "name": "吉田山荘",
+   "address": "左・吉田下大路町59-1",
+   "tel": "771-6125",
+   "closed": "不定休",
+   "lat": 35.0228362,
+   "lng": 135.786604,
+   "geo_title": null,
+   "url": "https://global.kyoto.travel/resource/global/download/68-pdf.pdf"
+  },
+  {
+   "name": "美濃吉本店竹茂楼",
+   "address": "左・粟田口鳥居町65",
+   "tel": "771-4185",
+   "closed": "なし",
+   "lat": 35.0100629,
+   "lng": 135.7852159,
+   "geo_title": null,
+   "url": "https://global.kyoto.travel/resource/global/download/68-pdf.pdf"
+  },
+  {
+   "name": "がんこ高瀬川二条苑",
+   "address": "中・木屋町二条下る",
+   "tel": "223-3456",
+   "closed": "なし",
+   "lat": 35.0128132,
+   "lng": 135.7708332,
+   "geo_title": null,
+   "url": "https://global.kyoto.travel/resource/global/download/68-pdf.pdf"
+  },
+  {
+   "name": "なかむら",
+   "address": "中・富小路通御池下る",
+   "tel": "221-5511",
+   "closed": "不定休、年末年始",
+   "lat": 34.971021,
+   "lng": 135.6941507,
+   "geo_title": null,
+   "url": "https://global.kyoto.travel/resource/global/download/68-pdf.pdf"
+  },
+  {
+   "name": "梅むら",
+   "address": "中・木屋町通御池下る",
+   "tel": "231-3383",
+   "closed": "不定休",
+   "lat": 35.014957,
+   "lng": 135.766159,
+   "geo_title": "京都府京都市中京区木屋町",
+   "url": "https://global.kyoto.travel/resource/global/download/68-pdf.pdf"
+  },
+  {
+   "name": "近又",
+   "address": "中・御幸町通四条上る",
+   "tel": "221-1039",
+   "closed": "水曜",
+   "lat": 34.9475375,
+   "lng": 135.7500053,
+   "geo_title": null,
+   "url": "https://global.kyoto.travel/resource/global/download/68-pdf.pdf"
+  },
+  {
+   "name": "百足屋本店",
+   "address": "中・新町通錦小路上る",
+   "tel": "256-7039",
+   "closed": "水曜(4・11月除く）",
+   "lat": null,
+   "lng": null,
+   "geo_title": null,
+   "url": "https://global.kyoto.travel/resource/global/download/68-pdf.pdf"
+  },
+  {
+   "name": "二傳",
+   "address": "中・姉小路通油小路西入",
+   "tel": "221-3908",
+   "closed": "水曜、月１回火曜、年末年始",
+   "lat": 34.9304326,
+   "lng": 135.7219071,
+   "geo_title": null,
+   "url": "https://global.kyoto.travel/resource/global/download/68-pdf.pdf"
+  },
+  {
+   "name": "いづもや",
+   "address": "中・先斗町通四条上る",
+   "tel": "211-2501",
+   "closed": "なし",
+   "lat": null,
+   "lng": null,
+   "geo_title": null,
+   "url": "https://global.kyoto.travel/resource/global/download/68-pdf.pdf"
+  },
+  {
+   "name": "古都梅",
+   "address": "東・祇園町南側506-1",
+   "tel": "561-2008",
+   "closed": "月曜（祝日週は木曜）",
+   "lat": 35.002636,
+   "lng": 135.778328,
+   "geo_title": null,
+   "url": "https://global.kyoto.travel/resource/global/download/68-pdf.pdf"
+  },
+  {
+   "name": "中村楼",
+   "address": "東・祇園町南側509",
+   "tel": "561-0016",
+   "closed": "基本的に水曜（祝日除く）",
+   "lat": 35.0028885,
+   "lng": 135.7788135,
+   "geo_title": null,
+   "url": "https://global.kyoto.travel/resource/global/download/68-pdf.pdf"
+  },
+  {
+   "name": "左阿弥",
+   "address": "東・円山公園内",
+   "tel": "531-0088",
+   "closed": "年末年始",
+   "lat": 35.0036934,
+   "lng": 135.7827778,
+   "geo_title": null,
+   "url": "https://global.kyoto.travel/resource/global/download/68-pdf.pdf"
+  },
+  {
+   "name": "いもぼう平野家本家",
+   "address": "東・円山公園内",
+   "tel": "525-0026",
+   "closed": "なし",
+   "lat": null,
+   "lng": null,
+   "geo_title": null,
+   "url": "https://global.kyoto.travel/resource/global/download/68-pdf.pdf"
+  },
+  {
+   "name": "菊乃井",
+   "address": "東・八坂鳥居前下る下河原町459 第1・3火曜、年末年始",
+   "tel": "561-0015",
+   "closed": "高台寺羽柴",
+   "lat": 35.0018128,
+   "lng": 135.7815513,
+   "geo_title": null,
+   "url": "https://global.kyoto.travel/resource/global/download/68-pdf.pdf"
+  },
+  {
+   "name": "山荘京大和",
+   "address": "東・高台寺南(維新の道）",
+   "tel": "525-1555",
+   "closed": "水曜他不定休、年末",
+   "lat": null,
+   "lng": null,
+   "geo_title": null,
+   "url": "https://global.kyoto.travel/resource/global/download/68-pdf.pdf"
+  },
+  {
+   "name": "高台寺和久傳",
+   "address": "東・高台寺北門",
+   "tel": "533-3100",
+   "closed": "不定休、年末年始",
+   "lat": null,
+   "lng": null,
+   "geo_title": null,
+   "url": "https://global.kyoto.travel/resource/global/download/68-pdf.pdf"
+  },
+  {
+   "name": "道楽",
+   "address": "東・正面通本町西入",
+   "tel": "561-0478",
+   "closed": "不定休、年末年始",
+   "lat": null,
+   "lng": null,
+   "geo_title": null,
+   "url": "https://global.kyoto.travel/resource/global/download/68-pdf.pdf"
+  },
+  {
+   "name": "はり清",
+   "address": "東・大黒町通五条下る",
+   "tel": "561-1017",
+   "closed": "火曜",
+   "lat": 34.9946822,
+   "lng": 135.7709688,
+   "geo_title": null,
+   "url": "https://global.kyoto.travel/resource/global/download/68-pdf.pdf"
+  },
+  {
+   "name": "田ごと",
+   "address": "下・四条通河原町西入",
+   "tel": "221-1811",
+   "closed": "水曜",
+   "lat": null,
+   "lng": null,
+   "geo_title": null,
+   "url": "https://global.kyoto.travel/resource/global/download/68-pdf.pdf"
+  },
+  {
+   "name": "ちもと",
+   "address": "下・西石垣通四条下る",
+   "tel": "351-1846",
+   "closed": "月曜（祝日除く）",
+   "lat": null,
+   "lng": null,
+   "geo_title": null,
+   "url": "https://global.kyoto.travel/resource/global/download/68-pdf.pdf"
+  },
+  {
+   "name": "鶴清",
+   "address": "下・木屋町通五条上る",
+   "tel": "351-8518",
+   "closed": "不定休",
+   "lat": 34.9967813,
+   "lng": 135.7678321,
+   "geo_title": null,
+   "url": "https://global.kyoto.travel/resource/global/download/68-pdf.pdf"
+  },
+  {
+   "name": "本家たん熊本店",
+   "address": "下・木屋町通仏光寺下る",
+   "tel": "050-3628-1645",
+   "closed": "日曜、第2・4月曜、12/26～1/4",
+   "lat": null,
+   "lng": null,
+   "geo_title": null,
+   "url": "https://global.kyoto.travel/resource/global/download/68-pdf.pdf"
+  },
+  {
+   "name": "木乃婦",
+   "address": "下・新町通仏光寺下る",
+   "tel": "352-0001",
+   "closed": "不定休",
+   "lat": null,
+   "lng": null,
+   "geo_title": null,
+   "url": "https://global.kyoto.travel/resource/global/download/68-pdf.pdf"
+  },
+  {
+   "name": "もみぢ家",
+   "address": "右・梅ヶ畑高雄",
+   "tel": "871-1005",
+   "closed": "不定休",
+   "lat": null,
+   "lng": null,
+   "geo_title": null,
+   "url": "https://global.kyoto.travel/resource/global/download/68-pdf.pdf"
+  },
+  {
+   "name": "高雄錦水亭",
+   "address": "右・梅ヶ畑殿畑町40",
+   "tel": "861-0216",
+   "closed": "不定休",
+   "lat": null,
+   "lng": null,
+   "geo_title": null,
+   "url": "https://global.kyoto.travel/resource/global/download/68-pdf.pdf"
+  },
+  {
+   "name": "鮎茶屋 平野屋",
+   "address": "右・嵯峨鳥居本仙翁町",
+   "tel": "861-0359",
+   "closed": "なし",
+   "lat": null,
+   "lng": null,
+   "geo_title": null,
+   "url": "https://global.kyoto.travel/resource/global/download/68-pdf.pdf"
+  },
+  {
+   "name": "京都吉兆嵐山本店",
+   "address": "右・嵯峨天龍寺芒ノ馬場58",
+   "tel": "881-1101",
+   "closed": "水曜、",
+   "lat": null,
+   "lng": null,
+   "geo_title": null,
+   "url": "https://global.kyoto.travel/resource/global/download/68-pdf.pdf"
+  },
+  {
+   "name": "渡月亭",
+   "address": "西・嵐山渡月橋南詰め",
+   "tel": "871-1310",
+   "closed": "不定休",
+   "lat": null,
+   "lng": null,
+   "geo_title": null,
+   "url": "https://global.kyoto.travel/resource/global/download/68-pdf.pdf"
+  },
+  {
+   "name": "良弥",
+   "address": "右・嵯峨.天龍寺造路町31",
+   "tel": "871-0448",
+   "closed": "不定休",
+   "lat": 34.9917298,
+   "lng": 135.8107825,
+   "geo_title": null,
+   "url": "https://global.kyoto.travel/resource/global/download/68-pdf.pdf"
+  },
+  {
+   "name": "濱登久",
+   "address": "右・花園伊町31",
+   "tel": "463-7369",
+   "closed": "基本水曜",
+   "lat": 35.019638,
+   "lng": 135.718597,
+   "geo_title": "京都府京都市右京区花園伊町３１番地",
+   "url": "https://global.kyoto.travel/resource/global/download/68-pdf.pdf"
+  },
+  {
+   "name": "魚三楼",
+   "address": "伏・京町3丁目187",
+   "tel": "601-0061",
+   "closed": "火曜、夏季、年末年始",
+   "lat": 34.9324014,
+   "lng": 135.7646643,
+   "geo_title": null,
+   "url": "https://global.kyoto.travel/resource/global/download/68-pdf.pdf"
+  },
+  {
+   "name": "清和荘",
+   "address": "伏・深草越後屋敷町8",
+   "tel": "641-6238",
+   "closed": "月曜 (祝日の場合、月曜営業火曜休み）",
+   "lat": 34.9490633,
+   "lng": 135.7624461,
+   "geo_title": null,
+   "url": "https://global.kyoto.travel/resource/global/download/68-pdf.pdf"
+  }
+ ],
+ "counts": {
+  "parsed": 57,
+  "with_coords": 34
+ }
+}

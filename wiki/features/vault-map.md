@@ -44,3 +44,9 @@ sources: [src/Vault.tsx, src/Sheet.tsx, src/SearchControls.tsx, src/GoogleMap.ts
 - 카테고리는 저장하지 않는다(Google 데이터 비저장 원칙). `usePlaces()` 캐시에서 실시간으로 읽어 거른다 → [Google 장소 데이터 규칙](../concepts/google-places-policy.md).
 - 전체 사용량·한도는 [Google API 사용량 보호](../concepts/google-api-usage-guard.md).
 - 보관함이 비었거나 필터 결과가 없으면 각각 다른 빈 상태 문구를 보여준다.
+
+## 디자인 시스템 적용 (2026-11-29)
+- 공통 `Header`·`FilterChip`·`PlaceCard`·`PlaceList`·`EmptyState`·`Button`으로 목록·필터·상세를 통일했다.
+- **0곳일 때** 지도·필터를 렌더하지 않고 `보관함이 비어 있어요` + `여행 탐색` CTA만 보여 준다. 1280px에서 빈 상태 버튼이 세로로 늘어나던 grid stretch를 `align-content:center`로 수정했다.
+- 840px+는 왼쪽 필터·목록 / 오른쪽 지도 2단, 그 미만은 세로 흐름이다. 390/673/1280/2560 실제 캡처에서 가로 넘침 0.
+- 검증 계정의 보관함이 0곳이라 채워진 목록·지도 상태는 1곳 저장→삭제로 기능만 확인했고 캡처는 남기지 않았다. 전후: [디자인 v5](../artifacts/design-v5/README.md).

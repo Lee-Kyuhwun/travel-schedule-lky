@@ -7,9 +7,12 @@ sources: [docs/database.md, README.md, src/places.ts, src/googleUsage.ts, src/us
 
 # Google 장소 데이터 규칙
 
+> 2026-11-29 정책 재확인: [Places API 정책](https://developers.google.com/maps/documentation/places/web-service/policies)은 `place_id`를 캐시 제한의 예외로 두고, 그 밖의 콘텐츠는 허용된 예외 외 저장·재배포를 금지한다. [Service Specific Terms](https://cloud.google.com/maps-platform/terms/maps-service-terms)는 Places API의 위도·경도만 최대 30일 보관을 허용한다. 이름·주소·평점·리뷰·영업시간·사진·검색 결과는 영구 저장하지 않는다. 전체 표는 [DB First](google-db-first.md#3-공식-저장-정책).
+
 - **영구 저장은 Place ID 만.** Google이 제공한 이름·주소·평점·리뷰는 저장하지 않고 열 때마다 조회한다(Google 약관 준수). 장소 정보는 `src/places.ts` 의 런타임 캐시에만 있고 localStorage 에도 넣지 않는다.
 - **사용자 입력 이름은 저장 가능(2026-11-28).** Google이 제공한 장소명을 자동 저장하는 것은 금지되지만, 사용자가 직접 입력한 가게 이름(`alias`)은 Google 콘텐츠가 아니므로 `itinerary_items.alias`/`saved_places.alias`에 저장한다. 일정 추가·보관함 저장 시 이름을 필수로 받고, 입력 필드에 Google 이름을 자동으로 채우지 않는다.
 - **예외: Places API latitude/longitude는 최대 30일 Service Specific Terms 15.3에 따라 DB 캐시 허용.** 이 앱은 `google_place_coords`에 `place_id`·`lat`·`lng`만 저장하고, 이름/평점/리뷰/사진 URL/검색 결과는 저장하지 않는다 → [좌표 DB 캐시](google-place-cache.md).
+- **DB First 최소 카드(2026-11-29)**: 저장 별칭·PINLOG/OSM 이름·좌표만으로 카드를 먼저 만들고, Google 이름·평점·사진은 저장하지 않는다. 상세 카드의 `Google 정보 불러오기`를 눌렀을 때만 GetPlace를 호출한다 → [DB First](google-db-first.md).
 - API: Maps JavaScript API + Places API (New). 키는 브라우저에 노출되므로 HTTP 리퍼러·API 제한 필수. 지도 ID 가 없으면 `DEMO_MAP_ID` 로 동작한다.
 - 후기 요약(Gemini 기반)은 영어로만 내려온다 → [한국어화](../features/korean-translation.md).
 - 정렬: 음식점·카페·술집·빵집은 평점 → 평가 수 순, 평점 없는 곳은 뒤에 `평점 없음`.
@@ -19,7 +22,7 @@ sources: [docs/database.md, README.md, src/places.ts, src/googleUsage.ts, src/us
 - 검색은 **2자 이상**만 요청하고, 같은 검색어·영역은 60초 런타임 캐시/동시 요청 병합을 쓴다. Google 콘텐츠는 localStorage에 저장하지 않는다. 현재 UI는 제출형이라 키 입력 디바운스가 필요한 자동완성 경로가 없다.
 - 여행 탐색 홈의 인기 장소는 진입 시 자동 조회하지 않고, 사용자 버튼으로 명소→맛집을 순차 조회한다. 보관함은 화면/탭을 열 때만 조회한다.
 - **공유 링크(2026-11-28)**: Google Maps URL의 장소명·좌표·Place ID는 **요청을 확인하기 위한 힌트**로만 쓰고, 서버나 DB에 Google 콘텐츠로 저장하지 않는다. 최종 장소는 기존 Places SDK의 GetPlace/Text Search가 돌려준 `PlaceInfo`이고, 영구 저장은 기존 정책대로 Place ID와 사용자 입력 alias뿐이다. 지도 중심(`@`)은 검색 기준일 뿐 장소 좌표로 등록하지 않는다. URL 해석 자체는 Google API가 아니므로 새 키·새 결제 경로가 없다 → [구글 지도 공유 링크로 장소 추가](../features/maps-link-import.md).
-- **음식 종류 한글 라벨(2026-11-28)**: 검색 `FIELDS`에 이미 포함된 `primaryType`·`types`만 사용해 `PlaceInfo.cuisineLabel`을 계산한다. 추가 필드·HTTP 호출·DB 저장은 없다. `japanese_restaurant`/`restaurant` 같은 포괄 타입은 표시하지 않고, 이름은 명시적 음식 단어가 있을 때만 보조로 쓴다 → [음식 종류별 아이콘·한글 라벨·대체 사진](../features/cuisine-icons-and-photos.md).
+- **음식 종류 한글 라벨(2026-11-28)**: 검색 `SEARCH_FIELDS`에 이미 포함된 `primaryType`·`types`만 사용해 `PlaceInfo.cuisineLabel`을 계산한다. 추가 필드·HTTP 호출·DB 저장은 없다. `japanese_restaurant`/`restaurant` 같은 포괄 타입은 표시하지 않고, 이름은 명시적 음식 단어가 있을 때만 보조로 쓴다 → [음식 종류별 아이콘·한글 라벨·대체 사진](../features/cuisine-icons-and-photos.md).
 - **현재 영업 여부**: 검색·상세 field mask에 `currentOpeningHours`와 `utcOffsetMinutes`를 요청한다. JavaScript SDK에는 `openNow` getter가 없고 `Place.isOpen()`은 beta 채널 전용이므로, `src/logic.ts`의 `isOpenNow()`가 `periods`와 UTC 오프셋으로 계산한다. `PlaceInfo.openNow`는 런타임 캐시에만 두고 DB/localStorage에 저장하지 않는다. `currentOpeningHours`는 Nearby Search/Place Details의 Enterprise SKU 트리거지만 기존 검색의 `rating` 등과 함께 요청되어 HTTP 호출을 추가하지 않는다. ([Place Data Fields](https://developers.google.com/maps/documentation/places/web-service/data-fields))
 - **Maps Demo Key 는 사진·후기를 주지 않는다**(2026-11-27 확인). 사진이 없을 때는 Wikimedia Commons 에서 이름이 맞는 주변 사진을 찾아 출처와 함께 보여준다 → [음식 종류별 아이콘과 대체 사진](../features/cuisine-icons-and-photos.md). Google 문서: "User-generated content, such as user-submitted photos and reviews, is not available through the Maps Demo Key." 실제로 에펠탑 Place Details 가 평점 4.7·리뷰 501,749개인데도 `photos: 0`, `reviews: 0` 으로 왔다. 같은 키에 결제 계정을 연결하면 코드 변경 없이 채워진다. 앱은 사진이 없을 때 "사진을 불러올 수 없어요" + Google 지도 사진 링크를 보여준다(`src/PlaceDetail.tsx`).
 

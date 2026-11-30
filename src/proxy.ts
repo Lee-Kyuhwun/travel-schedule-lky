@@ -15,11 +15,22 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { supabaseEnv } from './lib/supabase/env'
 
 // 로그인 없이 열 수 있는 경로
-const PUBLIC = ['/login', '/auth', '/api/v1/health', '/share', '/manifest.webmanifest', '/sw.js', '/icons']
+const PUBLIC = [
+  '/login', '/auth', '/api/v1/health', '/share', '/manifest.webmanifest', '/sw.js', '/icons',
+  // 디자인 QA fixture는 개발 서버에서만 공개한다. 운영 빌드에서는 page가 404를 반환한다.
+  ...(process.env.NODE_ENV !== 'production' ? ['/design-fixture'] : []),
+]
 
 export async function proxy(request: NextRequest) {
   // 기본 응답: 요청을 그대로 다음 단계로 전달
   let response = NextResponse.next({ request })
+  const path = request.nextUrl.pathname
+  // 디자인 QA fixture는 개발 서버에서만 인증·DB 없이 열린다.
+  // 운영 빌드에서는 page의 notFound()보다 먼저 404를 확정해 로그인으로 새지 않게 한다.
+  if (path === '/design-fixture') {
+    if (process.env.NODE_ENV === 'production') return new NextResponse(null, { status: 404 })
+    return response
+  }
   const { url, key } = supabaseEnv()
   const supabase = createServerClient(url, key, {
     cookies: {
@@ -34,9 +45,15 @@ export async function proxy(request: NextRequest) {
   })
 
   // getUser(): 인증 서버에 토큰을 검증받는다. 쿠키 값만 믿는 getSession() 을 서버 판단에 쓰면 안 된다.
-  const { data: { user } } = await supabase.auth.getUser()
+  // 인증 서버가 일시적으로 응답하지 않으면 보호 경로는 로그인으로 돌린다(fail-closed).
+  let user: Awaited<ReturnType<typeof supabase.auth.getUser>>['data']['user'] = null
+  try {
+    const { data } = await supabase.auth.getUser()
+    user = data.user
+  } catch {
+    user = null
+  }
 
-  const path = request.nextUrl.pathname
   const isPublic = PUBLIC.some(p => path === p || path.startsWith(p + '/'))
   // 비로그인 + 보호 경로 → 로그인 화면으로
   if (!user && !isPublic) {

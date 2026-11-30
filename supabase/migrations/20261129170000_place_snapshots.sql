@@ -182,6 +182,14 @@ begin
   values ('custom', v_uid, v_name, v_addr, v_lat, v_lng, v_cat)
   returning id into v_id;
 
+  -- custom 장소는 사용자가 직접 입력한 값이므로 곧바로 사용자 스냅샷으로 남긴다.
+  -- 이후 Google 이 완전히 중단돼도 이름·좌표(입력한 경우)를 DB 에서 읽어 마커를 그릴 수 있다.
+  insert into public.place_snapshots (user_id, place_id, name, address, lat, lng, category, source)
+  values (v_uid, v_id, v_name, v_addr, v_lat, v_lng, v_cat, 'user')
+  on conflict (user_id, place_id) do update
+    set name = excluded.name, address = excluded.address, lat = excluded.lat,
+        lng = excluded.lng, category = excluded.category, source = 'user', updated_at = now();
+
   return jsonb_build_object('placeId', 'custom:' || v_id::text, 'id', v_id);
 end $$;
 

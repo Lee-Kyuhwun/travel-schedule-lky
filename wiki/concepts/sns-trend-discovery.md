@@ -1,8 +1,8 @@
 ---
 title: SNS 트렌드 장소 발견·갱신
 type: concept
-updated: 2026-11-29
-sources: [src/discoverySocial.ts, src/discoverySocial.test.ts, src/discoveryOsm.ts, src/SnsTrend.tsx, src/TripHome.tsx, src/app/api/v1/discovery/route.ts, src/lib/discovery.ts, src/discoveryPhotos.ts, src/styles.css, scripts/collect-social.mjs, scripts/collect-spots.mjs, scripts/curate-discovery.mjs, data/curation/sns-2026-11.json, supabase/migrations/20261129150000_discovery_social.sql, supabase/migrations/20261129160000_discovery_sns_wiki.sql, .github/workflows/discovery-collect.yml, package.json]
+updated: 2026-11-30
+sources: [src/discoverySocial.ts, src/discoverySocial.test.ts, src/discoveryOsm.ts, src/SnsTrend.tsx, src/TripHome.tsx, src/app/api/v1/discovery/route.ts, src/lib/discovery.ts, src/discoveryPhotos.ts, src/styles.css, scripts/collect-social.mjs, scripts/collect-spots.mjs, scripts/curate-discovery.mjs, data/curation/sns-2026-11.json, data/social/sources.json, supabase/migrations/20261129150000_discovery_social.sql, supabase/migrations/20261129160000_discovery_sns_wiki.sql, supabase/migrations/20261130120000_discovery_social_integrity.sql, tests/e2e/sns-trend.spec.ts, .github/workflows/discovery-collect.yml, package.json]
 ---
 
 # SNS 트렌드 장소 발견·갱신
@@ -118,6 +118,39 @@ RSS/Atom 수집(서버 스크립트)
 - 수동 30건의 장소 식별은 기존 key에 직접 연결한 것이라 대규모 자동 매칭 precision을 측정한 값이 아니다. 자동 매칭은 제목 기반 규칙과 단위 테스트 범위다.
 - SNS 근거는 13곳으로 아직 적다. 교토·나라 화면 전체, 실제 Fold, 원격 Supabase 마이그레이션·배포는 미검증이다.
 - `discovery_places` 전체 15,713곳 중 SNS 근거가 있는 곳은 13곳이다. 나머지는 기존 맛집·관광 후보이며 SNS 카드로 노출되지 않는다.
+
+## 2026-11-30 무결성 보강·실수집·화면 검증
+
+이번 후속 작업은 이미 적용된 `20261129150000`/`20261129160000`을 고치지 않고 `20261130120000_discovery_social_integrity.sql`을 추가했다. 로컬 DB에 두 번 적용해 반복 실행 안전성을 확인했고, 기존 evidence 1,732행은 보존됐다.
+
+### DB 무결성
+- URL 정규화 `discovery_canonical_url()`은 `utm_*`, `si`, `feature`, `t`, `pp`, `igshid`, `fbclid`, `gclid`, `yclid`, `mc_cid`, `mc_eid`, `ref`, `ref_src`를 제거하고 경로·나머지 쿼리는 보존한다. 플랫폼은 문자열 포함이 아니라 `discovery_platform_from_url()`의 실제 호스트로 판별한다. `content_key`는 platform·publisher·excerpt/claim의 md5다.
+- 중복은 `(place_key, category, canonical_url)` UNIQUE와 `external_id`가 있을 때만 `(place_key, category, platform, external_id)` partial UNIQUE로 막는다. 같은 게시물이 **다른 장소**를 소개하는 것은 허용하고, 같은 장소·카테고리 안에서만 중복을 막는다. 로컬 트랜잭션 테스트에서 추적 파라미터만 다른 같은 URL은 차단되고 다른 장소의 같은 URL은 저장됐으며, 테스트 행은 삭제했다.
+- engagement는 `value`·`max` 숫자, `value <= max`, 0 이상의 value, 양수 max, `capturedAt` 실제 달력 날짜, `metric`의 `views|likes|comments|saves`만 허용한다. 잘못된 값(10/5), 존재하지 않는 날짜(2026-02-30)는 CHECK가 거부했다. 값이 없으면 여전히 `engagement = NULL`이며 점수를 만들지 않는다.
+- 광고는 `ad_status`의 `ad|organic|unknown` 3상태다. 기존 `ad_disclosure=true`는 trigger가 `ad`로 정규화하고, `ad_status='ad'`는 boolean도 true로 맞춘다. 잘못된 상태 문자열은 CHECK가 거부한다. 기존 행은 광고 true만 `ad`, false는 `unknown`으로 두었다(광고 아님을 확인한 것이 아님).
+- `expires_at`은 `checked_at`보다 빠를 수 없고, 출처별 `retention_days`(30~3650)로 관리한다. 수집기는 정상 수집 뒤 보존 기간이 지난 행만 삭제하며, 실패 시 기존 행을 지우지 않는다.
+- `discovery_sources`에 `last_status`, `refresh_minutes`, `retention_days`, `next_attempt_at`, `last_duration_ms`, `last_items_seen`, `last_new_count`, `last_duplicate_count`, `last_invalid_count`, `last_matched_count`를 추가했다. authenticated에는 안전한 컬럼만 GRANT하고 `last_error`는 제외했으며, `discovery_runs.errors/stats`도 컬럼 권한에서 제외했다. 출처 상태 갱신은 service_role 전용 `record_discovery_source_result` RPC로 원자 처리한다. 실패 시 15분→24시간 지수 backoff, 성공 시 refresh 뒤 다음 시도다.
+- RLS 통합 테스트에 비로그인 discovery 차단, 안전 컬럼 SELECT, `last_error`/`errors`/`stats` 거부, RPC 실행 거부를 추가해 **14/14** 통과했다.
+
+### 실제 수집 결과
+- `data/social/sources.json`에 Kyoto Side RSS, Visit Nara YouTube RSS, OSAKA INFO 공식 채널 RSS를 추가해 공개 RSS/Atom 소스를 7개로 늘렸다. YouTube 검색 3개는 `YOUTUBE_API_KEY`가 없어 건너뛰었다.
+- 2026-11-30 로컬 Supabase에서 `DISCOVERY_FORCE=1`로 실행: **7개 출처, 85개 글, 장소 매칭 2, 신규 근거 0, 중복 2, 검증 실패 49, 오류 0, 삭제 0**. 첫 실행에서 Kyoto Side의 `kyoto:osm-node-14066040086`(local, web, 2026-11-10) 1건이 새로 저장됐고, 같은 수집을 다시 실행하자 신규 0·중복 2가 되어 반복 저장이 없었다.
+- 출처별 마지막 결과는 모두 `last_status=ok`다. `rss-kyotoside` 10건(신규 0·중복 1·매칭 1·8.8초), `rss-lmaga` 20건(중복 1·검증 실패 13·도시 불명 13·매칭 1·11.7초), `youtube-osaka-info` 15건(검증 실패 13), `youtube-kyoto-dmo` 15건(매칭 0), `youtube-we-are-osaka` 15건(검증 실패 13), `youtube-visit-nara` 0건, `youtube-osaka-info-official` 10건(검증 실패 10)이었다. `discovery_sources`의 `success_count`·`next_attempt_at`·`last_*`가 실제로 갱신됐고 `last_error`는 비어 있다.
+- `discovery_runs`에는 `run_type='social'`, `status='ok'`, `finished_at=2026-11-30T00:16:57Z`가 남았다. 3개 YouTube 검색 소스는 키가 없어 실행 대상에서 빠졌고, 이 실패를 수집 실패로 가장하지 않는다.
+
+### 피드·API·화면
+- API 초기 응답은 social 30장·media 30장·topic 6장으로 제한하되 `total`은 전체 후보 수를 유지한다. SNS 카드의 `lastError`·`runs.errors/stats`는 내려가지 않는다.
+- 로컬 15회 반복 측정(개발 서버, 인증 후 `cache: no-store`): 오사카 평균 **56.1ms**·P95 **77.1ms**·평균 **166,626B**, 교토 **45.9/50.2ms**·**119,049B**, 나라 **30.5/43.9ms**·**136,089B**. 모두 200이고 외부 SNS 요청은 **0회**였다. 이 수치는 로컬 개발 서버·단일 기기 측정이며 운영 P95가 아니다.
+- 공급 카드(초기 반환): 오사카 `SNS 7 + 현지 매체·공식 가이드 30`, 교토 `2 + 30`, 나라 `4 + 30`. 섹션별 중복 키 0, 전체 고유 키 39/35/40. `media`의 전체 후보에는 미쉐린·타베로그 같은 `award` 가이드도 포함되므로 숫자를 SNS 반응으로 해석하면 안 된다.
+- 순수 SNS + 비선정 official/editorial의 최근 120일 고유 장소는 오사카 **22**, 교토 **10**, 나라 **5**다. 도시별 30곳 목표는 선정 가이드를 포함하지 않는 이 기준에서는 **미달**이며, 수치를 채우기 위해 가상 장소나 반응을 만들지 않았다.
+- 화면에 `전체 기간 / 7일 / 30일 / 90일` 기간 필터를 추가했다. 게시일(`published_at`)을 우선하고 없으면 확인일(`checked_at`)을 쓰며, 장소의 `opened_at`과 섞지 않는다. 기간 칩은 현재 주제의 실제 건수를 보여 주고, 결과가 없으면 빈 상태를 표시한다.
+- 새 SNS E2E `tests/e2e/sns-trend.spec.ts`는 7일 필터 → 전체 기간, 원본 링크·확인일, 전체보기 6장 초과, 저장 `aria-pressed`, 일정 추가 토스트, DB 저장 완료, **새로고침 뒤 일정 유지**, 390/673/1280px 가로 넘침 0, 외부 SNS 요청 0을 확인했다. 전체 E2E는 **49 passed / 1 skipped**(중복 실행을 막은 모바일 SNS 1건)다.
+- 인기 근거(`engagement`)가 있는 행은 1,732건 중 **0건**, `popularityVerified` 카드도 **0건**이다. 따라서 화면은 계속 `최근 SNS에서 소개된 장소`로 표시하며, 임의 점수·인기 순위를 만들지 않는다.
+
+### 검증과 한계
+- `npx tsc --noEmit` 0, `npm test` **201/201**, `npm run test:rls:local` **14/14**, `npm run design:check` **9 passed/0 warnings**, `npm run build` 성공(16 route entries), 전체 E2E **49 passed/1 skipped**.
+- 로컬 DB에만 적용했고 운영 Supabase migration·배포·커밋·푸시는 하지 않았다. 실제 Galaxy Z Fold 기기는 없어 673px 뷰포트로만 확인했다. YouTube Data API·Instagram·TikTok·Naver API 키는 없어 해당 자동 수집은 미검증이다.
+- `youtube-visit-nara`는 현재 0건, `youtube-osaka-info-official`은 10건 모두 180일 초과로 검증 실패다. 공개 RSS의 최근 글만으로 장소명이 제목에 있는 비율이 낮아 매칭률 자체가 낮다. 장소 매칭 정확도는 자동 매칭 2건을 확인한 수준이며 대규모 precision/recall을 측정하지 않았다.
 
 ## YouTube Data API 수집과 Instagram 게시물 임베드 (2026-11-29 추가)
 

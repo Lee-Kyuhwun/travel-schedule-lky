@@ -15,14 +15,17 @@ import { buildDiscoveryFeed, type DiscoveryCategory, type EvidenceRow, type Plac
 import { buildSnsTrendFeed, type SnsSourceStatus, type SocialPlatform } from '../../../../discoverySocial'
 import type { CityId } from '../../../../discoveryOsm'
 import { instagramPostsFromEvidence } from '../../../../instagram'
+import { AWARD_FILTERS, type AwardFilter } from '../../../../awards'
 
 const CITY_IDS: readonly CityId[] = ['osaka', 'kyoto', 'nara']
 const CATEGORY_IDS: readonly DiscoveryCategory[] = ['local', 'korean', 'queue', 'award', 'budget', 'table', 'sns', 'trending', 'new']
 const SOURCE_KINDS = ['official', 'editorial', 'social', 'award', 'open'] as const
 const PLACE_KINDS = ['food', 'cafe', 'dessert', 'sight', 'shopping'] as const
 const PLATFORMS: readonly SocialPlatform[] = ['youtube', 'instagram', 'tiktok', 'naver_blog', 'reddit', 'x', 'facebook', 'web']
+const AWARD_FILTER_IDS: readonly AwardFilter[] = AWARD_FILTERS.map(item => item.id)
 const isPlatform = (value: string | null): value is SocialPlatform =>
   typeof value === 'string' && (PLATFORMS as readonly string[]).includes(value)
+const isAwardFilter = (value: string): value is AwardFilter => (AWARD_FILTER_IDS as readonly string[]).includes(value)
 
 const isCity = (value: string): value is CityId => (CITY_IDS as readonly string[]).includes(value)
 const isCategory = (value: string): value is DiscoveryCategory => (CATEGORY_IDS as readonly string[]).includes(value)
@@ -39,6 +42,11 @@ export async function GET(req: Request) {
   if (!isCity(city)) return noStore({ error: 'bad_request', message: '도시를 확인해 주세요.' }, 400)
   const requestedCategory = params.get('category') ?? ''
   if (requestedCategory && !isCategory(requestedCategory)) return noStore({ error: 'bad_request', message: '카테고리를 확인해 주세요.' }, 400)
+  const requestedAward = params.get('award') ?? ''
+  if (requestedAward && !isAwardFilter(requestedAward)) return noStore({ error: 'bad_request', message: '선정 필터를 확인해 주세요.' }, 400)
+  const awardPrice = (params.get('price') ?? '').slice(0, 8)
+  const awardTag = (params.get('tag') ?? '').slice(0, 60)
+  const awardArea = (params.get('area') ?? '').slice(0, 60)
   const cursor = params.get('cursor')
   const requestedLimit = Number(params.get('limit'))
   const pageSize = Number.isFinite(requestedLimit) && requestedLimit > 0 ? Math.min(60, Math.floor(requestedLimit)) : 12
@@ -68,11 +76,11 @@ export async function GET(req: Request) {
     }
     const [evidenceResult, runResult, countResult, sourceResult] = await Promise.all([
       loadEvidence(),
-      supabase.from('discovery_runs').select('run_type,status,finished_at,stats,errors').order('started_at', { ascending: false }).limit(1).maybeSingle(),
+      supabase.from('discovery_runs').select('run_type,status,finished_at').order('started_at', { ascending: false }).limit(1).maybeSingle(),
       supabase.from('discovery_places').select('*', { count: 'exact', head: true }).eq('city', city).eq('active', true),
-      supabase.from('discovery_sources').select('source_key,label,platform,city,last_success_at,last_error,items_seen').eq('enabled', true),
+      supabase.from('discovery_sources').select('source_key,label,platform,city,last_success_at,last_status,next_attempt_at,items_seen,last_new_count,last_duplicate_count,last_invalid_count').eq('enabled', true),
     ])
-    const failed = [evidenceResult, runResult, countResult].find(result => result.error)
+    const failed = [evidenceResult, runResult, countResult, sourceResult].find(result => result.error)
     if (failed?.error) {
       console.error('discovery query failed', failed.error.message)
       return noStore({ error: 'discovery_unavailable' }, 503)
@@ -92,8 +100,11 @@ export async function GET(req: Request) {
         claim: row.claim,
         platform: row.platform ?? null,
         external_id: row.external_id ?? null,
+        canonical_url: row.canonical_url ?? null,
         engagement: row.engagement ?? null,
         ad_disclosure: row.ad_disclosure ?? false,
+        ad_status: row.ad_status ?? (row.ad_disclosure ? 'ad' : 'unknown'),
+        expires_at: row.expires_at ?? null,
         excerpt: row.excerpt ?? null,
       }]
     })
@@ -124,6 +135,9 @@ export async function GET(req: Request) {
     const feed = buildDiscoveryFeed({
       city, cityName: city === 'osaka' ? '오사카' : city === 'kyoto' ? '교토' : '나라',
       places, evidence, today, limit: pageSize, pageSize, pageSizes: { table: 12 }, cursors,
+      ...(requestedCategory === 'award'
+        ? { awardFilter: requestedAward ? requestedAward as AwardFilter : 'all', awardPrice, awardTag, awardArea }
+        : {}),
     })
     // 카테고리 하나만 요청하면 그 페이지와 다음 커서만 돌려준다. 초기 응답 크기를 줄이기 위한 경로다.
     if (requestedCategory) {
@@ -142,6 +156,7 @@ export async function GET(req: Request) {
       return noStore({
         city, category: requestedCategory, total: section?.total ?? 0, items,
         nextCursor: section?.nextCursor ?? null,
+        awardFacets: feed.awardFacets ?? null,
       })
     }
 
@@ -152,15 +167,26 @@ export async function GET(req: Request) {
         label: row.label,
         platform: row.platform,
         city: isCity(row.city ?? '') ? row.city as CityId : null,
-        ok: !row.last_error,
+        ok: row.last_status !== 'failed',
         lastSuccessAt: row.last_success_at,
-        lastError: row.last_error,
+        lastStatus: row.last_status === 'ok' || row.last_status === 'partial' || row.last_status === 'failed'
+          ? row.last_status
+          : null,
+        nextAttemptAt: row.next_attempt_at,
         itemsSeen: row.items_seen,
+        lastNewCount: row.last_new_count ?? 0,
+        lastDuplicateCount: row.last_duplicate_count ?? 0,
+        lastInvalidCount: row.last_invalid_count ?? 0,
       }]
     })
     // 초기 응답에는 각 주제의 미리보기만 담는다. 전체 60곳씩 8개 섹션을 실으면
     // 근거 1,700행 시대에 응답이 200KB를 넘어 모바일 첫 로딩을 해친다.
-    const sns = buildSnsTrendFeed({ city, places, evidence, today, limit: 6, sources: snsSources })
+    // SNS·매체는 전체 후보 total 을 유지하되, 초기 응답에는 social/media 각 30장만 담는다.
+    // 주제 칩은 6장 미리보기라 모바일 첫 응답이 커지지 않는다. '전체보기'는 최대 60장이 된다.
+    const sns = buildSnsTrendFeed({
+      city, places, evidence, today,
+      limits: { social: 30, media: 30, topic: 6 }, sources: snsSources,
+    })
 
     // 사람이 고른 Instagram 게시물(큐 스크립트가 oEmbed 로 임베드 가능을 확인해 쌓은 근거). 최근 3주 안에 재확인된 것만 내려간다.
     const placeById = new Map(places.map(place => [place.place_key, place]))

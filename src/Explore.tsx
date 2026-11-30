@@ -68,7 +68,7 @@ export function addPlace(update: Update, tripId: string, day: number, id: string
 // ───────────────────────── 도시 카드 ─────────────────────────
 function CityCard({ city, onOpen }: { city: City; onOpen: () => void }) {
   return (
-    <button type="button" className="city-card" onClick={onOpen} aria-label={`${city.name} 탐색`}>
+    <button type="button" className="city-card" onClick={onOpen}>
       {/* 도시 실사진 (없으면 이름 시드 SVG 표지로 폴백) */}
       <CityCover city={city} />
       <span className="city-info">

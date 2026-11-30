@@ -12,19 +12,20 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react'
 // import: ./logic 모듈에서 유틸 함수와 타입(=DTO/interface)을 가져옴 (Java의 import static + 클래스)
 import {
-  addDays, CATS, catOf, fmtDay, placeUrl, ratingLabel, saveToVault, shopAmount, shopGroups, shopSummary, stayDayIndexes, tabelogLink, uid,
-  type AppState, type Cat, type Collection, type Flight, type Item, type PlaceInfo, type PlaceRef, type ShopGroup, type ShopItem, type ShopPriceMode, type Stay, type Trip,
+  addDays, CATS, catOf, fmtDay, placeUrl, ratingLabel, saveToVault, stayDayIndexes, tabelogLink, uid,
+  type AppState, type Cat, type Collection, type Flight, type Item, type PlaceInfo, type PlaceRef, type ShopItem, type Stay, type Trip,
 } from './logic'
 // import: 장소 캐시 모듈의 조회 함수와 Entry 타입
-import { ensure, infoOf, nativeOf, placeQuotaDead, retry, searchErrorMessage, type Entry, type PlaceSeed, PLACE_QUOTA_MESSAGE } from './places'
+import { infoOf, nativeOf, placeQuotaDead, retry, searchErrorMessage, seedPlaces, type Entry, type PlaceSeed, PLACE_QUOTA_MESSAGE } from './places'
 import { curatedSpotForId } from './lib/curatedPlace'
+import { createCustomPlace, snapshotOf, usePlaceSnapshots } from './lib/placeSnapshotCache'
 // import: 일정을 PNG 이미지로 그려주는 함수
 import { renderTripImage } from './exportImage'
 // import: Google 지도 공유 링크 분석·미리보기·일차 추가 UI
 import { LinkImport } from './LinkImport'
 // import: 아이콘 상수와 Icon 컴포넌트(=재사용 뷰 조각)
 import { I, Icon, iconOf } from './Cover'
-import { BottomSheet } from './ui'
+import { BottomSheet, EmptyState, SearchInput } from './ui'
 // import: 꾹 누르면 선택 모드로 들어가는 목록 행 컴포넌트
 import { Hold } from './Hold'
 // import: 영어로 내려오는 가게 설명을 한국어로 바꿔주는 훅
@@ -285,12 +286,15 @@ export function placeName(e: Entry | undefined, alias?: string, fallback = '장�
 }
 
 // ---------- 장소: 탐색 결과 / 보관함 ----------
-// PlaceCard: 장소 한 건을 카드로 그리는 컴포넌트
-function PlaceCard({ c, id, selected, onSelect, inVault, picking, picked, onPick, onHold }: { c: Ctx; id: string; selected: boolean; onSelect?: () => void; inVault?: boolean; picking?: boolean; picked?: boolean; onPick?: () => void; onHold?: () => void }) {
+// PlaceResultCard: 탐색·보관함 전용 결과 행. 공통 PlaceCard와 달리 꾹 누르기 선택,
+// 저장/일정 폼, 평점·영업 상태를 한 행에 담는다. 일반 목록은 src/ui의 PlaceCard를 쓴다.
+function PlaceResultCard({ c, id, selected, onSelect, inVault, picking, picked, onPick, onHold }: { c: Ctx; id: string; selected: boolean; onSelect?: () => void; inVault?: boolean; picking?: boolean; picked?: boolean; onPick?: () => void; onHold?: () => void }) {
   // 캐시에서 장소 항목 조회
   const e = c.get(id)
   // 항목에서 실제 장소 정보 추출 (없으면 undefined)
   const p = infoOf(e)
+  // 사용자 소유 스냅샷: Google 한도·캐시 만료와 무관하게 저장한 이름·주소·좌표를 보여준다.
+  const saved = snapshotOf(id)
   // 보관함에서 같은 id를 찾음 (Stream.filter().findFirst())
   const ref = c.vault.find(v => v.placeId === id)
   // '일정에 추가' 폼 열림 여부 상태
@@ -306,19 +310,23 @@ function PlaceCard({ c, id, selected, onSelect, inVault, picking, picked, onPick
   // 한국어 이름 (한자·로마자 상면 음역, 실패하면 원래 이름)
   const ko = useKoName(p?.name)
   // 표시할 이름: 별칭 > 한국어 이름 > 상태 문구
-  const name = ref?.alias ?? (p ? ko : placeName(e))
+  const name = ref?.alias ?? saved?.name ?? (p ? ko : placeName(e))
   // Gemini 요약은 영어로만 내려오므로 한국어로 바꿔서 보여준다 (실패하면 표시 안 함)
   const gist = useKoText(p?.gist?.text)
   // 타베로그 링크 (p가 있을 때만 계산, && 단축 평가)
   // 일본어 매장명을 이미 확인했으면 그걸로 검색한다 (없으면 가진 값으로)
   const tabelog = p && tabelogLink(p, nativeOf(id))
+  // 외부 길찾기 링크: Google API 호출이 아니라 지도 검색 URL 이므로 한도와 무관하다.
+  const mapHref = p ? placeUrl(p) : saved
+    ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(saved.lat !== undefined && saved.lng !== undefined ? `${saved.lat},${saved.lng}` : saved.name ?? '저장한 장소')}`
+    : null
 
   // add: 폼 제출 핸들러 (람다)
   const add = (ev: FormEvent) => {
     // 폼 기본 동작(페이지 새로고침) 막기
     ev.preventDefault()
     // 일정 항목 객체 생성 후 추가. 스프레드(...)로 값이 있을 때만 필드를 조건부로 포함
-    const label = alias.trim() || ref?.alias?.trim() || ''
+    const label = alias.trim() || ref?.alias?.trim() || saved?.name?.trim() || ''
     if (!label) return
     c.addItem({ id: uid(), kind: 'place', placeId: id, alias: label, ...(memo.trim() ? { memo: memo.trim() } : {}) }, day, label)
     // 추가 후 폼 닫고 입력값 초기화
@@ -338,6 +346,7 @@ function PlaceCard({ c, id, selected, onSelect, inVault, picking, picked, onPick
         {p?.cuisineLabel && <small className="pcard-cuisine">{p.cuisineLabel}</small>}
         {/* 장소 정보가 있을 때만 카테고리·주소 출력 */}
         {p && <small>{catOf(p.cat)?.label ?? '장소'} · {p.address}</small>}
+        {!p && saved && <small>{catOf(saved.cat)?.label ?? '저장한 장소'}{saved.address ? ` · ${saved.address}` : ''}</small>}
         {/* 평점 라벨 (평점이 없으면 'none' 클래스) */}
         {p && <small className={'rating' + (p.rating == null ? ' none' : '')}>{ratingLabel(p)}</small>}
         {/* 현재 영업 여부 (검색 시점의 Google 값) */}
@@ -355,7 +364,7 @@ function PlaceCard({ c, id, selected, onSelect, inVault, picking, picked, onPick
         {/* 외부 링크 묶음 */}
         <span className="pcard-links">
           {/* Google 지도 링크 (새 탭으로 열기) */}
-          {p && <a className="link" href={placeUrl(p)} target="_blank" rel="noreferrer">Google 지도에서 보기</a>}
+          {mapHref && <a className="link" href={mapHref} target="_blank" rel="noreferrer">Google 지도에서 보기</a>}
           {/* 타베로그 링크가 있을 때만 표시 */}
           {tabelog && <a className="link" href={tabelog} target="_blank" rel="noreferrer">타베로그에서 확인</a>}
         </span>
@@ -461,6 +470,35 @@ function PlaceCard({ c, id, selected, onSelect, inVault, picking, picked, onPick
 function PlaceTab({ c, explore, more, onLoadMore, openOnly, setOpenOnly, selectedId, onSelect, onRetry, peek, initialLink, onInitialLinkConsumed }: { c: Ctx; explore: Explore; more: 'idle' | 'loading' | 'error' | 'done'; onLoadMore: () => void; openOnly: boolean; setOpenOnly: (v: boolean) => void; selectedId: string | null; onSelect: (id: string) => void; onRetry: () => void; peek: boolean; initialLink?: string; onInitialLinkConsumed?: () => void }) {
   // 현재 보는 목록 상태 ('results' | 'hotpepper' | 'vault')
   const [view, setView] = useState<'results' | 'hotpepper' | 'vault'>('results')
+  // Google·OSM 검색에 없는 장소를 사용자가 직접 입력한다. 좌표는 선택이며 없으면 위치 미확인으로 저장한다.
+  const [direct, setDirect] = useState({ name: '', address: '', category: '' as Cat | '', lat: '', lng: '' })
+  const [directBusy, setDirectBusy] = useState(false)
+  const [directError, setDirectError] = useState('')
+  const submitDirect = async (ev: FormEvent) => {
+    ev.preventDefault()
+    const name = direct.name.trim()
+    if (!name || directBusy) return
+    const lat = direct.lat.trim() ? Number(direct.lat) : undefined
+    const lng = direct.lng.trim() ? Number(direct.lng) : undefined
+    if ((lat !== undefined && !Number.isFinite(lat)) || (lng !== undefined && !Number.isFinite(lng))) {
+      setDirectError('좌표는 숫자로 입력해 주세요.')
+      return
+    }
+    if ((lat === undefined) !== (lng === undefined)) {
+      setDirectError('위도와 경도를 함께 입력해 주세요.')
+      return
+    }
+    setDirectBusy(true); setDirectError('')
+    try {
+      const placeId = await createCustomPlace({ name, address: direct.address, ...(direct.category ? { category: direct.category } : {}), ...(lat !== undefined && lng !== undefined ? { lat, lng } : {}) })
+      c.addItem({ id: uid(), kind: 'place', placeId, alias: name }, c.day, name)
+      setDirect({ name: '', address: '', category: '', lat: '', lng: '' })
+    } catch (e) {
+      setDirectError(e instanceof Error ? e.message : '장소를 저장하지 못했어요.')
+    } finally {
+      setDirectBusy(false)
+    }
+  }
   // 목록 끝 안내 요소: 이 요소로 실제 스크롤 컨테이너(.sheet-body)를 찾는다
   const listEnd = useRef<HTMLParagraphElement | null>(null)
   // 최신 onLoadMore 콜백을 ref에 보관한다. 부모가 매 렌더마다 새 함수를 넘겨도
@@ -527,6 +565,25 @@ function PlaceTab({ c, explore, more, onLoadMore, openOnly, setOpenOnly, selecte
       <LinkImport trip={c.trip} day={c.day} search={c.search} initialUrl={initialLink} onInitialConsumed={onInitialLinkConsumed} add={(place, d, alias) => {
         c.addItem({ id: uid(), kind: 'place', placeId: place.id, ...(alias ? { alias } : {}) }, d, alias ?? place.name)
       }} />
+      {/* 검색에 없는 장소도 일정에 남길 수 있다. 좌표가 없으면 임의 좌표 없이 '위치 미확인'으로 저장한다. */}
+      <details className="direct-place">
+        <summary>목록에 없는 장소 직접 등록</summary>
+        <form className="form add-form" onSubmit={submitDirect}>
+          <Field label="장소 이름 (필수)"><input value={direct.name} onChange={e => setDirect({ ...direct, name: e.target.value })} maxLength={120} required placeholder="예: 숙소 근처 작은 우동집" /></Field>
+          <Field label="주소 (선택)"><input value={direct.address} onChange={e => setDirect({ ...direct, address: e.target.value })} maxLength={300} placeholder="확인한 주소만 입력" /></Field>
+          <Field label="카테고리 (선택)">
+            <select value={direct.category} onChange={e => setDirect({ ...direct, category: e.target.value as Cat | '' })}>
+              <option value="">선택 안 함</option>
+              {CATS.map(k => <option key={k.id} value={k.id}>{k.label}</option>)}
+            </select>
+          </Field>
+          <Field label="위도 (선택)"><input type="number" step="any" value={direct.lat} onChange={e => setDirect({ ...direct, lat: e.target.value })} placeholder="예: 35.6812" /></Field>
+          <Field label="경도 (선택)"><input type="number" step="any" value={direct.lng} onChange={e => setDirect({ ...direct, lng: e.target.value })} placeholder="예: 139.7671" /></Field>
+          {directError && <p className="error" role="alert">{directError}</p>}
+          <p className="hint">좌표를 모르면 비워 두세요. 일정·메모는 저장되고 지도에는 임의 위치를 찍지 않아요.</p>
+          <div className="form-actions"><button className="btn primary" disabled={directBusy || !direct.name.trim()}>{directBusy ? '저장 중…' : '이 장소를 일정에 추가'}</button></div>
+        </form>
+      </details>
       {/* 서브 탭 버튼 묶음 */}
       <div className="tabs sub" role="tablist" aria-label="장소 목록">
         {/* 탐색 결과 탭 버튼 */}
@@ -565,7 +622,7 @@ function PlaceTab({ c, explore, more, onLoadMore, openOnly, setOpenOnly, selecte
               <p className="hint"><b>{explore.title}</b> · 평점·평가 수 출처: Google · 영업 상태는 검색 시점 기준</p>
               {/* 결과를 PlaceCard로 변환해 목록 출력 (map = Stream.map) */}
               {visible.length
-                ? <ul className="list" ref={listRef}>{visible.map(p => <PlaceCard key={p.id} c={c} id={p.id} selected={p.id === selectedId} onSelect={() => onSelect(p.id)} />)}</ul>
+                ? <ul className="list" ref={listRef}>{visible.map(p => <PlaceResultCard key={p.id} c={c} id={p.id} selected={p.id === selectedId} onSelect={() => onSelect(p.id)} />)}</ul>
                 : <p className="empty">{openOnly
                   ? (more === 'loading' || (more === 'idle' && !stalled)
                     ? '현재 영업중인 장소를 더 찾는 중…'
@@ -601,9 +658,19 @@ function PlaceTab({ c, explore, more, onLoadMore, openOnly, setOpenOnly, selecte
 // MemoForm: 메모 추가 폼
 /** 보관함: 카테고리·컬렉션 필터, 컬렉션 만들기/삭제, 장소별 메모. */
 function VaultView({ c }: { c: Ctx }) {
-  // 보관함 탭을 실제로 열 때만 저장 장소의 상세를 확보한다 (여행 편집 화면 진입 시 전체 조회 금지).
+  // 저장 값 스냅샷 구독: Google 상세 없이도 보관함 이름·좌표를 보여준다.
+  const snapshotTick = usePlaceSnapshots()
+  // 보관함 탭을 열 때 저장 값만으로 카드를 채운다. Google 상세는 명시적 요청 때만 조회한다.
   useEffect(() => {
     const seeds = c.vault.map((v): PlaceSeed => {
+      const saved = snapshotOf(v.placeId)
+      if (saved) return {
+        id: v.placeId,
+        ...(v.alias ?? saved.name ? { name: v.alias ?? saved.name } : {}),
+        ...(saved.address ? { address: saved.address } : {}),
+        ...(saved.lat !== undefined && saved.lng !== undefined ? { lat: saved.lat, lng: saved.lng } : {}),
+        ...(saved.cat ? { cat: saved.cat } : {}),
+      }
       const spot = curatedSpotForId(v.placeId)
       const cat = spot
         ? (spot.kind === 'food' ? 'restaurant' : spot.kind === 'cafe' || spot.kind === 'dessert' ? 'cafe' : spot.kind === 'sight' ? 'sight' : spot.kind === 'shopping' ? 'shopping' : undefined)
@@ -615,8 +682,9 @@ function VaultView({ c }: { c: Ctx }) {
         ...(spot ? { lat: spot.lat, lng: spot.lng, country: 'JP', ...(cat ? { cat } : {}) } : {}),
       }
     })
-    ensure(c.vault.map(v => v.placeId), seeds)
-  }, [c.vault])
+    // 자동 Google 조회를 하지 않는다. 저장 값만으로 카드를 채우고, 상세는 명시적 요청 때만 조회한다.
+    seedPlaces(seeds)
+  }, [c.vault, snapshotTick])
   // 선택한 카테고리 ('' = 전체)
   const [cat, setCat] = useState<Cat | ''>('')
   // 선택한 컬렉션 id ('' = 전체)
@@ -625,7 +693,7 @@ function VaultView({ c }: { c: Ctx }) {
   const [name, setName] = useState('')
   const active = c.collections.find(x => x.id === col)
   // 카테고리는 저장하지 않고 방금 불러온 장소 정보로 걸러낸다 (Google 데이터 비저장 원칙)
-  const list = c.vault.filter(v => (!cat || infoOf(c.get(v.placeId))?.cat === cat) && (!active || active.placeIds.includes(v.placeId)))
+  const list = c.vault.filter(v => (!cat || (infoOf(c.get(v.placeId))?.cat ?? snapshotOf(v.placeId)?.cat) === cat) && (!active || active.placeIds.includes(v.placeId)))
   // 선택 삭제 모드와 고른 장소 id
   const [picking, setPicking] = useState(false)
   const [picked, setPicked] = useState<string[]>([])
@@ -689,7 +757,7 @@ function VaultView({ c }: { c: Ctx }) {
         </div>
       </div>
       {list.length
-        ? <ul className="list">{list.map(v => <PlaceCard key={v.placeId} c={c} id={v.placeId} selected={false} inVault picking={picking} picked={picked.includes(v.placeId)} onPick={() => togglePick(v.placeId)} onHold={() => startPick(v.placeId)} />)}</ul>
+        ? <ul className="list">{list.map(v => <PlaceResultCard key={v.placeId} c={c} id={v.placeId} selected={false} inVault picking={picking} picked={picked.includes(v.placeId)} onPick={() => togglePick(v.placeId)} onHold={() => startPick(v.placeId)} />)}</ul>
         : <p className="empty">조건에 맞는 저장 장소가 없어요.</p>}
     </>
   )
@@ -1188,41 +1256,22 @@ function Checklist({ c }: { c: Ctx }) {
 }
 
 // ---------- 사올 것 (쇼핑) ----------
-// money: 금액을 통화 형식 문자열로 변환하는 함수 (NumberFormat = Java의 NumberFormat)
+// money: 금액을 통화 형식 문자열로 변환한다 (NumberFormat = Java의 NumberFormat)
 const money = (n: number, currency: string) => {
-  // 지원하지 않는 통화 등 오류가 나면 단순 문자열로 대체 (try-catch)
+  // 지원하지 않는 통화 등 오류가 나면 단순 문자열로 대체한다.
   try { return new Intl.NumberFormat('ko-KR', { style: 'currency', currency }).format(n) } catch { return `${n.toLocaleString('ko-KR')} ${currency}` }
 }
-// 직접 입력한 환율은 계정이 아니라 이 브라우저에만 저장한다 (민감정보 아님, DB 조회 0회).
+// 기존에 이 브라우저에 저장된 환율 정보. 새 화면에서는 입력받지 않고 읽기만 한다.
 const FX_KEY = 'pinlog.fx.jpy100krw'
-const USE_FOR_LABEL = { eat: '현지에서 먹기', bring: '한국에 가져오기' } as const
 // 1엔 단위 금액 표시. Intl 의 JPY 표기는 'JP¥'라서 여행 화면에서는 ¥로 통일한다.
 const yen = (n: number) => `¥${Math.round(n).toLocaleString('ko-KR')}`
-// 매장 묶음의 상태를 짧은 배지 문구로 바꾼다.
-const shopBadge = (g: ShopGroup) => {
-  if (g.status === 'met') return g.estimated ? '면세 예상' : '기준 충족'
-  if (g.status === 'short') return `${yen(g.shortfall)} 부족`
-  if (g.status === 'unknown') return g.pricedCount ? '확인 필요' : '가격 미입력'
-  return g.pricedCount ? '면세 제외' : '가격 미입력'
-}
 
-// Shopping: 상품·가격·면세·매장·메모를 한 화면에서 관리하는 목록
+// Shopping: 상품명·전체 가격·메모·사진·완료 여부만 관리하는 간단한 체크리스트
 function Shopping({ c }: { c: Ctx }) {
   // 폼 상태: 새 상품 추가와 기존 상품 수정이 같은 폼을 쓴다.
   const [text, setText] = useState('')
-  const [qty, setQty] = useState('1')
   const [price, setPrice] = useState('')
-  const [priceMode, setPriceMode] = useState<ShopPriceMode>('included')
-  const [rateChoice, setRateChoice] = useState<'10' | '8' | 'custom'>('10')
-  const [rateValue, setRateValue] = useState('')
-  const [taxFree, setTaxFree] = useState<'unknown' | 'yes' | 'no'>('unknown')
-  const [taxFreeCounter, setTaxFreeCounter] = useState('')
-  const [store, setStore] = useState('')
-  // 구매 날짜는 비워 둔다. 날짜를 모르면 기본값으로 단정하지 않고 "확인 필요"로 계산한다.
-  const [purchasedOn, setPurchasedOn] = useState('')
-  const [useFor, setUseFor] = useState<'' | 'eat' | 'bring'>('')
   const [memo, setMemo] = useState('')
-  const [feePct, setFeePct] = useState('')
   const [done, setDone] = useState(false)
   const [image, setImage] = useState<string | undefined>(undefined)
   // 수정 중인 상품 id (null 이면 새 상품)
@@ -1231,48 +1280,33 @@ function Shopping({ c }: { c: Ctx }) {
   const [busy, setBusy] = useState(false)
   // 폼 오류 메시지
   const [err, setErr] = useState('')
-  // 목록에서 이름으로 찾기 위한 검색어
+  // 목록에서 상품명으로 찾기 위한 검색어
   const [q, setQ] = useState('')
   // 크게 볼 사진 (null 이면 닫힘)
   const [zoom, setZoom] = useState<string | null>(null)
-  // 수동 환율(100엔당 원). localStorage 만 쓰고 외부 API 는 호출하지 않는다.
-  const [fx, setFx] = useState(() => {
+  // 기존 환율 정보는 이 브라우저에서 읽기만 한다. 없으면 원화 보조 줄을 숨긴다.
+  const [fx] = useState(() => {
     try { return typeof window === 'undefined' ? '' : localStorage.getItem(FX_KEY) ?? '' } catch { return '' }
   })
   // 현재 여행의 쇼핑 목록
   const list = c.trip.shopping
-  // 수량 문자열 → 1~999 정수 (비었거나 잘못되면 1)
-  const qtyNum = Number.isFinite(Number(qty)) ? Math.min(Math.max(Math.round(Number(qty)), 1), 999) : 1
-  // 가격은 선택값이다. 비어 있으면 금액 계산에서 빠지고, 잘못된 값은 저장 전에 막는다.
+  // 가격은 선택값이다. 비어 있으면 합계에서 빠지고, 잘못된 값은 저장 전에 막는다.
   const priceNum = price.trim() === '' ? undefined : Number(price)
   const priceOk = priceNum === undefined || (Number.isFinite(priceNum) && priceNum >= 0 && priceNum <= 100_000_000)
-  // 세율: 10/8 은 select, 직접 설정은 숫자 입력. 비어 있으면 오류로 막는다.
-  const rateNum = rateChoice === 'custom' ? Number(rateValue) : Number(rateChoice)
-  const rateOk = Number.isFinite(rateNum) && rateNum >= 0 && rateNum <= 100
-  // 수수료는 선택값. 비어 있으면 0%.
-  const feeNum = feePct.trim() === '' ? 0 : Number(feePct)
-  const feeOk = Number.isFinite(feeNum) && feeNum >= 0 && feeNum <= 100
-  // 파생 금액은 저장하지 않고 원본 목록에서 매번 계산한다.
-  const sum = shopSummary(list)
-  // 검색어가 있으면 이름에 포함된 상품만 보여준다. 그룹 소계는 전체 상품 기준을 유지한다.
-  const query = q.trim().toLowerCase()
-  const groups = shopGroups(list).map(g => ({
-    ...g,
-    shown: g.items.filter(x => !query || x.text.toLowerCase().includes(query)),
-  })).filter(g => g.shown.length)
-  // 100엔당 원 → 엔화 금액의 원화 환산. 환율이 없으면 null (원화 줄 숨김).
+  // 전체 상품 가격 합계: 가격이 없는 상품은 자연스럽게 0으로 제외된다.
+  const total = list.reduce((sum, x) => sum + (x.price ?? 0), 0)
+  // 100엔당 원 → 엔화 금액의 원화 환산. 기존 환율이 없으면 null (보조 줄 숨김).
   const fxRate = Number(fx)
   const krwOf = (jpy: number) => Number.isFinite(fxRate) && fxRate > 0 ? Math.round((jpy * fxRate) / 100) : null
-  // 요약 카드에서 엔화와 원화를 함께 보여주는 작은 조각
-  const both = (jpy: number) => {
-    const krw = krwOf(jpy)
-    return <><b>{yen(jpy)}</b>{krw != null && <small>≈ {money(krw, 'KRW')}</small>}</>
-  }
+  const totalKrw = krwOf(total)
+  // 검색어가 있으면 상품명에 포함된 항목만 보여준다.
+  const query = q.trim().toLowerCase()
+  const visible = list.filter(x => !query || x.text.toLowerCase().includes(query))
 
-  // 사진 선택: 고른 즉시 줄여서 미리보기에 넣는다
+  // 사진 선택: 고른 즉시 줄여서 미리보기에 넣는다.
   const pick = async (ev: ChangeEvent<HTMLInputElement>) => {
     const file = ev.target.files?.[0]
-    // 같은 파일을 다시 골라도 change 가 나도록 입력값을 비운다
+    // 같은 파일을 다시 골라도 change 가 나도록 입력값을 비운다.
     ev.target.value = ''
     if (!file) return
     setBusy(true); setErr('')
@@ -1280,28 +1314,15 @@ function Shopping({ c }: { c: Ctx }) {
     catch (e) { setErr((e as Error).message) }
     finally { setBusy(false) }
   }
-  // 수동 환율 저장: 브라우저 저장소를 못 쓰는 환경(사생활 모드 등)에서는 상태만 바꾼다.
-  const setFxRate = (v: string) => {
-    setFx(v)
-    try { localStorage.setItem(FX_KEY, v) } catch { /* 저장소 사용 불가 */ }
-  }
   // 폼 초기화: 새 상품 기본값으로 되돌린다.
   const reset = () => {
-    setText(''); setQty('1'); setPrice(''); setPriceMode('included'); setRateChoice('10'); setRateValue('')
-    setTaxFree('unknown'); setTaxFreeCounter(''); setStore(''); setPurchasedOn(''); setUseFor(''); setMemo('')
-    setFeePct(''); setDone(false); setImage(undefined); setEditing(null); setErr('')
+    setText(''); setPrice(''); setMemo(''); setDone(false); setImage(undefined); setEditing(null); setErr('')
   }
-  // 수정 시작: 기존 값을 폼에 채운다. 가격이 없던 예전 상품도 그대로 수정할 수 있다.
+  // 수정 시작: 기존 값을 폼에 채운다.
   const beginEdit = (x: ShopItem) => {
     setEditing(x.id)
-    setText(x.text); setQty(String(x.qty ?? 1)); setPrice(x.price != null ? String(x.price) : '')
-    setPriceMode(x.priceMode ?? 'included')
-    const rate = x.taxRate ?? 10
-    setRateChoice(rate === 10 ? '10' : rate === 8 ? '8' : 'custom')
-    setRateValue(rate === 10 || rate === 8 ? '' : String(rate))
-    setTaxFree(x.taxFree === true ? 'yes' : x.taxFree === false ? 'no' : 'unknown')
-    setTaxFreeCounter(x.taxFreeCounter ?? ''); setStore(x.store ?? ''); setPurchasedOn(x.purchasedOn ?? '')
-    setUseFor(x.useFor ?? ''); setMemo(x.memo ?? ''); setFeePct(x.refundFeePct ? String(x.refundFeePct) : ''); setDone(x.done); setImage(x.image); setErr('')
+    setText(x.text); setPrice(x.price != null ? String(x.price) : ''); setMemo(x.memo ?? '')
+    setDone(x.done); setImage(x.image); setErr('')
   }
   // 추가/수정 저장. 빈 선택 필드는 키 자체를 만들지 않아 DB·백업이 깔끔하다.
   const save = (ev: FormEvent) => {
@@ -1309,156 +1330,90 @@ function Shopping({ c }: { c: Ctx }) {
     const name = text.trim()
     if (!name) { setErr('상품명을 입력해 주세요.'); return }
     if (!priceOk) { setErr('가격은 0 이상 1억엔 이하 숫자로 입력해 주세요.'); return }
-    if (priceNum !== undefined && !rateOk) { setErr('소비세율은 0~100 사이 숫자로 입력해 주세요.'); return }
-    if (!feeOk) { setErr('환급 수수료는 0~100 사이 숫자로 입력해 주세요.'); return }
     const v: ShopItem = { id: editing ?? uid(), text: name, done }
     // 수정할 때 원본 링크·출처는 폼에 없는 메타데이터라 기존 값을 그대로 보존한다.
     const before = editing ? list.find(y => y.id === editing) : undefined
     if (before?.sourceUrl) v.sourceUrl = before.sourceUrl
     if (before?.sourceLabel) v.sourceLabel = before.sourceLabel
-    if (useFor) v.useFor = useFor
-    if (qtyNum > 1) v.qty = qtyNum
     if (image) v.image = image
-    if (priceNum !== undefined) {
-      v.price = Math.round(priceNum); v.priceMode = priceMode; v.taxRate = rateNum
-      if (feeNum > 0) v.refundFeePct = feeNum
-    }
-    if (taxFree !== 'unknown') v.taxFree = taxFree === 'yes'
-    if (taxFreeCounter.trim()) v.taxFreeCounter = taxFreeCounter.trim()
-    if (store.trim()) v.store = store.trim()
-    if (purchasedOn) v.purchasedOn = purchasedOn
+    if (priceNum !== undefined) v.price = Math.round(priceNum)
     if (memo.trim()) v.memo = memo.trim()
     if (editing) c.up(t => { t.shopping = t.shopping.map(y => y.id === editing ? v : y) })
     else c.up(t => { t.shopping.push(v) })
     c.say(editing ? `‘${name}’ 수정했어요` : `‘${name}’ 사올 것에 추가했어요`)
     reset()
   }
-  // 수량 변경: 1 이면 키를 지워 모델을 깔끔하게 유지한다
-  const setQtyOf = (id: string, v: number) => c.up(t => {
+  // 구매 완료 체크: 목록에서 바로 토글한다.
+  const toggle = (id: string) => c.up(t => {
     const y = t.shopping.find(y => y.id === id)
-    if (!y) return
-    const next = Math.min(Math.max(v, 1), 999)
-    if (next > 1) y.qty = next; else delete y.qty
+    if (y) y.done = !y.done
   })
-  // 상품 한 줄: 사진·이름·금액·메모·수정/삭제
-  const row = (x: ShopItem, g: ShopGroup) => {
-    const a = shopAmount(x)
-    return (
-      <li key={x.id} className={'shop-row' + (x.done ? ' done' : '')}>
-        {/* 사진이 있으면 썸네일 버튼, 없으면 아이콘 */}
-        {x.image
-          ? <button type="button" className="shop-thumb" onClick={() => setZoom(x.image!)} aria-label={`${x.text} 사진 크게 보기`}><img src={x.image} alt="" /></button>
-          : <span className="shop-thumb" aria-hidden="true"><Icon d={I.shopping} /></span>}
-        <div className="shop-body">
-          <div className="shop-line">
-            {/* 담았는지 체크 */}
-            <label className="check"><input type="checkbox" checked={x.done} onChange={() => c.up(t => { const y = t.shopping.find(y => y.id === x.id); if (y) y.done = !y.done })} /><b>{x.text}</b></label>
-            {/* 수량 조절 */}
-            <span className="shop-qty" aria-label={`${x.text} 수량`}>
-              <button type="button" aria-label="수량 줄이기" onClick={() => setQtyOf(x.id, (x.qty ?? 1) - 1)}>−</button>
-              <b>{x.qty ?? 1}</b>
-              <button type="button" aria-label="수량 늘리기" onClick={() => setQtyOf(x.id, (x.qty ?? 1) + 1)}>+</button>
-            </span>
-          </div>
-          {/* 가격이 없으면 금액 줄을 아예 만들지 않는다 */}
-          {a && (
-            <div className="shop-money">
-              <b>{yen(a.gross)}</b>
-              {a.gross !== a.net && <span>세전 {yen(a.net)}</span>}
-              {(x.qty ?? 1) > 1 && x.price != null && <small>단가 {yen(x.price)} × {x.qty}</small>}
-            </div>
-          )}
-          {x.memo && <p className="shop-memo">{x.memo}</p>}
-          {(x.useFor || x.sourceUrl) && (
-            <div className="shop-tags">
-              {x.useFor && <span className={'shop-tag use-' + x.useFor}>{USE_FOR_LABEL[x.useFor]}</span>}
-              {x.sourceUrl && <a className="shop-source" href={x.sourceUrl} target="_blank" rel="noreferrer">{x.sourceLabel ?? '상품 정보'} ↗</a>}
-            </div>
-          )}
-          {(x.taxFree !== undefined || (g.status === 'met' && a)) && (
-            <div className="shop-tags">
-              {x.taxFree === true && <span className="shop-tag on">면세 가능</span>}
-              {x.taxFree === false && <span className="shop-tag off">면세 제외</span>}
-              {g.status === 'met' && a && x.taxFree !== false && <span className="shop-tag">{g.estimated ? '환급 예상' : '환급'} {yen(a.refund)}</span>}
-            </div>
-          )}
-          <div className="shop-actions">
-            <button type="button" className="btn" onClick={() => beginEdit(x)}>수정</button>
-            <Del onDelete={() => c.up(t => { t.shopping = t.shopping.filter(y => y.id !== x.id) })} />
-          </div>
-        </div>
-      </li>
-    )
+  // 삭제: 수정 중인 상품을 지우면 폼도 함께 초기화해 유령 수정 상태를 남기지 않는다.
+  const remove = (id: string) => {
+    c.up(t => { t.shopping = t.shopping.filter(y => y.id !== id) })
+    if (editing === id) reset()
   }
+  // 상품 한 줄: 완료 체크·이름·전체 가격·메모·사진·수정/삭제
+  const row = (x: ShopItem) => (
+    <li key={x.id} className={'shop-row' + (x.done ? ' is-done' : '') + (x.image ? ' has-image' : '')}>
+      {/* 구매 완료 체크는 항상 왼쪽에 둔다. */}
+      <label className="shop-check">
+        <input type="checkbox" checked={x.done} aria-label={`${x.text} 구매 완료`} onChange={() => toggle(x.id)} />
+      </label>
+      {/* 사진이 등록된 상품만 작은 썸네일을 보여준다. */}
+      {x.image && (
+        <button type="button" className="shop-thumb" onClick={() => setZoom(x.image!)} aria-label={`${x.text} 사진 크게 보기`}>
+          <img src={x.image} alt="" />
+        </button>
+      )}
+      <div className="shop-body">
+        <div className="shop-line">
+          <b className="shop-name">{x.text}</b>
+          {/* 가격이 없으면 빈 가격 영역을 만들지 않는다. */}
+          {x.price != null && <span className="shop-price">{yen(x.price)}</span>}
+        </div>
+        {/* 메모가 있을 때만 이름 아래에 표시한다. */}
+        {x.memo && <p className="shop-memo">{x.memo}</p>}
+        <div className="shop-actions">
+          <button type="button" className="btn" onClick={() => beginEdit(x)}>수정</button>
+          <Del onDelete={() => remove(x.id)} />
+        </div>
+      </div>
+    </li>
+  )
   return (
     <>
-      {/* 상단 예산 요약: 전체 수량·결제·환급·완료/예정 금액을 엔화·원화로 함께 보여준다. */}
-      <section className="shop-summary" aria-label="쇼핑 예산 요약">
-        <div className="shop-summary-grid">
-          <div><small>전체 수량</small><b>{sum.qty}개</b><small>{sum.kinds}종</small></div>
-          <div><small>전체 예상 결제</small>{both(sum.gross)}</div>
-          <div><small>예상 면세 환급</small>{both(sum.refund)}{sum.fee > 0 && <small>세액 {yen(sum.tax)} · 수수료 {yen(sum.fee)}</small>}</div>
-          <div><small>환급 후 예상 지출</small>{both(sum.afterRefund)}</div>
-          <div><small>구매 완료</small>{both(sum.done)}</div>
-          <div><small>구매 예정</small>{both(sum.planned)}</div>
+      {/* 상단 요약: 전체 상품 가격 합계와, 기존 환율이 있을 때만 원화 보조 정보. */}
+      <section className="shop-summary" aria-label="전체 상품 가격 합계">
+        <div className="shop-total">
+          <small>전체 상품 가격</small>
+          <b>{yen(total)}</b>
+          {totalKrw != null && <span>약 {money(totalKrw, 'KRW')}</span>}
         </div>
-        <div className="shop-fx">
-          <label htmlFor="shop-fx-rate">100엔 =</label>
-          <input id="shop-fx-rate" type="number" min="0" step="0.01" inputMode="decimal" value={fx} onChange={e => setFxRate(e.target.value)} aria-label="100엔당 원화 환율" />
-          <span>원</span>
-        </div>
-        {krwOf(100) == null && <p className="hint">환율을 입력하면 원화 환산도 함께 보여요. 직접 입력한 값은 이 브라우저에 저장돼요.</p>}
-        {sum.pendingRefund > 0 && <p className="hint">매장·구매 날짜를 확인하면 최대 {yen(sum.pendingRefund)} 환급 예상이 추가될 수 있어요.</p>}
-        {sum.estimated && <p className="hint">면세 가능 여부가 미확인인 상품은 예상으로 계산했어요.</p>}
-        {sum.gross === 0 && <p className="hint">가격을 입력하면 결제·환급 예산이 계산돼요.</p>}
       </section>
 
-      {/* 상품 추가/수정 폼 */}
+      {/* 상품 추가/수정 폼: 상품명·전체 가격·메모·완료·사진만 남긴다. */}
       <form className="form shop-form" onSubmit={save}>
-        <p className="hint">{editing ? '수정 중 · 저장하면 목록에 반영돼요.' : '가격·메모는 선택이에요. 매장과 날짜를 넣으면 면세 기준을 계산해요.'}</p>
+        <p className="hint">{editing ? '수정 중 · 저장하면 목록에 반영돼요.' : '상품명만 입력해도 추가할 수 있어요.'}</p>
         <Field label="상품명"><input value={text} onChange={e => setText(e.target.value)} maxLength={200} placeholder="예: 도톤보리 기념품, 약국 립밤" required /></Field>
-        <div className="grid2">
-          <Field label="가격 (JPY, 선택)"><input type="number" min="0" max="100000000" step="1" inputMode="numeric" value={price} onChange={e => setPrice(e.target.value)} placeholder="예: 11000" /></Field>
-          <Field label="수량"><input type="number" min="1" max="999" step="1" inputMode="numeric" value={qty} onChange={e => setQty(e.target.value)} /></Field>
-        </div>
-        <div className="grid2">
-          <Field label="가격 기준"><select value={priceMode} onChange={e => setPriceMode(e.target.value as ShopPriceMode)}><option value="included">세금 포함가</option><option value="excluded">세금 제외가</option></select></Field>
-          <Field label="소비세율"><select value={rateChoice} onChange={e => setRateChoice(e.target.value as '10' | '8' | 'custom')}><option value="10">10%</option><option value="8">8%</option><option value="custom">직접 설정</option></select></Field>
-        </div>
-        {rateChoice === 'custom' && <Field label="직접 세율 (%)"><input type="number" min="0" max="100" step="0.01" inputMode="decimal" value={rateValue} onChange={e => setRateValue(e.target.value)} placeholder="예: 8.5" /></Field>}
-        <div className="grid2">
-          <Field label="면세 가능 여부"><select value={taxFree} onChange={e => setTaxFree(e.target.value as 'unknown' | 'yes' | 'no')}><option value="unknown">미확인 (예상)</option><option value="yes">가능</option><option value="no">제외</option></select></Field>
-          <Field label="환급 수수료 (%, 선택)"><input type="number" min="0" max="100" step="0.01" inputMode="decimal" value={feePct} onChange={e => setFeePct(e.target.value)} placeholder="예: 15" /></Field>
-        </div>
-        <div className="grid2">
-          <Field label="구매 예정 매장"><input value={store} onChange={e => setStore(e.target.value)} maxLength={100} placeholder="예: 돈키호테 난바" /></Field>
-          <Field label="구매 날짜 (선택)"><input type="date" value={purchasedOn} onChange={e => setPurchasedOn(e.target.value)} /></Field>
-        </div>
-        <Field label="사용 목적">
-          <select value={useFor} onChange={e => setUseFor(e.target.value as '' | 'eat' | 'bring')}>
-            <option value="">미지정</option><option value="eat">현지에서 먹기</option><option value="bring">한국에 가져오기</option>
-          </select>
+        <Field label="가격 (JPY, 선택)">
+          <input type="number" min="0" max="100000000" step="1" inputMode="numeric" value={price} onChange={e => setPrice(e.target.value)} placeholder="예: 11000" />
+          <small className="hint">수량을 곱하지 않은 상품 전체 금액이에요.</small>
         </Field>
         <Field label="메모"><textarea rows={2} value={memo} onChange={e => setMemo(e.target.value)} maxLength={1000} placeholder="색상·사이즈·품번·구매 요청 사항" /></Field>
-        {editing && (() => {
-          const source = list.find(y => y.id === editing)
-          return source?.sourceUrl ? <p className="hint">원본: <a href={source.sourceUrl} target="_blank" rel="noreferrer">{source.sourceLabel ?? source.sourceUrl} ↗</a></p> : null
-        })()}
-        <details className="shop-advanced">
-          <summary>통합 면세 카운터 (선택)</summary>
-          <Field label="카운터 이름"><input value={taxFreeCounter} onChange={e => setTaxFreeCounter(e.target.value)} maxLength={100} placeholder="예: JTB 면세 카운터" /></Field>
-          <p className="hint">같은 카운터·같은 날짜라면 매장이 달라도 합산해요. 실제 적용 가능 여부는 매장에 확인해 주세요.</p>
-        </details>
         <label className="check"><input type="checkbox" checked={done} onChange={() => setDone(!done)} /> 구매 완료</label>
         <Field label="사진 (선택)">
           <div className="shop-photo">
-            {/* accept=image/* 로 사진만 고르게 하고, 고르면 바로 압축한다 */}
+            {/* accept=image/* 로 사진만 고르게 하고, 고르면 바로 압축한다. */}
             <input type="file" accept="image/*" onChange={ev => void pick(ev)} aria-label="사진 선택" disabled={busy} />
             {image && <img className="shop-preview" src={image} alt="선택한 사진 미리보기" />}
             {image && <button type="button" className="btn" onClick={() => setImage(undefined)}>사진 빼기</button>}
           </div>
         </Field>
-        {/* 사진 처리 상태/오류 */}
+        {editing && (() => {
+          const source = list.find(y => y.id === editing)
+          return source?.sourceUrl ? <p className="hint">원본: <a href={source.sourceUrl} target="_blank" rel="noreferrer">{source.sourceLabel ?? source.sourceUrl} ↗</a></p> : null
+        })()}
         {busy && <p className="hint" role="status">사진 줄이는 중…</p>}
         {err && <p className="error" role="alert">{err}</p>}
         <div className="form-actions">
@@ -1466,40 +1421,17 @@ function Shopping({ c }: { c: Ctx }) {
           {editing && <button type="button" className="btn" onClick={reset}>취소</button>}
         </div>
       </form>
-      {/* 항목이 많을 때만 찾기 입력을 보여준다 */}
-      {list.length > 3 && (
-        <input type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="목록에서 찾기" aria-label="사올 것 찾기" />
+
+      {/* 항목이 많을 때만 찾기 입력을 보여준다. */}
+      {(list.length > 3 || q) && (
+        <SearchInput label="사올 것 찾기" value={q} onChange={e => setQ(e.target.value)} onClear={() => setQ('')} placeholder="상품명으로 찾기" wrapperClassName="shop-search" />
       )}
-      {/* 매장·날짜별 그룹. 검색 중에도 그룹 소계는 전체 상품 기준이다. */}
-      {groups.map(g => {
-        const active = g.shown.filter(x => !x.done)
-        const bought = g.shown.filter(x => x.done)
-        return (
-          <section className="shop-group" key={g.key} aria-label={`${g.label} 쇼핑 묶음`}>
-            <header className="shop-group-head">
-              <div>
-                <b>{g.label}</b>
-                <small>{g.date ? fmtDay(g.date) : '구매 날짜 미지정'}{g.counter && g.storeNames.length ? ` · ${g.storeNames.join(' · ')}` : ''}</small>
-              </div>
-              <span className={`shop-badge ${g.status}`}>{shopBadge(g)}</span>
-            </header>
-            <div className="shop-subtotal">
-              <span>소계 <b>{yen(g.gross)}</b>{krwOf(g.gross) != null && <> · {money(krwOf(g.gross)!, 'KRW')}</>}</span>
-              {g.eligibleNet > 0 && <span>세전 <b>{yen(g.eligibleNet)}</b></span>}
-              {g.status === 'met' && <span>{g.estimated ? '예상 환급' : '환급'} <b>{yen(g.refund)}</b>{g.fee > 0 && <> · 세액 {yen(g.tax)} · 수수료 {yen(g.fee)}</>}</span>}
-              {g.status === 'unknown' && g.tax > 0 && <span>환급 예상 {yen(g.tax - g.fee)} · 확인 필요</span>}
-              {g.status === 'short' && <span>{yen(g.shortfall)} 부족</span>}
-              {g.status === 'ineligible' && g.pricedCount > 0 && <span>면세 제외</span>}
-            </div>
-            {g.excludedCount > 0 && g.status !== 'ineligible' && <p className="hint">면세 제외 상품 {g.excludedCount}개는 기준 합계에서 뺐어요.</p>}
-            <ul className="shop-items">{active.map(x => row(x, g))}</ul>
-            {bought.length > 0 && <><p className="shop-subhead">구매 완료</p><ul className="shop-items">{bought.map(x => row(x, g))}</ul></>}
-          </section>
-        )
-      })}
-      {/* 빈 목록/검색 결과 없음 안내 */}
-      {!list.length && <p className="empty">상품·가격·매장을 적어두면 면세 기준과 예산을 함께 계산해요.</p>}
-      {list.length > 0 && !groups.length && <p className="empty">‘{q}’와 맞는 상품이 없어요.</p>}
+
+      {/* 단순 목록: 완료 여부와 관계없이 입력 순서대로 보여준다. */}
+      {visible.length > 0 && <ul className="shop-items" aria-label="사올 것 목록">{visible.map(row)}</ul>}
+      {!list.length && <EmptyState className="shop-empty" title="사올 것이 없어요" description="상품명과 가격을 적어 두면 여행 중 빠르게 확인하고 체크할 수 있어요." />}
+      {list.length > 0 && !visible.length && <EmptyState className="shop-empty" title="찾는 상품이 없어요" description={`‘${q}’와 맞는 상품이 없어요.`} />}
+
       {/* 사진 크게 보기 */}
       {zoom && (
         <div className="lightbox" role="dialog" aria-modal="true" aria-label="사진 크게 보기" onClick={() => setZoom(null)}>

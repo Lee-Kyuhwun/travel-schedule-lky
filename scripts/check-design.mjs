@@ -112,8 +112,10 @@ for (const [label, token, min] of contrastPairs) {
   if (valueRatio < min) fail(`명도 대비 미달: ${label} ${value} = ${valueRatio.toFixed(2)}:1 (< ${min}:1)`)
   else contrastOk++
 }
+// brand 는 로고·커버 일러스트·1px 테두리 전용(텍스트 금지)이라 WCAG 비텍스트 3:1 기준으로 검사한다.
 const brandRatio = ratio(tokens.get('color-brand'), white)
-if (brandRatio != null) warn(`brand ${tokens.get('color-brand')} = ${brandRatio.toFixed(2)}:1 — 큰 면적/그래픽 전용, 작은 글자 금지`)
+if (brandRatio != null && brandRatio < 3) fail(`brand 그래픽 대비 미달: ${brandRatio.toFixed(2)}:1 (< 3:1)`)
+else if (brandRatio != null) pass(`brand ${tokens.get('color-brand')} = ${brandRatio.toFixed(2)}:1 — 비텍스트 그래픽 3:1 통과 (텍스트 사용 금지)`)
 // action 배경 위 흰 글자
 const actionRatio = ratio(tokens.get('color-on-primary'), tokens.get('color-action'))
 if (actionRatio != null && actionRatio < 4.5) fail(`primary 버튼 대비 미달: ${actionRatio.toFixed(2)}:1`)
@@ -151,28 +153,75 @@ if (!rawCount) pass('토큰 밖 raw 색상 0건')
 // ── 4. component reuse ───────────────────────────────────────────────────────
 const screens = [
   'src/App.tsx', 'src/TripHome.tsx', 'src/Editor.tsx', 'src/Explore.tsx', 'src/Vault.tsx',
-  'src/SnsTrend.tsx', 'src/TripDiscovery.tsx', 'src/Sheet.tsx',
+  'src/SnsTrend.tsx', 'src/TripDiscovery.tsx', 'src/Sheet.tsx', 'src/ConviniScreen.tsx',
+  'src/Usage.tsx', 'src/HotPepperTab.tsx', 'src/InstagramEmbed.tsx', 'src/app/login/page.tsx',
 ]
 for (const path of screens) {
-  if (!read(path).includes("from './ui'")) fail(`공통 UI 미사용: ${path} (src/ui)` )
+  if (!/from ['"](?:\.\.\/)*\.?\/?ui['"]/.test(read(path))) fail(`공통 UI 미사용: ${path} (src/ui)`)
 }
-pass('주요 화면 공통 UI import 확인')
+pass(`주요 화면 ${screens.length}개 공통 UI import 확인`)
 
 const tsxFiles = walk(join(ROOT, 'src')).filter(f => f.endsWith('.tsx'))
+const sharedNames = ['Button', 'IconButton', 'Header', 'BottomNavigation', 'BottomNav', 'SectionTitle', 'PlaceCard', 'PlaceList', 'FilterChip', 'SearchInput', 'Modal', 'BottomSheet', 'EmptyState', 'Toast']
 for (const file of tsxFiles) {
   const path = rel(file)
   const text = readFileSync(file, 'utf8')
-  if (path !== 'src/ui/index.tsx' && /className=\{?["'`]bnav/.test(text)) {
-    fail(`BottomNavigation 중복 마크업: ${path}`)
+  if (path !== 'src/ui/index.tsx' && /className=\{?["'`](?:bnav|ui-toast|ui-search|ui-place-list|ui-section-head|th-modal-body)/.test(text)) {
+    fail(`공통 UI 마크업 중복: ${path}`)
   }
-  if (path !== 'src/ui/index.tsx' && /function\s+(BottomNavigation|BottomNav|BaseButton|FilterChip|SearchInput)\s*\(/.test(text)) {
-    fail(`공통 컴포넌트 중복 정의: ${path}`)
-  }
-  if (path !== 'src/ui/index.tsx' && /function\s+Modal\s*\(/.test(text)) {
-    fail(`Modal 중복 정의: ${path} (src/ui의 Modal 사용)` )
+  for (const name of sharedNames) {
+    if (path !== 'src/ui/index.tsx' && new RegExp(`function\\s+${name}\\s*\\(`).test(text)) {
+      fail(`공통 컴포넌트 중복 정의: ${path} → ${name} (src/ui 사용)`)
+    }
   }
 }
-if (!errors.some(e => /중복/.test(e))) pass('공통 컴포넌트 중복 정의 0건')
+if (!errors.some(e => /중복/.test(e))) pass('공통 컴포넌트 중복 정의·마크업 0건')
+
+// JSX inline style로 토큰을 우회하는 경로. 동적 좌표/폭/높이만 허용한다.
+// Editor의 DAY_COLORS는 데이터 시각화 예외지만, 해당 두 표현식 외의 스타일은 허용하지 않는다.
+const inlineStyleForbidden = /\b(color|background|backgroundColor|boxShadow|borderRadius|fontSize|fontFamily|padding|margin|gap)\s*:/
+for (const file of tsxFiles) {
+  const path = rel(file)
+  const text = readFileSync(file, 'utf8')
+  for (const match of text.matchAll(/style=\{\{([\s\S]*?)\}\}/g)) {
+    let body = match[1]
+    if (path === 'src/Editor.tsx') {
+      body = body
+        .replace(/background\s*:\s*color\([^)]*\)/g, '')
+        .replace(/['"]--c['"]\s*:\s*color\([^)]*\)/g, '')
+    }
+    if (inlineStyleForbidden.test(body)) {
+      fail(`inline style 토큰 우회: ${path}:${lineOf(text, match.index)}`)
+    }
+  }
+  // style={obj} 형태는 정적 검사로 토큰 사용을 보장할 수 없으므로 금지한다.
+  if (/style=\{(?!\{)/.test(text)) fail(`동적 inline style 객체: ${path} (CSS 클래스·토큰 사용)`)
+}
+if (!errors.some(e => /inline style/.test(e))) pass('JSX inline style 디자인 우회 0건')
+
+// SVG/CSS의 이름 있는 색상과 그라데이션·그림자 우회. 지도/사진 예외는 DESIGN.md에 기록한다.
+for (const file of tsxFiles) {
+  const path = rel(file)
+  const text = readFileSync(file, 'utf8')
+  for (const match of text.matchAll(/(?:fill|stroke|stopColor|color)=["']([a-zA-Z]+)["']/g)) {
+    if (!['none', 'currentColor', 'transparent'].includes(match[1])) fail(`SVG 이름 색상: ${path}:${lineOf(text, match.index)} ${match[0]}`)
+  }
+}
+for (const path of ['src/ui-system.css', 'src/ui/index.tsx']) {
+  const text = read(path)
+  for (const match of text.matchAll(/box-shadow\s*:\s*([^;]+);/g)) {
+    const value = match[1].trim()
+    const ok = value === 'none' || value.startsWith('var(--shadow-') || /^0 0 0 [23]px var\(--color-action-wash\)$/.test(value) || value === '0 0 0 6px var(--color-map-me-halo)'
+    if (!ok) fail(`토큰 밖 그림자: ${path}:${lineOf(text, match.index)} ${value}`)
+  }
+  for (const match of text.matchAll(/(?:linear|radial|conic)-gradient\(/g)) {
+    const line = text.split('\n')[lineOf(text, match.index) - 1] ?? ''
+    if (!line.includes('photo-shade') && !line.includes('photo-caption')) {
+      fail(`허용되지 않은 그라데이션: ${path}:${lineOf(text, match.index)}`)
+    }
+  }
+}
+pass('inline style·SVG 색상·그림자·그라데이션 우회 검사')
 
 // ── 5. docs / governance ─────────────────────────────────────────────────────
 const designDoc = read('DESIGN.md')
@@ -189,8 +238,12 @@ pass('DESIGN.md·AGENTS.md 거버넌스 확인')
 
 // ── 6. responsive / layering ─────────────────────────────────────────────────
 const uiSystem = read('src/ui-system.css')
-for (const bp of ['min-width: 600px', 'min-width: 840px', 'min-width: 1024px', 'min-width: 1440px', 'min-width: 1920px', 'max-width: 359px']) {
+for (const bp of ['min-width: 600px', 'min-width: 840px', 'min-width: 1024px', 'min-width: 1440px', 'min-width: 1920px', 'max-width: 359px', 'horizontal-viewport-segments: 2']) {
   if (!uiSystem.includes(bp)) fail(`반응형 브레이크포인트 누락: ${bp}`)
+}
+const allowedWidthQueries = new Set(['359', '599', '600', '839', '840', '1023', '1024', '1439', '1440', '1919', '1920'])
+for (const match of uiSystem.matchAll(/@media[^{]*\((?:min|max)-width:\s*(\d+)px\)/g)) {
+  if (!allowedWidthQueries.has(match[1])) fail(`승인되지 않은 반응형 브레이크포인트: ${match[1]}px`)
 }
 if ((uiSystem.match(/^\.bnav\s*\{/gm) ?? []).length !== 1) fail('ui-system.css의 .bnav 기본 정의는 1개여야 합니다')
 for (const path of ['src/ui-system.css', 'src/ui/index.tsx']) {

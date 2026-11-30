@@ -125,14 +125,17 @@ type SearchInputProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'className'>
   wrapperClassName?: string
   onClear?: () => void
   onSubmit?: (event: FormEvent) => void
+  submitLabel?: string
+  submitDisabled?: boolean
 }
 
-export function SearchInput({ label, wrapperClassName = '', onClear, onSubmit, value, ...rest }: SearchInputProps) {
+export function SearchInput({ label, wrapperClassName = '', onClear, onSubmit, submitLabel, submitDisabled = false, value, ...rest }: SearchInputProps) {
   const content = (
     <>
       <Icon d={I.search} size={18} />
       <input type="search" aria-label={label} value={value} {...rest} />
       {value && onClear && <IconButton label="검색어 지우기" onClick={onClear}><Icon d={I.close} size={16} /></IconButton>}
+      {onSubmit && submitLabel && <Button type="submit" disabled={submitDisabled}>{submitLabel}</Button>}
     </>
   )
   const className = ['ui-search', wrapperClassName].filter(Boolean).join(' ')
@@ -149,15 +152,16 @@ export type PlaceCardProps = {
   note?: ReactNode
   selected?: boolean
   onOpen: () => void
+  /** @deprecated 접근 이름은 카드의 실제 텍스트에서 만든다. 호환을 위해 받기만 한다. */
   openLabel?: string
   action?: ReactNode
 }
 
 /** 목록 한 줄. 이미지/아이콘은 media, 저장·삭제는 action 으로 넘긴다. */
-export function PlaceCard({ title, meta, description, media, badges, note, selected = false, onOpen, openLabel, action }: PlaceCardProps) {
+export function PlaceCard({ title, meta, description, media, badges, note, selected = false, onOpen, action }: PlaceCardProps) {
   return (
     <li className={'ui-place-card' + (selected ? ' is-selected' : '')}>
-      <button type="button" className="ui-place-card-main" aria-pressed={selected} aria-label={openLabel} onClick={onOpen}>
+      <button type="button" className="ui-place-card-main" aria-pressed={selected} onClick={onOpen}>
         {media && <span className="ui-place-card-media">{media}</span>}
         <span className="ui-place-card-body">
           <b>{title}</b>
@@ -176,14 +180,15 @@ export function PlaceList({ children, label, className = '' }: { children: React
   return <ul className={['ui-place-list', className].filter(Boolean).join(' ')} aria-label={label}>{children}</ul>
 }
 
-export function EmptyState({ title, description, action, className = '' }: {
+export function EmptyState({ title, description, action, className = '', role }: {
   title: ReactNode
   description?: ReactNode
   action?: ReactNode
   className?: string
+  role?: 'status' | 'alert'
 }) {
   return (
-    <div className={['empty', className].filter(Boolean).join(' ')}>
+    <div className={['empty', className].filter(Boolean).join(' ')} role={role}>
       <p>{title}</p>
       {description && <p className="hint">{description}</p>}
       {action}
@@ -191,9 +196,14 @@ export function EmptyState({ title, description, action, className = '' }: {
   )
 }
 
-export function Toast({ children, onClose, closeLabel = '닫기' }: { children: ReactNode; onClose?: () => void; closeLabel?: string }) {
+export function Toast({ children, onClose, closeLabel = '닫기', className = '' }: {
+  children: ReactNode
+  onClose?: () => void
+  closeLabel?: string
+  className?: string
+}) {
   return (
-    <div className="ui-toast" role="status" aria-live="polite">
+    <div className={['ui-toast', className].filter(Boolean).join(' ')} role="status" aria-live="polite">
       <span>{children}</span>
       {onClose && <button type="button" className="link" onClick={onClose}>{closeLabel}</button>}
     </div>
@@ -201,17 +211,24 @@ export function Toast({ children, onClose, closeLabel = '닫기' }: { children: 
 }
 
 /** 네이티브 dialog: Esc, 포커스 가두기, 배경 inert 를 브라우저가 처리한다. */
-export function Modal({ onClose, label, className = '', children }: {
+export function Modal({ onClose, label, className = '', bodyClassName = 'th-modal-body', children }: {
   onClose: () => void
   label: string
   className?: string
+  /** 화면 전용 dialog 가 기존 본문 패딩을 유지해야 할 때 교체한다. */
+  bodyClassName?: string
   children: ReactNode
 }) {
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     const dialog = ref.current
+    const trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null
     if (dialog && !dialog.open) dialog.showModal()
-    return () => { if (dialog?.open) dialog.close() }
+    return () => {
+      if (dialog?.open) dialog.close()
+      // 네이티브 dialog의 복원이 브라우저마다 다르므로 연 트리거로 명시적으로 돌려준다.
+      if (trigger?.isConnected) trigger.focus()
+    }
   }, [])
   return (
     <dialog
@@ -220,8 +237,18 @@ export function Modal({ onClose, label, className = '', children }: {
       aria-label={label}
       onCancel={event => { event.preventDefault(); onClose() }}
       onClick={event => { if (event.target === event.currentTarget) onClose() }}
+      onKeyDown={event => {
+        if (event.key !== 'Tab' || !ref.current) return
+        const items = [...ref.current.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')]
+          .filter(el => el.getClientRects().length > 0)
+        if (!items.length) return
+        const first = items[0]
+        const last = items[items.length - 1]
+        if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus() }
+        else if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus() }
+      }}
     >
-      <div className="th-modal-body">{children}</div>
+      <div className={bodyClassName}>{children}</div>
     </dialog>
   )
 }

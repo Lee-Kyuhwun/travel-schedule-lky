@@ -131,8 +131,8 @@ export function Optimizer({ day, date, items, coord, info, nameOf, lodging, onCl
                   <option value="bus">버스</option>
                 </select>
               </label>
-              <div className="opt-weights" style={{ padding: '8px 10px' }}>
-                <p className="hint" style={{ margin: 0 }}>장소 카테고리는 추천 모드에서 <b>이동 비용이 같을 때만</b> 사용합니다.</p>
+              <div className="opt-weights opt-note">
+                <p className="hint opt-note-text">장소 카테고리는 추천 모드에서 <b>이동 비용이 같을 때만</b> 사용합니다.</p>
               </div>
               <label className="opt-check">
                 <input type="checkbox" checked={fromLodging} disabled={!lodging} onChange={e => {

@@ -1,8 +1,8 @@
 ---
 title: 트리플 UI/UX 레퍼런스 분석과 적용 범위
 type: concept
-updated: 2026-11-29
-sources: [DESIGN.md, src/design-tokens.css, src/ui-system.css, src/ui/index.tsx, https://medium.com/@223page/ux스터디-04-앱-크리틱-트리플-triple-3140462fda4f, https://medium.com/@heoh06/app-critique-트리플-triple-57489d5373d, https://triple.guide/intro/, https://oh-my-design.kr/ko/design-systems/triple, https://journey-to-inspiration.tistory.com/49, https://nowgnoheel.tistory.com/151, https://www.yanoljagroup.com/ko/press_release/view?id=1468]
+updated: 2026-11-30
+sources: [DESIGN.md, src/design-tokens.css, src/ui-system.css, src/ui/index.tsx, https://medium.com/@223page/ux스터디-04-앱-크리틱-트리플-triple-3140462fda4f, https://medium.com/@heoh06/app-critique-트리플-triple-57489d5373d, https://triple.guide/intro/, https://oh-my-design.kr/ko/design-systems/triple, https://journey-to-inspiration.tistory.com/49, https://nowgnoheel.tistory.com/151, https://www.yanoljagroup.com/ko/press_release/view?id=1468, https://nol-universe.com/ko/newsroom/pressRelease/detail?prNo=2330, https://triple.guide/articles/213be3ee-d110-4542-9c92-8a6d1e7a0349, https://play.google.com/store/apps/details?hl=ko&id=com.titicacacorp.triple]
 ---
 
 # 트리플 UI/UX 레퍼런스 분석과 적용 범위
@@ -57,13 +57,14 @@ sources: [DESIGN.md, src/design-tokens.css, src/ui-system.css, src/ui/index.tsx,
 
 ## 3. 2025 공식 개편 — 참고만
 
-`triple.guide/intro`와 야놀자그룹 보도자료에서 확인한 방향은 국내/해외 홈 통합, AI 리뷰 기반 숏폼 `스토리`, 개인화 도시 추천, 실시간 계획 사용자 수다.
+`triple.guide/intro`와 2025-04-10 놀유니버스 보도자료에서 확인한 방향은 국내/해외 홈 통합, AI 리뷰 기반 숏폼 `스토리`, 개인화 도시 추천, 실시간 계획 사용자 수다. 보도자료는 “영상 콘텐츠 중심의 스토리 영역 신설”, “국내여행과 해외여행 메인 화면 통합”, “개인 성향에 맞춘 도시 추천과 해당 도시 계획 이용자 수”를 명시한다.
 
 PINLOG 적용:
 
 - SNS NOW의 숏폼·발견 흐름은 참고하되, **원본 링크·확인 날짜·발행처**를 카드에 남긴다.
 - 개인화는 저장·일정·현재 도시 맥락 안에서만 한다. 확인되지 않은 “인기” 수치를 만들지 않는다.
 - 2020년 도시 홈의 탭 구조와 2025년 개편을 합쳐 “2020+2025 통합 디자인”이라고 부르지 않는다.
+- 2025 개편의 픽셀·색상 값은 보도자료에 없으므로 PINLOG 토큰의 근거로 쓰지 않는다.
 
 ## 4. 2026 제3자 관측값
 
@@ -109,8 +110,15 @@ PINLOG 적용:
 
 - 2020년 트리플의 정확한 색·폰트·간격은 공개 자료로 확정할 수 없다. **미확인**이다.
 - 2025/2026 앱스토어 스크린샷은 실제 앱 화면과 시기·해상도가 다를 수 있다.
-- 트리플 앱은 2026-11-03 서비스 종료(기존 조사)로 현재 화면을 직접 대조할 수 없다.
+- 트리플은 **2026-11-03 서비스 종료 후 NOL로 통합**됐다. 공식 공지와 Google Play 설명에서 확인했으며, 현재 트리플 화면을 직접 대조할 수 없다. NOL 화면은 트리플과 기능·화면 구성이 다르다고 공지되어 있어 트리플 2020 화면의 증거로 쓰지 않는다.
 - 물리 Galaxy Z Fold에서 트리플과 PINLOG를 나란히 비교하지 못했다.
+
+## 8. 2026-11-30 재확인
+
+- 2025-04-10 놀유니버스 보도자료(`yanoljagroup.com/...?id=1468`, `nol-universe.com/...?prNo=2330`)로 메인 홈 개편의 **구조 변화**만 재확인했다: 스토리 숏폼, 국내/해외 홈 통합, AI 도시 추천. 공식 픽셀·색상 토큰은 공개되지 않았다.
+- 2026-09-10 트리플 공지(`triple.guide/articles/213be3ee-...`)와 Google Play 설명으로 **2026-11-03 서비스 종료·NOL 통합**을 확인했다. 일정 이관은 별도 기능이며, 여행홈·저장·여행 도구 등 일부 기능은 NOL에서 제공되지 않는다고 공지되어 있다. 따라서 PINLOG의 저장·여행 도구·도시 홈 구조는 트리플 2020 공개 분석을 주 기준으로 유지한다.
+- 현재 코드의 PINLOG 화면은 2020 도시 홈의 **콘텐츠 우선·가까운 맥락 전환·얇은 선**을 유지하고, 2025의 SNS/숏폼 발견은 별도 `SNS NOW`로 구분했다. 2025 화면을 2020 화면의 공식 토큰처럼 인용하지 않는다.
+- 접근성 보정 블루(`#1F6FE5` action, `#0B57C2` action ink, `#368FFF` 면적 전용)는 트리플 공식 값이 아니라 PINLOG 자체 토큰이다.
 
 ## 관련 페이지
 

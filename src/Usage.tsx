@@ -12,6 +12,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { API_LABEL, fetchUsageSnapshot, usageQuotaDead, type UsageApiRow, type UsageSnapshot } from './googleUsage'
 import { I, Icon } from './Cover'
+import { Button, EmptyState, IconButton } from './ui'
 
 type Props = { onBack: () => void }
 
@@ -49,12 +50,12 @@ export function UsageScreen({ onBack }: Props) {
   return (
     <div className="usage">
       <header className="usage-head">
-        <button type="button" className="icon" aria-label="뒤로" onClick={onBack}><Icon d={I.back} size={22} /></button>
+        <IconButton label="뒤로" onClick={onBack}><Icon d={I.back} size={22} /></IconButton>
         <div>
           <p className="eyebrow">개발자 도구</p>
           <h1>Google API 사용량</h1>
         </div>
-        <button type="button" className="btn" onClick={() => void load()} disabled={loading}>{loading ? '불러오는 중…' : '새로고침'}</button>
+        <Button onClick={() => void load()} disabled={loading}>{loading ? '불러오는 중…' : '새로고침'}</Button>
       </header>
 
       <p className="hint usage-note">
@@ -63,7 +64,7 @@ export function UsageScreen({ onBack }: Props) {
       </p>
 
       {err && <p className="error" role="alert">사용량을 불러오지 못했어요: {err}</p>}
-      {!snap && loading && <p className="empty" role="status">사용량을 불러오는 중…</p>}
+      {!snap && loading && <EmptyState role="status" title="사용량을 불러오는 중…" />}
 
       {snap && (
         <>
@@ -165,7 +166,7 @@ export function UsageScreen({ onBack }: Props) {
                   </tbody>
                 </table>
               </div>
-            ) : <p className="empty">오늘 기록된 호출이 없어요.</p>}
+            ) : <EmptyState title="오늘 기록된 호출이 없어요." />}
           </section>
 
           <section className="usage-section usage-help">

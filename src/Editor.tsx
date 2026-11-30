@@ -2,7 +2,7 @@
  * @file Editor.tsx — 여행 편집 화면(일정 타임라인 + 지도 + 하단 시트)
  *
  * 역할: 일차 탭, 드래그/버튼 순서 변경, 거리 계산, 숙소·항공 예약 줄, 지도 마커, 장소 검색, 상세 카드, 첫 진입 위치 결정.
- * 의존성: `logic.ts`(계산), `places.ts`(장소 캐시·검색), `GoogleMap`(`MapView` props), `Sheet`(하단 시트), `PlaceDetail`(상세 카드).
+ * 의존성: `logic.ts`(계산), `places.ts`(장소 캐시·검색), `FreeMap`(`MapView` props), `Sheet`(하단 시트), `PlaceDetail`(상세 카드).
  * 데이터 흐름: props.trip(상태) → 파생값(pins·bookings·dates) → 렌더. 편집은 up() → store.update() → 0.4초 뒤 DB 저장.
  * Java 대응: 화면 컨트롤러 + 뷰 템플릿. 다만 상태가 바뀌면 함수 전체가 다시 실행된다(React 렌더)는 점이 JSP/Thymeleaf 와 다르다.
  * 학습 문법: useState/useRef/useMemo/useCallback/useEffect, 구조 분해, 옵셔널 체이닝, 조건부 렌더링, 리스트 key, 이벤트 핸들러.
@@ -16,15 +16,21 @@ import {
   type AppState, type Cat, type Item, type LatLng, type PlaceInfo, type Stop, type Trip, type View,
 } from './logic'
 // 장소 정보 조회/캐시/검색 관련 함수들 (서비스 계층과 유사)
-import { MORE_PAGES, ensure, infoOf, placeQuotaDead, remember, retryFailed, searchErrorMessage, searchMore, searchNearby, searchText, usePlaces, type MoreQuery, type PlaceSeed } from './places'
+import { MORE_PAGES, ensure, infoOf, placeQuotaDead, remember, retryFailed, seedPlaces, searchErrorMessage, searchMore, searchNearby, searchText, usePlaces, type MoreQuery, type PlaceSeed } from './places'
 import { curatedSpotForId } from './lib/curatedPlace'
+import { citiesOfTrip } from './curation'
 import { cachedPlaceCoord, loadPlaceCoords } from './lib/placeCoordCache'
 import type { PlaceCoord } from './lib/placeCoord'
+import { capturePlaceSeeds, loadPlaceSnapshots, snapshotOf, snapshotsReady, usePlaceSnapshots } from './lib/placeSnapshotCache'
+import { snapshotHasCoord, snapshotSeed } from './lib/placeSnapshot'
 import { placeInfoOfFocus, resolveMapFocus, type MapPlaceTarget } from './lib/mapFocus'
 // 지도 props 타입과 핀 타입
-import type { MapProps, Pin, StayPin } from './MapView'
-// 구글 지도 컴포넌트
-import { GoogleMap } from './GoogleMap'
+import type { MapProps, Pin, PoiPin, StayPin } from './MapView'
+import { ensurePoiPlace, loadNearbyPois } from './lib/mapPois'
+import { lookupVectorPoi, type PoiLookupResult } from './lib/poiLookup'
+import { poiPlaceInfo, type MapPoi, type VectorPoi } from './poi'
+// 벡터 지도 컴포넌트(WebGL2 를 못 쓰면 내부에서 기존 OSM 래스터 FreeMap 으로 폴백)
+import { VectorMap } from './VectorMap'
 // 바텀시트 컴포넌트와 관련 타입/함수
 import { Del, Sheet, placeName, type Explore, type SheetMode } from './Sheet'
 // 아이콘 상수와 아이콘 컴포넌트
@@ -171,6 +177,20 @@ export function Editor({ trip, state, update, onBack, onEditTrip, initialScreen 
   const [openOnly, setOpenOnly] = useState(false)
   // 선택된 검색 결과 id
   const [selResult, setSelResult] = useState<string | null>(null)
+  // 현재 지도 영역의 클릭 가능한 POI 레이어. discovery_places 에서 읽는다.
+  const [pois, setPois] = useState<MapPoi[]>([])
+  // 클릭한 POI. 상세 카드가 열려 있는 동안 목록 갱신과 무관하게 유지한다.
+  const [selPoi, setSelPoi] = useState<MapPoi | null>(null)
+  // POI 상세 저장·추가 실패 안내
+  const [poiNote, setPoiNote] = useState('')
+  // 지도에 이미 그려진 벡터 POI 클릭 조회 상태. ambiguous 면 사용자가 후보를 고른다.
+  const [poiLookup, setPoiLookup] = useState<{
+    status: 'loading' | 'ambiguous' | 'manual'
+    vector: VectorPoi
+    result?: PoiLookupResult
+  } | null>(null)
+  // 벡터 POI 조회 요청 번호: 빠르게 다른 장소를 누르면 이전 응답을 버린다.
+  const poiLookupReq = useRef(0)
   // 지도가 움직였는지 여부 (이 지역 재검색 버튼 표시용)
   const [moved, setMoved] = useState(false)
   // 휴대폰 전용 하단 내비 뒤의 하위 화면 (넓은 화면에서는 모두 표시하므로 무시됨)
@@ -195,6 +215,10 @@ export function Editor({ trip, state, update, onBack, onEditTrip, initialScreen 
   }, [])
   // 요청 번호 카운터 (오래된 응답 무시용)
   const req = useRef(0)
+  // POI 영역 요청 번호: 연속 이동 시 이전 응답이 최신 선택을 덮지 않게 한다.
+  const poiReq = useRef(0)
+  // POI 저장/추가 중복 클릭 방지
+  const poiBusy = useRef(false)
   // 마지막 검색 질의 (재시도용)
   const lastQuery = useRef<Query | null>(null)
   // 첫 진입 위치를 한 번만 잡기 위한 플래그. '지도에서 보기'가 있으면 도시 검색보다 우선한다.
@@ -214,6 +238,11 @@ export function Editor({ trip, state, update, onBack, onEditTrip, initialScreen 
 
   // 장소 정보 캐시 조회 함수 획득 (커스텀 훅)
   const get = usePlaces()
+  // 사용자 소유 스냅샷 변경 구독. Google 호출 없이 저장 장소의 이름·좌표를 다시 계산한다.
+  const snapshotTick = usePlaceSnapshots()
+
+  // 스냅샷은 세션당 한 번만 읽는다. 실패해도 기존 좌표·추천 폴백으로 화면은 계속 동작한다.
+  useEffect(() => { void loadPlaceSnapshots() }, [])
 
   // ---- 여행 홈에서 고른 장소를 지도에 바로 보여주기 (처음 한 번) ----
   // 상세 정보가 없어도 추천 좌표나 L2 캐시 좌표가 있으면 이동한다. 좌표가 전혀 없을 때만 안내한다.
@@ -264,15 +293,17 @@ export function Editor({ trip, state, update, onBack, onEditTrip, initialScreen 
     if (it.kind !== 'place') return null
     const p = infoOf(get(it.placeId))
     if (p) return p
+    // 사용자 소유 스냅샷은 만료가 없다. Google 30일 좌표 캐시보다 먼저 쓴다.
+    const s = snapshotOf(it.placeId)
+    if (snapshotHasCoord(s)) return { lat: s.lat, lng: s.lng }
     const c = savedCoords.current.get(it.placeId) ?? cachedPlaceCoord(it.placeId)
     if (c) return { lat: c.lat, lng: c.lng }
     // 지도 이동 요청으로 받은 추천 좌표는 일정 핀에도 적용한다. L2에 아직 없는 장소도 보이게 한다.
     if (focusTarget?.id === it.placeId) return resolveMapFocus(focusTarget, null, null)?.coord ?? null
     return curatedSpotForId(it.placeId) ?? null
-  }, [get, coordTick, focusTarget])
-  // 저장된 여행은 장소 ID 만 보관하므로, 여행을 열 때마다 다시 조회한다.
-  // 일정/숙소의 장소 id 만 모음. 보관함은 VaultView/보관함 화면을 열 때 그때 조회한다
-  // (여행만 열어도 보관함 전체 GetPlace 가 발생하던 낭비 제거).
+  }, [get, coordTick, focusTarget, snapshotTick])
+  // 저장된 여행은 장소 ID만 보관하므로, 열 때 스냅샷·자체 추천·허용 좌표를 합쳐 좌표를 해석한다.
+  // Google GetPlace 를 자동 호출하지 않는다. 보관함도 별도 화면에서 저장 값으로만 카드를 채운다.
   const ids = [...trip.days.flat().flatMap(it => (it.kind === 'place' ? [it.placeId] : [])), ...trip.stays.map(s => s.placeId)]
   // id 목록을 문자열 키로 만들어 변경 감지에 사용
   const idsKey = ids.join('|')
@@ -280,30 +311,50 @@ export function Editor({ trip, state, update, onBack, onEditTrip, initialScreen 
   const coordIds = focusTarget ? [...ids, focusTarget.id] : ids
   const coordIdsKey = idsKey + '|focus:' + (focusTarget?.id ?? '')
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  // 일정·숙소의 사용자 별칭과 PINLOG 추천 이름/좌표를 DB First 입력으로 넘긴다.
-  // 좌표가 없으면 ensure가 30일 좌표 캐시를 먼저 확인하고, 그래도 없을 때만 GetPlace를 쓴다.
+  // 일정·숙소의 사용자 별칭과 사용자 소유 스냅샷/추천 이름·좌표를 DB First 입력으로 넘긴다.
+  // 여기서는 Google GetPlace 를 호출하지 않는다. 부가 정보는 상세 카드의 버튼으로만 요청한다.
   const placeSeeds = useMemo<PlaceSeed[]>(() => {
     const vaultAlias = new Map(state.vault.map(v => [v.placeId, v.alias]))
     const one = (id: string, alias?: string): PlaceSeed => {
+      const saved = snapshotOf(id)
+      const savedSeed = saved ? snapshotSeed(saved, alias) : null
       const spot = curatedSpotForId(id)
       const cat = spot
         ? (spot.kind === 'food' ? 'restaurant' : spot.kind === 'cafe' || spot.kind === 'dessert' ? 'cafe' : spot.kind === 'sight' ? 'sight' : spot.kind === 'shopping' ? 'shopping' : undefined)
         : undefined
-      const name = alias ?? spot?.ko
+      // 기존 스냅샷에 이름만 있고 좌표가 없으면 자체 추천 좌표를 보완한다.
+      // 이미 저장된 이름·주소·카테고리는 그대로 두고 빠진 값만 채운다.
+      const name = savedSeed?.name ?? alias ?? spot?.ko
+      const lat = savedSeed?.lat ?? spot?.lat
+      const lng = savedSeed?.lng ?? spot?.lng
+      const savedCat = savedSeed?.cat ?? cat
       return {
         id,
         ...(name ? { name } : {}),
-        ...(spot ? { lat: spot.lat, lng: spot.lng, country: 'JP', ...(cat ? { cat } : {}) } : {}),
+        ...(savedSeed?.address ? { address: savedSeed.address } : {}),
+        ...(lat !== undefined && lng !== undefined ? { lat, lng } : {}),
+        ...(spot ? { country: 'JP' } : {}),
+        ...(savedCat ? { cat: savedCat } : {}),
       }
     }
     return [
       ...trip.days.flat().flatMap(it => (it.kind === 'place' ? [one(it.placeId, it.alias ?? vaultAlias.get(it.placeId))] : [])),
       ...trip.stays.map(s => one(s.placeId, s.alias ?? vaultAlias.get(s.placeId))),
     ]
-  }, [trip.days, trip.stays, state.vault])
+  }, [trip.days, trip.stays, state.vault, snapshotTick])
   const seedsKey = placeSeeds.map(s => `${s.id}:${s.name ?? ''}:${s.lat ?? ''}:${s.lng ?? ''}:${s.cat ?? ''}`).join('|')
-  // id/별칭/좌표가 바뀔 때 장소 정보를 보장한다. 이미 캐시된 장소는 추가 호출이 없다.
-  useEffect(() => ensure(ids, placeSeeds), [idsKey, seedsKey]) // eslint-disable-line react-hooks/exhaustive-deps
+  // 저장 값만으로 최소 카드를 보장한다. 필요한 Google 상세는 PlaceDetail 버튼이 명시적으로 요청한다.
+  useEffect(() => { seedPlaces(placeSeeds) }, [idsKey, seedsKey]) // eslint-disable-line react-hooks/exhaustive-deps
+  // 자체 추천·직접 입력으로 이미 확보한 좌표는 사용자 스냅샷으로 승격한다. Google 호출은 없다.
+  useEffect(() => {
+    if (!snapshotsReady()) return
+    const backfill = placeSeeds.flatMap(s => {
+      if (snapshotHasCoord(snapshotOf(s.id)) || s.lat === undefined || s.lng === undefined) return []
+      const spot = curatedSpotForId(s.id)
+      return spot ? [{ ...s, source: 'curated' as const }] : []
+    })
+    if (backfill.length) void capturePlaceSeeds(backfill)
+  }, [seedsKey, snapshotTick])
 
   // 저장된 장소 좌표를 한 번의 batch로 읽는다. 실패해도 Google 경로는 그대로 동작한다.
   useEffect(() => {
@@ -340,13 +391,13 @@ export function Editor({ trip, state, update, onBack, onEditTrip, initialScreen 
         return
       }
     }
-    // 기준점이 없으면 도시 이름으로 한 번만 찾는다
+    // 기준점이 없으면 정적 도시 카탈로그 좌표로 이동한다. Google Text Search 를 쓰지 않으므로
+    // API 한도·키·네트워크 상태와 무관하게 일정과 마커는 그대로 열린다.
     if (!base) {
       if (cityTried.current || !trip.city.trim()) return
       cityTried.current = true; focused.current = true
-      void searchText(trip.city, { center: { lat: 0, lng: 0 }, radius: 50000, bounds: { north: 85, south: -85, east: 180, west: -180 } })
-        .then(list => { remember(list); if (list[0]) setFocus({ points: [list[0]], key: Date.now() }) })
-        .catch(() => { /* 도시를 못 찾으면 지도 기본 위치를 그대로 둔다 */ })
+      const known = citiesOfTrip(trip.city)[0]
+      if (known) setFocus({ points: [{ lat: known.lat, lng: known.lng }], key: Date.now() })
       return
     }
     // 기준점을 확보했으면 이후 재계산 금지
@@ -398,8 +449,12 @@ export function Editor({ trip, state, update, onBack, onEditTrip, initialScreen 
   const optIndex = optDay != null && optDay < n ? optDay : null
   const optStay = optIndex == null ? undefined : trip.stays.find(s => stayDayIndexes(n, trip.start, s).includes(optIndex))
   const optStayPlace = optStay ? infoOf(get(optStay.placeId)) : null
-  const optLodging = optStay && optStayPlace
-    ? { name: placeName(get(optStay.placeId), optStay.alias, '숙소'), lat: optStayPlace.lat, lng: optStayPlace.lng }
+  const optStaySaved = optStay ? snapshotOf(optStay.placeId) : undefined
+  // Google 상세가 없어도 사용자 스냅샷·허용 좌표가 있으면 숙소를 출발/복귀 지점으로 쓴다.
+  const optStayCoord = optStayPlace ?? (snapshotHasCoord(optStaySaved) ? optStaySaved : null) ??
+    (optStay ? savedCoords.current.get(optStay.placeId) ?? cachedPlaceCoord(optStay.placeId) : undefined)
+  const optLodging = optStay && optStayCoord
+    ? { name: placeName(get(optStay.placeId), optStay.alias, '숙소'), lat: optStayCoord.lat, lng: optStayCoord.lng }
     : null
   // 화면에 보여줄 일차 인덱스 목록 ('all' 이면 전체)
   const shown = tab === 'all' ? trip.days.map((_, i) => i) : [tab]
@@ -425,20 +480,22 @@ export function Editor({ trip, state, update, onBack, onEditTrip, initialScreen 
         const p = coord(it)
         // 상세 이름이 없어도 저장된 별칭 또는 중립 라벨로 핀을 표시한다.
         const info = infoOf(get(it.placeId))
-        return p ? [{ lat: p.lat, lng: p.lng, id: it.id, n: k, day: d, color: color(d), name: it.alias ?? info?.name ?? '저장된 장소' }] : []
+        const saved = snapshotOf(it.placeId)
+        return p ? [{ lat: p.lat, lng: p.lng, id: it.id, n: k, day: d, color: color(d), name: it.alias ?? saved?.name ?? info?.name ?? '저장된 장소' }] : []
       })
     // 의존 배열: 이 값들이 바뀔 때만 재계산
-    }), [trip.days, tab, coord])
+    }), [trip.days, tab, coord, get, snapshotTick])
   // 저장한 숙소 핀: 현재 일차 탭과 무관하게 모든 숙소를 지도에 남긴다.
   // 상세 조회가 늦거나 실패해도 L2 좌표가 있으면 표시한다.
   const stayPins = useMemo<StayPin[]>(() => trip.stays.flatMap(s => {
     const entry = get(s.placeId)
     const info = infoOf(entry)
-    const coord = info ?? savedCoords.current.get(s.placeId) ?? cachedPlaceCoord(s.placeId)
+    const saved = snapshotOf(s.placeId)
+    const coord = info ?? (snapshotHasCoord(saved) ? saved : null) ?? savedCoords.current.get(s.placeId) ?? cachedPlaceCoord(s.placeId)
     if (!coord) return []
     const vaultAlias = state.vault.find(v => v.placeId === s.placeId)?.alias
-    return [{ id: s.id, lat: coord.lat, lng: coord.lng, name: placeName(entry, s.alias ?? vaultAlias, '저장된 숙소') }]
-  }), [trip.stays, get, coordTick, state.vault])
+    return [{ id: s.id, lat: coord.lat, lng: coord.lng, name: placeName(entry, s.alias ?? vaultAlias ?? saved?.name, '저장된 숙소') }]
+  }), [trip.stays, get, coordTick, state.vault, snapshotTick])
   // 숙소 수정 시트가 열려 있으면 해당 숙소 핀을 강조한다.
   const selectedStayId = sheet?.type === 'add' && sheet.tab === 'stay' ? (sheet.editId ?? null) : null
   // 탐색 결과를 지도용 핀 형태로 변환 (캐시). 필터가 켜지면 영업 중인 곳만 남기되,
@@ -449,10 +506,25 @@ export function Editor({ trip, state, update, onBack, onEditTrip, initialScreen 
     const all = picked && !shown.some(p => p.id === picked.id) ? [...shown, picked] : shown
     return all.map(p => ({ lat: p.lat, lng: p.lng, id: p.id, cat: p.cat, cuisine: p.cuisine, name: p.name }))
   }, [explore.items, openOnly, selResult])
+  // DB 카탈로그 POI 를 지도 레이어용으로 바꾼다. 이름·좌표는 이미 한국어 카탈로그 값이다.
+  const poiPins = useMemo<PoiPin[]>(() => pois.map(p => {
+    const info = poiPlaceInfo(p)
+    return {
+      key: p.key, name: p.name, lat: p.lat, lng: p.lng,
+      ...(info.cat ? { cat: info.cat } : {}),
+      ...(info.cuisine ? { cuisine: info.cuisine } : {}),
+    }
+  }), [pois])
   // 조회에 실패한 장소 id 목록 (Set 으로 중복 제거 후 필터)
   const failed = [...new Set(ids)].filter(id => get(id) === 'error')
   // 지도에서 누른 장소의 상세 카드: 방금 고른 탐색 결과를 먼저, 없으면 선택한 일정 항목을 보여준다.
   const detail = useMemo(() => {
+    // 지도 기본 POI 를 눌렀다면 DB 카탈로그 값으로 기존 상세 카드를 연다.
+    if (selPoi) {
+      const p = poiPlaceInfo(selPoi)
+      const inPlan = trip.days.some(list => list.some(x => x.kind === 'place' && x.placeId === p.id))
+      return { p, alias: selPoi.name, inPlan }
+    }
     // 탐색 결과를 눌렀다면 그 장소 정보를 그대로 사용
     const picked = explore.items.find(p => p.id === selResult)
     if (picked) return { p: picked, alias: undefined as string | undefined, inPlan: false }
@@ -461,12 +533,17 @@ export function Editor({ trip, state, update, onBack, onEditTrip, initialScreen 
     if (!it || it.kind !== 'place') return null
     // 상세 조회가 한도로 실패해도, 사용자가 '지도에서 보기'로 고른 장소라면
     // 이미 확보한 좌표와 이름으로 간략 카드를 보여준다.
+    const savedSpot = snapshotOf(it.placeId)
     const curated = curatedSpotForId(it.placeId)
-    const target = focusTarget?.id === it.placeId ? focusTarget : curated && { id: it.placeId, lat: curated.lat, lng: curated.lng, name: curated.ko }
+    const target = focusTarget?.id === it.placeId
+      ? focusTarget
+      : snapshotHasCoord(savedSpot)
+        ? { id: it.placeId, lat: savedSpot.lat, lng: savedSpot.lng, name: savedSpot.name }
+        : curated && { id: it.placeId, lat: curated.lat, lng: curated.lng, name: curated.ko }
     const focus = target ? resolveMapFocus(target, null, savedCoords.current.get(it.placeId) ?? cachedPlaceCoord(it.placeId)) : null
     const p = infoOf(get(it.placeId)) ?? (focus ? placeInfoOfFocus(focus) : null)
     return p ? { p, alias: it.alias, inPlan: true } : null
-  }, [explore.items, selResult, trip.days, sel, get, focusTarget, coordTick])
+  }, [selPoi, explore.items, selResult, trip.days, sel, get, focusTarget, coordTick, snapshotTick])
   // 상세 카드의 장소가 이미 보관함에 있는지
   const saved = !!detail && state.vault.some(v => v.placeId === detail.p.id)
 
@@ -598,8 +675,8 @@ export function Editor({ trip, state, update, onBack, onEditTrip, initialScreen 
     const title = query.kind === 'text' ? `‘${query.q}’ 검색` : `이 지역 ${catOf(query.cat)!.find}`
     // 로딩 상태로 전환
     setExplore({ status: 'loading', title, items: [] })
-    // 선택 해제 및 이동 플래그 초기화
-    setSelResult(null); setMoved(false)
+    // 선택 해제 및 이동 플래그 초기화 (POI 카드도 닫는다)
+    setSelResult(null); setSelPoi(null); setPoiLookup(null); setMoved(false)
     // 결과를 보여줄 시트 열기
     openSheet({ type: 'add', tab: 'place' })
     // 예외 처리 시작 (try-catch)
@@ -697,12 +774,101 @@ export function Editor({ trip, state, update, onBack, onEditTrip, initialScreen 
   // 검색 결과 선택: 지도에 상세 카드를 띄우고 목록 카드를 강조한다.
   // useCallback 으로 참조를 고정해야 memo 로 감싼 지도 컴포넌트가 검색어 입력 같은
   // 무관한 상태 변경에서 다시 렌더되지 않는다.
-  const selectResult = useCallback((id: string) => setSelResult(id), [])
+  const closePoiLookup = useCallback(() => {
+    poiLookupReq.current += 1
+    setPoiLookup(null)
+  }, [])
+  const selectResult = useCallback((id: string) => { setSelPoi(null); setPoiLookup(null); setSelResult(id) }, [])
   // 지도 핀 클릭: 항목을 선택하고 그 일정 행으로 스크롤한다.
-  const onMapPin = useCallback((id: string) => { setSel(id); scrollToEl('it-' + id, 'center') }, [])
-  // 지도가 멈출 때(idle) 보이는 영역을 ref 에만 저장한다 → 렌더링 없음.
+  const onMapPin = useCallback((id: string) => { setSelPoi(null); setPoiLookup(null); setSel(id); scrollToEl('it-' + id, 'center') }, [])
+  // 지도가 멈출 때(idle) 보이는 영역을 ref 에만 저장하고, 같은 영역의 POI 를 읽는다.
   // '이 지역 찾기' 버튼을 켜는 상태 변경만 한 번 일어난다(이미 true 면 React 가 무시).
-  const onMapView = useCallback((v: View) => { view.current = v; setMoved(true) }, [])
+  const loadPois = useCallback(async (v: View) => {
+    const my = ++poiReq.current
+    const list = await loadNearbyPois(v)
+    // 그 사이 지도가 더 움직였으면 이 응답은 버린다.
+    if (my !== poiReq.current) return
+    // 실패(null)면 기존 레이어를 유지한다. 빈 배열은 넓은 영역으로 나갔다는 뜻이다.
+    if (list) setPois(list)
+  }, [])
+  const onMapView = useCallback((v: View) => { view.current = v; setMoved(true); void loadPois(v) }, [loadPois])
+  // 지도 POI 클릭: 지도 카메라는 건드리지 않고 기존 상세 카드만 연다.
+  const selectPoi = (key: string) => {
+    const picked = pois.find(p => p.key === key)
+    if (!picked) return
+    closePoiLookup()
+    setSelPoi(picked)
+    setSelResult(null)
+    setSel(null)
+    setPoiNote('')
+    // 현재 보고 있는 일차를 기본값으로 쓴다. '전체' 탭이면 마지막으로 고른 일차를 유지한다.
+    if (tab !== 'all') setAddDay(Math.min(tab, n - 1))
+  }
+  // 지도에 이미 그려진 OpenFreeMap/OpenMapTiles POI 클릭 → DB → Overpass → 상세/후보.
+  // API가 실패해도 클릭 시 확보한 이름·좌표가 있으면 manual 결과로 상세를 연다.
+  const selectVectorPoi = useCallback((v: VectorPoi) => {
+    const my = ++poiLookupReq.current
+    setSelPoi(null); setSelResult(null); setSel(null); setPoiNote('')
+    setPoiLookup({ status: 'loading', vector: v })
+    if (tab !== 'all') setAddDay(Math.min(tab, n - 1))
+    void lookupVectorPoi(v).then(result => {
+      if (my !== poiLookupReq.current) return
+      if (result.status === 'ambiguous') {
+        setPoiLookup({ status: 'ambiguous', vector: v, result })
+        return
+      }
+      if (result.poi) {
+        setSelPoi(result.poi)
+        setPoiLookup(null)
+        if (result.note) setPoiNote(result.note)
+        return
+      }
+      setPoiLookup({ status: 'manual', vector: v, result })
+    })
+  }, [tab, n])
+  // 후보 선택: 좌표만으로 합치지 않고 사용자가 고른 OSM 요소를 상세로 연다.
+  const choosePoiCandidate = (candidate: MapPoi) => {
+    poiLookupReq.current += 1
+    setSelPoi(candidate)
+    setPoiLookup(null)
+  }
+  // POI 상세에서 보관함 저장/해제. 저장 전에 places 행과 스냅샷을 보장한다.
+  const togglePoiSave = async (poi: MapPoi, alias?: string) => {
+    if (saved) {
+      up((_, s) => {
+        s.vault = s.vault.filter(v => v.placeId !== detail?.p.id)
+        s.collections.forEach(k => { k.placeIds = k.placeIds.filter(x => x !== detail?.p.id) })
+      })
+      return
+    }
+    if (poiBusy.current) return
+    poiBusy.current = true
+    setPoiNote('')
+    try {
+      await ensurePoiPlace(poi)
+      const id = poiPlaceInfo(poi).id
+      up((_, s) => { saveToVault(s.vault, { placeId: id, ...(alias ? { alias } : {}) }) })
+    } catch {
+      setPoiNote('이 장소를 보관함에 저장하지 못했어요. 잠시 후 다시 시도해 주세요.')
+    } finally {
+      poiBusy.current = false
+    }
+  }
+  // POI 상세에서 일정 추가: DB 저장을 보장한 뒤 기존 addFromMap 경로를 그대로 쓴다.
+  const addPoiToPlan = async (poi: MapPoi, alias: string) => {
+    const name = alias.trim()
+    if (!name || poiBusy.current) return
+    poiBusy.current = true
+    setPoiNote('')
+    try {
+      const id = await ensurePoiPlace(poi)
+      addFromMap(id, name)
+    } catch {
+      setPoiNote('이 장소를 일정에 저장하지 못했어요. 잠시 후 다시 시도해 주세요.')
+    } finally {
+      poiBusy.current = false
+    }
+  }
   // 상세 카드에서 '일정에 추가': 시트를 거치지 않고 카드에서 고른 일차 맨 끝에 바로 넣는다
   const addFromMap = (id: string, alias: string) => {
     // 카드에서 고른 일차 (일차 수를 넘지 않게 보정)
@@ -714,7 +880,7 @@ export function Editor({ trip, state, update, onBack, onEditTrip, initialScreen 
     setOptUndo(null)
     up(t => { t.days[d].push({ id: uid(), kind: 'place', placeId: id, alias: name }) })
     // 카드를 닫고 추가한 일차를 열어 바로 확인할 수 있게 한다
-    setSelResult(null); setSel(null); setTabRaw(d); setScreen('plan')
+    setSelResult(null); setSelPoi(null); setSel(null); setTabRaw(d); setScreen('plan')
   }
 
   // 일정 항목을 길찾기용 Stop 으로 변환
@@ -736,7 +902,8 @@ export function Editor({ trip, state, update, onBack, onEditTrip, initialScreen 
     </button>
   )
   // 사용할 지도 구현체 (컴포넌트도 변수에 담을 수 있음)
-  const MapImpl = GoogleMap
+  // 무료 OSM 타일 렌더러. Google Places 한도·키·스크립트 장애와 무관하게 저장 핀을 그린다.
+  const MapImpl = VectorMap
 
   // 넓은 화면에서 장소 탐색 패널이 열려 있으면 검색·카테고리를 왼쪽으로 옮긴다.
   // 지도만 크게 보는 중에는 패널이 숨겨지므로 지도 오버레이 검색을 그대로 쓴다.
@@ -783,10 +950,13 @@ export function Editor({ trip, state, update, onBack, onEditTrip, initialScreen 
         {/* fitKey 는 여행·일차 탭만 반영한다. 예전에는 시트 열림 여부(':sheet')까지 넣어
             카테고리를 누를 때마다(시트가 열리며) fit(pins) 가 실행돼 지도가 일정 핀 전체로
             튀었다. 시트는 지도 카메라와 무관하므로 키에서 뺀다. */}
-        <MapImpl pins={pins} results={results} stays={stayPins} selectedId={sel} selectedResultId={selResult} selectedStayId={selectedStayId} fitKey={trip.id + ':' + tab}
+        <MapImpl pins={pins} results={results} stays={stayPins} pois={poiPins} selectedPoiKey={selPoi?.key ?? null}
+          selectedId={sel} selectedResultId={selResult} selectedStayId={selectedStayId} fitKey={trip.id + ':' + tab}
           focus={focus} me={me}
           onPin={onMapPin}
           onResult={selectResult}
+          onPoi={selectPoi}
+          onVectorPoi={selectVectorPoi}
           onStay={id => openSheet({ type: 'add', tab: 'stay', editId: id })}
           onView={onMapView} />
         {/* 지도 위에 얹는 UI */}
@@ -807,10 +977,42 @@ export function Editor({ trip, state, update, onBack, onEditTrip, initialScreen 
           {geo.msg && <p className="map-note" role="status">{geo.msg} <button type="button" className="link" onClick={() => setGeo({})}>닫기</button></p>}
           {/* 지도 이동 요청의 좌표를 찾지 못했을 때 잘못된 위치로 이동하지 않고 알린다. */}
           {focusNote && <p className="map-note" role="alert">{focusNote} <button type="button" className="link" onClick={() => setFocusNote('')}>닫기</button></p>}
+          {poiNote && <p className="map-note" role="alert">{poiNote} <button type="button" className="link" onClick={() => setPoiNote('')}>닫기</button></p>}
         </div>
         {/* 지도가 움직였고 로딩 중이 아니면 이 지역 재검색 버튼 표시 (상세 카드가 열리면 자리 양보) */}
         {moved && !detail && explore.status !== 'loading' && (
           <button type="button" className="map-find" onClick={() => void run({ kind: 'nearby', cat })}><Icon d={I.search} size={14} />이 지역 {catOf(cat)!.find} 찾기</button>
+        )}
+        {/* 벡터 지도 기본 POI 조회: 확인 중이거나 후보가 여러 개일 때만 카드로 남긴다. */}
+        {poiLookup && !detail && (
+          <div className="map-card-wrap poi-lookup" role="dialog" aria-label="지도 장소 확인">
+            <button type="button" className="icon map-card-x" aria-label="장소 확인 닫기" onClick={closePoiLookup}><Icon d={I.close} size={16} /></button>
+            <div className="map-card-head">
+              <div>
+                <b>{poiLookup.vector.name}</b>
+                <small>OpenStreetMap 지도에서 선택</small>
+              </div>
+            </div>
+            {poiLookup.status === 'loading' && <p className="hint" role="status">장소 정보 확인 중…</p>}
+            {poiLookup.status === 'ambiguous' && (
+              <>
+                <p className="hint">{poiLookup.result?.note ?? '이 근처에 비슷한 장소가 여러 개예요. 맞는 장소를 골라 주세요.'}</p>
+                <ul className="poi-candidates">
+                  {poiLookup.result?.candidates.map(c => (
+                    <li key={c.key}>
+                      <button type="button" className="pick-row" onClick={() => choosePoiCandidate(c)}>
+                        <b>{c.name}</b>
+                        <small>{[c.tag, c.address ?? c.area].filter(Boolean).join(' · ') || '주소 미확인'}</small>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+            {poiLookup.status === 'manual' && (
+              <p className="hint">{poiLookup.result?.note ?? '장소 정보를 확인하지 못했어요. 이름과 좌표를 직접 입력해 주세요.'}</p>
+            )}
+          </div>
         )}
         {/* 지도에서 장소를 누르면 그 자리에서 뜨는 상세 카드 (사진 갤러리·보관함·일정 추가·길찾기) */}
         {detail && (
@@ -819,22 +1021,24 @@ export function Editor({ trip, state, update, onBack, onEditTrip, initialScreen 
               place={detail.p}
               alias={detail.alias}
               saved={saved}
-              onClose={() => { setSelResult(null); setSel(null) }}
-              // 보관함 저장/해제 (컬렉션에서도 함께 정리)
-              onToggleSave={alias => up((_, s) => {
-                if (saved) {
-                  s.vault = s.vault.filter(v => v.placeId !== detail.p.id)
-                  s.collections.forEach(k => { k.placeIds = k.placeIds.filter(x => x !== detail.p.id) })
-                  return
-                }
-                saveToVault(s.vault, { placeId: detail.p.id, ...(alias ? { alias } : {}) })
-              })}
+              onClose={() => { setSelPoi(null); setSelResult(null); setSel(null) }}
+              // 보관함 저장/해제 (컬렉션에서도 함께 정리). POI 는 places 행·스냅샷을 먼저 보장한다.
+              onToggleSave={selPoi
+                ? alias => void togglePoiSave(selPoi, alias)
+                : alias => up((_, s) => {
+                  if (saved) {
+                    s.vault = s.vault.filter(v => v.placeId !== detail.p.id)
+                    s.collections.forEach(k => { k.placeIds = k.placeIds.filter(x => x !== detail.p.id) })
+                    return
+                  }
+                  saveToVault(s.vault, { placeId: detail.p.id, ...(alias ? { alias } : {}) })
+                })}
               inPlan={detail.inPlan}
-              // 일정 항목이 아닌 탐색 결과만 일차를 골라 바로 넣을 수 있다
+              // 일정 항목이 아닌 장소만 일차를 골라 바로 넣을 수 있다
               add={!detail.inPlan ? {
                 value: Math.min(addDay, n - 1),
                 onChange: setAddDay,
-                onSubmit: alias => addFromMap(detail.p.id, alias),
+                onSubmit: alias => selPoi ? void addPoiToPlan(selPoi, alias) : addFromMap(detail.p.id, alias),
                 options: trip.days.map((_, i) => ({ value: i, label: `${i + 1}일차 · ${fmtDay(dates[i])}` })),
               } : undefined}
             />
@@ -897,11 +1101,11 @@ export function Editor({ trip, state, update, onBack, onEditTrip, initialScreen 
               onClick={() => { if (bulkTo !== undefined) moveToDay(picked, bulkTo) }}>옮기기</button>
           </div>
         )}
-        {/* 첫 진입에 빨간 오류를 띄우지 않는다. 할당량 소진일 때만 중립 안내를 보여준다. */}
-        {failed.length > 0 && placeQuotaDead() && (
+        {/* 첫 진입에 빨간 오류를 띄우지 않는다. 부가 정보 조회만 막히고 저장 일정은 그대로 쓴다. */}
+        {placeQuotaDead() && (
           <p className="hint">
-            저장한 일정은 그대로 표시돼요. 장소 이름은 Google 한도가 풀리면 자동으로 다시 불러와요.{' '}
-            <button type="button" className="link" onClick={() => retryFailed()}>지금 다시 시도</button>
+            일부 최신 장소 정보를 불러올 수 없어요. 저장된 일정은 정상적으로 이용할 수 있어요.{' '}
+            {failed.length > 0 && <button type="button" className="link" onClick={() => retryFailed()}>부가 정보 다시 시도</button>}
           </p>
         )}
         {/* 보여줄 일차마다 섹션 렌더링 */}
@@ -993,6 +1197,9 @@ export function Editor({ trip, state, update, onBack, onEditTrip, initialScreen 
                   const e = it.kind === 'place' ? get(it.placeId) : undefined
                   // 장소 상세 정보 (아직 없으면 undefined)
                   const p = infoOf(e)
+                  // 저장 값만 있는 장소: Google 상세 없이도 이름을 보여주고, 좌표가 없으면 위치 미확인으로 남긴다.
+                  const saved = it.kind === 'place' ? snapshotOf(it.placeId) : undefined
+                  const noCoord = it.kind === 'place' && !coord(it)
                   return (
                     // 부모 DOM 없이 여러 요소를 묶는 Fragment (key 필요)
                     <Fragment key={it.id}>
@@ -1035,11 +1242,12 @@ export function Editor({ trip, state, update, onBack, onEditTrip, initialScreen 
                               {/* 카테고리 아이콘 */}
                               <span className="tile"><Icon d={iconOf(p ?? {})} /></span>
                               {/* 장소 이름 */}
-                              <b>{placeName(e, it.alias ?? state.vault.find(v => v.placeId === it.placeId)?.alias, '저장된 장소')}</b>
+                              <b>{placeName(e, it.alias ?? saved?.name ?? state.vault.find(v => v.placeId === it.placeId)?.alias, '저장된 장소')}</b>
                               {/* 카테고리/원래 이름, 실패 또는 로딩 상태 문구 */}
                               <small>
-                                {p ? `${catOf(p.cat)?.label ?? '장소'}${it.alias ? ` · ${p.name}` : ''}` : '일정에 저장됨'}
+                                {p ? `${catOf(p.cat)?.label ?? '장소'}${it.alias ? ` · ${p.name}` : ''}` : saved?.address ?? '일정에 저장됨'}
                               </small>
+                              {noCoord && <small className="hint">지도 위치 미확인 · 일정과 메모는 정상 저장됨</small>}
                               {/* 메모가 있으면 표시 */}
                               {it.memo && <span className="note">{it.memo}</span>}
                             </>

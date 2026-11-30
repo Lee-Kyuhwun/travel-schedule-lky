@@ -11,7 +11,7 @@ import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
 import {
   CONVINI_BRANDS, CONVINI_CATEGORIES, CONVINI_CHECKED_AT, CONVINI_PRODUCTS, CONVINI_THEMES,
-  appendProduct, brandCount, defaultUseFor, filterProducts, hasPopularRanking, isProductInShopping,
+  appendProduct, brandCount, filterProducts, hasPopularRanking, isProductInShopping,
   krwOf, netProductPrice, productsForTheme, releaseText, shopItemOf, sortProducts,
 } from './convini.ts'
 import type { ShopItem, Trip } from './logic.ts'
@@ -91,32 +91,25 @@ test('인기순은 공식 순위가 있는 상품에만 근거해 정렬한다',
   assert.deepEqual(ranked.map(p => p.id), ['b', 'a', 'c'])
 })
 
-test('상품을 ShopItem으로 바꾸면 가격·매장·원본·일본어 메모·사진이 들어간다', () => {
-  const item = shopItemOf(product, 'eat')
+test('상품을 ShopItem으로 바꾸면 전체 가격·원본·일본어 메모·사진이 들어간다', () => {
+  const item = shopItemOf(product)
   assert.equal(item.text, product.ko)
   assert.equal(item.price, 214)
-  assert.equal(item.priceMode, 'included')
-  assert.equal(item.taxRate, 8)
-  assert.equal(item.store, '세븐일레븐')
   assert.equal(item.sourceUrl, product.sourceUrl)
   assert.equal(item.sourceLabel, product.sourceLabel)
-  assert.equal(item.useFor, 'eat')
   assert.equal(item.memo, `일본어: ${product.ja}`)
   assert.equal(item.image, '/convini/seven-onigiri.jpg')
   assert.equal(item.done, false)
-  assert.equal(defaultUseFor(product), 'eat')
-  assert.equal(defaultUseFor(gift), 'bring')
 })
 
-test('같은 상품은 원본 링크 또는 이름+매장으로 중복을 막고, 다른 상품은 추가한다', () => {
+test('같은 상품은 원본 링크 또는 이름으로 중복을 막고, 다른 상품은 추가한다', () => {
   const trip = { shopping: [] as ShopItem[] } as Pick<Trip, 'shopping'>
-  assert.equal(appendProduct(trip, product, 'eat'), true)
+  assert.equal(appendProduct(trip, product), true)
   assert.equal(trip.shopping.length, 1)
-  assert.equal(appendProduct(trip, product, 'bring'), false)
+  assert.equal(appendProduct(trip, product), false)
   assert.equal(trip.shopping.length, 1)
-  assert.equal(trip.shopping[0].useFor, 'eat')
   assert.equal(isProductInShopping(trip.shopping, product), true)
-  assert.equal(appendProduct(trip, gift, 'bring'), true)
+  assert.equal(appendProduct(trip, gift), true)
   assert.equal(trip.shopping.length, 2)
 })
 

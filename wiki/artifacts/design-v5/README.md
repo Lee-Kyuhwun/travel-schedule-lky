@@ -1,4 +1,4 @@
-# PINLOG 디자인 v5 — 트리플 기반 전후 스크린샷 (2026-11-29)
+# PINLOG 디자인 v5 — 트리플 기반 전후 스크린샷 (2026-11-30)
 
 로컬 Next.js 개발 서버(`http://127.0.0.1:3010`)와 로컬 Supabase, Playwright Chromium에서 실제 화면을 캡처했다. 디자인 기준은 [`DESIGN.md`](../../../DESIGN.md), 검증·토큰 설명은 [디자인 시스템](../../features/design-system.md)에 있다.
 
@@ -97,6 +97,20 @@
 - 599px 이하에서 가이드 헤더를 1열로 바꿔 `내 사올 것` 버튼이 화면 밖으로 잘리지 않게 했다.
 - 1280/2560: 최대 1180px, 상품 4열.
 
+## 실제 데이터 화면 (2026-11-30)
+
+`tests/e2e/fixtures/design-state.ts`의 5일·20곳·숙소 2·보관함 12·사올 것 8 여행과 실제 로컬 discovery/nearby 응답으로 캡처했다.
+
+| 화면 | 파일 | 확인한 것 |
+|---|---|---|
+| 여행 홈 1280 | [after-rich-trip-home-1280.png](after-rich-trip-home-1280.png) | 5일 여행, SNS NOW, 필터·추천 섹션 |
+| 일정 1280 | [after-rich-plan-1280.png](after-rich-plan-1280.png) | 5일·20곳 타임라인, 숙소 2, 지도 분할. 지도 타일은 Visual mask |
+| 보관함 1280 | [after-rich-vault-1280.png](after-rich-vault-1280.png) | 12곳 목록·클러스터, 필터 |
+| 편의점 390 | [after-rich-convini-390.png](after-rich-convini-390.png) | 상품 2열, 사진·가격 없는 상품, 390px 넘침 0 |
+| 탐색 390 | [after-rich-explore-390.png](after-rich-explore-390.png) | 도시 카드·검색·필터, 390px 넘침 0 |
+
+이 캡처는 **실제 데이터가 들어간 최종 레이아웃**을 검토하기 위한 것이다. 일정·보관함의 지도 영역은 외부 타일·WebGL 변동을 막기 위해 `#eef1f4`로 마스킹했고, 실제 canvas·핀·POI 렌더는 `design-rich.spec.ts`의 별도 테스트가 확인한다. 모바일·Fold·axe 결과는 [디자인 시스템](../../features/design-system.md) §9에 기록했다.
+
 ## 모달·시트·상세
 
 | 화면 | 파일 |
@@ -107,14 +121,15 @@
 
 ## 스크린샷과 Visual Regression의 차이
 
-- `tests/e2e/design.spec.ts-snapshots/`의 30개 PNG는 **레이아웃 회귀**용이다. 사진·지도는 `tests/e2e/design-mask.css`로 숨겨 픽셀 차이를 줄인다.
+- `tests/e2e/design.spec.ts-snapshots/`의 **38개** PNG는 기존 로그인·홈·여행 홈·일정·탐색·보관함 **레이아웃 회귀**용이다. 사진·지도는 `tests/e2e/design-mask.css`로 숨겨 픽셀 차이를 줄인다.
+- `tests/e2e/design-rich.spec.ts-snapshots/`의 **5개** PNG는 실제 데이터가 들어간 화면 기준이다. 일정·보관함 지도는 중립색으로 마스킹한다.
 - 이 디렉터리의 `after-*.png`는 **실제 사진이 보이는 검토용** 캡처다. 사진 내용·색은 Visual Regression이 비교하지 않는다.
-- 기준 스크린샷은 macOS-14 GitHub Actions와 같은 `*-desktop-darwin.png` 이름을 쓴다.
+- 기준 스크린샷은 macOS-14 GitHub Actions와 같은 `*-desktop-darwin.png` 이름을 쓴다. 2026-11-30 로컬 재실행에서 기존 38개는 desktop 10/10, 실제 데이터 5개는 5/5로 통과했고, mobile 프로젝트는 기준을 중복 생성하지 않도록 visual을 skip한다.
+- 전체 E2E 84개 최종 실행은 **76 passed/8 skipped/0 failed(exit 0)**였다. 앞선 실행의 WebKit trace cleanup `ENOENT` 1건은 앱 assertion이 아니었고 단독 1/1과 최종 전체 재실행에서 통과했다.
 
 ## 한계
 
-- 실제 Galaxy Z Fold·태블릿·다른 브라우저가 아니라 Playwright Chromium viewport다.
-- 보관함은 0곳 상태만 캡처했다.
-- 일정은 빈 일정 상태만 캡처했다. 장소가 채워진 일정의 타임라인·마커 겹침은 미확인이다.
-- 편의점 도감·일정의 스크롤 아래 전체 콘텐츠는 캡처하지 않았다.
-- 원격 Supabase·Vercel·CI 실행 결과는 포함하지 않는다.
+- 실제 Galaxy Z Fold·태블릿·Safari가 아니라 Playwright Chromium viewport다. Firefox/WebKit은 별도 스모크만 통과했다.
+- 기존 보관함·일정 캡처는 빈 상태이고, 채워진 상태는 위 `after-rich-*` 5개로 보완했다. 스크롤 아래 전체 콘텐츠는 캡처하지 않았다.
+- 지도 타일·WebGL은 외부 의존이라 Visual에서 마스킹했다. 실제 canvas·핀·POI는 기능 테스트로만 확인했고, 운영 타일 품질은 미검증이다.
+- 원격 Supabase·Vercel·CI 실행 결과는 포함하지 않는다. 로컬 migration은 최신 `20261130120000`까지 적용했다.

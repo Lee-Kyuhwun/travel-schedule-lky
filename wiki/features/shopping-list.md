@@ -1,123 +1,110 @@
 ---
 title: 사올 것 리스트
 type: feature
-updated: 2026-11-28
-sources: [7e4b4d9, supabase/migrations/20261125120000_shopping.sql, supabase/migrations/20261128130000_shopping_taxfree.sql, supabase/migrations/20261128200000_shopping_source.sql, src/image.ts, src/Sheet.tsx, src/logic.ts, src/logic.test.ts, src/lib/db.ts, src/convini.ts, src/ConviniScreen.tsx]
+updated: 2026-11-29
+sources: [src/Sheet.tsx, src/logic.ts, src/lib/db.ts, src/convini.ts, src/ConviniScreen.tsx, src/styles.css, src/ui-system.css, src/logic.test.ts, src/lib/db.test.ts, src/convini.test.ts, tests/e2e/shopping-list.spec.ts, supabase/migrations/20261128130000_shopping_taxfree.sql, DESIGN.md, docs/database.md]
 ---
 
 # 사올 것 리스트
 
-여행별 쇼핑 품목을 **사진·가격·수량·매장·면세·메모·원본 링크·사용 목적**과 함께 관리하는 기능. 단순 체크리스트가 아니라, 일본 여행에서 매장별 면세 기준과 환급 후 예산을 미리 가늠하는 **쇼핑 예산 도구**다. 준비물(`checklist_items`)과 의미가 달라 별도 테이블 `shopping_items`를 쓴다.
+여행별 쇼핑 품목을 **상품명·전체 가격·메모·사진·구매 완료**만으로 관리하는 간단한 체크리스트다. 2026-11-29에 수량·세금 포함/제외·소비세율·면세 가능 여부·환급 수수료·매장·구매일·사용 목적·통합 면세 카운터·환율 입력을 화면과 앱 모델에서 제거했다. 준비물(`checklist_items`)과 의미가 달라 별도 테이블 `shopping_items`를 쓴다.
 
-## 데이터
+## 현재 모델
 
-기존 컬럼: `text`(1~200자), `done`, `qty`(1~999, 선택), `image`(선택), `position`.
+```ts
+export type ShopItem = {
+  id: string
+  text: string
+  done: boolean
+  price?: number   // 상품 전체 구매 금액(JPY). 수량을 곱하지 않는다.
+  image?: string
+  memo?: string
+  sourceUrl?: string
+  sourceLabel?: string
+}
+```
 
-`20261128130000_shopping_taxfree.sql`에서 추가한 컬럼:
+- 가격은 **선택**이다. 비어 있으면 목록에는 남지만 합계에서 빠진다. 합계는 `list.reduce((sum, x) => sum + (x.price ?? 0), 0)`로 매 렌더 계산하므로 수정·삭제 직후 다시 계산된다.
+- 사진은 브라우저에서 긴 변 640px JPEG로 줄인 data URL을 `shopping_items.image`에 넣는다. 사진이 없으면 썸네일 열 자체를 만들지 않는다.
+- 메모·가격·사진·원본 링크가 없으면 해당 DOM 요소도 만들지 않아 빈 줄이 생기지 않는다.
+- `sourceUrl`·`sourceLabel`은 편의점 도감에서 자동 입력한 원본 링크다. 새 입력 필드는 아니며 수정 저장 때 기존 값을 보존한다.
 
-| 컬럼 | 앱 필드 | 의미 |
-|---|---|---|
-| `price_yen` | `price` | 1엔 단위 정수. 0~1억 엔 |
-| `price_mode` | `priceMode` | `included`(세금 포함) / `excluded`(세금 제외) |
-| `tax_rate` | `taxRate` | 소비세율 0~100%, `numeric(5,2)`. 없으면 10% |
-| `tax_free` | `taxFree` | `true` 가능 / `false` 제외 / `null` 미확인 |
-| `tax_free_counter` | `taxFreeCounter` | 통합 면세 카운터 이름(선택) |
-| `store` | `store` | 구매 예정 매장(선택, 1~100자) |
-| `purchased_on` | `purchasedOn` | 구매 날짜. 동일 매장·동일 날짜 판정 |
-| `memo` | `memo` | 색상·사이즈·품번·요청 사항(선택, 1~1000자) |
-| `refund_fee_pct` | `refundFeePct` | 환급 수수료(세액 기준 %, 0~100) |
+## 기존 수량 데이터 호환
 
-- 기존 행은 새 컬럼이 모두 `NULL`이라 그대로 호환된다. 데이터 삭제·변환 마이그레이션은 없다.
-- **파생 금액은 저장하지 않는다.** 세전가·세액·환급액은 `src/logic.ts`의 `shopAmount`가 원본 값에서 계산한다.
-- 가격·수량은 정수라 부동소수점 오차가 없다. 세율·수수료만 `numeric(5,2)` 소수 둘째 자리까지 허용한다.
-- `image`는 브라우저에서 줄인 **data URL**을 400000자 이하로 보관한다. 로컬 스택이 `storage-api`를 끄고 돌기 때문에 파일 저장소를 쓰지 않았다 → [데이터 모델](../concepts/data-model-and-rls.md)
-- RLS는 부모 여행 소유자만 접근하는 기존 규칙 그대로다. 새 테이블·새 정책은 만들지 않았다.
+DB 컬럼 `qty`·`price_mode`·`tax_rate`는 **삭제하지 않았다.** 기존 행을 읽을 때 `src/logic.ts`의 `legacyShopTotal()`이 전체 구매 금액으로 변환한다.
 
-`save_trip(p jsonb)`은 `create or replace`로 다시 정의해 새 쇼핑 컬럼을 저장한다. 기존 `stays.day_indexes` 저장도 함께 유지한다. 쇼핑 행은 기존처럼 여행 단위로 지우고 다시 넣는 방식이라, 저장은 RPC 1회다.
-
-### 편의점 도감 원본·사용 목적 (2026-11-28)
-
-`20261128200000_shopping_source.sql`이 nullable 컬럼 3개를 더한다. 기존 행과 이전 앱 버전은 그대로 호환된다.
-
-| 컬럼 | 앱 필드 | 의미 |
-|---|---|---|
-| `source_url` | `sourceUrl` | 상품 정보를 확인한 공식 `https://` 원본(1~1000자) |
-| `source_label` | `sourceLabel` | 원본 표시 이름(1~100자) |
-| `use_for` | `useFor` | `eat` 현지에서 먹기 / `bring` 한국에 가져오기 / `null` 미지정 |
-
-`src/convini.ts`의 `shopItemOf()`가 상품명·가격(세금 포함)·판매처(브랜드 라벨)·원본 링크·사용 목적·일본어명 메모를 채우고, `appendProduct()`가 원본 링크 또는 `상품명+판매처`로 중복을 막는다. 카드와 상세가 같은 함수를 쓴다. `store`에 브랜드 라벨이 들어가므로 기존 `shopGroups()`가 브랜드별로 묶고, 예산·면세 계산은 기존 `shopAmount()`·`shopGroups()`·`shopSummary()`를 그대로 탄다. 면세는 자동 적용하지 않는다.
-
-자세한 데이터 권한·화면·검증은 [일본 편의점 도감과 사올 것 연동](convini-guide.md)에 있다.
-
-## 면세 계산
-
-계산 공식·공식 자료·¥5,000 판정·수수료·영수증 단위 차이는 [일본 면세 계산](../concepts/japan-tax-free-calculation.md)에 정리했다. 요약:
-
-- 세금 포함가 `¥11,000`·10% → 세전 `¥10,000`, 세액 `¥1,000` (10%를 그대로 빼지 않음)
-- 세금 제외가는 세액을 먼저 1엔 미만 버림한 뒤 포함가를 만든다.
-- 동일 매장·동일 날짜의 세전 합계 ¥5,000 이상일 때만 `met`.
-- 통합 면세 카운터가 같은 이름·같은 날짜면 매장이 달라도 합산한다.
-- 매장·날짜가 없으면 `unknown`으로 두고 실제 환급으로 단정하지 않는다.
-- 면세 여부가 미확인인 상품은 후보로 계산하되 `estimated=true`로 표시한다.
-
-공통 함수는 `src/logic.ts` 하나에만 있다.
-
-| 함수 | 역할 |
+| 이전 행 | 새 `price` |
 |---|---|
-| `shopAmount(item)` | 단가·수량·세율·수수료로 `gross`·`net`·`tax`·`fee`·`refund` 계산 |
-| `shopGroups(list)` | 매장/카운터·날짜로 묶고 `met`·`short`·`unknown`·`ineligible` 판정 |
-| `shopSummary(list)` | 전체 수량·결제·환급·완료/예정·미확인 잠재 환급 계산 |
+| `price_yen=11000`, `qty=2`, `price_mode=included` | `22000` |
+| `price_yen=10000`, `qty=2`, `price_mode=excluded`, `tax_rate=10` | `22000` (세액 1,000을 더한 단가 11,000 × 2) |
+| `price_yen=NULL` | 가격 없음 |
+| `qty=NULL` | 1개로 본다 |
 
-`ShopSummary.pendingRefund`는 매장·날짜가 확인되지 않은 묶음의 **수수료를 뺀 잠재 실수령액**이다. 요약 환급에는 넣지 않고 "확인하면 최대 … 추가될 수 있어요"로만 안내한다.
+- `src/lib/db.ts`의 `toTrip()`과 `src/logic.ts`의 `validateState()`가 같은 변환을 쓴다. DB 백업 가져오기와 기존 행 읽기가 같은 결과를 낸다.
+- 새 저장은 `price`(전체 금액)을 `price_yen`에 쓰고 `qty`·`price_mode`·`tax_rate`를 보내지 않는다. `save_trip()`은 빠진 필드를 NULL로 저장한다.
+- 기존 행을 완료 체크만 해도 앱 상태는 이미 전체 금액으로 정규화되어 있으므로, 다음 저장에서 총액이 보존된다.
+- 기존 컬럼 삭제·데이터 변환 마이그레이션은 만들지 않았다. 데이터 손실 없이 읽기 호환을 유지하는 쪽을 택했다.
 
-## UI
+## 화면
 
-`Sheet.tsx`의 `Shopping`이 추가·수정 폼과 목록을 함께 담당한다.
+`src/Sheet.tsx`의 `Shopping`이 추가·수정 폼과 목록을 함께 담당한다.
 
-- 상단 예산 요약: 전체 수량/종류, 전체 예상 결제, 예상 면세 환급(실수령), 환급 후 예상 지출, 구매 완료, 구매 예정.
-- 폼: 상품명, 가격(JPY, 선택), 수량, 세금 포함/제외, 세율 10%·8%·직접 설정, 면세 가능/제외/미확인, 환급 수수료, 매장, 구매 날짜, 메모, 구매 완료, 사진.
-- 통합 면세 카운터는 `<details>` 고급 입력으로 접어 둔다.
-- 기존 상품도 `수정` 버튼으로 같은 폼에서 고친다. 가격이 없던 예전 상품도 수정할 수 있다.
-- 상품 줄: 사진/아이콘, 이름, 수량 −/+, 가격과 세전가, 메모, 면세·환급 태그, 수정·삭제.
-- 가격이 없으면 금액 줄을 만들지 않고, 메모가 없으면 메모 줄을 만들지 않는다. 사진이 없으면 기본 아이콘을 쓴다.
-- 매장/카운터·날짜별로 묶고 소계·세전 합계·환급·부족액을 표시한다. 완료 상품은 묶음 안에서 `구매 완료`로 분리한다.
-- 상태 배지: `기준 충족`, `면세 예상`, `¥N 부족`, `확인 필요`, `면세 제외`, `가격 미입력`.
-- 수수료가 있으면 그룹 소계는 `환급`(실수령)을 강조하고 `세액`·`수수료`를 함께 보여 준다. 미확인 상품의 환급 태그는 `환급 예상`이다.
+### 상단 요약
 
-### 환율
+- 전체 상품 가격 합계 `¥N` 하나만 표시한다.
+- `localStorage`의 기존 키 `pinlog.fx.jpy100krw`가 양수이면 `약 ₩N`을 보조로 표시한다. **환율 입력 UI는 없다.** 값이 없거나 0이면 원화 줄을 숨긴다.
+- 전체 수량·예상 결제·예상 면세 환급·환급 후 지출·완료/예정 금액은 표시하지 않는다.
 
-기존에 환율 API나 저장된 환율 기능이 없어 **100엔당 원화 직접 입력**을 추가했다. `localStorage` 키 `pinlog.fx.jpy100krw`에만 저장하고 외부 API·DB 조회는 0회다. 값이 없으면 원화 줄을 숨긴다. 무료 환율 API와 캐시는 이번 범위에서 도입하지 않았다 — 수동 입력만으로 요구사항을 충족하고 불필요한 외부 호출·장애 지점을 만들지 않기 위해서다.
+### 추가·수정 폼
 
-### 반응형
+| 입력 | 필수 | 비고 |
+|---|---|---|
+| 상품명 | 예 | 1~200자 |
+| 가격 (JPY) | 아니오 | 상품 전체 금액, 0~1억 엔 |
+| 메모 | 아니오 | 1~1000자 |
+| 구매 완료 | 아니오 | 체크박스 |
+| 사진 | 아니오 | 이미지 파일, 썸네일 미리보기 |
 
-예산 카드는 `auto-fit, minmax(104px, 1fr)`라 320px 모바일과 600px 폴더블 안쪽 화면에서 2~3열로 접힌다. 수량 버튼은 30×32px, 수정·삭제는 최소 32px로 키워 작은 화면에서 누르기 쉽게 했다. 시트 자체는 기존 600/840/1200px 레이아웃을 그대로 따른다 → [폴더블·대화면 적응형 레이아웃](../concepts/adaptive-foldable-layout.md)
+- 한 화면 폼 하나로 추가와 수정을 같이 쓴다. 수정 시 기존 상품명·가격·메모·완료·사진이 채워진다.
+- 수량·가격 기준·세율·면세·환급 수수료·매장·구매일·사용 목적·카운터·환율 입력은 없다.
+- 수정 시 원본 링크·출처 라벨은 폼에 노출하지 않고 저장 때 보존한다.
 
-## 성능·비용
+### 목록
 
-- 추가 API 호출 0회. 환율도 수동 입력이라 네트워크 요청이 없다.
-- 추가 DB 조회 0회. `TRIP_SELECT`의 기존 중첩 select에 새 컬럼만 포함한다.
-- 저장은 기존 `save_trip` RPC 1회. 낙관적 업데이트(`c.up`)와 0.4초 변경분 저장은 그대로다.
-- 계산은 순수 함수로 목록 크기에 비례한다. 일반적인 쇼핑 목록(수십~수백 개)에서 별도 측정이 필요할 만한 비용은 확인하지 못했다. **측정하지 않음.**
+- 왼쪽에 구매 완료 체크박스.
+- 상품명과 가격을 같은 줄에 두고, 가격이 있으면 오른쪽에 `¥N`.
+- 메모가 있으면 상품명 아래에 표시.
+- 사진이 있으면 48px 썸네일, 누르면 기존 라이트박스로 크게 본다.
+- 완료 상품은 이름·가격에 취소선과 muted 색을 적용한다.
+- 수정·삭제 버튼 유지. 삭제는 확인 단계 없이 즉시 반영한다.
+- 항목이 4개 이상이면 공통 `SearchInput`으로 상품명을 찾을 수 있다.
+- 목록이 비면 `EmptyState`로 안내하고, 검색 결과가 없으면 별도 빈 상태를 보여준다.
 
-## 테스트
+## 편의점 도감 연동
 
-`src/logic.test.ts`에 다음을 추가했다.
+`src/convini.ts`의 `shopItemOf()`가 상품명·공식 표시가(세금 포함 1개 가격)·원본 링크·일본어명 메모·사진을 채운다. `appendProduct()`는 원본 링크가 같거나 상품명이 같으면 중복을 막는다. `store`·`useFor`가 없어져 브랜드별 묶음·현지에서 먹기/가져오기 구분은 더 이상 사올 것 모델에 없다.
 
-- 10%·8% 세금 포함가 역산, 세금 제외가, 수량 2, 가격 미입력·음수
-- 수수료 15%·0%·100%, 1엔 미만 버림
-- 동일 매장·동일 날짜 합산으로 ¥5,000 충족/미달·부족액
-- 다른 매장·다른 날짜는 별도 묶음, 매장·날짜 없음은 `unknown`
-- 통합 면세 카운터의 다른 매장 합산
-- 면세 제외 상품, 완료/예정 금액, `pendingTax`·`pendingRefund`
-- 기존 데이터 호환과 잘못된 새 필드 제거
+## 반응형
 
-`src/lib/db.test.ts`는 `NULL` 새 컬럼 fixture → 앱 모델 매핑을, `tests/rls.test.ts`는 새 컬럼이 `save_trip`으로 저장되는지를 검증하도록 갱신했다. 2026-11-28 기준 전체 단위 테스트는 **129/129 통과**했다(`npm run check`). RLS 통합 테스트는 로컬 Supabase/.env.local 준비가 없어 실행하지 못했다.
+`src/styles.css`의 `.shop-*` 규칙.
+
+- 사진이 없으면 `grid-template-columns: 28px minmax(0, 1fr)`, 있으면 `28px 48px minmax(0, 1fr)`라 빈 썸네일 열이 생기지 않는다.
+- 상품명·가격은 `flex-wrap`으로 줄바꿈하고, 메모는 `overflow-wrap: anywhere`로 긴 문자열도 넘치지 않는다.
+- 600px 이상에서는 기존 편집 화면의 목록 열(시트) 폭을 그대로 쓰고, 840px 이상 지도 2열 레이아웃도 바꾸지 않았다.
+- `tests/e2e/shopping-list.spec.ts`가 390·673·1280px에서 시트와 페이지의 `scrollWidth - clientWidth <= 1`을 확인한다.
+
+## 검증
+
+- `npx tsc --noEmit` 통과.
+- `npm test` **193/193** 통과. `logic.test.ts`는 기존 수량→총액 변환·새 필드만 보존·잘못된 사진 제거를, `db.test.ts`는 `11000×2=22000` 매핑을, `convini.test.ts`는 가격·원본·중복을 검사한다.
+- `npm run design:check` 통과(8 passed, 1 warning).
+- `E2E_BASE_URL=http://127.0.0.1:3010 npx playwright test tests/e2e/shopping-list.spec.ts` desktop/mobile **2/2** 통과. 상품 추가(사진·메모·가격)·가격 없는 상품의 빈 영역 없음·수정·삭제·완료 체크·취소선·새로고침 유지·원화 보조·390/673/1280px 가로 넘침·편의점 도감 `담기` 후 같은 목록 저장을 확인했다.
+- RLS 통합 테스트(`npm run test:rls`)는 실행을 시도했지만 `.env.local`이 가리키는 원격 Supabase 프로젝트의 publishable key가 `401 Invalid API key`로 거부되어 13건 모두 실행 전에 실패했다. `tests/rls.test.ts`는 새 `price`·`memo`·`source_url` 저장 기대값으로 갱신했지만 실제 RPC 저장은 미검증이다.
 
 ## 한계
 
-- 실제 브라우저에서 시트를 열어 320px·폴더블 힌지 레이아웃을 확인하지 못했다. 일정 편집 화면에서 미리보기 탭이 응답하지 않았다.
-- 환급액은 예상치이며 세관·매장 처리 결과가 아니다.
-- 면세 미지원 매장을 별도 불리언으로 저장하지 않는다. 상품별 `taxFree=false`로 표현하고, 그 묶음의 면세 대상 상품이 하나도 없으면 `ineligible`이 된다. 매장 자체의 지원 여부를 기억하는 기능은 없다.
-- 일반/소모품 구분, 50만 엔 상한, 90일 출국 조건은 자동 검증하지 않는다.
-- 수수료는 세액 기준만 지원한다.
-- 영수증 합계와 품목별 절사 때문에 1엔 안팎 차이가 날 수 있다 → [일본 면세 계산](../concepts/japan-tax-free-calculation.md)
+- 실제 Galaxy Z Fold·Safari 실기기는 확인하지 못했다. 390/673/1280px Chromium 뷰포트로 대체했다.
+- `shopping_items.price_yen`의 DB CHECK 상한은 1억 엔이다. 새 입력 상한도 1억 엔이라 새 데이터는 맞지만, 이전 단가×수량 총액이 1억 엔을 넘는 예외 행은 표시는 되더라도 다음 저장에서 제약에 걸릴 수 있다. 이번 작업에서는 파괴적 마이그레이션을 만들지 않았다.
+- 기존 `qty`·`price_mode`·`tax_rate` 컬럼은 호환을 위해 DB에 남아 있다. 새 앱은 쓰지 않는다.
+- 환율은 기존 브라우저 값만 읽는다. 다른 기기·계정과 동기화되지 않고, 환율 API도 호출하지 않는다.
+- 세금·면세 환급 계산 기능은 사올 것 화면에서 완전히 제거됐다. 편의점 상품 상세의 세전 참고가(`netProductPrice`)는 상품 카탈로그 표시용으로만 남아 있다.

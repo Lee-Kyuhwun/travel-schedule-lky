@@ -1,0 +1,11 @@
+{
+  "id": "nextjs",
+  "version": "canary@54cd7c8c",
+  "commit": "54cd7c8c1d29815d05b25c7dab1add2443ebb33f",
+  "source": "https://github.com/vercel/next.js/tree/canary/skills",
+  "license": "MIT",
+  "licenseFile": "vendor/skills/nextjs/license.md",
+  "fetchedAt": "2026-11-30",
+  "installed": ["next-bundle-optimizer"],
+  "notes": "저장소 전체를 받지 않고 skills/next-bundle-optimizer의 SKILL.md와 references 3개만 같은 커밋에서 내려받았다. next-cache-components-*, next-partial-prefetching-* 는 이 앱이 해당 실험 기능을 쓰지 않아 제외했고, next-dev-loop는 Next.js MCP를 전제해 제외했다."
+}

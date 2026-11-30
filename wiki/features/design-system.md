@@ -1,8 +1,8 @@
 ---
 title: PINLOG 디자인 시스템 — 트리플 기반 UI/UX
 type: feature
-updated: 2026-11-29
-sources: [DESIGN.md, AGENTS.md, src/design-tokens.css, src/ui-system.css, src/ui/index.tsx, src/designPalette.ts, scripts/check-design.mjs, tests/e2e/design.spec.ts, .github/workflows/design-check.yml]
+updated: 2026-11-30
+sources: [DESIGN.md, AGENTS.md, CLAUDE.md, FREEBUFF.md, src/design-tokens.css, src/ui-system.css, src/ui/index.tsx, src/designPalette.ts, scripts/check-design.mjs, tests/e2e/design.spec.ts, tests/e2e/design-rich.spec.ts, tests/e2e/design-browser.spec.ts, tests/e2e/fixtures/design-state.ts, .github/workflows/design-check.yml]
 ---
 
 # PINLOG 디자인 시스템 — 트리플 기반 UI/UX
@@ -92,7 +92,9 @@ Tailwind는 이 프로젝트에 없고, 디자인 요구를 위해 새 빌드 �
 | `Toast` | action soft, 1px, role=status, 닫기 |
 | `EmptyState` | 중앙 정렬, 다음 행동 1개. 오류를 빈 상태로 숨기지 않음 |
 
-적용 화면: `App`(홈·헤더), `TripHome`(내비·모달·섹션·토스트), `Editor`(내비), `SnsTrend`(칩·빈 상태), `Vault`(헤더·필터·카드·목록·빈 상태), `Explore`(검색·필터·빈 상태), `TripDiscovery`(검색), `Sheet`(바텀시트).
+적용 화면: `App`(홈·헤더), `TripHome`(내비·모달·섹션·토스트), `Editor`(내비), `SnsTrend`(칩·빈 상태), `Vault`(헤더·필터·카드·목록·빈 상태), `Explore`(검색·필터·빈 상태), `TripDiscovery`(검색), `Sheet`(바텀시트), `ConviniScreen`(버튼·검색·필터·모달·토스트·빈 상태), `Usage`(버튼·빈 상태), `HotPepperTab`(버튼·검색·빈 상태), `InstagramEmbed`(버튼·모달), 로그인(버튼).
+
+2026-11-30 확인: 주요 화면 13개가 13개 공통 프리미티브를 모두 사용하고, import 39회다. 화면 전용 `PlaceCard`는 공통 `PlaceCard`와 구분해 `Sheet.tsx`에서 `PlaceResultCard`로 이름 붙였다.
 
 ## 5. 화면별 적용
 
@@ -106,7 +108,7 @@ Tailwind는 이 프로젝트에 없고, 디자인 요구를 위해 새 빌드 �
 | 장소 상세·지도 | 지도 위 floating 카드, 4:3 갤러리, 저장·일정·길찾기, 모바일 시트 |
 | 일정·최적화 | 날짜 칩, 일차 타임라인, 840px+ 목록/지도 2열, 원본 보존·실행 취소 |
 | 보관함 | 모바일 지도→필터→목록, 840px+ 2단. 0곳이면 필터·지도 대신 EmptyState+여행 탐색 |
-| 편의점·사올 것 | 브랜드 색은 작은 콘텐츠 식별 배지로만. 상품 4:3, 가격·면세·수량. 599px 이하 헤더 1열 |
+| 편의점·사올 것 | 브랜드 색은 작은 콘텐츠 식별 배지로만. 상품 카드 4:3, 공식 표시가. 사올 것은 상품명·전체 금액·메모·사진 체크리스트. 599px 이하 헤더 1열 |
 | 여행 도구 | 44px 행, 아이콘 타일, KPI 대시보드 금지 |
 | 검색·필터·모달·시트 | 52px 검색, pill 필터, dialog/sheet 공통, Esc·배경·닫기 |
 | 로그인 | 420px 흰 카드, 로고→제목→입력→primary. 배경 장식 없음 |
@@ -125,7 +127,7 @@ Tailwind는 이 프로젝트에 없고, 디자인 요구를 위해 새 빌드 �
 
 `horizontal-viewport-segments: 2`는 힌지 양쪽을 별도 읽기 열로 취급하고, 미지원 브라우저는 일반 미디어 쿼리로 폴백한다. 화면 크기에 따라 **배치만** 바꾸고 토큰·컴포넌트 정체성은 유지한다.
 
-측정: 홈·여행 홈을 320/390/673/841/1024/1280/1440/2560, 일정·탐색·보관함·편의점을 390/673/1280/2560에서 확인했다. 모든 캡처에서 `documentElement.scrollWidth == viewport width`였다(아래 검증).
+측정: 홈·여행 홈을 320/390/673/841/1024/1280/1440/2560, 일정·탐색·보관함·편의점을 390/673/1280/2560에서 확인했다. 2026-11-30에는 Fold 외부 344·내부 673/841·가로 841×673·390·1024·2560을 연속 Resize하며 일정·지도·시트를 확인했고, 모든 캡처에서 `documentElement.scrollWidth == viewport width`였다(아래 검증).
 
 ## 7. 거버넌스 — 미래의 AI 모델도 같은 규칙을 따르게
 
@@ -150,7 +152,7 @@ Tailwind는 이 프로젝트에 없고, 디자인 요구를 위해 새 빌드 �
 - `DESIGN.md`·`AGENTS.md` 거버넌스 문구
 - 반응형 브레이크포인트·레이어
 
-2026-11-29 실행 결과: **PASS — 8 passed, 1 warning, 0 errors**. 경고 1건은 `#368FFF` 흰 글자 3.22:1이며, 브랜드 면적 전용이라는 의도된 경고다.
+2026-11-30 실행 결과: **PASS — 11 passed, 0 warnings, 0 errors**. `#368FFF`는 토큰 정의·Canvas 팔레트·Cover 그래픽·1px 테두리에만 남아 있고, 작은 흰 글자 배경에는 쓰이지 않는다. 검사 강화 후 위반 파일(`#ff0000`, inline shadow, `.bnav` 중복)을 임시로 넣었을 때 **8 passed, 4 errors, exit 1**로 실제 실패하는 것을 확인했다. 임시 파일은 즉시 삭제했다.
 
 ### 8.2 Playwright Visual Regression
 
@@ -159,43 +161,88 @@ Tailwind는 이 프로젝트에 없고, 디자인 요구를 위해 새 빌드 �
 - 로그인 화면: 320/390/673/841/1024/1280/1440/2560 (8개)
 - 로그인 후 홈·여행 홈: 같은 8개 viewport (16개)
 - 일정·탐색·보관함: 390/1280 (6개)
-- 총 **30개 기준 스크린샷**
+- 총 **38개 기준 스크린샷** (2026-11-30 재실행에서 desktop 10/10 통과)
 - 이미지·지도 로딩 차이는 `tests/e2e/design-mask.css`로 숨기고 레이아웃 박스는 유지
 - `maxDiffPixelRatio 0.02~0.03`, 인증 화면은 `E2E_DESIGN_EMAIL/PASSWORD/TRIP_ID`가 없으면 skip
 
-`.github/workflows/design-check.yml`(macOS-14)이 `design:check`, `tsc`, 단위 테스트, build, 로그인 visual/layout regression을 실행한다. 인증 화면 baseline은 CI에 테스트 계정 secret이 있을 때만 비교한다.
+`tests/e2e/design-rich.spec.ts`의 5개 실제 데이터 기준:
+
+- 여행 홈 1280, 일정 1280, 보관함 1280, 편의점 390, 탐색 390
+- 일정·보관함의 지도 영역은 외부 타일·WebGL 변동을 막기 위해 `#eef1f4`로 마스킹한다. 실제 canvas·핀·POI는 같은 파일의 별도 테스트가 확인한다.
+- 기준은 desktop Chromium에서만 생성하고, mobile 프로젝트는 기능·접근성만 실행한다.
+
+Firefox/WebKit은 `design-browser.spec.ts`가 로그인·여행 홈·일정·보관함의 344/673/841/390/1024/1280 넘침 0을 확인한다. axe-core는 `@axe-core/playwright`로 로그인과 5개 화면을 390/1280에서 WCAG 2.2 AA 태그로 검사한다.
+
+`.github/workflows/design-check.yml`은 `static`(Ubuntu: design, tsc, unit, build) → `visual-macos`(macOS-14: 로그인 8 + rich 5, rich Fold, axe)와 `engine-smoke`(Ubuntu: Firefox/WebKit)로 나뉜다. `workflow_dispatch`와 실패 trace artifact 업로드가 있다. CI의 placeholder Supabase로는 계정·여행을 만들 수 없으므로 `E2E_SKIP_AUTH=1`로 인증 30개를 skip하고, 그 30개는 로컬 고정 계정으로만 비교한다. 로컬에서 같은 skip 경로를 `design.spec.ts --project=desktop`으로 실행해 **8 passed / 2 skipped**를 확인했다. 2026-11-30 기준 원격 GitHub Actions에서 실제 실행하지 못했으므로 runner 성공을 주장하지 않는다.
 
 ## 9. 검증 결과
 
-2026-11-29 로컬 Next.js 개발 서버(`127.0.0.1:3010`)와 로컬 Supabase에서 실행했다.
+2026-11-30 로컬 Next.js 개발 서버(`127.0.0.1:3010`), 프로덕션 빌드(`127.0.0.1:3011`), 로컬 Supabase에서 실행했다.
 
 | 검사 | 결과 |
 |---|---|
-| `npx tsc --noEmit` | 0 errors (디자인 변경 시점) |
-| `npm test` | 164/164 통과 |
-| `npm run build` | 성공, 14개 route |
-| `npm run design:check` | PASS — 8 passed, 1 warning |
-| 로그인 Visual Regression | 8/8 통과 |
-| 인증 Visual Regression | 2/2 (30 baselines) 통과 |
+| `npx tsc --noEmit` | 0 errors |
+| `npm test` | **201/201** 통과 |
+| `npm run build` | 성공, **18개 route** |
+| `npm run design:check` | **PASS — 11 passed, 0 warnings, 0 errors** |
+| 기존 Visual Regression | desktop 10/10, **38 baselines** 유지·통과 |
+| 실제 데이터 Visual | 5개 신규, desktop 5/5 통과 |
+| 실제 콘텐츠·Fold·axe·quota | desktop 15/15 + mobile 10/10, visual 5 skip |
+| 전체 E2E (84 tests) | **76 passed / 8 skipped / 0 failed**, exit 0 |
+| CI skip 경로 (`E2E_SKIP_AUTH=1`) | 8 passed / 2 skipped |
+| Firefox/WebKit | 2/2 통과 |
+| axe WCAG 2.2 AA | 로그인 + 5개 화면 × 390/1280, **위반 0** |
+| 로컬 RLS | **14/14** 통과 |
+| 로컬 migration | 최신 `20261130120000`까지 적용 |
 | 320~2560 실제 캡처 | 36장 + 모달·시트 3장, 페이지 가로 넘침 0 |
-| SNS 종류 칩 | 중복 active 제거, 다시 누르면 전체로 복귀 |
-| 1024px+ 홈 | 하단 내비 숨김, 헤더 `보관함` 노출 |
+| production `/design-fixture` | **404** (로그인 redirect 아님) |
 
 전후 캡처와 viewport별 링크는 [디자인 v5 전후 스크린샷](../artifacts/design-v5/README.md)에 있다.
 
-### 마지막 확인에서 발견한 외부 변경
+전체 E2E 84개 중 8개는 기존 visual의 mobile 중복 기준과 CI용 인증 화면을 만들 수 없는 경로를 skip한 것이다. 최종 재실행은 **76 passed / 8 skipped / 0 failed, exit 0**이었다. discovery 로딩 중 `role=status` 안내가 보이고 응답 뒤 피드로 전환되는 테스트도 포함한다. 앞선 실행에서 WebKit 1건이 Playwright trace cleanup `ENOENT`로 실패했지만 앱 assertion은 없었고, 같은 테스트 단독 1/1과 최종 전체 재실행에서 통과해 인프라 flake로 분리했다.
 
-디자인 검증을 마친 뒤 같은 작업 트리에서 다른 편집 세션이 `src/logic.ts`의 쇼핑 타입·함수를 축소하고 `src/Sheet.tsx`·`src/convini.ts`를 수정했다. 그 시점의 최종 `npx tsc --noEmit`은 `shopAmount`·`shopGroups`·`ShopItem` 필드 불일치로 실패한다. 이는 이번 디자인 변경이 만든 오류가 아니며, 해당 파일을 되돌리거나 다른 작업의 변경을 덮어쓰지 않았다. 최종 응답에도 이 상태를 명시한다.
+### 9.1 실제 데이터와 접근성
 
-15:33 재확인에서 디자인 계층 검사는 `design:check` PASS(8 passed, 1 warning), `wiki:check` PASS였다. 전체 `npx tsc --noEmit`은 위 외부 변경 때문에 실패했고, `npm test`는 **119/122**였다. 실패 3건은 모두 외부 쇼핑 모델 변경과 기존 파일의 불일치다: `convini.test.ts`(`defaultUseFor` 없음), `logic.test.ts`(`shopAmount`·`shopGroups`·`shopSummary` 없음), `db.test.ts`(구 쇼핑 컬럼 기대). 디자인 파일을 되돌려 통과시키지 않았고, 해당 쇼핑 모델 작업이 정리된 뒤 전체 검사를 다시 실행해야 한다.
+`tests/e2e/fixtures/discovery-osaka.json`(245K, 9 sections, award 246, budget 251, table 234, SNS 7/media 30)과 `nearby-pois.json`(100 POI)을 로컬 API에서 캡처해 고정했다. fixture 여행은 5일·20곳·숙소 2·보관함 12·사올 것 8·컬렉션 2다.
+
+- 1·5·10·20곳 일정, 긴 한·일 상호, 사진·가격 없음, SNS 6카드, 미쉐린 1스타·타베로그 선정 탭, 편의점 상품 그리드, quota 429/Google 한도 차단을 실제 컴포넌트로 확인했다.
+- API 503에서 정적 추천 폴백이 보이고 오류 화면이 새지 않았다.
+- 사진 `naturalWidth > 0`, 지도 canvas, 22핀, 확대 후 `/api/v1/nearby-pois`와 `.fm-poi`를 확인했다.
+- Convini 모달은 Tab 8회 가두기, Esc 닫기, 트리거 포커스 복원을 확인했다.
+- `#368FFF`는 텍스트 사용 0건이다. 브랜드 면적·Cover fill·1px 테두리만 남겼고, 흰 글자 대비 3.22:1은 비텍스트 3:1 기준으로만 통과한다.
+- `discover-feed`가 수집 피드 도착 전에 먼저 그려지고 SNS가 위에 삽입되며 **CLS 0.219**가 나던 문제를 찾았다. 성공·실패가 확정된 뒤 SNS·피드·추천 기준을 함께 렌더하도록 고쳐 **CLS 0**으로 만들었다.
+
+### 9.2 성능 (로컬 측정, field 아님)
+
+동일한 Playwright Chromium, `serviceWorkers: block`, 캐시 없는 새 context, loopback에서 측정했다.
+
+| 환경 | LCP | CLS | long task | JS transfer | CSS transfer | DOM |
+|---|---:|---:|---:|---:|---:|---:|
+| production `/login` 390 (3회) | 28–44ms | 0 | 0 | 209,151B | 35,952B | 47 |
+| production `/login` 1280 (3회) | 28ms | 0 | 0 | 209,151B | 35,952B | 47 |
+| dev rich 여행 홈 1280 | 356ms | **0** | 0 | 1,737,139B | 41,862B | 927 |
+| dev rich 여행 홈 390 | 356ms | **0** | 0 | 1,737,139B | 41,862B | 927 |
+| dev rich 일정 1280 | 456ms | 0 | 193ms | 1,737,139B | 41,862B | 966 |
+| dev rich 탐색 390 | 364ms | 0 | 0 | 1,737,139B | 41,862B | 955 |
+| dev rich 편의점 390 | 392ms | 0 | 0 | 1,737,139B | 41,862B | 663 |
+
+- production 로그인 총 전송량은 **237,776B**(JS 209,151 + CSS 35,952 + 기타). dev 수치는 HMR·비압축 번들이라 production과 직접 비교하지 않는다.
+- 공통 컴포넌트 재사용: 주요 화면 13개가 13개 프리미티브를 모두 사용, import 39회. `scripts/check-design.mjs`가 13개 화면의 import를 강제한다.
+- 편의점 카드 탭의 event timing 최대 72ms, 카드→모달 체감 105ms였다. 이는 field INP가 아니라 단일 상호작용의 실험실 대리값이다.
+- 이전 디자인 버전의 동일 성능 수치가 남아 있지 않아 전후 성능 비교는 **부분 해결**이다. 기능 회귀는 전체 E2E로 확인했다.
+
+### 외부 쇼핑 모델 변경 — 해결
+
+디자인 검증 뒤 같은 작업 트리에서 다른 편집 세션이 `src/logic.ts`의 쇼핑 타입·함수를 축소해 `tsc`가 `shopAmount`·`shopGroups`·`ShopItem` 불일치로 실패했었다. 2026-11-29 사올 것 간소화 작업이 UI·테스트·DB 매핑을 함께 정리해 최종 `design:check` 11 passed/0 warnings, `npx tsc --noEmit` 0, `npm test` **201/201**, `npm run build` 18 routes를 확인했다. 사올 것 E2E는 desktop/mobile **2/2**다. 디자인 파일을 되돌려 통과시키지 않았다.
 
 ## 10. 한계
 
-- 실제 Galaxy Z Fold 물리 기기에서 검증하지 못했다. 673/841 viewport와 CSS 힌지 규칙으로만 확인했다.
-- CI workflow는 GitHub Actions에서 실제 실행하지 못했다.
+- 실제 Galaxy Z Fold·iPhone·Android·Safari 물리 기기에서 검증하지 못했다. 344/673/841 viewport와 CSS 힌지 규칙, Firefox/WebKit 엔진 스모크로만 확인했다.
+- CI workflow는 GitHub Actions에서 실제 실행하지 못했다. YAML·명령·의존성은 로컬에서 검토했지만 runner 성공은 미검증이다.
 - 2020 트리플의 공식 픽셀 토큰은 공개 자료로 확정할 수 없다.
-- 원격 Supabase·Vercel 배포 환경, 실제 Google Maps 타일·장소 상세 정상 응답은 미확인이다.
-- Visual Regression은 이미지를 마스킹하므로 사진 내용·색 정확도는 비교하지 않는다. 실제 사진 검토는 `wiki/artifacts/design-v5/after-*`로 한다.
+- 원격 Supabase·Vercel Preview·운영 배포, 실제 Google Maps 타일·장소 상세 정상 응답은 미확인이다. 로컬 마이그레이션은 최신 `20261130120000`까지 적용했다.
+- Visual Regression은 이미지·지도 타일을 마스킹하므로 사진 내용·색 정확도는 비교하지 않는다. 실제 사진 검토는 `wiki/artifacts/design-v5/after-*`로 한다.
+- 성능은 로컬 loopback 개발 서버·프로덕션 빌드 측정이다. 실제 네트워크·기기·Vercel 환경의 field LCP/INP가 아니며, 디자인 변경 전 버전의 동일 성능 수치는 남아 있지 않아 전후 비교가 제한된다.
 - 1024px 미만 홈은 하단 내비, 1024px+는 헤더 링크라는 분기가 있다. 실제 사용자가 데스크톱에서 “하단 내비”를 기대하면 다르게 느낄 수 있다.
 
 ## 관련 페이지

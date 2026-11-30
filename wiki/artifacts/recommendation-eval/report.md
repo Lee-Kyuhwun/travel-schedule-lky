@@ -2,7 +2,7 @@
 
 - 골드: 61행 (tune 30 / holdout 31), 40개 장소, 출처는 [gold-set.json](../../../data/eval/gold-set.json).
 
-- DB: evidence 1731행, evidence 보유 장소 1084곳, 전체 active 카탈로그 16349행. REST 자격: process env.
+- DB: evidence 1731행, evidence 보유 장소 1084곳, 전체 active 카탈로그 16350행. REST 자격: process env.
 
 - tune 과 holdout 는 place_key 단위로 완전히 분리했다. 아래 tune 수치는 파라미터 선택용이고 holdout 수치는 같은 설정의 단일 관찰값이다.
 

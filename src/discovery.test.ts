@@ -84,6 +84,12 @@ const evidence = (key: string, category: EvidenceRow['category'], publisher = '�
   publisher, source_kind: kind, published_at: '2026-11-20', checked_at: '2026-11-29', claim,
 })
 
+const awardEvidence = (key: string, label: string, claim: string, url = 'https://guide.michelin.com/jp/ja/osaka-region/osaka/restaurant/example'): EvidenceRow => ({
+  place_key: key, category: 'award', source_label: label, source_url: url,
+  publisher: label.includes('타베로그') ? '타베로그' : 'MICHELIN Guide', source_kind: 'award',
+  published_at: null, checked_at: '2026-11-29', claim,
+})
+
 const item = (key: string, area: string, tag: string): DiscoveryItem => ({
   key, city: 'osaka', kind: 'food', ko: key, ja: key, area, tag, intro: '', lat: 0, lng: 0,
   source: { label: 'OSM', url: 'https://www.openstreetmap.org/node/1' }, checkedAt: '2026-11-29',
@@ -130,6 +136,45 @@ test('근거가 없는 장소는 어떤 카테고리에도 나오지 않는다',
     city: 'osaka', cityName: '오사카', places: [place('a', '미나미', '음식점')], evidence: [], today: '2026-11-29',
   })
   assert.equal(feed.sections.length, 0)
+})
+
+test('선정 탭은 미쉐린 빕·스타·셀렉티드와 타베로그를 구분하고 전체 개수를 먼저 계산한다', () => {
+  const places = [
+    place('bib', '미나미', '라멘'), place('star', '키타', '스시'),
+    place('selected', '미나미', '프렌치'), place('hyaku', '키타', '오코노미야키'), place('ta', '미나미', '이자카야'),
+  ]
+  const rows = [
+    awardEvidence('bib', '미쉐린 가이드 2026', '미쉐린 가이드 2026 빕 구르망 선정 · 라멘'),
+    { ...awardEvidence('bib', '미쉐린 가이드 공개 가격대', '미쉐린 가이드 공개 가격대 ¥¥'), category: 'budget' as const },
+    awardEvidence('star', '미쉐린 가이드 2026', '미쉐린 가이드 2026 1스타 선정 · 스시 · ¥¥¥'),
+    awardEvidence('selected', '미쉐린 가이드 2026', '미쉐린 가이드 2026 셀렉티드 선정 · 프렌치'),
+    awardEvidence('hyaku', '2025 타베로그 오코노미야키 백명점', '', 'https://award.tabelog.com/hyakumeiten/okonomiyaki/2025'),
+    awardEvidence('ta', 'Tabelog Award 2026 Bronze', '', 'https://award.tabelog.com/en/restaurants'),
+  ]
+  const feed = buildDiscoveryFeed({ city: 'osaka', cityName: '오사카', places, evidence: rows, today: '2026-11-29' })
+  const award = feed.sections.find(section => section.category === 'award')!
+  assert.equal(award.total, 5)
+  assert.deepEqual(feed.awardFacets?.counts, { all: 5, michelin_bib: 1, michelin_star: 1, tabelog_hyakumeiten: 1, tabelog_award: 1 })
+  assert.equal(award.items.find(item => item.key === 'bib')?.reason, '2026 미쉐린 빕 구르망')
+  assert.equal(award.items.find(item => item.key === 'selected')?.award?.filter, null)
+  assert.equal(award.items.find(item => item.key === 'bib')?.price, '¥¥')
+
+  const bibOnly = buildDiscoveryFeed({
+    city: 'osaka', cityName: '오사카', places, evidence: rows, today: '2026-11-29', awardFilter: 'michelin_bib',
+  }).sections.find(section => section.category === 'award')!
+  assert.equal(bibOnly.total, 1)
+  assert.equal(bibOnly.items[0].key, 'bib')
+
+  const selectedOnly = buildDiscoveryFeed({
+    city: 'osaka', cityName: '오사카', places, evidence: rows, today: '2026-11-29', awardFilter: 'michelin_star',
+  }).sections.find(section => section.category === 'award')!
+  assert.deepEqual(selectedOnly.items.map(item => item.key), ['star'])
+
+  const facetFiltered = buildDiscoveryFeed({
+    city: 'osaka', cityName: '오사카', places, evidence: rows, today: '2026-11-29',
+    awardFilter: 'all', awardPrice: '¥¥¥', awardTag: '스시', awardArea: '키타',
+  }).sections.find(section => section.category === 'award')!
+  assert.deepEqual(facetFiltered.items.map(item => item.key), ['star'])
 })
 
 test('커서 페이지네이션은 전체 순서를 중복·누락 없이 끝까지 읽는다', () => {

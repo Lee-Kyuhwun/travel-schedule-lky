@@ -13,6 +13,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { getSupabase } from '../../lib/supabase/client'
 import { Logo } from '../../Cover'
+import { Button } from '../../ui'
 
 // Supabase 오류 메시지를 사용자용 한글 문구로 바꾼다
 function messageOf(raw: string): string {
@@ -96,7 +97,7 @@ export default function LoginPage() {
         )}
         {error && <p className="error" role="alert">{error}</p>}
         {info && <p className="ok" role="status">{info}</p>}
-        <button className="btn primary big" disabled={busy}>{busy ? '처리 중…' : mode === 'in' ? '로그인' : mode === 'up' ? '가입하기' : '재설정 메일 보내기'}</button>
+        <Button type="submit" variant="primary" size="lg" disabled={busy}>{busy ? '처리 중…' : mode === 'in' ? '로그인' : mode === 'up' ? '가입하기' : '재설정 메일 보내기'}</Button>
         <div className="auth-links">
           {mode !== 'in' && (
             <button type="button" className="link" onClick={() => { setMode('in'); setPassword(''); setError(''); setInfo('') }}>

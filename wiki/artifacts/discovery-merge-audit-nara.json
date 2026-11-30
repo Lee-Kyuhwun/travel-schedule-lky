@@ -1,6 +1,6 @@
 {
   "ok": true,
-  "generatedAt": "2026-11-29T07:24:11.275Z",
+  "generatedAt": "2026-11-29T13:36:09.725Z",
   "source": {
     "city": "nara",
     "payloadPath": "/tmp/nara-ok-payload.json",
@@ -15,13 +15,13 @@
     ]
   },
   "stats": {
-    "candidates": 75,
-    "named": 73,
-    "withCoords": 73,
-    "skippedNoName": 2,
+    "candidates": 84,
+    "named": 80,
+    "withCoords": 80,
+    "skippedNoName": 4,
     "skippedNoCoords": 0,
     "merged": 1,
-    "deduped": 72,
+    "deduped": 79,
     "skippedMergeReasons": {
       "name_conflict": 13,
       "branch_conflict": 0,

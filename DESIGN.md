@@ -187,7 +187,7 @@ Tailwind는 이 프로젝트에 도입되어 있지 않으므로 새 의존성�
 7. **일정·최적화**: 날짜 탭, 일차 헤더, 타임라인 카드, 일차 사이 8px 회색 띠, 지도 핀. 840px+에서
    일정/지도 2열. 최적화는 적용 전 원본을 바꾸지 않고 실행 취소를 제공.
 8. **보관함**: 지도+목록. 모바일은 지도 위/목록 아래, 840px+는 2단. 필터 칩 1줄, 선택 행 soft blue.
-9. **편의점·사올 것**: 브랜드 마크는 작은 배지로만, 상품 카드 4:3, 가격·면세·수량. 사올 것은 표/합계.
+9. **편의점·사올 것**: 브랜드 마크는 작은 배지로만, 상품 카드 4:3, 공식 표시가. 사올 것은 상품명·전체 금액·메모·사진 체크리스트와 전체 금액 합계만 쓰고, 수량·면세·환급 계산은 두지 않는다.
 10. **여행 도구**: 44px 행 목록, 아이콘 타일, 개수/완료 수. 관리자 대시보드 같은 표·차트 남발 금지.
 11. **검색·필터·모달·시트**: 검색 52px, 필터 pill, 모달 16px, 시트 하단 12px. 모든 오버레이는 Esc/배경/
     닫기 버튼으로 닫힌다. 포커스는 연 트리거로 돌아간다.
@@ -244,6 +244,8 @@ UI 작업을 끝내기 전에:
 - [ ] 320/390/673/841/1024/1280/1440/2560에서 가로 스크롤이 없다.
 - [ ] 로딩·빈 상태·오류·권한 없음 상태가 모두 있다.
 - [ ] `npm run design:check`, `npm run check`, `npm run build`가 통과한다.
+- [ ] axe-core WCAG 2.2 AA를 390/1280에서 실행해 신규 위반이 없다.
+- [ ] 실제 데이터 fixture로 1·5·10·20곳, 숙소·여러 일차, SNS·선정 맛집, 편의점·사올 것, 빈도·한도·오류를 확인했다.
 - [ ] 주요 화면 스크린샷을 `wiki/artifacts/design-v5/`에 남기고 전후를 비교했다.
 - [ ] `wiki/log.md`와 관련 위키 페이지를 갱신했다.
 
@@ -256,12 +258,19 @@ UI 작업을 끝내기 전에:
 - `src/design-tokens.css`: 토큰 정의 자체.
 - `src/designPalette.ts`: Canvas 테마 미러. 토큰과 값이 같아야 한다.
 - `src/logic.ts`: `DAY_COLORS` 데이터 시각화 팔레트(파랑·틸·슬레이트만).
-- `src/MapView.tsx`, `src/GoogleMap.tsx`: Google Maps가 그리는 지도 타일·커스텀 핀.
+- `src/MapView.tsx`, `src/GoogleMap.tsx`, `src/FreeMap.tsx`, `src/VectorMap.tsx`: 지도 Provider 타일·라벨·Canvas·커스텀 핀.
 - `src/exportImage.ts`, `src/image.ts`: Canvas 출력.
 - `src/app/layout.tsx`: metadata themeColor.
+- `src/Editor.tsx`: 일차 `DAY_COLORS` 데이터 시각화. `background: color(...)`와 `--c: color(...)` 두 표현식만 허용하며, 다른 inline 스타일은 검사에서 실패한다.
+- `src/ui-system.css`: 지도 현재 위치 halo `0 0 0 6px var(--color-map-me-halo)`만 그림자 예외.
+- `src/styles.css`: 레거시 지도·핀·floating 카드의 기존 그림자/그라데이션. **새 UI에 재사용하지 않으며** 새 화면은 `shadow-rest`/`shadow-floating` 토큰만 쓴다.
+- `tests/e2e/fixtures/*`, `tests/e2e/design-mask.css`, `tests/e2e/design-rich.spec.ts`: QA fixture·Visual mask. 운영 번들에 포함되지 않는다.
+- `src/app/design-fixture`: 개발 전용 QA 라우트. `src/proxy.ts`가 운영 빌드에서 `/design-fixture`를 인증 전에 404로 끝낸다.
 
 위 파일도 **새 임의 색을 추가하지 않는다.** 지도·사진·데이터 시각화 외의 예외는 사용자 승인과
-`DESIGN.md` 갱신이 필요하다.
+`DESIGN.md` 갱신이 필요하다. `scripts/check-design.mjs`는 토큰 밖 hex/rgb/hsl, 공통 컴포넌트 중복,
+inline style, SVG 이름 색상, 그림자·그라데이션, 승인되지 않은 breakpoint를 검사한다. 검사 자체를
+통과시키려고 예외를 늘리지 않는다.
 
 **변경 절차**
 

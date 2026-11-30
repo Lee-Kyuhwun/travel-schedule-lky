@@ -1,0 +1,158 @@
+{
+  "schemaVersion": 1,
+  "description": "작업 유형별 1차 후보 스킬. 여기 적힌 id는 실제 ECC 스킬 id여야 하며 ecc:check가 검증한다. 점수는 Router가 키워드/파일/스택 신호와 합산한다.",
+  "types": {
+    "feature": {
+      "keywords": ["신규", "추가", "구현", "기능", "만들", "도입", "feature", "implement", "add", "build", "create", "introduce"],
+      "skills": [
+        { "id": "intent-driven-development", "weight": 4.0, "why": "모호한 요구를 검증 가능한 acceptance criteria로 먼저 고정" },
+        { "id": "search-first", "weight": 3.4, "why": "직접 구현 전에 기존 라이브러리·패턴 조사" },
+        { "id": "tdd-workflow", "weight": 3.2, "why": "실패 테스트 → 최소 구현 → 리팩터" },
+        { "id": "writing-plans", "weight": 2.2, "why": "범위·단계·검증이 있는 계획서" }
+      ],
+      "verify": ["verification-loop"]
+    },
+    "bugfix": {
+      "keywords": ["버그", "오류", "에러", "고치", "수정", "실패", "안됨", "깨짐", "재현", "bug", "fix", "error", "broken", "regression", "crash", "failing"],
+      "skills": [
+        { "id": "tdd-workflow", "weight": 4.0, "why": "버그를 실패 회귀 테스트로 먼저 재현" },
+        { "id": "systematic-debugging", "weight": 3.8, "why": "증상 수정 전 근본 원인 추적(superpowers)" },
+        { "id": "verification-loop", "weight": 3.2, "why": "수정 후 빌드·타입·테스트·diff를 6단계로 재검증" },
+        { "id": "search-first", "weight": 2.0, "why": "동일 증상의 알려진 원인·해결책 조사" }
+      ],
+      "verify": ["verification-loop"]
+    },
+    "ui": {
+      "keywords": ["ui", "ux", "디자인", "화면", "레이아웃", "스타일", "반응형", "접근성", "컴포넌트", "css", "트리플", "design", "layout", "responsive", "a11y", "style", "viewport", "fold"],
+      "skills": [
+        { "id": "frontend-patterns", "weight": 3.6, "why": "React/Next.js 컴포넌트·상태·렌더링 패턴" },
+        { "id": "frontend-a11y", "weight": 3.2, "why": "키보드·포커스·ARIA·시맨틱" },
+        { "id": "accessibility", "weight": 2.6, "why": "WCAG 2.2 AA 감사 기준" },
+        { "id": "design-system", "weight": 2.2, "why": "토큰·일관성 점검 (프로젝트 DESIGN.md가 우선)" },
+        { "id": "e2e-testing", "weight": 2.4, "why": "뷰포트·상호작용 회귀 검증" }
+      ],
+      "verify": ["verification-loop", "e2e-testing"]
+    },
+    "api": {
+      "keywords": ["api", "엔드포인트", "endpoint", "route", "rest", "요청", "응답", "서버", "backend", "백엔드", "handler"],
+      "skills": [
+        { "id": "api-design", "weight": 3.8, "why": "상태 코드·페이지네이션·에러·버전 규칙" },
+        { "id": "backend-patterns", "weight": 3.0, "why": "Next.js route handler·서버 계층 패턴" },
+        { "id": "error-handling", "weight": 2.2, "why": "타입드 에러·재시도·서킷 브레이커" },
+        { "id": "security-review", "weight": 2.0, "why": "입력 검증·인증 경계" }
+      ],
+      "verify": ["verification-loop", "security-review"]
+    },
+    "db": {
+      "keywords": ["supabase", "migration", "마이그레이션", "스키마", "schema", "rls", "sql", "postgres", "테이블", "table", "쿼리", "query", "index", "인덱스", "db"],
+      "skills": [
+        { "id": "postgres-patterns", "weight": 3.8, "why": "Supabase 기준 쿼리·스키마·인덱스·보안 패턴" },
+        { "id": "supabase-postgres-best-practices", "weight": 3.6, "why": "Supabase 공식 Postgres·RLS·마이그레이션 규칙" },
+        { "id": "database-migrations", "weight": 3.6, "why": "expand-contract·되돌릴 수 있는 마이그레이션" },
+        { "id": "security-review", "weight": 2.4, "why": "RLS·권한 경계 검토" }
+      ],
+      "verify": ["verification-loop", "security-review"]
+    },
+    "security": {
+      "keywords": ["보안", "취약", "유출", "권한", "security", "xss", "injection", "csrf", "secret", "auth", "인증", "취약점", "점검"],
+      "skills": [
+        { "id": "security-review", "weight": 4.2, "why": "인증·입력·비밀값·API 노출 체크리스트" },
+        { "id": "coding-standards", "weight": 2.0, "why": "안전한 기본 규약과 리뷰 기준" }
+      ],
+      "verify": ["security-review", "verification-loop"]
+    },
+    "performance": {
+      "keywords": ["성능", "최적화", "느려", "느림", "캐싱", "캐시", "cache", "latency", "lcp", "cls", "inp", "bundle", "메모리", "quota", "할당량", "호출"],
+      "skills": [
+        { "id": "content-hash-cache-pattern", "weight": 3.6, "why": "내용 기반 캐시 키와 무효화" },
+        { "id": "benchmark", "weight": 3.4, "why": "동일 조건 전후 측정과 회귀 감지" },
+        { "id": "benchmark-optimization-loop", "weight": 3.0, "why": "가설 1개씩 측정하는 최적화 루프" },
+        { "id": "react-performance", "weight": 2.6, "why": "React/Next 렌더·번들 최적화" },
+        { "id": "next-bundle-optimizer", "weight": 3.0, "why": "Next.js 번들·클라이언트 의존성 분석(공식 스킬)" }
+      ],
+      "verify": ["verification-loop", "benchmark"]
+    },
+    "refactor": {
+      "keywords": ["리팩토링", "정리", "구조", "중복", "refactor", "cleanup", "rename", "extract", "dead code"],
+      "skills": [
+        { "id": "coding-standards", "weight": 3.4, "why": "네이밍·가독성·불변성 기준" },
+        { "id": "verification-loop", "weight": 3.0, "why": "동작 보존 확인" },
+        { "id": "search-first", "weight": 1.6, "why": "이미 존재하는 추상화 재사용" },
+        { "id": "requesting-code-review", "weight": 2.2, "why": "변경 diff의 독립 리뷰 관점" }
+      ],
+      "verify": ["verification-loop"]
+    },
+    "algorithm": {
+      "keywords": ["알고리즘", "추천", "랭킹", "점수", "정렬", "algorithm", "ranking", "recommendation", "scoring", "optimizer", "최적화 알고리즘", "스코어"],
+      "skills": [
+        { "id": "recsys-pipeline-architect", "weight": 4.0, "why": "Source→Hydrator→Filter→Scorer→Selector→SideEffect 6단계" },
+        { "id": "benchmark", "weight": 2.6, "why": "알고리즘 변경의 정량 비교" },
+        { "id": "verification-loop", "weight": 2.4, "why": "경계·실패 케이스 검증" }
+      ],
+      "verify": ["verification-loop", "benchmark"]
+    },
+    "deploy": {
+      "keywords": ["배포", "deploy", "ci", "cd", "workflow", "vercel", "release", "pipeline", "릴리스", "운영"],
+      "skills": [
+        { "id": "deployment-patterns", "weight": 4.0, "why": "CI/CD·health check·롤백·프로덕션 준비" },
+        { "id": "verification-loop", "weight": 3.0, "why": "배포 전 전체 검증" },
+        { "id": "security-review", "weight": 2.2, "why": "시크릿·환경변수 노출 점검" }
+      ],
+      "verify": ["verification-loop", "security-review"]
+    },
+    "research": {
+      "keywords": ["조사", "리서치", "비교", "찾아", "research", "compare", "evaluate", "investigate", "문서 확인", "공식 문서", "벤치마크 조사"],
+      "skills": [
+        { "id": "search-first", "weight": 4.0, "why": "구현 전 기존 도구·패턴 조사" },
+        { "id": "deep-research", "weight": 3.0, "why": "다출처 인용 리포트" },
+        { "id": "research-ops", "weight": 2.6, "why": "출처 기반 현재 상태 정리" }
+      ],
+      "verify": []
+    },
+    "docs": {
+      "keywords": ["문서", "문서화", "위키", "wiki", "readme", "doc", "docs", "adr", "기록"],
+      "skills": [
+        { "id": "living-docs-governance", "weight": 3.8, "why": "문서 역할 분리와 부패 방지" },
+        { "id": "architecture-decision-records", "weight": 2.8, "why": "결정·대안·결과 기록" }
+      ],
+      "verify": ["verification-loop"]
+    },
+    "data": {
+      "keywords": ["수집", "스크래핑", "파이프라인", "정제", "중복", "매칭", "품질", "폴백", "ingest", "scrape", "pipeline", "dedupe", "dedup", "quality", "precision", "recall", "retention", "backoff"],
+      "skills": [
+        { "id": "content-hash-cache-pattern", "weight": 3.4, "why": "내용 해시로 중복 수집·재처리를 막는다" },
+        { "id": "error-handling", "weight": 3.2, "why": "retention·backoff·폴백 처리" },
+        { "id": "research-ops", "weight": 2.0, "why": "출처·확인일 기준 데이터 검증" }
+      ],
+      "verify": ["verification-loop"]
+    },
+    "test": {
+      "keywords": ["테스트", "e2e", "단위", "커버리지", "검증", "경계값", "회귀", "test", "playwright", "spec", "flake", "flaky", "assert"],
+      "skills": [
+        { "id": "tdd-workflow", "weight": 3.8, "why": "실패 우선 테스트 작성" },
+        { "id": "e2e-testing", "weight": 3.6, "why": "Playwright 구조·아티팩트·flaky 대응" },
+        { "id": "verification-loop", "weight": 3.0, "why": "실행 결과와 diff 재확인" }
+      ],
+      "verify": ["verification-loop"]
+    }
+  },
+  "sourcePreference": {
+    "bugfix": ["superpowers"],
+    "db": ["supabase"],
+    "performance": ["nextjs"],
+    "deploy": ["ecc"],
+    "security": ["ecc"]
+  },
+  "fileHints": [
+    { "pattern": "src/app/api/", "types": ["api"], "skills": ["api-design", "security-review"] },
+    { "pattern": "supabase/migrations/", "types": ["db"], "skills": ["database-migrations", "postgres-patterns"] },
+    { "pattern": "tests/e2e/", "types": ["test", "ui"], "skills": ["e2e-testing"] },
+    { "pattern": "src/styles.css", "types": ["ui"], "skills": ["frontend-patterns"] },
+    { "pattern": "src/ui/", "types": ["ui"], "skills": ["design-system", "frontend-patterns"] },
+    { "pattern": "src/proxy.ts", "types": ["security"], "skills": ["security-review"] },
+    { "pattern": ".github/workflows/", "types": ["deploy"], "skills": ["deployment-patterns"] },
+    { "pattern": "scripts/", "types": ["refactor"], "skills": ["coding-standards"] }
+  ],
+  "riskKeywords": ["마이그레이션", "migration", "삭제", "drop", "인증", "auth", "보안", "secret", "배포", "deploy", "운영", "production", "rls", "결제", "payment"],
+  "highRiskPaths": ["supabase/migrations", "src/proxy.ts", "src/lib/db", "src/app/login", ".github/workflows"]
+}

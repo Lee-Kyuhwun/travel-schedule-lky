@@ -14,7 +14,7 @@ import assert from 'node:assert/strict'
 // 테스트 대상 함수/타입 import (Java의 static import, type = 타입 전용 import)
 import {
   addDays, catOfTypes, cuisineLabelOf, cuisineOf, dayCount, placeUrl, dirUrl, distance, fmtDist, legs, ratingLabel, resizeDays, moveItemsToDay, saveToVault, sortResults,
-  freshIds, shopAmount, shopGroups, shopSummary, stayDayIndexes, suggestOrder, tabelogLink, validateState, viewOf, isOpenNow, type AppState, type Item, type LatLng, type OpenPeriod, type PlaceInfo, type ShopItem,
+  freshIds, legacyShopTotal, stayDayIndexes, suggestOrder, tabelogLink, validateState, viewOf, isOpenNow, type AppState, type Item, type LatLng, type OpenPeriod, type PlaceInfo,
 } from './logic.ts'
 // 상세 이름 복사 목록 (클립보드 호출 없이 순수 함수만 테스트)
 import { placeNameCopies } from './copy.ts'
@@ -192,6 +192,9 @@ test('타베로그 링크는 일본의 음식 카테고리에만, 확인된 URL 
 test('Google 지도 링크: 이름 + place ID', () => {
   // 이름 + place ID가 인코딩된 URL인지 확인
   assert.equal(placeUrl(info({ id: 'ChIJabc', name: 'A B' })), 'https://www.google.com/maps/search/?api=1&query=A%20B&query_place_id=ChIJabc')
+  // OSM 대체 ID 는 Google Place ID 가 아니므로 좌표 검색으로 연다.
+  assert.equal(placeUrl(info({ id: 'pinlog-poi:osaka:osm-way-1', name: '난바 파크스', lat: 34.66, lng: 135.5 })),
+    'https://www.google.com/maps/search/?api=1&query=%EB%82%9C%EB%B0%94%20%ED%8C%8C%ED%81%AC%EC%8A%A4%2034.66%2C135.5')
 })
 
 // @Test: 구글 타입 → 카테고리 매핑, 지도 범위 반경
@@ -318,7 +321,7 @@ test('저장·백업에는 place ID와 사용자 입력만 남는다', () => {
 test('가져오기 시 모든 id 를 새 UUID 로 바꾸고 lastTripId 를 따라 바꾼다', () => {
   const s: AppState = { version: 2, vault: [{ placeId: 'p1' }], collections: [{ id: 'c1', name: '맛집', placeIds: ['p1'] }], lastTripId: 't1', trips: [{
     id: 't1', name: 'a', city: '', start: '2026-12-11', end: '2026-12-11',
-    days: [[{ id: 'a', kind: 'place', placeId: 'p1' }]], flights: [], stays: [], checklist: [{ id: 'k', text: '여권', done: false }], expenses: [], shopping: [{ id: 's', text: '립밤', done: false, qty: 2 }],
+    days: [[{ id: 'a', kind: 'place', placeId: 'p1' }]], flights: [], stays: [], checklist: [{ id: 'k', text: '여권', done: false }], expenses: [], shopping: [{ id: 's', text: '립밤', done: false, price: 2200 }],
   }] }
   const f = freshIds(s)
   const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-/
@@ -332,115 +335,59 @@ test('가져오기 시 모든 id 를 새 UUID 로 바꾸고 lastTripId 를 따�
   assert.deepEqual(f.collections[0].placeIds, ['p1']) // 장소 ID 는 바뀌지 않는다
 })
 
-// validateState: 사올 것의 수량·사진을 보존하고 잘못된 사진은 버리는지 검증
-test('사올 것의 수량과 압축 사진은 유지되고 허용되지 않는 사진은 버린다', () => {
+// validateState: 사올 것의 전체 가격·메모·사진 보존과 예전 수량 데이터 변환을 검증한다.
+test('사올 것의 전체 가격·메모·사진은 유지되고 예전 수량은 총액으로 변환된다', () => {
   const png = 'data:image/jpeg;base64,AAAA'
   const v = validateState({ version: 2, trips: [{ id: 't', name: 'a', city: '', start: '2026-12-11', end: '2026-12-11',
     days: [[]], shopping: [
-      { id: 's1', text: '립밤', done: false, qty: 3, image: png },
+      { id: 's1', text: '립밤', done: false, price: 11000, qty: 3, image: png, memo: '무향' },
       { id: 's2', text: '치약', done: true, qty: 0, image: 'javascript:alert(1)' },
+      { id: 's3', text: '밴드', done: false, price: 1000, priceMode: 'excluded', taxRate: 10, qty: 2 },
     ] }] })
-  assert.deepEqual(v.trips[0].shopping[0], { id: 's1', text: '립밤', done: false, qty: 3, image: png })
+  assert.deepEqual(v.trips[0].shopping[0], { id: 's1', text: '립밤', done: false, image: png, price: 33000, memo: '무향' })
   assert.deepEqual(v.trips[0].shopping[1], { id: 's2', text: '치약', done: true })
+  // 세금 제외가 1,000엔 × 10% = 1,100엔, 수량 2 → 2,200엔
+  assert.deepEqual(v.trips[0].shopping[2], { id: 's3', text: '밴드', done: false, price: 2200 })
 })
 
-// 면세 금액: 세금 포함가에서 100/(100+세율)로 역산하고, 10%를 그대로 빼지 않는다
-test('면세 금액: 10%·8% 세금 포함가를 역산하고 수량을 곱한다', () => {
-  // 11,000엔(10% 포함) → 세전 10,000 / 세액 1,000. 11,000 - 10% = 9,900 이 아니다.
-  assert.deepEqual(shopAmount({ id: 'a', text: 'a', done: false, price: 11000, priceMode: 'included', taxRate: 10 }),
-    { gross: 11000, net: 10000, tax: 1000, fee: 0, refund: 1000 })
-  // 8% 경감세율: 1,080엔 → 세전 1,000 / 세액 80
-  const b = shopAmount({ id: 'b', text: 'b', done: false, price: 1080, taxRate: 8 })
-  assert.equal(b?.net, 1000)
-  assert.equal(b?.tax, 80)
-  // 세금 제외가 입력: 세액을 버림한 뒤 포함가를 만든다. 수량 2는 단가 기준으로 계산한다.
-  assert.deepEqual(shopAmount({ id: 'c', text: 'c', done: false, price: 10000, priceMode: 'excluded', taxRate: 10, qty: 2 }),
-    { gross: 22000, net: 20000, tax: 2000, fee: 0, refund: 2000 })
-  // 가격 미입력·잘못된 값은 금액 계산에서 빠진다 (목록에는 남는다).
-  assert.equal(shopAmount({ id: 'd', text: 'd', done: false }), null)
-  assert.equal(shopAmount({ id: 'e', text: 'e', done: false, price: -1 }), null)
+// 예전 단가·수량·세율을 새 전체 금액으로 바꾸는 호환 함수.
+test('예전 단가·수량·세율 데이터를 전체 구매 금액으로 보존한다', () => {
+  assert.equal(legacyShopTotal(11000, 1, 'included', 10), 11000)
+  assert.equal(legacyShopTotal(11000, 2, 'included', 10), 22000)
+  assert.equal(legacyShopTotal(1080, 1, undefined, 8), 1080)
+  // 세금 제외가 10,000엔은 세액 1,000엔을 더한 11,000엔이 단가가 된다.
+  assert.equal(legacyShopTotal(10000, 2, 'excluded', 10), 22000)
+  // 가격이 없거나 음수면 합계에서 제외하고, 수량이 0이면 1개로 보정한다.
+  assert.equal(legacyShopTotal(undefined, 2, 'included', 10), undefined)
+  assert.equal(legacyShopTotal(-1, 2, 'included', 10), undefined)
+  assert.equal(legacyShopTotal(1000, 0, undefined, 10), 1000)
 })
 
-// 환급 수수료: 세액 기준으로 1엔 미만을 버리고 실수령액을 계산한다
-test('면세 환급 수수료는 세액 기준으로 계산하고 버림 처리한다', () => {
-  const a = shopAmount({ id: 'a', text: 'a', done: false, price: 11000, taxRate: 10, refundFeePct: 15 })
-  assert.equal(a?.tax, 1000)
-  assert.equal(a?.fee, 150)
-  assert.equal(a?.refund, 850)
-  // 수수료 0%는 환급액 전액, 100%는 실수령 0
-  assert.equal(shopAmount({ id: 'b', text: 'b', done: false, price: 1080, taxRate: 8 })?.refund, 80)
-  assert.equal(shopAmount({ id: 'c', text: 'c', done: false, price: 11000, refundFeePct: 100 })?.refund, 0)
+// DB CHECK(shopping_items_price_yen_check)와 같은 1억 엔 상한. 넘는 값은 버리지 않고 메모에 남긴다.
+test('1억 엔 상한을 넘는 가격은 메모에 남기고 가격에서만 제외한다', () => {
+  const v = validateState({ version: 2, trips: [{ id: 't', name: 'a', city: '', start: '2026-12-11', end: '2026-12-11', days: [[]],
+    shopping: [
+      { id: 's1', text: '시계', done: false, price: 100_000_001, memo: '기념품' },
+      { id: 's2', text: '한도', done: false, price: 100_000_000 },
+    ] }] })
+  assert.deepEqual(v.trips[0].shopping[0], {
+    id: 's1', text: '시계', done: false,
+    memo: '기념품 · 가격 100000001엔은 저장 상한(1억 엔)을 넘어 가격에서 제외',
+  })
+  // 상한과 정확히 같은 값은 그대로 저장한다.
+  assert.deepEqual(v.trips[0].shopping[1], { id: 's2', text: '한도', done: false, price: 100_000_000 })
 })
 
-// 동일 매장·동일 날짜 합산: 세전 5,000엔 이상이면 충족, 미만이면 부족액을 표시한다
-test('동일 매장·동일 날짜의 세전 합계로 5,000엔 기준을 판정한다', () => {
-  const same: ShopItem[] = [
-    { id: 'a', text: 'a', done: false, price: 3300, taxRate: 10, taxFree: true, store: '돈키호테 난바', purchasedOn: '2026-11-01' },
-    { id: 'b', text: 'b', done: false, price: 3300, taxRate: 10, taxFree: true, store: '돈키호테 난바', purchasedOn: '2026-11-01' },
-  ]
-  const [met] = shopGroups(same)
-  assert.equal(met.status, 'met')
-  assert.equal(met.eligibleNet, 6000)
-  assert.equal(met.tax, 600)
-  assert.equal(met.refund, 600)
-  assert.equal(met.shortfall, 0)
-  assert.equal(met.estimated, false)
-  // 4,000엔(세전)만 있으면 1,000엔 부족하고 환급은 확정하지 않는다.
-  const [short] = shopGroups([{ id: 'c', text: 'c', done: false, price: 4400, taxRate: 10, taxFree: true, store: 'A', purchasedOn: '2026-11-01' }])
-  assert.equal(short.status, 'short')
-  assert.equal(short.shortfall, 1000)
-  assert.equal(short.refund, 0)
-})
-
-// 다른 매장·다른 날짜는 절대 하나로 합산하지 않는다
-test('다른 매장과 다른 날짜는 별도 묶음으로 계산한다', () => {
-  const list: ShopItem[] = [
-    { id: 'a', text: 'a', done: false, price: 3300, taxRate: 10, store: 'A', purchasedOn: '2026-11-01' },
-    { id: 'b', text: 'b', done: false, price: 3300, taxRate: 10, store: 'B', purchasedOn: '2026-11-01' },
-    { id: 'c', text: 'c', done: false, price: 3300, taxRate: 10, store: 'A', purchasedOn: '2026-11-02' },
-  ]
-  const groups = shopGroups(list)
-  assert.equal(groups.length, 3)
-  assert.ok(groups.every(g => g.status === 'short'))
-  // 매장·날짜가 없으면 합산하지 않고 "확인 필요"로 둔다.
-  const [unknown] = shopGroups([{ id: 'd', text: 'd', done: false, price: 11000, taxRate: 10 }])
-  assert.equal(unknown.status, 'unknown')
-  assert.equal(unknown.refund, 0)
-  const pending = shopSummary([{ id: 'd', text: 'd', done: false, price: 11000, taxRate: 10, refundFeePct: 15 }])
-  assert.equal(pending.pendingTax, 1000)
-  // 미확인 묶음도 수수료를 뺀 실수령 예상으로 안내한다.
-  assert.equal(pending.pendingRefund, 850)
-})
-
-// 통합 면세 카운터: 같은 카운터·같은 날짜면 매장이 달라도 합산한다
-test('통합 면세 카운터는 같은 날짜의 다른 매장을 합산한다', () => {
-  const [g] = shopGroups([
-    { id: 'a', text: 'a', done: false, price: 3300, taxRate: 10, store: 'A', taxFreeCounter: 'JTB 카운터', purchasedOn: '2026-11-01' },
-    { id: 'b', text: 'b', done: false, price: 3300, taxRate: 10, store: 'B', taxFreeCounter: 'JTB 카운터', purchasedOn: '2026-11-01' },
-  ])
-  assert.equal(g.status, 'met')
-  assert.deepEqual(g.storeNames, ['A', 'B'])
-  assert.equal(g.label, '통합 면세 카운터 · JTB 카운터')
-  assert.equal(g.eligibleNet, 6000)
-})
-
-// 면세 제외 상품과 전체 예산 요약: 제외 상품은 기준 합계에서 빼되 결제 금액에는 포함한다
-test('면세 제외 상품과 구매 완료·예정 금액을 구분한다', () => {
-  const list: ShopItem[] = [
-    { id: 'a', text: 'a', done: true, price: 5500, taxRate: 10, taxFree: false, store: 'A', purchasedOn: '2026-11-01' },
-    { id: 'b', text: 'b', done: false, price: 3300, taxRate: 10, taxFree: false, store: 'A', purchasedOn: '2026-11-01' },
-  ]
-  const [g] = shopGroups(list)
-  assert.equal(g.status, 'ineligible') // 면세 대상 상품이 하나도 없다
-  assert.equal(g.excludedCount, 2)
-  assert.equal(g.gross, 8800)
-  assert.equal(g.tax, 0)
-  const s = shopSummary(list)
-  assert.equal(s.gross, 8800)
-  assert.equal(s.tax, 0)
-  assert.equal(s.done, 5500)
-  assert.equal(s.planned, 3300)
-  assert.equal(s.afterRefund, 8800)
+// validateState: 새 쇼핑 모델은 전체 가격·메모·사진만 남기고 면세·매장·사용 목적 필드를 버린다.
+test('새 쇼핑 모델은 전체 가격·메모·사진만 남기고 면세·매장·사용 목적 필드를 버린다', () => {
+  const v = validateState({ version: 2, trips: [{ id: 't', name: 'a', city: '', start: '2026-12-11', end: '2026-12-11', days: [[]],
+    shopping: [
+      { id: 's1', text: '립밤', done: false, price: 11000, qty: 2, priceMode: 'included', taxRate: 10, taxFree: true, taxFreeCounter: 'C', store: '돈키호테', purchasedOn: '2026-12-11', memo: '무향', refundFeePct: 15, image: '/convini/pino.jpg', sourceUrl: 'https://example.com/p', sourceLabel: '공식 상품 페이지', useFor: 'bring' },
+      { id: 's2', text: '치약', done: false, price: -1, priceMode: 'included', taxRate: 101, taxFree: 'yes', taxFreeCounter: 'x'.repeat(101), store: 'y'.repeat(101), purchasedOn: '2026-13-01', memo: 'z'.repeat(1001), refundFeePct: 101, image: 'data:text/html;base64,AAAA', sourceUrl: 'http://example.com/p', sourceLabel: 'y'.repeat(101), useFor: 'gift' },
+    ] }] })
+  assert.deepEqual(v.trips[0].shopping[0], { id: 's1', text: '립밤', done: false, price: 22000, memo: '무향', image: '/convini/pino.jpg', sourceUrl: 'https://example.com/p', sourceLabel: '공식 상품 페이지' })
+  // 가격이 음수이고 메모·사진·링크가 잘못되면 기본 항목만 남는다.
+  assert.deepEqual(v.trips[0].shopping[1], { id: 's2', text: '치약', done: false })
 })
 
 // 상세 이름 복사: 화면 제목과 현지 원문만 각각 담고, 같거나 빈 값은 버튼을 만들지 않는다.
@@ -453,18 +400,6 @@ test('상세 이름 복사는 평점·주소 없이 이름과 현지 원문만 �
   assert.deepEqual(placeNameCopies('  긴 이름  ', ''), [{ key: 'primary', value: '긴 이름' }])
   // 같은 이름이면 복사 버튼을 중복하지 않는다.
   assert.deepEqual(placeNameCopies('같은 이름', ' 같은 이름 '), [{ key: 'primary', value: '같은 이름' }])
-})
-
-// validateState: 새 쇼핑 필드를 보존하고 범위를 벗어난 값은 필드째 버린다
-test('쇼핑 가격·면세 필드는 검증 후 유지되고 잘못된 값은 버린다', () => {
-  const v = validateState({ version: 2, trips: [{ id: 't', name: 'a', city: '', start: '2026-12-11', end: '2026-12-11', days: [[]],
-    shopping: [
-      { id: 's1', text: '립밤', done: false, price: 11000, priceMode: 'included', taxRate: 10, taxFree: true, taxFreeCounter: 'C', store: '돈키호테', purchasedOn: '2026-12-11', memo: '무향', refundFeePct: 15, image: '/convini/pino.jpg', sourceUrl: 'https://example.com/p', sourceLabel: '공식 상품 페이지', useFor: 'bring' },
-      { id: 's2', text: '치약', done: false, price: -1, priceMode: 'included', taxRate: 101, taxFree: 'yes', taxFreeCounter: 'x'.repeat(101), store: 'y'.repeat(101), purchasedOn: '2026-13-01', memo: 'z'.repeat(1001), refundFeePct: 101, image: 'data:text/html;base64,AAAA', sourceUrl: 'http://example.com/p', sourceLabel: 'y'.repeat(101), useFor: 'gift' },
-    ] }] })
-  assert.deepEqual(v.trips[0].shopping[0], { id: 's1', text: '립밤', done: false, price: 11000, priceMode: 'included', taxRate: 10, taxFree: true, taxFreeCounter: 'C', store: '돈키호테', purchasedOn: '2026-12-11', memo: '무향', image: '/convini/pino.jpg', sourceUrl: 'https://example.com/p', sourceLabel: '공식 상품 페이지', useFor: 'bring', refundFeePct: 15 })
-  // 가격·세율·수수료·면세 여부·문자열 길이·날짜가 모두 잘못되면 기본 항목만 남는다.
-  assert.deepEqual(v.trips[0].shopping[1], { id: 's2', text: '치약', done: false, priceMode: 'included' })
 })
 
 // validateState: 새 필드(체류 시간·국가·메모·컬렉션)를 보존하고 잘못된 값은 버리는지 검증

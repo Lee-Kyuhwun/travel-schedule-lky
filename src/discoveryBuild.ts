@@ -13,6 +13,7 @@
  */
 
 import type { CityId } from './discoveryOsm.ts'
+import { AWARD_FILTERS, awardMatches, awardReason, awardsOfSources, primaryAward, type AwardFilter, type AwardInfo } from './awards.ts'
 
 export type DiscoveryCategory = 'local' | 'korean' | 'queue' | 'award' | 'budget' | 'table' | 'sns' | 'trending' | 'new'
 
@@ -53,9 +54,18 @@ export type EvidenceRow = {
   claim: string | null
   platform?: string | null
   external_id?: string | null
+  canonical_url?: string | null
   engagement?: unknown
   ad_disclosure?: boolean | null
+  /** 광고 3상태. 기존 boolean 과 함께 읽어 ad_disclosure=true 도 광고로 본다. */
+  ad_status?: 'ad' | 'organic' | 'unknown' | null
+  expires_at?: string | null
   excerpt?: string | null
+}
+
+/** 광고 여부는 명시적으로 확인된 'ad' 또는 기존 boolean true 일 때만 광고로 본다. */
+export function isAdEvidence(row: Pick<EvidenceRow, 'ad_disclosure' | 'ad_status'>): boolean {
+  return row.ad_disclosure === true || row.ad_status === 'ad'
 }
 
 export type EvidenceItem = {
@@ -84,6 +94,10 @@ export type DiscoveryItem = {
   price?: string
   reason?: string
   evidence: EvidenceItem[]
+  /** 선정 근거에서 확인한 등급·연도. 선정 카테고리가 아니면 없을 수 있다. */
+  award?: AwardInfo
+  /** 한 장소가 미쉐린과 타베로그에 함께 선정된 경우 이력을 모두 보존한다. */
+  awards?: AwardInfo[]
   /** 확인된 반응이 있어 '인기' 표현을 쓸 수 있는지. 없으면 '최근 소개'로만 부른다. */
   popularityVerified?: boolean
   /** 확인된 오픈 날짜(YYYY-MM-DD). */
@@ -115,6 +129,16 @@ export type DiscoveryFeed = {
   catalogCount: number
   sections: DiscoverySection[]
   attribution: string
+  /** 선정 탭의 등급별 개수와 가격대·음식 종류·지역 필터 값. */
+  awardFacets?: AwardFacets
+}
+
+export type AwardFacet = { value: string; label: string; count: number }
+export type AwardFacets = {
+  counts: Record<AwardFilter, number>
+  prices: AwardFacet[]
+  tags: AwardFacet[]
+  areas: AwardFacet[]
 }
 
 export type CategoryMeta = {
@@ -191,25 +215,56 @@ type Candidate = {
   freshnessDays: number
   evidenceCount: number
   category: DiscoveryCategory
+  awards: AwardInfo[]
 }
 
-function reasonOf(category: DiscoveryCategory, evidence: EvidenceRow[], tag: string): string | undefined {
+function reasonOf(category: DiscoveryCategory, evidence: EvidenceRow[], tag: string, awards: readonly AwardInfo[]): string | undefined {
   const first = evidence[0]
   if (!first) return undefined
   switch (category) {
     case 'local': return `${first.source_label} 소개`
     case 'korean': return `${first.publisher} 소개`
     case 'queue': return `${first.publisher} 대기 안내`
-    case 'award': return first.source_label
+    case 'award': return awardReason(awards) ?? first.source_label
     case 'budget': return first.claim || '공개 가격대 확인'
     case 'table': return `${tag} · OSM 음식 종류`
     default: return first.claim || first.source_label
   }
 }
 
-function priceOf(category: DiscoveryCategory, evidence: EvidenceRow[]): string | undefined {
+function priceOf(category: DiscoveryCategory, evidence: EvidenceRow[], awards: readonly AwardInfo[]): string | undefined {
+  if (category === 'award') return primaryAward(awards)?.price
   if (category !== 'budget') return undefined
   return evidence.find(row => row.claim && /[¥￥]|엔/.test(row.claim))?.claim ?? evidence[0]?.claim ?? undefined
+}
+
+/** 선정 카드의 가격대는 같은 장소의 공개 가격대 근거(예: 미쉐린 ¥¥¥)에서 확인한다. */
+function verifiedPriceOf(rows: readonly EvidenceRow[]): string | undefined {
+  for (const row of rows) {
+    const price = row.claim?.match(/[¥￥]{1,4}/)?.[0]
+    if (price) return price
+  }
+  return undefined
+}
+
+/** 필터 목록을 만들 때 같은 장소의 선정 이력이 여러 개여도 장소는 한 번만 센다. */
+function awardFacetsOf(list: readonly Candidate[]): AwardFacets {
+  const counts = Object.fromEntries(AWARD_FILTERS.map(item => [item.id, 0])) as Record<AwardFilter, number>
+  const prices = new Map<string, number>()
+  const tags = new Map<string, number>()
+  const areas = new Map<string, number>()
+  for (const candidate of list) {
+    counts.all += 1
+    for (const filter of new Set(candidate.awards.flatMap(award => award.filter ? [award.filter] : []))) counts[filter] += 1
+    const price = primaryAward(candidate.awards)?.price
+    if (price) prices.set(price, (prices.get(price) ?? 0) + 1)
+    tags.set(candidate.item.tag, (tags.get(candidate.item.tag) ?? 0) + 1)
+    areas.set(candidate.item.area, (areas.get(candidate.item.area) ?? 0) + 1)
+  }
+  const facets = (map: ReadonlyMap<string, number>): AwardFacet[] =>
+    [...map].map(([value, count]) => ({ value, label: value, count }))
+      .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label))
+  return { counts, prices: facets(prices), tags: facets(tags), areas: facets(areas) }
 }
 
 /** 정렬 기준을 그대로 커서에 담는다. 오프셋과 달리 데이터가 바뀌어도 중복·누락이 없다. */
@@ -242,7 +297,7 @@ function trendingSignal(rows: readonly EvidenceRow[], today: string): { qualifie
   const recent = rows.filter(row => {
     const date = row.published_at ?? row.checked_at
     const age = date ? daysBetween(date, today) : NaN
-    return row.category === 'sns' && !row.ad_disclosure && Number.isFinite(age) && age >= 0 && age <= 120
+    return row.category === 'sns' && !isAdEvidence(row) && Number.isFinite(age) && age >= 0 && age <= 120
   })
   const publishers = new Set(recent.map(row => row.publisher.trim().toLowerCase()).filter(Boolean)).size
   const verified = rows.some(row => {
@@ -250,8 +305,11 @@ function trendingSignal(rows: readonly EvidenceRow[], today: string): { qualifie
     if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return false
     const record = raw as Record<string, unknown>
     const captured = typeof record.capturedAt === 'string' ? record.capturedAt.slice(0, 10) : ''
+    const metric = typeof record.metric === 'string' ? record.metric : ''
     const age = captured ? daysBetween(captured, today) : NaN
-    return Number(record.value) > 0 && Number.isFinite(age) && age >= 0 && age <= 30
+    // 플랫폼이 공개한 실제 값과 측정일만 인정한다. 값의 크기로 플랫폼 간 순위를 만들지 않는다.
+    return ['views', 'likes', 'comments', 'saves'].includes(metric) &&
+      Number(record.value) > 0 && Number.isFinite(age) && age >= 0 && age <= 30
   })
   return { qualified: publishers >= 2 || verified, publishers, verified }
 }
@@ -302,6 +360,11 @@ export function buildDiscoveryFeed(input: {
   /** 카테고리별 첫 페이지 크기. table 은 목록이 길어 조금 더 크게 받는다. */
   pageSizes?: Readonly<Partial<Record<DiscoveryCategory, number>>>
   cursors?: Readonly<Partial<Record<DiscoveryCategory, string>>>
+  /** 선정 탭에서만 적용하는 등급·가격대·음식 종류·지역 필터. */
+  awardFilter?: AwardFilter
+  awardPrice?: string
+  awardTag?: string
+  awardArea?: string
 }): DiscoveryFeed {
   const { city, cityName, today } = input
   const limit = input.limit ?? 300
@@ -326,6 +389,18 @@ export function buildDiscoveryFeed(input: {
       const rows = meta.id === 'trending' ? all.filter(row => row.category === 'sns')
         : all.filter(row => row.category === meta.id)
       if (!rows.length) continue
+      const awards = meta.id === 'award'
+        ? awardsOfSources(rows.map(row => ({
+          label: row.source_label, url: row.source_url, kind: row.source_kind,
+          claim: row.claim, ...(row.published_at ? { publishedAt: row.published_at } : {}),
+        })))
+        : []
+      // 선정 근거와 가격대 근거는 DB에서 별도 행이다. 확인된 가격이 있으면 선정 이력에 붙여
+      // 카드 표시와 가격대 필터가 같은 값을 쓰게 한다.
+      const verifiedPrice = meta.id === 'award' ? verifiedPriceOf(all) : undefined
+      const awardsWithPrice = verifiedPrice
+        ? awards.map(item => item.price ? item : { ...item, price: verifiedPrice })
+        : awards
       const signal = meta.id === 'trending' ? trendingSignal(rows, today) : null
       if (signal && !signal.qualified) continue
       // 신상은 오픈일이 확인된 장소만. 확인되지 않은 날짜는 만들지 않는다.
@@ -336,11 +411,12 @@ export function buildDiscoveryFeed(input: {
       const publishers = signal?.publishers ?? new Set(rows.map(row => row.publisher.trim().toLowerCase()).filter(Boolean)).size
       const bestKind = Math.max(...rows.map(row => KIND_RANK[row.source_kind]))
       const newest = rows.map(row => row.published_at ?? row.checked_at).filter(Boolean).sort().at(-1) ?? today
-      const price = priceOf(meta.id, rows)
+      const price = priceOf(meta.id, rows, awardsWithPrice)
+      const award = primaryAward(awardsWithPrice)
       const reason = meta.id === 'trending'
         ? `최근 120일 독립 발행처 ${publishers}곳 소개`
         : meta.id === 'new' ? `${place.opened_at} 오픈 · ${firstLabel(rows)}`
-          : reasonOf(meta.id, rows, place.tag)
+          : reasonOf(meta.id, rows, place.tag, awardsWithPrice)
       const item: DiscoveryItem = {
         key: place.place_key,
         city: place.city,
@@ -365,9 +441,10 @@ export function buildDiscoveryFeed(input: {
           ...(row.claim ? { claim: row.claim } : {}),
           ...(row.excerpt ? { excerpt: row.excerpt } : {}),
         })),
+        ...(award ? { award, awards: awardsWithPrice } : {}),
         rank: 0,
       }
-      list.push({ item, publishers, bestKind, freshnessDays: daysBetween(newest, today), evidenceCount: rows.length, category: meta.id })
+      list.push({ item, publishers, bestKind, freshnessDays: daysBetween(newest, today), evidenceCount: rows.length, category: meta.id, awards: awardsWithPrice })
     }
     list.sort((a, b) => compareTuple(
       [a.publishers, a.bestKind, a.freshnessDays, a.evidenceCount, a.item.key],
@@ -375,6 +452,17 @@ export function buildDiscoveryFeed(input: {
     ))
     candidates.set(meta.id, list)
   }
+
+  // 선정 탭은 전체 후보에서 등급별 개수와 필터 값을 먼저 계산하고, 그다음 요청 필터를 적용한다.
+  // 이렇게 해야 첫 12개만 받은 화면에서도 '빕 구르망 59'처럼 전체 개수를 보여줄 수 있다.
+  const allAwards = candidates.get('award') ?? []
+  const awardFacets = allAwards.length ? awardFacetsOf(allAwards) : undefined
+  const filteredAwards = allAwards.filter(candidate =>
+    awardMatches(candidate.awards, input.awardFilter ?? 'all') &&
+    (!input.awardPrice || primaryAward(candidate.awards)?.price === input.awardPrice) &&
+    (!input.awardTag || candidate.item.tag === input.awardTag) &&
+    (!input.awardArea || candidate.item.area === input.awardArea))
+  if (allAwards.length) candidates.set('award', filteredAwards)
 
   const primary = new Map<string, DiscoveryCategory>()
   for (const meta of [...DISCOVERY_CATEGORIES].sort((a, b) => b.priority - a.priority)) {
@@ -430,6 +518,7 @@ export function buildDiscoveryFeed(input: {
     catalogCount: places.filter(place => place.kind === 'food' || place.kind === 'cafe' || place.kind === 'dessert').length,
     sections,
     attribution: places.some(place => place.source_license.includes('ODbL')) ? '© OpenStreetMap contributors · ODbL 1.0' : '',
+    ...(awardFacets ? { awardFacets } : {}),
   }
 }
 

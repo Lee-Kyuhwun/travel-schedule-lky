@@ -17,6 +17,10 @@ export default defineConfig({
     { name: 'desktop', use: { ...devices['Desktop Chrome'] } },
     // 모바일 화면(Pixel 7 크기)에서도 같은 시나리오를 검증
     { name: 'mobile', use: { ...devices['Pixel 7'] } },
+    // 엔진 회귀: 전체 스위트는 Chromium 두 프로젝트에서 돌리고, Firefox/WebKit 은
+    // 지도·디자인 레이아웃 스모크만 별도 파일로 실행해 시간을 통제한다.
+    { name: 'firefox', use: { ...devices['Desktop Firefox'] }, testMatch: /(map-browser|design-browser)\.spec\.ts$/ },
+    { name: 'webkit', use: { ...devices['Desktop Safari'] }, testMatch: /(map-browser|design-browser)\.spec\.ts$/ },
   ],
   // 서버가 이미 떠 있으면 재사용, 없으면 띄운다
   webServer: { command: 'npm run dev', url: base + '/login', reuseExistingServer: true, timeout: 120_000 },

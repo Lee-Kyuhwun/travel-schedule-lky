@@ -10,11 +10,12 @@
  *       (`画像提供：ホットペッパー グルメ`)를 반드시 함께 보여준다. 평점·리뷰는 제공하지 않는다.
  */
 
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState } from 'react'
 import { HotPepperError, hotPepperMapUrl, type HotPepperResult, type HotPepperShop } from './hotpepper'
 import { displayShop } from './jaKo'
 import { useKoName } from './placeName'
 import { copyText } from './copy'
+import { Button, EmptyState, SearchInput } from './ui'
 
 type State = {
   status: 'loading' | 'ok' | 'empty' | 'error' | 'setup'
@@ -103,43 +104,41 @@ export function HotPepperTab({ search }: { search: (keyword: string) => Promise<
     }
   }
 
-  const submit = (e: FormEvent) => {
-    e.preventDefault()
-    void load(keyword.trim())
-  }
-
   return (
     <>
       <div className="hp-head">
         <p className="hint"><b>Hot Pepper</b> · 지도 중심 주변 · 저장되지 않는 실시간 조회</p>
-        <form className="hp-search" onSubmit={submit}>
-          <input
-            value={keyword}
-            onChange={e => setKeyword(e.target.value)}
-            maxLength={80}
-            placeholder="일본어 키워드 (예: ラーメン, 寿司)"
-            aria-label="Hot Pepper 검색어"
-          />
-          <button className="btn" disabled={state.status === 'loading'}>찾기</button>
-        </form>
+        <SearchInput
+          wrapperClassName="hp-search"
+          label="Hot Pepper 검색어"
+          value={keyword}
+          onChange={e => setKeyword(e.target.value)}
+          maxLength={80}
+          placeholder="일본어 키워드 (예: ラーメン, 寿司)"
+          onSubmit={e => { e.preventDefault(); void load(keyword.trim()) }}
+          onClear={() => setKeyword('')}
+          submitLabel="찾기"
+          submitDisabled={state.status === 'loading'}
+        />
       </div>
 
-      {state.status === 'loading' && <p className="empty" role="status">Hot Pepper 맛집을 불러오는 중…</p>}
+      {state.status === 'loading' && <EmptyState role="status" title="Hot Pepper 맛집을 불러오는 중…" />}
       {state.status === 'setup' && (
-        <div className="empty">
-          <p>Hot Pepper API 키가 설정되지 않았어요.</p>
-          <p className="hint">서버 환경변수 <code>HOTPEPPER_API_KEY</code>를 추가하면 사용할 수 있어요.</p>
-          <a className="link" href="https://webservice.recruit.co.jp/register" target="_blank" rel="noreferrer">Hot Pepper API 키 발급</a>
-        </div>
+        <EmptyState
+          title="Hot Pepper API 키가 설정되지 않았어요."
+          description={<>서버 환경변수 <code>HOTPEPPER_API_KEY</code>를 추가하면 사용할 수 있어요.</>}
+          action={<a className="link" href="https://webservice.recruit.co.jp/register" target="_blank" rel="noreferrer">Hot Pepper API 키 발급</a>}
+        />
       )}
       {state.status === 'error' && (
-        <div className="empty" role="alert">
-          <p className="error">{state.message || 'Hot Pepper 정보를 불러오지 못했어요.'}</p>
-          <button type="button" className="btn" onClick={() => void load(keyword.trim())}>다시 시도</button>
-        </div>
+        <EmptyState
+          role="alert"
+          title={<span className="error">{state.message || 'Hot Pepper 정보를 불러오지 못했어요.'}</span>}
+          action={<Button onClick={() => void load(keyword.trim())}>다시 시도</Button>}
+        />
       )}
       {state.status === 'empty' && (
-        <p className="empty">이 주변에서 Hot Pepper 결과를 찾지 못했어요. 일본 지역에서만 검색되고, 지도를 옮긴 뒤 다시 찾아보세요.</p>
+        <EmptyState title="이 주변에서 Hot Pepper 결과를 찾지 못했어요." description="일본 지역에서만 검색되고, 지도를 옮긴 뒤 다시 찾아보세요." />
       )}
       {state.status === 'ok' && (
         <>

@@ -1,8 +1,8 @@
 ---
 title: 지속 수집·검증 맛집 추천 파이프라인
 type: concept
-updated: 2026-11-29
-sources: [supabase/migrations/20261129120000_discovery_pipeline.sql, supabase/migrations/20261129123000_discovery_rederive.sql, src/discoveryOsm.ts, src/discoveryOsm.test.ts, src/discoveryBuild.ts, src/discovery.test.ts, src/app/api/v1/discovery/route.ts, src/lib/discovery.ts, src/TripDiscovery.tsx, src/TripHome.tsx, src/jaKo.ts, src/recentFoods.ts, src/placeName.tsx, scripts/collect-discovery.mjs, scripts/audit-discovery-merges.mjs, scripts/derive-discovery.mjs, scripts/curate-discovery.mjs, scripts/curateVerify.mjs, scripts/eval-discovery.mjs, scripts/report-discovery.mjs, scripts/seed-discovery.mjs, data/curation/official-guides-2026-11.json, data/eval/gold-set.json, .github/workflows/discovery-collect.yml, tests/e2e/trip-discovery.spec.ts, tests/e2e/discovery-pagination.spec.ts]
+updated: 2026-11-30
+sources: [supabase/migrations/20261130120000_discovery_social_integrity.sql, supabase/migrations/20261129120000_discovery_pipeline.sql, supabase/migrations/20261129123000_discovery_rederive.sql, src/discoveryOsm.ts, src/discoveryOsm.test.ts, src/discoveryBuild.ts, src/discovery.test.ts, src/awards.ts, src/awards.test.ts, src/app/api/v1/discovery/route.ts, src/lib/discovery.ts, src/TripDiscovery.tsx, src/TripHome.tsx, src/jaKo.ts, src/recentFoods.ts, src/placeName.tsx, scripts/collect-discovery.mjs, scripts/audit-discovery-merges.mjs, scripts/derive-discovery.mjs, scripts/curate-discovery.mjs, scripts/curateVerify.mjs, scripts/eval-discovery.mjs, scripts/report-discovery.mjs, scripts/seed-discovery.mjs, data/curation/official-guides-2026-11.json, data/curation/official-lists-2026-11.json, data/curation/sources/michelin-2026-ja.json, data/curation/verified-award-2026-11.json, data/eval/gold-set.json, .github/workflows/discovery-collect.yml, tests/e2e/trip-discovery.spec.ts, tests/e2e/discovery-pagination.spec.ts, tests/e2e/award-filters.spec.ts]
 ---
 
 # 지속 수집·검증 맛집 추천 파이프라인
@@ -27,7 +27,7 @@ DB 근거 + 장소 ──→ buildDiscoveryFeed ──→ /api/v1/discovery(커�
 ```
 
 - `discovery_places`: `place_key`(도시:provider-id), 이름(한국어·일본어), 좌표, 지역, 음식 종류, 가격대, 출처·라이선스, 활성 여부.
-- `discovery_evidence`: 장소·카테고리·출처 URL·발행처·출처 종류·발행일·확인일·짧은 claim. `(place_key, category, source_url)` 이 유일하다. **근거 행이 없는 장소는 추천하지 않는다.**
+- `discovery_evidence`: 장소·카테고리·출처 URL·발행처·출처 종류·발행일·확인일·짧은 claim. `2026-11-30` 후속 Migration부터 `(place_key, category, canonical_url)` UNIQUE와 `(place_key, category, platform, external_id)` partial UNIQUE를 쓴다. 같은 게시물이 여러 장소·카테고리를 소개하는 것은 허용한다. **근거 행이 없는 장소는 추천하지 않는다.**
 - `discovery_runs`: 수집·재계산·큐레이션 실행 로그. 실패해도 기존 장소·근거는 남기므로 API 는 마지막 정상 데이터를 계속 읽는다.
 - RLS: 로그인 사용자는 활성 장소·근거를 읽기만 한다. 쓰기는 `service_role` 을 쓰는 스크립트만 한다. `curated_spot_keys` 화이트리스트는 기존 저장 경로를 그대로 쓴다.
 
@@ -43,13 +43,13 @@ DB 근거 + 장소 ──→ buildDiscoveryFeed ──→ /api/v1/discovery(커�
 | `eval-discovery.mjs` | 골드셋(tune/holdout 분리) + DB 로 분류·랭킹·다양성·근거 확인률·어블레이션 측정 | `node --experimental-strip-types scripts/eval-discovery.mjs` |
 | `report-discovery.mjs` | evidence-first 조회로 1,000행 상한을 피하고 도시·카테고리·중복·최신성·빌드 시간·payload 측정 | `npm run discovery:report` |
 
-- Overpass 쿼리는 `amenity=restaurant|fast_food|cafe` 를 읽는다. 2026-11-29 1회 실행에서 후보 15,000 → 이름·좌표 14,532 → 80m 중복 99 병합 → 14,433 저장. 이후 seed·수동 보강과 2026-11-29 검증 큐레이션을 포함한 현재 활성 카탈로그는 15,722곳이다.
+- Overpass 쿼리는 `amenity=restaurant|fast_food|cafe` 를 읽는다. 2026-11-29 1회 실행에서 후보 15,000 → 이름·좌표 14,532 → 80m 중복 99 병합 → 14,433 저장. 이후 seed·공식 목록 672곳·나라 OSM 79곳·GLT 한국어 22곳을 포함한 현재 활성 카탈로그는 **16,350곳**이다.
 - **타일 분할**: `splitCityBbox`/`splitBbox` 가 bbox 를 기본 0.04° 로 남→북·서→동 결정적으로 자른다(경계만 맞닿고 겹침 없음). `overpassQuery` 는 호환 래퍼로 유지하고, 수집기는 타일을 **순차** 요청해 공개 서버에 동시 부하를 주지 않는다. 429/502/503/504·네트워크 오류만 `decideOverpassRetry` 로 재시도하고 400계열은 즉시 중단한다. `Retry-After`(초·HTTP-date)를 우선하고 인터벌에는 지터를 섞는다.
 - **체크포인트·부분 실패**: `data/checkpoints/discovery-<city>.json` 에 타일별 상태·endpoint·HTTP 상태·시도 횟수·element 수를 기록한다. `DISCOVERY_RESUME=1` 이면 성공 타일 payload 를 재사용하고 실패/미완료 타일만 다시 요청한다. 성공 타일이 하나도 없으면 저장하지 않고 기존 장소·근거를 그대로 둔다. 일부 실패면 성공 타일만 upsert 하고 run 을 `partial` 로 기록한다(`.gitignore` 로 실행 산출물 제외).
 - **병합 강화**: `normalizeOsmNameWithBranch` 는 지점 접미사를 유지해 비교한다. `decideOsmMerge` 는 같은 OSM 객체, 또는 **같은 이름(지점 포함) + 25m 이내 + 같은 주소/웹사이트/전화**일 때만 병합한다. 주소·연락처 신호가 아예 없고 10m 이내인 동일명은 node/way 중복 표현으로 본다. 지점명·주소·전화·웹사이트·브랜드가 충돌하면 25m 안이어도 병합하지 않는다. `stats.skippedMergeReasons` 에 미병합 사유를 남긴다. `openingHours` 는 OSM `opening_hours` 태그 원문만 보존하고, `closed` 는 `disused:*`·`was:*`·`end_date` 등 명시 폐업 태그만 인정한다. 평점·대기·영업시간을 추정해 만들지 않는다.
 - 이름은 공백·전각·괄호·지점 표기를 정규화한다. 음식 종류는 OSM `cuisine` 을 한글 표준 라벨로 바꾸고, 도시별 향토 음식은 별도 규칙으로 table 후보에 넣는다.
 - **큐레이션 본문 검증**: 근거 JSON 의 각 evidence 는 `placeName` 과 `mustContain`(2자 이상 문자열 1~3개)을 필수로 갖는다. `scripts/curateVerify.mjs` 가 HTML 스크립트·스타일을 제거한 본문에서 두 문자열을 모두 찾아야 통과한다. HTTP 200 또는 401/403 응답만으로는 근거를 인정하지 않는다. `pageText`/`matchesEvidenceContent` 는 `scripts/curateVerify.test.mjs` 로 테스트한다.
-- `.github/workflows/discovery-collect.yml` 이 주 1회 OSM 수집을 실행한다. 파생 근거는 `npm run discovery:derive` 로 따로 실행한다. Supabase secret 이 없으면 skip 하므로 fork/PR 에서 실패하지 않는다. 여행 홈 진입 시 Overpass·Google·Hot Pepper 를 호출하지 않는다.
+- `.github/workflows/discovery-collect.yml` 이 SNS·매체 근거는 주 1회, OSM 카탈로그는 월 1회(또는 수동)로 나눠 실행한다(운영 기록은 [수집 워크플로 운영](discovery-collect-operations.md)). 파생 근거는 `npm run discovery:derive` 로 따로 실행한다. Supabase secret 이 없으면 skip 하므로 fork/PR 에서 실패하지 않는다. 여행 홈 진입 시 Overpass·Google·Hot Pepper 를 호출하지 않는다.
 - 공식 가이드에서 확인한 소수 근거는 `data/curation/official-guides-2026-11.json` 처럼 `evidenceOnly` 로 넣는다. 2026-11-29 에는 오사카 관광국 페이지의 `くれおーる`(local·queue)와 교토시 비건 가이드의 `Mumokuteki`·`Vegan Izakaya Masaka`(local)를 URL 확인 후 추가했다. 이 파일은 예시이자 수동 큐레이션 입력이며 런타임 데이터가 아니다.
 
 ## 출처별 제약과 선택
@@ -98,22 +98,21 @@ DB 근거 + 장소 ──→ buildDiscoveryFeed ──→ /api/v1/discovery(커�
 
 ## 현재 데이터와 성과
 
-2026-11-29 로컬 Supabase, `npm run discovery:report` 기준. `recommended` 는 food/cafe/dessert 이면서 근거가 있는 고유 장소, `evidence` 는 근거 행 수다.
+2026-11-29 13:47 UTC 로컬 Supabase, `npm run discovery:report` 기준. `추천 장소` 는 food/cafe/dessert 이면서 근거가 있는 고유 장소, `근거 행` 은 evidence 행 수다.
 
-| 도시 | 활성 카탈로그 | 근거 행 | 추천 장소 | local | korean | queue | award | budget | table |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 오사카 | 10,627 | 276 | 246 | 6 | 2 | 3 | 1 | 6 | 234 |
-| 교토 | 4,337 | 124 | 110 | 7 | 0 | 1 | 2 | 3 | 99 |
-| 나라 | 758 | 37 | 18 | 5 | 1 | 3 | 0 | 1 | 9 |
+| 도시 | 활성 카탈로그 | 근거 행 | 추천 장소 | local | korean | queue | award | budget | table | sns | trending | new |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 오사카 | 10,896 | 812 | 536 | 31 | 23 | 3 | 246 | 251 | 234 | 7 | 6 | 2 |
+| 교토 | 4,594 | 674 | 401 | 41 | 10 | 1 | 255 | 256 | 99 | 3 | 1 | 1 |
+| 나라 | 860 | 245 | 133 | 87 | 1 | 3 | 38 | 88 | 9 | 4 | 2 | 0 |
+| **합계** | **16,350** | **1,731** | **1,070** | 159 | 34 | 7 | 539 | 595 | 342 | 14 | 9 | 3 |
 
-합계는 **15,722곳 / 437행**이다. 2026-11-29 검증 큐레이션 14건을 로컬 DB에 `--apply` 한 뒤의 값이다(반영 전 15,713/424). SNS·신상·인기 섹션은 별도로 오사카 `sns 7/trending 6/new 2`, 교토 `3/1/1`, 나라 `4/2/0`이다.
-
-- 오사카 6탭은 개선 전 `3 / 2 / 1 / 1 / 2 / 7` 에서 `6 / 2 / 3 / 1 / 6 / 234` 로 바뀌었다. table 은 7→234, budget 은 2→6, local 3→6, queue 1→3.
-- 미리보기 중복률: 오사카 17/17, 교토 12/12, 나라 11/11 — 세 도시 모두 0. 서로 다른 카테고리에서 같은 key 를 쓰지 않도록 고친 결과다.
-- 근거 고유 key 는 251/113/24이지만, 음식점이 아닌 관광지(호젠지 등)를 제외한 탭 대상은 246/110/18다. 표의 `추천 장소` 는 후자다.
-- 신규 검증 장소 3곳(`osaka:hanaza`, `kyoto:kameya-yoshinaga`, `nara:hanana-kumagashi`)은 `local` 후보에 들어갔다. 전체보기 기준 순위는 각각 6/6/5위라 첫 페이지 미리보기에는 안 나오지만, 커서를 따라가면 근거 문구와 함께 표시된다. 검증 근거와 출처 정책은 [검증 기록](../sources/verification-notes-2026-11.md).
-- 같은 조건의 순수 빌드 시간은 오사카 6.68ms, 교토 0.31ms, 나라 0.08ms(이전 전체 limit 300 측정). 커서 페이지(기본 12·table 40)에서는 7.37 / 0.75 / 0.13ms, JSON payload **61,173 / 44,473 / 25,954 bytes** 로 오사카 기준 이전 167,477 bytes 대비 **63.5% 감소**. 로컬 Node 측정이며 프로덕션 절대값이 아니다.
-- 목표(오사카 300+·교토 200+·나라 100+·주요 카테고리 20+)는 **달성하지 못했다.** table 을 제외하면 local·korean·queue·award·budget 이 1~5곳이다. 근거 없이 숫자를 채우지 않았다. `new` 는 오픈일 확인 장소 1곳뿐이다.
+- **도시 총량 목표는 달성했다.** 오사카 536≥300, 교토 401≥200, 나라 133≥100. 2026-11-29 공식 목록 4종(미쉐린·나라현·교토시·오사카시)에서 672장소·1,264근거를, GOOD LUCK TRIP 한국어 32선에서 31근거를 로컬 DB에 반영한 결과다.
+- **주요 카테고리 20+는 부분 달성**이다. 오사카는 local 31·korean 23·award 246·budget 251·table 234가 20곳을 넘었고 queue는 3곳이다. 교토는 local 41·award 255·budget 256이 20곳을 넘고 table 99, korean 10, queue 1이다. 나라는 local 87·award 38·budget 88이 20곳을 넘고 table 9, korean 1, queue 3이다. `sns`·`trending`·`new`는 도시별 0~7곳으로 목표에 못 미친다.
+- 미리보기 중복률은 세 도시 모두 **0**이다(메인 `previewDuplicateRate` 0). SNS 전용 미리보기는 오사카 0.5455·교토 0.6364·나라 0.5484로 중복이 남아 있다(같은 장소가 여러 SNS 주제에 속함).
+- 근거 고유 key는 오사카 541·교토 404·나라 139지만, 음식점이 아닌 관광지(호젠지 등)를 제외한 탭 대상은 536/401/133이다. 표의 `추천 장소`는 후자이고, 화면 attribution의 `근거 확인 N곳`은 전자다.
+- 같은 조건의 순수 빌드 시간은 오사카 11.92ms, 교토 2.31ms, 나라 1.00ms(limit 300). 초기 커서 페이지(기본 12·table 40) payload는 **99,729 / 77,641 / 55,066 bytes**이고, 같은 도시 limit 300 전체는 **639,995 / 533,026 / 201,498 bytes**다. 오사카 **84.4%**, 교토 85.4%, 나라 72.7% 감소했다. 로컬 Node 측정이며 프로덕션 절대값이 아니다.
+- 수집 후보 10,896곳 중 근거가 있는 541곳(오사카 기준)만 탭에 넣는다. OSM 일반 음식점을 검증된 맛집으로 세지 않았다.
 
 ## API·화면 연결
 
@@ -122,41 +121,62 @@ DB 근거 + 장소 ──→ buildDiscoveryFeed ──→ /api/v1/discovery(커�
 - `src/lib/discovery.ts` 의 `loadDiscovery` 는 도시별 5분 메모리 캐시를 쓰고, 실패하면 `null` 을 돌려준다. `TripHome` 은 `null` 이면 기존 정적 `SPOTS`/`DISCOVERY_EVIDENCE` 로 폴백하므로 API 장애가 빈 화면이 되지 않는다.
 - `toSpot` 은 API 항목을 기존 카드·상세·저장·일정 추가가 쓰는 `Spot` 으로 바꾸고, `evidence.sources` 에 출처·확인일·claim 을 붙인다. 검색도 `discoverySpots` 를 합쳐 수집 장소를 포함한다.
 - `CurationTabs` 는 9탭의 live 항목이 있으면 DB 항목, 없으면 정적 항목을 쓴다. `전체보기 n` → 10개씩 `더 보기`, 커서가 남으면 “검증된 다음 20곳 불러오기”, 마지막 페이지면 “검증 N곳 중 M곳 표시”. attribution 은 OSM 라이선스와 카탈로그·근거 수를 표시한다.
-- `PINLOG 추천 맛집` 은 2026-11-29 이전에는 정적 `spotsOf` 11곳이었다. 지금은 `recommendedFood` 가 `discoverySpots` 의 food 후보를 정적 후보와 합치고 `isFoodVenue` 로 파티·대관을 뺀 뒤 `dailyDiverseOrder` 로 날짜 기반 다양성 정렬한다. 오사카는 238곳, 첫 페이지 20곳, `더 보기 (20/238)` 이다. 6탭 live 와 같은 API 결과를 쓰지만 별도 목록이다.
+- `PINLOG 추천 맛집` 은 2026-11-29 이전에는 정적 `spotsOf` 11곳이었다. 지금은 `recommendedFood` 가 `discoverySpots` 의 food 후보를 정적 후보와 합치고 `isFoodVenue` 로 파티·대관을 뺀 뒤 `dailyDiverseOrder` 로 날짜 기반 다양성 정렬한다. 오사카 근거 보유 추천은 536곳, 첫 페이지 20곳이다. 6탭 live 와 같은 API 결과를 쓰지만 별도 목록이다.
 - 수집 이름이 일본어인 경우 `SpotRow`/`DiscoveryCard`/`SpotEvidence` 가 `useKoName(..., { persist: true })` 로 OSM 이름만 `translation_cache` 에 저장한다. Google/Hot Pepper 원문은 DB 에 쓰지 않는다. 원문은 `pd-native` 로 남고 `일본어 복사` 버튼을 제공한다.
+
+## 선정 탭과 이용 제한 (2026-11-29)
+
+- **1곳만 보이던 원인**: 운영 DB에 공식 목록 데이터가 없고, API 실패 시 `TripHome`이 정적 `SPOTS`로 폴백해 `osaka:fukutaro`만 남았다. 로컬 DB의 미쉐린 536건은 정상이었고, award 후보 계산도 246곳을 만들 수 있었다. 즉 화면 필터의 문제가 아니라 **데이터 적재 위치와 폴백**의 문제였다.
+- **해석을 한 곳에**: `src/awards.ts`가 `discovery_evidence`의 `claim`·`source_label`·URL에서 미쉐린 빕/스타/셀렉티드와 타베로그 백명점/Tabelog Award를 구분한다. `kind === 'award'`인 근거만 읽고, 등급 표기가 없는 미쉐린 언급은 셀렉티드로 추정하지 않는다. 화면 필터·카드 문구·정렬이 같은 파서를 쓴다.
+- **전체 개수 먼저**: `buildDiscoveryFeed`가 award 후보 전체를 만든 뒤 `awardFacets.counts`(전체·빕·스타·백명점·Tabelog Award)와 가격대·음식 종류·지역 목록을 계산한다. 그다음 `award`, `price`, `tag`, `area` 쿼리를 적용해 페이지를 자른다. 첫 응답이 3장이어도 화면은 59·78 같은 전체 수를 보여 줄 수 있다.
+- **가격 연결**: 선정 근거(`category=award`)와 가격대 근거(`category=budget`)가 별도 행이므로, 같은 장소의 `budget` claim에서 `¥`~`¥¥¥¥`를 읽어 `AwardInfo.price`에 붙인다. 카드 표시와 가격대 필터가 같은 값을 쓴다. 오사카 전체 246곳은 `¥` 21·`¥¥` 51·`¥¥¥` 142·`¥¥¥¥` 32다.
+- **미쉐린**: `data/curation/official-lists-2026-11.json` 536건(오사카 245·교토 253·나라 38). 오사카 빕 59·스타 78·셀렉티드 108, 교토 46·94·113, 나라 1·12·25. 2026 가이드의 공식 선정 문장과 원문 URL만 쓴다.
+- **타베로그**: 공식 약관 제6·8·9조가 정보의 복제·저장·전송을 제한하므로 100곳을 새로 수집하지 않는다. 기존 검증 3건(2025 라멘 WEST 교토 第一旭, 2026 찻집 교토 フランソア, 2025 오코노미야키 오사카 福太郎)만 유지한다. Tabelog Award는 저장 행이 없고 공식 목록 링크로 보완한다. 평점이 높다는 이유로 백명점으로 분류하지 않는다.
+- **최신 연도**: 확인된 값만 `AWARD_CURRENT_YEARS`에 둔다. 미쉐린 2026, Tabelog Award 2026, 백명점 라멘 2025·오코노미야키 2025·찻집 2026이다. 목록에 없는 음식 종류는 `unconfirmed`로 두어 현재 선정으로 표시하지 않는다.
+- **API·UI**: `/api/v1/discovery?city=osaka&category=award&award=michelin_bib&price=¥&tag=스시&area=키타&limit=20` 처럼 조합한다. 응답의 `awardFacets`는 첫 페이지에도 전체 facet을 담는다. `TripDiscovery`는 칩·select 변경 시 서버를 다시 읽고, `전체보기`는 10개씩, `검증된 다음 20곳 불러오기`는 커서로 이어 받는다.
+- **Google 0회**: 선정 카드는 DB 좌표를 쓰고, Place ID가 없어도 `openSpot`이 `pinlog-...` 폴백 ID를 만들어 상세·저장·일정 추가를 연다. 새 Google 호출은 사용자가 상세에서 명시적으로 요청할 때만 발생한다.
+- **검증**: `npm test` 198/198(awards 5·discovery 12 포함), E2E `award-filters.spec.ts` desktop/mobile 2/2, 전체 E2E 2차 30 passed/4 skipped. 전체 `¥¥¥¥` 32, 59 전체보기 10→20→다음 20곳 40, `¥` 20, `스시` 3, `키타` 31, Tabelog Award 빈 상태와 공식 링크, quota 상태 상세·저장·일정 추가·지도 이동을 확인했다. 1차 전체 실행의 기존 `google-offline` 모바일 1건은 단독·재실행에서 통과한 일시 실패였다.
+- **한계**: 운영 Supabase·원격 마이그레이션·배포는 하지 않았다. Tabelog 100곳 목표는 권한 부족으로 미달이다. Tabelog Award·로고·선정 이미지·사진은 권한 확인 전 쓰지 않는다. 실제 Fold·Safari는 미검증이다.
 
 ## 검증
 
 - **추천 파이프라인 단위 테스트**: `node --test --experimental-strip-types src/discovery.test.ts src/discoveryOsm.test.ts scripts/curateVerify.test.mjs` → **22/22 통과**(타일 경계·결정성, Retry-After·지터·400 비재시도, 지점명 병합 거부, 주소/연락처 충돌, 폐업·영업시간 태그, 커서 중복·누락 없음, SNS/신상/인기 엄격 판정, 본문 문자열 검증).
 - **E2E**: `E2E_BASE_URL=http://127.0.0.1:3010 npx playwright test tests/e2e/trip-discovery.spec.ts` desktop/mobile 2/2, `tests/e2e/discovery-pagination.spec.ts` desktop/mobile 2/2 통과(로그인 세션에서 커서를 끝까지 따라가 중복 0·전체 수 일치 확인). 데이터 반영 후에도 4/4 재확인.
 - **뷰포트 실측**(Chromium 헤드리스, 로그인 세션): 320/390/673/841/1024/1280/1440/2560 × 오사카·교토·나라 **24조합 전부** `documentElement.scrollWidth == clientWidth`(가로 넘침 0), 카드 5~16개 렌더. 673px 는 폴더블 내부 화면 폭에 해당하지만 **에뮬레이션**이며 실제 Galaxy Z Fold 기기는 미검증.
-- **오프라인 평가**: `node --experimental-strip-types scripts/eval-discovery.mjs` → 골드 61행(tune 30/holdout 31, place_key 분리). tune micro P=0.6279 R=0.9000 F1=0.7397, holdout micro P=0.5750 R=0.7419 F1=0.6479, 장소 매칭 61/61. NDCG@10 tune 0.5290(lexical) vs 0.4985(가중), holdout 0.2897 vs 0.2379. MMR λ=0.6 은 현재 구현과 일치. 2회 실행 결과 동일. 전문은 [평가 리포트](../artifacts/recommendation-eval/report.md).
-- **Overpass 실요청**(1타일, 공개 서버 부담 최소화): `overpass-api.de` 20초 AbortError, `overpass.kumi.systems` 20초 TimeoutError. 두 인스턴스 모두 응답 없음. 재시도 루프·추가 요청은 하지 않았다(공개 서버 보호).
-- `npm run check`: **통과**(design:check 8 passed/1 warning, `tsc --noEmit` 0, `npm test` **168/168**). `npm run build` 도 **통과**(Next.js 14 routes, `/api/v1/discovery` 동적 라우트 포함). 작업 중반에는 다른 세션의 쇼핑 리팩터 잔여 오류(`src/Sheet.tsx` 등)로 실패했지만, 최종 재확인 시점에는 해당 오류가 해소돼 있었다. 추천 소유 파일의 `tsc` 오류는 0건.
-- 실제 로컬 Supabase·Next dev(`127.0.0.1:3010`)에서 테스트 계정으로 여행을 만들고 Chromium 390×844 / 1280×900 을 확인했다.
-  - 6탭 `4 / 2 / 2 / 1 / 5 / 234`, attribution `수집 후보 10,059곳 · 근거 확인 241곳`.
-  - table 전체보기 첫 페이지 10개 → `더 보기` 반복 → **234개 전부**, “상위 120곳” 잔여 문구 0.
-  - 가로 넘침 0/0, 페이지 오류·콘솔 오류 0, `/api/v1/discovery` 200(3회), API `tableItems: 234`, `recommendedCount: 241`.
+- **오프라인 평가**: `node --experimental-strip-types scripts/eval-discovery.mjs` → 골드 61행(tune 30/holdout 31, place_key 분리), evidence 1,731행·active 16,350행. tune micro P=0.6136 R=0.9000 F1=0.7297, holdout micro P=0.5897 R=0.7419 F1=0.6571, 장소 매칭 61/61. macro NDCG@10은 tune 0.3501·holdout 0.1474, 어블레이션은 lexical 0.3539 vs source_weighted 0.3234(tune). 오병합 unverified estimate 0/20, 메인 미리보기 중복 0. 전문은 [평가 리포트](../artifacts/recommendation-eval/report.md).
+- **Overpass 실제 수집**: 나라 6타일 중 2타일 성공(성공 타일 element 84개, 저장 79곳)·4타일 실패(504/502), run `partial`, 기존 데이터 보존. `HTTP 504 -> retry in 2438ms`와 체크포인트 `data/checkpoints/discovery-nara.json`을 확인했다. 실패 타일은 `DISCOVERY_RESUME=1`로 성공 타일을 재요청하지 않고 다시 시도하는 경로를 실제 실행했지만, 공개 인스턴스가 같은 날 모두 성공한 전체 수집률은 확인하지 못했다.
+- `npm run check`: **통과**(design:check 8 passed/1 warning, `tsc --noEmit` 0, `npm test` **175/175**). `npm run build` 도 **통과**(Next.js 16.4.6, 14 routes, `/api/v1/discovery` 동적 라우트 포함). `npm run wiki:check`도 통과했다. 최종 재실행에서 실패한 검사는 없다.
+- 실제 로컬 Supabase·Next dev(`127.0.0.1:3010`)에서 테스트 계정으로 여행을 만들고 Chromium 390×844를 확인했다.
+  - 6탭 `31 / 23 / 3 / 246 / 251 / 234`, attribution `수집 후보 10,896곳 · 근거 확인 541곳`.
+  - `한국인 여행객` 탭: `전체보기 23`, 카드 3장(GOOD LUCK TRIP 소개), 콘솔 오류 0. 2026-11-29 재검증.
+  - table 전체보기 첫 페이지 10개 → `더 보기` 반복 → **234개 전부**, “상위 120곳” 잔여 문구 0(같은 날 이전 실행).
+  - 가로 넘침 0, 페이지 오류·콘솔 오류 0, `/api/v1/discovery` 200, API `tableItems: 234`.
   - 비로그인 API 요청은 proxy 가 `/login` 으로 307 redirect.
-  - `E2E_BASE_URL=http://127.0.0.1:3010 npx playwright test tests/e2e/trip-discovery.spec.ts --project=desktop` 1/1, `--project=mobile` 1/1 통과. 기존 테스트의 2026-11-28 이전 제목·전체보기·nearby 문구 가정을 현재 홈(질문형 h1, 3장 섹션, 저장 후 보관함 확인)에 맞게 고쳤다.
-- 2026-11-29 오사카 UI 재검증: `검증된 후보 238곳 · 매일 다른 순서로 보여드려요`, `전체보기 238`, 첫 페이지 20행, `더 보기 (20/238)`, 첫 20개 일본어 이름 0·일본어 복사 20, 390/1280 가로 넘침 0, 콘솔 오류 0. `useKoName` 이 20개 이름을 OSM 번역 캐시에서 읽었다. 6탭 카운트 `4/2/2/1/5/234` 는 그대로다(근거 241, food-only 목록 238).
+  - `E2E_BASE_URL=http://127.0.0.1:3010 npx playwright test tests/e2e/trip-discovery.spec.ts tests/e2e/discovery-pagination.spec.ts` desktop/mobile **4/4** 통과.
 - 수집·큐레이션은 실제 DB 에 적용했다. `discovery:curate` dry-run 에서 URL 2개 확인 → `--apply` 로 근거 4건 저장 → 리포트에 local/queue 증가 반영. 테스트 계정·여행은 삭제했다.
-- 미검증: 교토·나라 화면 전체, Hot Pepper 탭 자체, 원격 Supabase 마이그레이션·배포, 실제 Galaxy Z Fold(에뮬레이션 아님), 238곳 전체 이름 번역 완료율, 전체 Overpass 타일 수집 성공률(공개 인스턴스 2곳 모두 20초 타임아웃으로 실측 불가).
+- 미검증: 교토·나라 화면 전체, Hot Pepper 탭 자체, 원격 Supabase 마이그레이션·배포, 실제 Galaxy Z Fold(에뮬레이션 아님), 536곳 전체 이름 번역 완료율, 나라 6타일 전체 성공률(4타일 504/502).
 
 ## 한계와 후속
 
-- **낮은 카테고리**: local·korean·queue·award·budget 은 공개·허용 출처가 적다. 공식 관광청·현지 매체의 수동 큐레이션을 늘리는 것이 다음 단계다. SNS 대량 수집으로 숫자를 채우지 않는다.
+- **낮은 카테고리**: queue는 3/1/3, korean은 23/10/1, sns 7/3/4, trending 6/1/2, new 2/1/0이다. local·award·budget·table은 공식 목록으로 20곳을 넘겼지만, queue·SNS·신상은 공개·허용 출처가 적다. 공식 관광청·현지 매체의 수동 큐레이션을 늘리는 것이 다음 단계다. SNS 대량 수집으로 숫자를 채우지 않는다.
 - **OSM 품질**: 체인점·`cuisine` 누락이 섞일 수 있다. 폐업·영업시간은 OSM 명시 태그만 보존하고, 대기·맛 평가는 만들지 않는다. `table` 은 후보 목록이지 품질 순위가 아니다.
-- **가격**: `price_range` 가 비어 있는 장소가 많아 budget 은 공식 메뉴 가격 근거가 있는 5곳뿐이다. 크롤링으로 가격을 긁지 않는다.
-- **신상 데이터**: DB 에 `opened_at` 이 있는 곳이 1곳뿐이어서 `new` 탭은 1곳만 표시된다. claim 만 있는 7곳은 날짜를 추정해 올리지 않는다.
+- **가격**: `budget`은 공개 가격대·공식 메뉴 가격 근거가 있는 오사카 251·교토 256·나라 88곳이지만, 원문 메뉴 가격을 전수 확인한 것은 아니다. 크롤링으로 가격을 긁지 않는다.
+- **신상 데이터**: DB 에 `opened_at` 이 확인된 곳만 `new`에 넣어 오사카 2·교토 1·나라 0곳이다. claim만 있고 오픈일이 없는 7곳은 날짜를 추정해 올리지 않는다.
 - **평가 한계**: 골드 라벨은 DB 근거 행 전사이지 원문 라이브 재확인이 아니다. 오병합 0건은 병합 이력이 없어 `unverified estimate` 다. 검증률은 메타데이터 검사이며 링크 생존·claim 사실 여부는 재확인하지 않았다. `trending` 은 골드 support 0이라 P/R/F1 `unavailable`.
-- **수집 안정성**: 타일 분할·백오프·`Retry-After`·대체 인스턴스·체크포인트를 구현했지만, 실측에서는 공개 인스턴스 2곳 모두 20초 내 응답이 없어 전체 수집 성공률을 확인하지 못했다. 유료/전용 인스턴스는 승인 전에 도입하지 않는다.
+- **수집 안정성**: 타일 분할·백오프·`Retry-After`·대체 인스턴스·체크포인트를 구현했고, 나라 6타일 중 2타일 성공·4타일 504/502로 `partial`을 실제 기록했다. 성공 타일을 재사용하는 재개 경로도 실행했지만, 하루 안에 6타일 전부 성공한 비율은 확인하지 못했다. 유료/전용 인스턴스는 승인 전에 도입하지 않는다.
 - **로컬만 적용**: 새 마이그레이션은 로컬 DB 에만 적용됐다. 원격 Supabase migration·배포·커밋은 하지 않았다.
 
 ## SNS 트렌드 단계 (2026-11-29)
 
 - 같은 `discovery_places`·`discovery_evidence`를 쓰되 `buildDiscoveryFeed` 6탭과 분리한 `buildSnsTrendFeed`를 둔다. `src/discoverySocial.ts`가 RSS/Atom 파싱, 플랫폼·원본 URL 검증, 제목 기반 장소 매칭, 120일 창, 가중 점수, MMR, 8개 요구 콘텐츠 파생을 맡는다.
 - 수집은 `scripts/collect-social.mjs`가 공식 YouTube RSS 3개와 Lmaga.jp RSS에서 65건을 읽고, 수동 원본은 `scripts/curate-discovery.mjs`가 URL을 확인한다. 사용자 조회 시 외부 SNS 호출은 0회다.
-- 2026-11-29 로컬 결과: SNS 13곳/33행/27발행처, 오사카 7·교토 2·나라 4곳. 신규 카페 `osaka:rikuro-fika` 1곳. 전체 활성 카탈로그는 이후 검증 큐레이션 9곳을 더해 15,722곳.
+- 2026-11-29 로컬 결과: SNS 13곳/33행/27발행처, 오사카 7·교토 2·나라 4곳. 신규 카페 `osaka:rikuro-fika` 1곳. 전체 활성 카탈로그는 공식 목록·나라 OSM·GLT를 더해 16,350곳.
 - API는 `/api/v1/discovery`의 `sns`·`snsSources`로 내려가고, SNS 카드에도 `placeId`가 붙는다. 저장·일정 추가는 기존 경로와 `pinlog-...` 폴백을 쓴다.
 - 상세 설계·출처별 제한·검증은 [SNS 트렌드 장소 발견·갱신](sns-trend-discovery.md), 화면 위치는 [여행 홈](../features/trip-home.md)에 있다.
+
+## SNS 무결성 후속 (2026-11-30)
+
+- `20261130120000_discovery_social_integrity.sql`이 URL 추적 파라미터 제거·호스트 기반 플랫폼 판별·`content_key`·광고 3상태·engagement 타입/날짜 검증·`expires_at`·출처 통계/backoff/RPC·컬럼 권한을 추가했다. 기존 1,732 evidence는 보존했고 반복 적용도 확인했다.
+- 같은 게시물이 여러 장소를 소개할 수 있으므로 전체 `(platform, external_id)` UNIQUE는 쓰지 않는다. 장소·카테고리를 포함한 복합 UNIQUE만 적용해 다른 장소의 같은 원본 링크는 허용하고, 동일 장소·카테고리의 추적 파라미터 변형만 차단한다.
+- `discovery_sources`는 authenticated에게 안전한 상태 컬럼만 주고 `last_error`를 숨긴다. `discovery_runs`의 `errors`·`stats`도 숨기고, 출처 갱신 RPC는 service_role만 실행한다. RLS 14/14로 확인했다.
+- 실제 수집 결과·API 지연·커버리지·7/30/90일 UI 필터·미달 목표는 [SNS 트렌드 장소 발견·갱신](sns-trend-discovery.md#2026-11-30-무결성-보강실수집화면-검증)에 기록했다. 현재 추천은 근거가 있는 장소만 내려가며, engagement 0건인 상태에서 인기 점수를 만들지 않는다.

@@ -26,7 +26,7 @@
  */
 import { readFile } from 'node:fs/promises'
 import { createClient } from '@supabase/supabase-js'
-import { isAllowedOriginalUrl, platformOfUrl } from '../src/discoverySocial.ts'
+import { canonicalPostUrl, isAllowedOriginalUrl, platformOfUrl } from '../src/discoverySocial.ts'
 import { matchesEvidenceContent, pageText } from './curateVerify.mjs'
 
 const args = process.argv.slice(2)
@@ -123,18 +123,25 @@ for (const [index, raw] of (doc.places ?? []).entries()) {
     check(categories.has(category), `${label}.category: 허용되지 않은 카테고리입니다`)
     const sourceKind = text(row.kind, `${label}.kind`, 20)
     check(sourceKinds.has(sourceKind), `${label}.kind: official·editorial·social·award·open 중 하나여야 합니다`)
-    const sourceUrl = https(row.url, `${label}.url`)
+    const sourceUrl = canonicalPostUrl(https(row.url, `${label}.url`))
     const platform = row.platform === undefined ? platformOfUrl(sourceUrl) : text(row.platform, `${label}.platform`, 20)
     check(platforms.has(platform), `${label}.platform: 허용되지 않은 플랫폼입니다`)
     check(!platforms.has(platform) || isAllowedOriginalUrl(platform, sourceUrl), `${label}.url: platform 과 URL 호스트가 맞지 않습니다`)
     const engagement = row.engagement === undefined || row.engagement === null ? null : (() => {
       const value = Number(row.engagement.value), max = Number(row.engagement.max)
+      const metric = text(row.engagement.metric, `${label}.engagement.metric`, 20)
       const capturedAt = date(row.engagement.capturedAt, `${label}.engagement.capturedAt`)
-      check(Number.isFinite(value) && value >= 0, `${label}.engagement.value: 0 이상 숫자여야 합니다`)
+      check(['views', 'likes', 'comments', 'saves'].includes(metric), `${label}.engagement.metric: views·likes·comments·saves 중 하나여야 합니다`)
+      check(Number.isFinite(value) && value > 0, `${label}.engagement.value: 0보다 큰 숫자여야 합니다`)
       check(Number.isFinite(max) && max > 0 && value <= max, `${label}.engagement.max: value 이상의 양수여야 합니다`)
       check(Boolean(capturedAt), `${label}.engagement.capturedAt: 필요합니다`)
-      return { value, max, capturedAt }
+      return { value, max, capturedAt, metric }
     })()
+    const adStatus = row.adStatus === undefined
+      ? (row.adDisclosure === true ? 'ad' : 'unknown')
+      : text(row.adStatus, `${label}.adStatus`, 10)
+    check(['ad', 'organic', 'unknown'].includes(adStatus), `${label}.adStatus: ad·organic·unknown 중 하나여야 합니다`)
+    check(adStatus === 'ad' || row.adDisclosure !== true, `${label}.adStatus: adDisclosure=true 이면 ad 이어야 합니다`)
     // 본문 확인용 문자열: 이름(placeName)과 카테고리 근거(mustContain)를 각각 요구한다.
     // mustContain 이 없으면 HTTP 200만으로 통과하는 셈이라 거부한다.
     const placeName = text(row.placeName, `${label}.placeName`, 120)
@@ -154,8 +161,10 @@ for (const [index, raw] of (doc.places ?? []).entries()) {
       claim: typeof row.claim === 'string' ? row.claim.slice(0, 300) : null,
       platform,
       external_id: typeof row.externalId === 'string' && row.externalId.trim() ? row.externalId.trim().slice(0, 120) : null,
+      canonical_url: sourceUrl,
       engagement,
-      ad_disclosure: row.adDisclosure === true,
+      ad_disclosure: adStatus === 'ad',
+      ad_status: adStatus,
       excerpt: typeof row.excerpt === 'string' ? row.excerpt.slice(0, 500) : null,
     })
   }
@@ -225,7 +234,7 @@ try {
     if (placeResult.error) throw new Error(placeResult.error.message)
   }
   if (evidence.length) {
-    const evidenceResult = await db.from('discovery_evidence').upsert(evidence, { onConflict: 'place_key,category,source_url' })
+    const evidenceResult = await db.from('discovery_evidence').upsert(evidence, { onConflict: 'place_key,category,canonical_url' })
     if (evidenceResult.error) throw new Error(evidenceResult.error.message)
   }
   if (places.length) {

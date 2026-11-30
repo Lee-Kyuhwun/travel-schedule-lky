@@ -37,9 +37,8 @@ const trip = (over: Record<string, unknown> = {}) => ({
   flights: [{ id: crypto.randomUUID(), no: 'KE723', from: 'ICN', depDate: '2026-12-11', depTime: '09:35', to: 'KIX', arrDate: '2026-12-11', arrTime: '11:20' }],
   stays: [], checklist: [{ id: crypto.randomUUID(), text: '여권', done: true }],
   shopping: [{
-    id: crypto.randomUUID(), text: '치약', done: false, qty: 2,
-    price: 3300, priceMode: 'included', taxRate: 10, taxFree: true,
-    taxFreeCounter: 'JTB 카운터', store: '돈키호테', purchasedOn: '2026-12-11', memo: '민트', refundFeePct: 15,
+    id: crypto.randomUUID(), text: '치약', done: false, price: 6600, memo: '민트',
+    sourceUrl: 'https://example.com/toothpaste', sourceLabel: '공식 상품 페이지',
   }],
   expenses: [{ id: crypto.randomUUID(), date: '2026-12-11', title: '패스', amount: 5600, currency: 'JPY' }],
   ...over,
@@ -68,13 +67,13 @@ test('가입하면 프로필이 자동으로 만들어지고 본인 것만 보�
 test('A 가 여행을 저장하면 일정·항공·준비물·사올 것·가계부가 함께 저장된다', async () => {
   const r = await a.rpc('save_trip', { p: trip() })
   assert.equal(r.error, null, r.error?.message)
-  const t = await a.from('trips').select('user_id, name, itinerary_items(id, day_index, position, visit_time, stay_minutes), flights(id), checklist_items(id), shopping_items(id, text, qty, price_yen, price_mode, tax_rate, tax_free, tax_free_counter, store, purchased_on, memo, refund_fee_pct), expenses(amount)').eq('id', tripId).single()
+  const t = await a.from('trips').select('user_id, name, itinerary_items(id, day_index, position, visit_time, stay_minutes), flights(id), checklist_items(id), shopping_items(id, text, price_yen, memo, source_url, source_label), expenses(amount)').eq('id', tripId).single()
   assert.equal(t.data?.user_id, aId)
   assert.equal(t.data?.itinerary_items.length, 3)
   assert.equal(t.data?.flights.length, 1)
   assert.equal(t.data?.checklist_items.length, 1)
-  assert.deepEqual(t.data?.shopping_items.map(s => [s.text, s.qty, s.price_yen, s.price_mode, Number(s.tax_rate), s.tax_free, s.tax_free_counter, s.store, s.purchased_on, s.memo, Number(s.refund_fee_pct)]),
-    [['치약', 2, 3300, 'included', 10, true, 'JTB 카운터', '돈키호테', '2026-12-11', '민트', 15]])
+  assert.deepEqual(t.data?.shopping_items.map(s => [s.text, s.price_yen, s.memo, s.source_url, s.source_label]),
+    [['치약', 6600, '민트', 'https://example.com/toothpaste', '공식 상품 페이지']])
   assert.equal(Number(t.data?.expenses[0].amount), 5600)
   const first = t.data!.itinerary_items.find(i => i.id === itemIds[0])!
   assert.deepEqual([first.day_index, first.position, first.visit_time, first.stay_minutes], [0, 0, '12:30:00', 60])
@@ -180,6 +179,31 @@ test('보관함·컬렉션: 중복 없이 저장되고 다른 사용자에게 �
   const after = (await a.from('saved_places').select('places(provider_place_id)')).data!
   assert.deepEqual(after.map(s => (s.places as unknown as { provider_place_id: string }).provider_place_id), [P2])
   assert.equal((await a.from('collection_places').select('collection_id', { count: 'exact', head: true })).count, 0)
+})
+
+test('SNS 수집 상태는 안전한 컬럼만 읽고 내부 오류·통계는 인증 사용자에게도 숨긴다', async () => {
+  // 비로그인은 discovery 테이블을 읽을 수 없다(정책은 authenticated 전용).
+  for (const table of ['discovery_places', 'discovery_evidence', 'discovery_sources', 'discovery_runs'] as const) {
+    const r = await anon.from(table).select('*').limit(1)
+    assert.ok(r.error || r.data?.length === 0, `${table} 이 비로그인에게 노출됨`)
+  }
+  // 로그인 사용자는 화면에 필요한 상태만 읽는다.
+  const safe = await a.from('discovery_sources').select('source_key,last_status,next_attempt_at,last_new_count').limit(1)
+  assert.equal(safe.error, null, safe.error?.message)
+  const run = await a.from('discovery_runs').select('run_type,status,finished_at').limit(1)
+  assert.equal(run.error, null, run.error?.message)
+  // 내부 오류와 실행 상세 통계는 컬럼 권한으로 차단한다.
+  assert.ok((await a.from('discovery_sources').select('last_error').limit(1)).error)
+  assert.ok((await a.from('discovery_runs').select('errors').limit(1)).error)
+  assert.ok((await a.from('discovery_runs').select('stats').limit(1)).error)
+  // 출처 상태를 쓰는 RPC 는 service_role 전용이다.
+  const rpc = await anon.rpc('record_discovery_source_result', {
+    p_source_key: 'anon-test', p_label: 'anon', p_platform: 'web', p_url: 'https://example.com/feed',
+    p_city: null, p_ok: false, p_items_seen: 0, p_new_count: 0, p_duplicate_count: 0,
+    p_invalid_count: 0, p_matched_count: 0, p_duration_ms: 0, p_error: 'x',
+    p_refresh_minutes: 10080, p_retention_days: 365,
+  })
+  assert.ok(rpc.error)
 })
 
 test('공용 장소 식별자 행은 아무도 수정·삭제할 수 없다', async () => {

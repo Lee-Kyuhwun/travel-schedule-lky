@@ -20,7 +20,7 @@ Ponytail **v5.3.3** (`96608e078b2d5ea607c5c3b8b5a54d1c1fba6846`, MIT) 원문을 
 
 - 모든 UI 작업 전에 `DESIGN.md`를 읽고 기존 토큰·공통 컴포넌트를 우선 사용한다.
 - 사용자 승인 없이 새 색상·스타일·컴포넌트 규칙을 도입하지 않는다. 기능 추가를 이유로 전체 디자인을 바꾸지 않는다.
-- `npm run design:check`, 타입·단위 테스트·빌드, 필요한 Visual Regression(320~2560px)을 통과해야 완료다.
+- `npm run design:check`, 타입·단위 테스트·빌드, 필요한 Visual Regression(320~2560px)과 axe-core WCAG 2.2 AA 검사를 통과해야 완료다.
 - 디자인 시스템과 충돌하는 변경은 완료로 처리하지 않는다. 자세한 규칙과 예외는 `AGENTS.md`와 `DESIGN.md` §8을 따른다.
 
 ## 개발 작업 절차 — 모든 작업에 적용
@@ -29,6 +29,7 @@ Ponytail **v5.3.3** (`96608e078b2d5ea607c5c3b8b5a54d1c1fba6846`, MIT) 원문을 
 「Ponytail 개발 규칙」·「개발 작업 절차 — Phase 1~5」·「도구와 Subagent 활용」·
 「코드 품질」·「성능·비용」·「안전한 작업」·「완료 기준과 최종 응답」을 그대로 따른다. 요약:
 
+- 코드 수정 전 `npm run ecc:router`로 ECC 스킬을 찾고 선택된 `SKILL.md`를 읽는다. 정본은 `AGENTS.md` 「ECC Skill Router」, 설치·한계는 `docs/ecc/README.md`.
 - `wiki/index.md`와 관련 코드·git 상태를 먼저 확인하고, 문제를 재현해 근본 원인을 찾는다.
 - UI 작업은 `DESIGN.md`와 기존 토큰·공통 컴포넌트를 먼저 확인한다.
 - 조사·설계는 필요한 만큼만 하고, 기존 코드·라이브러리·단순한 구현을 우선한다.

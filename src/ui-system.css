@@ -198,7 +198,7 @@ input[type='checkbox'] { accent-color: var(--color-action); width: 18px; min-hei
 input[type='file'] { padding: var(--space-2); font-size: var(--type-meta); }
 
 /* Pills and chips are the only fully rounded controls. */
-.pill, .badge, .usage-badge, .shop-badge, .popen, .pd-open, .tag, .opt-badge {
+.pill, .badge, .usage-badge, .popen, .pd-open, .tag, .opt-badge {
   display: inline-flex;
   align-items: center;
   width: max-content;
@@ -227,7 +227,7 @@ input[type='file'] { padding: var(--space-2); font-size: var(--type-meta); }
 .pills.small li { background: var(--color-surface); color: var(--color-muted); }
 
 /* One chip contract for every screen. */
-:is(.sns-filters, .discover-tabs, .vault-chips, .map-chips, .ex-season, .cv-theme-row, .cv-chips, .th-filters) {
+:is(.sns-filters, .award-filters, .discover-tabs, .vault-chips, .map-chips, .ex-season, .cv-theme-row, .cv-chips, .th-filters) {
   display: flex;
   flex-wrap: nowrap;
   overflow-x: auto;
@@ -239,7 +239,7 @@ input[type='file'] { padding: var(--space-2); font-size: var(--type-meta); }
   background: transparent;
   scrollbar-width: none;
 }
-:is(.sns-filters, .discover-tabs, .vault-chips, .map-chips, .ex-season, .cv-theme-row, .cv-chips, .th-filters) button {
+:is(.sns-filters, .award-filters, .discover-tabs, .vault-chips, .map-chips, .ex-season, .cv-theme-row, .cv-chips, .th-filters) button {
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -255,20 +255,20 @@ input[type='file'] { padding: var(--space-2); font-size: var(--type-meta); }
   line-height: 1;
   white-space: nowrap;
 }
-:is(.sns-filters, .discover-tabs, .vault-chips, .map-chips, .ex-season, .cv-theme-row, .cv-chips, .th-filters) button:hover {
+:is(.sns-filters, .award-filters, .discover-tabs, .vault-chips, .map-chips, .ex-season, .cv-theme-row, .cv-chips, .th-filters) button:hover {
   border-color: var(--color-border-control);
   color: var(--color-heading);
 }
-:is(.sns-filters, .discover-tabs, .vault-chips, .map-chips, .ex-season, .cv-theme-row, .cv-chips, .th-filters) button[aria-pressed='true'],
-:is(.sns-filters, .discover-tabs, .vault-chips, .map-chips, .ex-season, .cv-theme-row, .cv-chips, .th-filters) button[aria-selected='true'],
-:is(.sns-filters, .discover-tabs, .vault-chips, .map-chips, .ex-season, .cv-theme-row, .cv-chips, .th-filters) button.on {
+:is(.sns-filters, .award-filters, .discover-tabs, .vault-chips, .map-chips, .ex-season, .cv-theme-row, .cv-chips, .th-filters) button[aria-pressed='true'],
+:is(.sns-filters, .award-filters, .discover-tabs, .vault-chips, .map-chips, .ex-season, .cv-theme-row, .cv-chips, .th-filters) button[aria-selected='true'],
+:is(.sns-filters, .award-filters, .discover-tabs, .vault-chips, .map-chips, .ex-season, .cv-theme-row, .cv-chips, .th-filters) button.on {
   border-color: var(--color-brand);
   background: var(--color-action-soft);
   color: var(--color-action-ink);
   box-shadow: none;
   font-weight: var(--weight-bold);
 }
-:is(.sns-filters, .discover-tabs) button small { color: inherit; opacity: 0.72; font-size: var(--type-caption); }
+:is(.sns-filters, .award-filters, .discover-tabs) button small { color: inherit; opacity: 1; font-size: var(--type-caption); }
 .sns-filters + .sns-filters { margin-top: var(--space-2); }
 .map-chips button { box-shadow: var(--shadow-rest); }
 .map-chips button.on { background: var(--color-action); border-color: var(--color-action); color: var(--color-on-primary); }
@@ -522,7 +522,7 @@ input[type='file'] { padding: var(--space-2); font-size: var(--type-meta); }
 .home-foot { padding-top: var(--space-5); border-top: 1px solid var(--color-border); color: var(--color-muted); font-size: var(--type-meta); }
 
 /* ---------- 6. Common surfaces ---------- */
-.card, .pcard, .vault-row, .hp-card, .cv-card, .th-course, .ex-mine-card, .usage-row, .usage-stats > div, .shop-summary, .shop-summary-grid > div {
+.card, .pcard, .vault-row, .hp-card, .cv-card, .th-course, .ex-mine-card, .usage-row, .usage-stats > div, .shop-summary {
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   background: var(--color-bg);
@@ -567,6 +567,8 @@ input[type='file'] { padding: var(--space-2); font-size: var(--type-meta); }
 .tabs.seg button.on { background: var(--color-bg); box-shadow: var(--shadow-rest); color: var(--color-action-ink); }
 .e-tabs .tabs button { height: 38px; border-radius: var(--radius-pill); }
 .e-tabs .tabs button span { line-height: 1.2; }
+.tabs button small { color: var(--color-muted); opacity: 1; font-size: 10px; }
+.tabs button.on small { color: var(--color-action-ink); }
 .e-tabs > .btn { min-height: 40px; }
 .e-tabs > .btn.primary { min-height: 40px; padding-inline: var(--space-4); border-radius: var(--radius-pill); }
 .e-tabs .tabs button.on { box-shadow: none; }
@@ -595,6 +597,8 @@ input[type='file'] { padding: var(--space-2); font-size: var(--type-meta); }
 .move-menu, .bulk-move { border-color: var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface-subtle); }
 .move-days button { border-color: var(--color-border); border-radius: var(--radius-sm); }
 .move-days button:not(:disabled):hover, .move-days button[aria-current='true'] { border-color: var(--color-brand); background: var(--color-action-soft); }
+.opt-note { padding: var(--space-2) 10px; }
+.opt-note-text { margin: 0; }
 .opt-undo, .move-undo { border-color: var(--color-border); background: var(--color-action-soft); color: var(--color-action-ink); }
 .opt-undo .link, .move-undo .link { color: var(--color-action-ink); }
 .optimize-link { color: var(--color-action-ink); }
@@ -691,14 +695,6 @@ input[type='file'] { padding: var(--space-2); font-size: var(--type-meta); }
 .item-info, .totals > div, .day-stay { background: var(--color-surface-subtle); border-radius: var(--radius-sm); }
 .totals b { font-size: var(--type-heading); }
 .shop-thumb, .shop-preview { border-radius: var(--radius-sm); background: var(--color-surface); }
-.shop-qty button { border-radius: var(--radius-sm); background: var(--color-surface); }
-.shop-summary-grid > div { background: var(--color-bg); }
-.shop-badge.met { background: var(--color-success-soft); color: var(--color-success); }
-.shop-badge.short { background: var(--color-danger-soft); color: var(--color-danger); }
-.shop-tag.on { background: var(--color-action-soft); color: var(--color-action-ink); }
-.shop-tag.off { background: var(--color-danger-soft); color: var(--color-danger); }
-.shop-tag.use-eat { background: var(--color-action-soft); color: var(--color-action-ink); }
-.shop-tag.use-bring { background: var(--color-warning-soft); color: var(--color-warning); }
 .lightbox { background: var(--color-overlay-strong); }
 
 /* ---------- 10. Trip home / discovery ---------- */

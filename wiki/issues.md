@@ -1,8 +1,8 @@
 ---
 title: 알려진 문제·낡은 문서·빈 곳
 type: issue
-updated: 2026-11-29
-sources: [README.md, docs/database.md, src/, src/discoverySocial.ts, src/SnsTrend.tsx]
+updated: 2026-11-30
+sources: [README.md, docs/database.md, src/, src/discoverySocial.ts, src/SnsTrend.tsx, supabase/migrations/20261130120000_discovery_social_integrity.sql]
 ---
 
 # 알려진 문제·낡은 문서·빈 곳
@@ -14,11 +14,18 @@ sources: [README.md, docs/database.md, src/, src/discoverySocial.ts, src/SnsTren
 - [ ] **사진 미디어가 앱 카운터 밖**: 상세 응답의 photo URI를 `<img>`로 읽는 요청은 `withGoogleUsage`를 거치지 않는다. Place Photos SKU 청구 여부·횟수는 Google Cloud 사용량에서 별도 확인해야 한다 → [DB First](concepts/google-db-first.md).
 - [ ] **실제 429·월간 소진 미재현**: 2026-11-29 검증은 로컬 RPC와 Mock 벤치마크다. 실제 Google 429, 월간 무료 구간 소진, Vercel 다중 인스턴스 경쟁은 재현하지 않았다.
 - [x] **DB First UI 일부 확인(2026-11-29)**: Playwright `trip-discovery.spec.ts` desktop/mobile 2/2로 추천 최소 카드, quota 안내, 저장·일정 추가를 확인했다. 다만 실제 저장 여행을 새로고침해 L2 좌표로 복원되는 경로와 `Google 정보 불러오기`의 실제 성공 응답은 로그인 실데이터로 확인하지 않았다.
-- [ ] **기존 flow E2E 불일치**: `flow.spec.ts`는 여행 생성 후 편집 화면 제목을 기대하지만 현재 앱은 TripHome으로 이동한다. 이번 DB First 변경과 별개로 테스트 기대값 정리가 필요하다.
+- [x] **해결(2026-11-30) 기존 flow E2E 불일치**: `flow.spec.ts`의 여행 생성 후 기대값을 TripHome 기준으로 정리했고, 전체 E2E에서 "여행을 만들고 장소를 저장·편성한 뒤 다시 접속해도 그대로 복원된다"가 통과했다.
+
+## SNS 수집·추천 (2026-11-30)
+- [ ] **도시별 30곳 목표 미달**: SNS + 비선정 official/editorial 최근 120일 고유 장소가 오사카 22·교토 10·나라 5다. 미쉐린·타베로그 선정 가이드를 포함한 `media` 카드는 30장씩 보이지만, 이를 SNS 인기로 부르지 않는다. 가상 장소로 채우지 않았고 공개 RSS/수동 출처를 더 늘려야 한다.
+- [ ] **API 자격 없음**: `YOUTUBE_API_KEY`가 없어 YouTube 검색 3개 소스가 건너뛰어졌다. Instagram·TikTok·Naver 자동 수집은 공식 자격·약관 확인 전까지 하지 않는다. 공개 RSS 7개만 실행했다.
+- [ ] **운영 DB·Actions 미적용**: 후속 Migration과 수집 결과는 로컬 Supabase에만 있다. 호스팅 DB migration, `prod` secret, GitHub Actions 실제 실행은 하지 않았다. 원격 자동 갱신은 미검증이다.
+- [ ] **장소 매칭 정확도**: 이번 자동 수집의 장소 매칭은 2건뿐이라 precision/recall을 통계적으로 측정할 수 없다. 제목 기반 매칭 규칙과 단위 테스트는 있지만 대규모 라벨셋 평가는 없다.
+- [ ] **실기기**: Galaxy Z Fold는 673px 뷰포트로만 확인했고 실제 힌지·Safari·iOS는 미검증이다. 7/30/90일 필터의 실제 데이터 경계일(7일째·90일째)도 별도 고정 날짜 fixture로 재확인하지 않았다.
 
 ## 동시 편집으로 인한 쇼핑 모델 불일치 (2026-11-29)
-- [ ] **최종 타입·단위 테스트 실패**: 다른 편집 세션이 15:26~15:27에 `src/logic.ts`의 `ShopItem`을 축소하고 `src/Sheet.tsx`·`src/convini.ts`를 수정했지만 `src/logic.test.ts`·`src/convini.test.ts`·`src/lib/db.test.ts`와 `Sheet.tsx`의 쇼핑 UI는 이전 API(`shopAmount`, `shopGroups`, `shopSummary`, `qty`, `priceMode`, `taxRate`, `taxFree`, `store`, `useFor`)를 그대로 참조한다. 15:33 `npx tsc --noEmit` 실패, `npm test` 119/122. 디자인 작업은 이 파일들을 되돌리지 않았다. 쇼핑 모델 변경을 마친 세션이 UI·테스트·DB 매핑을 함께 정리해야 한다.
-- [ ] **디자인 최종 검증 차단**: 위 때문에 최종 트리에서 `npm run build`와 전체 `npm test`를 통과로 기록할 수 없다. 디자인 계층은 `design:check`·`wiki:check` PASS, 디자인 변경 시점에는 tsc 0·164/164·build 성공이었다. → [디자인 시스템](features/design-system.md) §9.
+- [x] **해결(2026-11-29) 최종 타입·단위 테스트 실패**: 다른 편집 세션이 `src/logic.ts`의 `ShopItem`을 축소하고 `src/Sheet.tsx`·`src/convini.ts`를 수정했지만 테스트·UI가 이전 API를 참조해 `tsc`가 실패했다. 이후 쇼핑 모델 변경 세션이 UI·테스트·DB 매핑을 함께 정리해 최종 `tsc` 0, `npm test` 193/193, `npm run build` 16 routes 통과를 확인했다.
+- [x] **해결(2026-11-29) 디자인 최종 검증 차단**: 최종 트리에서 `design:check` 8 passed/1 warning, `tsc` 0, `npm test` 175/175, `build`(14 routes), E2E 4/4 통과. → [디자인 시스템](features/design-system.md) §9.
 
 ## 낡은 문서
 - [ ] **README.md**: 구조 섹션이 `src/demo.ts`(현재 없음)와 Leaflet 데모 지도를 설명하고, `구조` 제목이 두 번 나온다. ADR 은 데모 모드를 제거했다고 적었다. (2026-11-27 확인)
@@ -43,12 +50,12 @@ sources: [README.md, docs/database.md, src/, src/discoverySocial.ts, src/SnsTren
 - [ ] **세션 저장 범위**: 공유 URL은 같은 탭 `sessionStorage`에 있어 로그인/OAuth가 새 탭·새 세션으로 열리면 이어지지 않을 수 있다.
 - [ ] **실제 사용자 조작 수 미측정**: 설계상 붙여넣기→분석→추가 2회 클릭이지만 브라우저 E2E로 시간·클릭 수를 재지 않았다.
 
-## 쇼핑·면세 (2026-11-28)
-- [ ] **브라우저 시각 검증 없음**: 사올 것 시트의 예산 카드·수정 폼·매장 그룹·구매 완료 분리를 실제 브라우저에서 열어 확인하지 못했다. 기존 개발 서버(`127.0.0.1:3010`)의 일정 편집 화면에서 미리보기 탭이 응답하지 않았다. `npm run check`(74/74)·`npm run build` 만 통과했다 → [사올 것 리스트](features/shopping-list.md).
-- [ ] **RLS 통합 테스트 미실행**: `tests/rls.test.ts` 에 새 쇼핑 컬럼 fixture 와 `save_trip` 저장 검증을 넣었지만, 로컬 Supabase/.env.local 준비가 없어 `npm run test:rls` 를 실행하지 못했다.
-- [ ] **운영 DB 마이그레이션 미적용**: `20261128130000_shopping_taxfree.sql` 은 저장소에만 추가했다. 호스팅 Supabase 에 `db push` 하지 않았다.
-- [ ] **면세 미지원 매장의 저장 필드 없음**: 매장 자체가 면세를 지원하는지를 별도 컬럼으로 기억하지 않는다. 상품별 `taxFree=false` 로 표현하고, 그 묶음에 면세 대상 상품이 하나도 없을 때만 `ineligible` 이 된다. 같은 매장의 다른 상품을 `true` 로 두면 매장 지원 여부와 무관하게 합산된다.
-- [ ] **2026-11-01 일반/소모품·50만 엔 상한 미확인**: 공식 관광청·세관 페이지에서 사후 환급·¥5,000 기준·소모품 특수 포장 폐지는 확인했지만, 일반/소모품 구분과 50만 엔 상한의 폐지 여부는 문구를 끝까지 확인하지 못했다. 앱은 자동 판정하지 않는다 → [일본 면세 계산](concepts/japan-tax-free-calculation.md).
+## 쇼핑 체크리스트 (2026-11-29)
+- [x] **해결(2026-11-29) 브라우저 검증**: 사올 것 시트를 390·673·1280px Chromium에서 열어 상품 추가(사진·메모·가격)·수정·삭제·완료 체크·취소선·새로고침 유지·전체 금액 합계·원화 보조를 확인했다. 시트와 페이지 가로 넘침은 0. 편의점 도감의 `담기`로 추가한 상품도 같은 목록에 저장됐다. `tests/e2e/shopping-list.spec.ts` desktop/mobile 2/2 → [사올 것 리스트](features/shopping-list.md).
+- [ ] **RLS 통합 테스트 차단**: `tests/rls.test.ts` 에 새 쇼핑 `price`·`memo`·`source_url` fixture 와 `save_trip` 저장 검증을 넣었다. `npm run test:rls` 를 실행했지만 `.env.local` 이 가리키는 원격 Supabase 프로젝트의 publishable key 가 `401 Invalid API key` 로 거부되어 13건 모두 실행 전 실패했다. 운영 데이터를 건드리지 않도록 로컬 Supabase 또는 검증용 프로젝트에서 다시 실행해야 한다.
+- [ ] **운영 DB 마이그레이션 미적용**: `20261128130000_shopping_taxfree.sql` 은 저장소에만 추가했다. 호스팅 Supabase 에 `db push` 하지 않았다. 2026-11-29 간소화는 새 마이그레이션 없이 앱 호환만으로 처리했다.
+- [x] **해당 없음(2026-11-29) 면세 미지원 매장 필드**: 사올 것 화면에서 면세 기능을 제거해 `taxFree`·매장 합산 판정 자체가 없다. DB 컬럼은 이전 행 호환용으로만 남아 있다.
+- [x] **해당 없음(2026-11-29) 일반/소모품·50만 엔 상한**: 앱이 면세 적격 여부를 판정하지 않는다. 공식 제도 배경만 [일본 면세 계산](concepts/japan-tax-free-calculation.md)에 기록했다.
 - [ ] **수수료 기준 차이**: 앱은 환급 수수료를 세액 기준으로만 계산한다. 매장·대행사가 세전가 기준 등을 쓰면 실제 금액과 다를 수 있다.
 - [ ] **영수증 단위 절사 차이**: 앱은 품목 단가마다 1엔 미만을 버린다. 국세청 No.6371 은 인보이스에서 세율별·영수증당 한 번 절사하므로 영수증 합계와 1엔 안팎 차이가 날 수 있다.
 - [ ] **환율 API 없음**: 100엔당 원화를 수동 입력해 `localStorage` 에만 저장한다. 자동 환율·캐시는 도입하지 않았다. 요구사항이 자동 환율을 필수로 해석하면 후속 작업이 필요하다.
@@ -115,7 +122,7 @@ sources: [README.md, docs/database.md, src/, src/discoverySocial.ts, src/SnsTren
 ## 장소 이름 복사 (2026-11-28)
 - [ ] **실제 현지 원문 미검증**: GetPlace 일일 한도 소진으로 실제 앱의 `nativeName` 행과 복사 버튼을 열지 못했다. fixture 로 한국어·일본어 긴 이름 레이아웃만 확인했고, 실제 응답의 원문 유무·표시는 **미확인**이다 → [장소 상세](features/place-detail-and-gallery.md).
 - [ ] **실기기 터치 미검증**: `pointer: coarse` 40×40 규칙은 CSS 코드로만 확인했다. 실제 모바일·폴더블에서 터치 영역과 토스트 위치를 눌러 확인하지 않았다.
-- [ ] **전체 테스트 1건 실패(다른 작업)**: 2026-11-28 `npm run check` 는 tsc 0, 테스트 107/108 이었다. `src/hotpepper.test.ts:34` 의 표기·가나 읽기 병합 기대값이 실제 `G1/H1` 분리와 달라 실패했다. 이번 이름 복사 변경과 무관한 동시 작업 파일이며, 해당 작업에서 수정이 필요하다.
+- [x] **해결(2026-11-30) 전체 테스트 1건 실패(다른 작업)**: 2026-11-28 `hotpepper.test.ts`의 표기·가나 기대값 불일치는 후속 수정됐고, 2026-11-30 최종 `npm test` **201/201** 및 `npm run check`가 통과했다.
 
 ## 디자인 시스템 v5 (2026-11-29)
 - [x] **320px 홈 헤더 잘림**: `max-width:359px`에서 로고·검색·로그아웃 간격을 줄이고 `새 여행` 라벨을 아이콘으로 축약해 가로 넘침 0.
@@ -127,11 +134,102 @@ sources: [README.md, docs/database.md, src/, src/discoverySocial.ts, src/SnsTren
 - [ ] **실제 Galaxy Z Fold 미검증**: 673/841 viewport와 CSS 힌지 규칙만 확인했다. 물리 힌지·접기·터치 목표는 미확인이다 → [디자인 시스템](features/design-system.md).
 - [ ] **2020 트리플 공식 픽셀 미확정**: 공개 자료로 hex·폰트·간격을 확정할 수 없다. PINLOG 토큰은 구조 기반 자체 토큰이며 트리플 공식 값이 아니다 → [트리플 레퍼런스](concepts/triple-ui-reference.md).
 - [ ] **CI 미실행**: `.github/workflows/design-check.yml`은 로컬에서 파일만 검토했고 GitHub Actions에서 실행하지 않았다. 인증 Visual Regression은 `E2E_DESIGN_*` secret이 없으면 skip한다.
-- [ ] **Visual Regression 마스킹**: 사진·지도는 `design-mask.css`로 가려 레이아웃만 비교한다. 사진 내용·색은 실제 캡처를 사람이 검토해야 한다 → [디자인 v5 스크린샷](artifacts/design-v5/README.md).
+- [x] **해결(2026-11-30) Visual Regression 마스킹**: 사진·지도는 `design-mask.css`/중립색으로 가려 레이아웃만 비교하고, 실제 canvas·마커·POI는 `design-rich.spec.ts`, 사진 `naturalWidth > 0`은 별도 검사로 확인한다. 사람이 사진 내용·색을 최종 검토하는 일부는 남아 있다 → [디자인 v5 스크린샷](artifacts/design-v5/README.md).
+- [x] **해결(2026-11-30) 최종 통합 검증**: `tsc` 0, `npm test` 201/201, `npm run check` 11 design checks, `npm run build` 18 routes, 기존 38 Visual desktop 10/10, 실제 데이터 5/5, **전체 E2E 76 passed/8 skipped/0 failed(exit 0)**, production `/design-fixture` 404를 확인했다. 성능은 production `/login` LCP 28–44ms·CLS 0·long task 0·총 237,776B였다. → [디자인 시스템](features/design-system.md) §9.
 
 ## SNS 트렌드 장소 발견 (2026-11-29)
 - [ ] **SNS API 자격 없음**: Instagram·TikTok·네이버 블로그는 공식 자격이 없어 자동 수집하지 않는다. 수동 원본 링크 등록만 가능하다 → [SNS 트렌드](concepts/sns-trend-discovery.md).
-- [ ] **YouTube 반응 지표 없음**: Data API 키가 없어 조회수·좋아요·언급 증가율을 저장하지 못했다. `popularityVerified`는 전부 false이고 화면은 `최근 소개`다. Google 리뷰 수로 대체하지 않는다.
-- [ ] **SNS 규모가 작음**: 최근 120일 13곳/33행. 교토 2곳·나라 4곳뿐이라 빈 주제 섹션이 생길 수 있다. 자동 제목 매칭의 대규모 precision은 측정하지 않았다.
+- [ ] **YouTube 반응 지표 없음(구현은 추가됨)**: `youtube-search` 수집·30일 TTL 코드는 들어갔지만 `YOUTUBE_API_KEY` 가 없어 실행하지 못했다(2026-11-29). 아래는 키를 넣기 전 상태다. Data API 키가 없어 조회수·좋아요·언급 증가율을 저장하지 못했다. `popularityVerified`는 전부 false이고 화면은 `최근 소개`다. Google 리뷰 수로 대체하지 않는다.
+- [ ] **SNS 규모가 작음**: 최근 120일 14곳/33행. 교토 3곳·나라 4곳뿐이라 빈 주제 섹션이 생길 수 있다. 자동 제목 매칭의 대규모 precision은 측정하지 않았다.
 - [ ] **원격·실기기 미검증**: 원격 Supabase migration·배포, 실제 Galaxy Z Fold를 확인하지 않았다. 673×841은 CSS 뷰포트이며 물리 힌지·접기 동작은 아니다.
-- [ ] **flow E2E 불일치**: 기존 `flow.spec.ts`는 여행 생성 후 편집 화면 제목을 기대하지만 현재 앱은 TripHome으로 이동한다. 2026-11-29 러너 재시작으로 상세 결과가 유실됐고, 이번 SNS 변경과 별개다.
+- [x] **해결(2026-11-30) flow E2E 불일치**: TripHome 기준 기대값으로 정리했고 전체 E2E에서 통과했다. 2026-11-29 러너 재시작으로 유실됐던 결과는 2026-11-30 전체 실행으로 다시 확인했다.
+
+## 추천 데이터 목표 (2026-11-29)
+- [x] **도시 총량 300/200/100**: 공식 목록 4종·GLT·나라 OSM 반영 후 오사카 536·교토 401·나라 133. 근거는 1,731행, 활성 카탈로그 16,350곳.
+- [x] **local·award·budget·table 20곳+**: 오사카 31/246/251/234, 교토 41/255/256/99, 나라 87/38/88/9.
+- [x] **300곳 상한·payload**: 커서 페이지네이션과 evidence Range 조회로 오사카 초기 99,729 bytes(전체 대비 84.4% 감소), 전체 목록도 끝까지 중복 0.
+- [x] **평가·실화면**: 골드 holdout F1 0.6571·장소 매칭 61/61, 한국어 탭 23곳을 실제 Chromium에서 확인.
+- [ ] **queue·korean 교토/나라·sns·trending·new 20곳**: queue 3/1/3, korean 10/1, sns 7/3/4, trending 6/1/2, new 2/1/0. 공식·허용 출처만으로 채우지 않았다.
+- [ ] **운영 DB·원격 배포**: 로컬 Supabase만 반영했고 원격 마이그레이션·Vercel·실기기는 미검증이다.
+
+## 수집 워크플로·Instagram (2026-11-29)
+- [x] **환경 secret 미선언**: `prod` 환경 secret 을 job 이 읽지 못하던 문제 → `environment: prod` 추가 → [수집 워크플로 운영](concepts/discovery-collect-operations.md).
+- [x] **Overpass 지연으로 OSM 단계 장시간 실행**: job 분리·0.02° 타일·45분 상한·체크포인트 캐시로 대응(변경 후 실제 OSM 실행은 미검증).
+- [ ] **CI design-check 원격 미검증**: 기존 `macos-14` 러너 취소 이력이 있었다. 2026-11-30 workflow를 `static`(Ubuntu)·`visual-macos`·`engine-smoke`로 나누고 `workflow_dispatch`·실패 artifact를 추가했지만, 원격 GitHub Actions에서 실제 실행하지 못했다. 러너를 바꾸면 macOS 스냅샷 비교가 어긋날 수 있어 로컬 darwin 기준을 유지했다.
+- [ ] **YouTube 검색 매칭률 미측정**: 키 등록 전. 영상 제목에 가게 이름이 없으면 근거가 거의 안 쌓인다(관광국 채널 30건 중 0건).
+- [ ] **Instagram 큐가 비어 있음**: 섹션이 보이지 않는다. 실제 게시물로 oEmbed 응답(200 / 오류 2207047)·`embed.js` 렌더·토큰 없는 호출 한도는 미검증. 스크립트의 운영 DB 실행도 미검증 → [SNS 트렌드](concepts/sns-trend-discovery.md).
+- [ ] **운영 카탈로그 규모 미확인**: `discovery_places` 행 수를 운영 DB 에서 확인하지 않았다.
+- [ ] **가게 공식 Instagram 계정 링크(OSM `contact:instagram`)**: 보유율 미측정, 컬럼 마이그레이션 필요로 보류.
+
+## Google 장애 독립성 (2026-11-29)
+- [x] **저장 일정이 Google 응답에 의존**: `place_snapshots`(사용자 소유 이름·주소·좌표)와 OSM/자체 추천으로 분리했다. 일정 진입은 `seedPlaces()`만 쓰고 Google GetPlace를 자동 호출하지 않는다. FreeMap은 OSM 타일로 그린다 → [Google 장애와 무관한 일정·마커](concepts/google-independent-schedule.md).
+- [x] **이름만 있고 좌표가 없던 기존 스냅샷**: `mergeSnapshotSeed()`가 기존 값을 유지하면서 빠진 자체 추천 좌표만 보완한다. 로컬에서 츠텐카쿠·카이유칸·하루카스 300을 확인했다.
+- [ ] **간사이 국제공항 좌표 미복구**: 확인된 자체 추천/OSM 좌표가 없어 `지도 위치 미확인`으로 남겼다. 임의 좌표를 넣지 않았다. OSM/Geoapify 검증 좌표를 확보한 뒤 보완해야 한다.
+- [ ] **운영 마이그레이션 미적용**: `20261129170000_place_snapshots.sql`은 로컬에만 적용했다. 운영 `supabase db push` 전 백필 대상·RLS·RPC를 확인해야 한다.
+
+## 미쉐린·타베로그 선정 탭 (2026-11-29)
+- [x] **로컬 award 246곳·필터**: 오사카 빕 59·스타 78·셀렉티드 108+타베로그 1. 교토 255·나라 38. `awardFacets` 전체 개수, 가격대/음식 종류/지역 서버 필터, 공식 목록 링크, quota 폴백 상세·저장·일정 추가·지도 이동을 E2E desktop/mobile 2/2로 확인했다. 전체 E2E는 2차 30 passed/4 skipped(1차 `google-offline` 모바일 1건은 단독·재실행 통과).
+- [ ] **타베로그 100곳 목표 미달**: 공식 약관 제6·8·9조의 복제·저장 제한으로 검증된 3건만 유지한다. 새 선정이 나오면 공식 목록에서 사람이 확인한 근거만 `curation` 입력으로 추가해야 한다.
+- [ ] **Tabelog Award 0건**: Gold/Silver/Bronze 저장 행이 없다. 공식 링크와 빈 상태만 있고, 수상 등급 데이터는 미확보다.
+- [ ] **운영 DB·원격 배포 미적용**: 로컬 Supabase에만 공식 목록이 있다. 원격 마이그레이션·Vercel 배포 전에는 운영 화면에서 1곳 폴백이 남을 수 있다.
+- [ ] **실기기 미검증**: 실제 Galaxy Z Fold·Safari에서 필터 가로 스크롤과 select 줄바꿈을 확인하지 않았다. 390/344px Chromium과 673/841px 디자인 E2E만 확인했다.
+- [ ] **실제 Google 한도 장애 미검증**: 429/403은 Playwright route로 모사했고 실제 Google 일일 쿼터 소진·키 미설정 서버는 재현하지 않았다. 10초 로딩 타임아웃도 실제로 기다리는 테스트는 없다.
+- [ ] **전체 좌표 보유 장소의 브라우저 렌더 미검증**: 로컬 DB audit 기준 좌표 보유 107건 중 데모 여행 14핀을 브라우저에서 확인했다. 107건 전체를 한 화면에 모아 렌더하지는 않았다.
+- [ ] **실제 Galaxy Z Fold 미검증**: 673×841·841×673 뷰포트에서 핀 유지까지만 확인했고 물리 힌지·터치·접기 애니메이션은 미확인이다.
+- [ ] **OSM 공개 타일 의존**: FreeMap은 `tile.openstreetmap.org`를 쓴다. 대량 트래픽·상업 배포용 타일 서버, 오프라인 타일 캐시, 타일 장애 시 대체 배경은 구현하지 않았다.
+
+## 지도 기본 POI 클릭 (2026-11-29)
+- [x] **래스터 타일은 클릭 불가**: `FreeMap` 래스터를 기본 렌더러로 쓰는 한 타일 내부 POI를 식별할 수 없다. `VectorMap`(MapLibre GL JS 6.20 + OpenFreeMap Liberty)으로 전환해 `queryRenderedFeatures`로 feature id·이름·class를 읽는다. WebGL2 실패 시에만 기존 래스터로 폴백한다 → [지도 기본 POI 클릭](concepts/map-poi-click.md).
+- [x] **도심 라벨 20개 상한**: zoom별 조회 상한(13 미만 0, 13대 30, 14대 50, 15대 100, 16대 180, 17+ 300)과 라벨 상한 120으로 바꿨다. 일정·숙소·검색 마커 자리를 먼저 예약하고, 실제 DOM 폭을 보수적으로 추정해 충돌 0을 확인했다. 20개 고정은 제거됐다.
+- [x] **OSM 카탈로그 공백**: 지도 벡터 POI 클릭 → DB 정확 조회 → Overpass 단일/주변 조회 → 후보 선택 → 이름·좌표 manual 폴백 순서를 구현했다. Overpass 장애·한도에서도 일정 추가가 가능하고, 여러 후보를 자동 등록하지 않는다. 상세는 OSM 태그가 있을 때만 주소·영업시간·웹사이트·전화를 표시한다.
+- [x] **Google 네이티브 POI 클릭**: 이 앱의 기본 렌더러가 아니므로 계속 미검증이다. 검증한 것은 MapLibre 벡터 클릭 경로다. `GoogleMap.tsx`의 `clickableIcons`·`IconMouseEvent.placeId`를 실제 키로 확인하려면 별도 Google 렌더러 실험이 필요하다.
+- [x] **Firefox/WebKit 스모크**: `map-browser.spec.ts`가 두 엔진에서 MapLibre 인스턴스·DB POI 상세·Fold 673×841/841×673을 통과했다. 전체 회귀는 Chromium desktop/mobile이다.
+- [x] **전체 E2E**: 2026-11-29 최종 **48 passed, 0 skipped, 0 failed**. 1~4일차 저장·복원, DB에 없는 벡터 POI 클릭, 무료 폴백·manual, Google route 차단, 빠른 연속 이동 라벨 겹침 0, Fold viewport, 디자인 8폭이 포함된다.
+- [ ] **캔버스 벡터 POI의 키보드 접근**: 지도에 그려진 OpenFreeMap POI는 MapLibre 캔버스의 포인터 클릭으로만 열 수 있다. 앱이 그리는 `.fm-poi` 버튼은 키보드·ARIA를 지원하고 최소 24px 터치 높이를 갖췄지만, 캔버스 자체 feature에는 동등한 포커스 경로가 없다.
+- [ ] **운영 마이그레이션 미적용**: `20261129180000_nearby_discovery_places.sql`과 `20261129210000_map_poi_lookup.sql`은 로컬 DB에만 적용했다. 원격 Supabase에 적용하지 않으면 `/api/v1/nearby-pois`가 503을 반환하고, PostGIS·상세 필드·300 상한도 동작하지 않는다. 적용 순서·검증·롤백은 [운영 반영 문서](../docs/map-poi-release.md).
+- [ ] **실제 Overpass·운영 관측 미검증**: 공개 Overpass의 rate limit·장애·데이터 지연은 route abort와 로컬 캐시로만 모사했다. 운영 Vercel의 다중 인스턴스 rate limit(사용자당 30회/분)은 인스턴스별 메모리라 전역 제한이 아니다.
+- [ ] **실제 Galaxy Z Fold·Safari·Vercel 미검증**: 673×841·841×673은 Playwright viewport이고, Firefox/WebKit은 데스크톱 엔진 스모크다. 물리 힌지·터치·접기 애니메이션·운영 도메인은 확인하지 않았다.
+- [ ] **무료 경로의 정보 한계**: OSM에 평점·리뷰 수·사진·가격대가 없으면 표시하지 않는다. 실제 Google Place ID가 있는 DB 행에서만 명시적 `Google 정보 불러오기`가 가능하다. 타베로그는 검증된 URL이 없으면 검색 링크만 제공한다.
+
+## 디자인 시스템 최종 통합 검증 (2026-11-30)
+- [x] **최종 코드 기준 정적 검증**: `npx tsc --noEmit` 0, `npm test` **201/201**, `npm run build` 성공 **18 route**, `npm run design:check` **11 passed/0 warnings/0 errors**.
+- [x] **기존 Visual 38개 보존**: desktop 10/10 통과. mobile 프로젝트가 기준을 중복 생성하지 않도록 rich visual은 mobile에서 skip. 실패를 숨기기 위해 기준을 일괄 갱신하지 않았다.
+- [x] **실제 데이터·접근성**: `design-rich.spec.ts` desktop 15/15 + mobile 10/10(visual 5 skip). 5일·20곳·숙소 2·보관함 12·사올 것 8, SNS 6카드, 미쉐린·타베로그, quota 429/Google 한도, API 503 폴백, discovery 로딩 `role=status`, 사진 naturalWidth, 22핀, Fold 344/673/841 연속 Resize, axe WCAG 2.2 AA 위반 0.
+- [x] **디자인 가드 자체 검증**: `#ff0000`·inline shadow·`.bnav` 중복을 임시로 넣었을 때 4 errors/exit 1. 실제 실패를 확인한 뒤 파일을 삭제했다.
+- [x] **CLS 회귀 수정**: 수집 피드보다 SNS가 늦게 삽입되어 여행 홈 CLS가 **0.219**였다. discovery 성공·실패 확정 뒤 SNS·피드·추천 기준을 함께 렌더하고 8초 timeout fallback을 두어 **CLS 0**으로 수정했다. rich 여행 홈 1280/390에서 재측정했다.
+- [x] **production fixture 차단**: `/design-fixture`가 production에서 307 로그인으로 새던 것을 proxy에서 인증 전 **404**로 수정하고 build 후 curl로 확인했다.
+- [x] **로컬 Supabase**: `20261130120000_discovery_social_integrity.sql`이 로컬 DB에 미적용이어서 `npx supabase migration up`으로 적용했고, migration list에서 로컬=원격(로컬 DB) 일치를 확인했다. RLS **14/14**.
+- [ ] **성능 전후 비교**: production 로그인 LCP 28~68ms·CLS 0·240,776B, dev rich 여행 홈 LCP 356ms·CLS 0을 측정했다. 디자인 변경 전 동일 환경 수치가 없어 전후 비교는 부분 해결이다.
+- [ ] **실기기·원격 환경**: 실제 Galaxy Z Fold·iPhone·Android·Safari, GitHub Actions, Vercel Preview, 운영 Supabase migration, 실제 Google/Hot Pepper 키 응답은 미검증이다.
+
+## 테스트 환경 메모 (2026-11-29)
+- [x] **`npm run test:rls` 로컬 검증**: `.env.local`이 원격 URL과 `sb_publishable_...` 키를 가리켜 기본 실행은 401이었다. 새 `npm run test:rls:local`이 `npx supabase status -o env`의 로컬 `API_URL`·`ANON_KEY`를 주입해 **13/13**을 통과했다. 원격 키를 로컬 테스트에 쓰지 않는다.
+- [ ] **기본 `npm run test:rls` 설정**: 저장소의 `.env.local`은 원격 프로젝트를 가리키므로 기본 명령은 여전히 401이다. 로컬은 `npm run test:rls:local`, 원격 검증은 별도 테스트 프로젝트·계정이 필요하다.
+
+## ECC Skill Router — 미확인·한계 (2026-11-30)
+
+- **네이티브 자동 호출 미검증**: 이 Freebuff 세션의 도구 목록에 `skill` 실행 도구가 없었다.
+  검증한 경로는 "AGENTS.md 규칙 → `npm run ecc:router` → 선택된 `SKILL.md` 실제 읽기"다.
+  CLI/TUI `/skill:<name>`도 실행 확인하지 않았다.
+- **호환 등급은 자동 분류**: `SKILL.md` 본문 패턴 기준. claude-only 12개·partial 25개를 전수 수동 감사하지 않았다.
+- **ECC rules 충돌**: `rules/common/testing.md`의 80% 커버리지·TDD 필수는 이 저장소에 커버리지 도구가 없어 게이트로 쓰지 않는다(`docs/ecc/rules.md`).
+- **부피**: `vendor/ecc` 8.8MB가 저장소에 추가된다. 업데이트 시 `.ecc-pin.json`과 `vendor/ecc/scripts/package.json`(CJS)을 함께 관리해야 한다.
+- **advisor 신뢰도**: ECC 공식 `consult.js`는 설치 단위 추천기라 스킬 선택기로 부정확하다. 보조 신호로만 쓴다.
+
+## 통합 검증 — 원격 권한·사올 것 상한·라우터 공백 (2026-11-30, 로컬)
+
+- [x] **원격 401 원인 규명(실측)**: 같은 publishable key 로 `/auth/v1/health` 200, `/rest/v1/trips` 401 `42501 insufficient_privilege`, `/rest/v1/awards`·`discovery_social_items` 404 `PGRST205`. 키 문제가 아니라 **누락 마이그레이션(스키마 차이) + 테이블 GRANT 부재**다. 절차 `docs/supabase-remote-apply.md`.
+- [x] **명시적 GRANT 마이그레이션**: `20261130180000_explicit_table_privileges.sql`(schema usage·authenticated CRUD·함수 EXECUTE, **anon 테이블 권한 없음**, 컬럼 권한 테이블 제외). 로컬 `migration up` 적용 → RLS **14/14**.
+- [x] **컬럼 권한 회귀 발견·복구**: 180000 초안이 `discovery_sources`/`discovery_runs` 까지 테이블 전체 SELECT 를 주어 `last_error`·`errors`·`stats` 차단이 풀렸다(RLS 11번 실패). `20261130190000_discovery_column_grants_restore.sql` 로 컬럼 단위 권한을 다시 고정하고 14/14 복구.
+- [x] **사올 것 1억 엔 상한**: `src/logic.ts` 가 상한 초과 가격을 조용히 삭제하던 것을 `MAX_SHOP_PRICE` 상수 + **메모에 원금액 보존**으로 바꿨다. 경계값(100,000,000 통과 / 100,000,001 제외) 테스트 추가, unit **202/202**. 로컬 `shopping_items` 65행 중 상한 초과 0건.
+- [x] **ECC 라우터 분류 공백**: `data` 유형(수집·품질·폴백·중복·precision/recall)과 `test` 키워드(검증·경계값·회귀)를 `docs/ecc/skill-routing.json` 에 추가. 이전 "분류 없음" 2건이 각각 `test`(e2e-testing·tdd-workflow), `data`(error-handling·content-hash-cache-pattern)로 분류됨.
+- [x] **`git diff --check`**: `src/lib/database.types.ts` 의 trailing whitespace(생성 파일) 제거 → exit 0.
+- [ ] **원격 적용·Vercel Preview**: 실행하지 않았다(승인·자격증명 필요). `docs/supabase-remote-apply.md` 에 dry-run·검증 SQL·롤백·env 체크리스트만 준비.
+- [ ] **원격 authenticated RLS**: 운영 계정 2개가 없어 교차 접근 차단을 운영에서 확인하지 못했다. 로컬 14/14 는 운영 통과가 아니다.
+
+## 외부 Skill 소스 — 한계 (2026-11-30)
+
+- [ ] **자동 실행 미검증**: Freebuff 도구 목록에 `skill` 실행 도구가 없어 "Router → SKILL.md 실제 읽기"까지만 검증했다. CLI `/skill:<name>`도 이 환경에서 확인하지 않았다.
+- [ ] **`next-bundle-optimizer` 실효 미측정**: `next analyze`(Turbopack) 동작만 확인했고 번들 감소 수치는 측정하지 않았다. audit 모드로 소스·의존성을 바꾸지 않았다.
+- [x] **Registry.installed 신선도**: `ecc:registry`를 `ecc:install`보다 먼저 돌리면 native 표시가 낡는 문제를 check 3c로 잡고, 문서 순서를 install→registry로 고쳤다.
+- [ ] **제외한 소스의 대체**: React 성능은 ECC `react-performance`, 브라우저 검증은 기존 Playwright E2E, 최신 문서는 `web_search`/`read_url`·`npx ctx7`. 라이선스가 확인되면 vercel-labs/agent-skills를 다시 검토한다.

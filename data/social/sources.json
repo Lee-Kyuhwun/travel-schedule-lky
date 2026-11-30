@@ -7,7 +7,9 @@
       "url": "https://www.youtube.com/feeds/videos.xml?channel_id=UCfwNcghEKCE7SHVMP90lKjA",
       "city": "osaka",
       "publisher": "OSAKA INFO",
-      "sourceKind": "official"
+      "sourceKind": "official",
+      "refreshMinutes": 10080,
+      "retentionDays": 365
     },
     {
       "key": "youtube-kyoto-dmo",
@@ -16,7 +18,9 @@
       "url": "https://www.youtube.com/feeds/videos.xml?channel_id=UCFyohCp_Vx6WC82DiJ0l88w",
       "city": "kyoto",
       "publisher": "Kyoto City Tourism Association",
-      "sourceKind": "official"
+      "sourceKind": "official",
+      "refreshMinutes": 10080,
+      "retentionDays": 365
     },
     {
       "key": "youtube-we-are-osaka",
@@ -25,7 +29,9 @@
       "url": "https://www.youtube.com/feeds/videos.xml?channel_id=UCiwxOXk_tcQzFPrdIrcOBrg",
       "city": "osaka",
       "publisher": "We are OSAKA",
-      "sourceKind": "official"
+      "sourceKind": "official",
+      "refreshMinutes": 10080,
+      "retentionDays": 365
     },
     {
       "key": "rss-lmaga",
@@ -34,7 +40,9 @@
       "url": "https://www.lmaga.jp/feed/",
       "city": null,
       "publisher": "Lmaga.jp",
-      "sourceKind": "editorial"
+      "sourceKind": "editorial",
+      "refreshMinutes": 10080,
+      "retentionDays": 365
     },
     {
       "key": "youtube-search-osaka",
@@ -45,6 +53,8 @@
       "city": "osaka",
       "publisher": "YouTube 검색",
       "sourceKind": "social",
+      "refreshMinutes": 10080,
+      "retentionDays": 30,
       "queries": [
         "大阪 グルメ 新店",
         "大阪 カフェ 話題",
@@ -61,6 +71,8 @@
       "city": "kyoto",
       "publisher": "YouTube 검색",
       "sourceKind": "social",
+      "refreshMinutes": 10080,
+      "retentionDays": 30,
       "queries": [
         "京都 グルメ 新店",
         "京都 カフェ 話題",
@@ -77,11 +89,46 @@
       "city": "nara",
       "publisher": "YouTube 검색",
       "sourceKind": "social",
+      "refreshMinutes": 10080,
+      "retentionDays": 30,
       "queries": [
         "奈良 グルメ おすすめ",
         "奈良 カフェ 話題",
         "나라 맛집 추천"
       ]
+    },
+    {
+      "key": "rss-kyotoside",
+      "label": "Kyoto Side (교토 현지 여행·맛집 매체)",
+      "platform": "web",
+      "url": "https://www.kyotoside.jp/feed/",
+      "city": "kyoto",
+      "publisher": "Kyoto Side",
+      "sourceKind": "editorial",
+      "refreshMinutes": 10080,
+      "retentionDays": 365
+    },
+    {
+      "key": "youtube-visit-nara",
+      "label": "Visit Nara (나라 관광 공식)",
+      "platform": "youtube",
+      "url": "https://www.youtube.com/feeds/videos.xml?channel_id=UC_Wyu-p1FZ07l-zQcTBiVow",
+      "city": "nara",
+      "publisher": "Visit Nara",
+      "sourceKind": "official",
+      "refreshMinutes": 10080,
+      "retentionDays": 365
+    },
+    {
+      "key": "youtube-osaka-info-official",
+      "label": "OSAKA INFO (오사카 관광국 공식 채널)",
+      "platform": "youtube",
+      "url": "https://www.youtube.com/feeds/videos.xml?channel_id=UCjK1SJhIv2Bhle82bZ8HSAg",
+      "city": "osaka",
+      "publisher": "OSAKA INFO",
+      "sourceKind": "official",
+      "refreshMinutes": 10080,
+      "retentionDays": 365
     }
   ]
 }

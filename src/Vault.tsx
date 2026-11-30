@@ -13,12 +13,14 @@
 // 마커 클릭 시 상세 카드. 저장/삭제는 상태를 바꾸면 즉시 반영된다(낙관적 저장 경로 그대로).
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { CATS, catOf, ratingLabel, type AppState, type Cat, type Collection, type PlaceRef } from './logic'
-import { ensure, infoOf, placeQuotaDead, retry, usePlaces, type Entry, type PlaceSeed } from './places'
+import { infoOf, placeQuotaDead, retry, seedPlaces, usePlaces, type Entry, type PlaceSeed } from './places'
 import { curatedSpotForId } from './lib/curatedPlace'
 import { cachedPlaceCoord, loadPlaceCoords } from './lib/placeCoordCache'
 import type { PlaceCoord } from './lib/placeCoord'
 import { placeInfoOfFocus, resolveMapFocus } from './lib/mapFocus'
-import { GoogleMap } from './GoogleMap'
+import { VectorMap } from './VectorMap'
+import { capturePlaceSeeds, loadPlaceSnapshots, snapshotOf, snapshotsReady, usePlaceSnapshots } from './lib/placeSnapshotCache'
+import { snapshotHasCoord, snapshotSeed } from './lib/placeSnapshot'
 import type { MapProps } from './MapView'
 import { CAT_ICON, Icon, iconOf } from './Cover'
 import { PlaceDetail } from './PlaceDetail'
@@ -35,8 +37,11 @@ type Props = {
 }
 
 export function VaultScreen({ vault, collections, update, onBack, onExplore }: Props) {
-  // 장소 정보 캐시 (Google). 저장된 것은 Place ID 뿐이라 열 때마다 다시 조회한다
+  // 장소 정보 캐시 (Google). 저장 값 카드는 스냅샷으로 먼저 채우고, 상세는 명시적 요청 때만 조회한다.
   const get = usePlaces()
+  // 사용자 소유 스냅샷. Google 한도·캐시 만료와 무관하게 저장 장소의 이름·좌표를 보여준다.
+  const snapshotTick = usePlaceSnapshots()
+  useEffect(() => { void loadPlaceSnapshots() }, [])
   // 카테고리 필터 ('' = 전체)
   const [cat, setCat] = useState<Cat | ''>('')
   // 컬렉션 필터 ('' = 전체)
@@ -59,20 +64,38 @@ export function VaultScreen({ vault, collections, update, onBack, onExplore }: P
   const idsKey = vault.map(v => v.placeId).join('|')
   // 보관함 별칭과 PINLOG 추천 이름/좌표를 먼저 사용한다. Google 상세는 카드에서 요청할 때만 조회한다.
   const seeds = useMemo<PlaceSeed[]>(() => vault.map(v => {
+    const saved = snapshotOf(v.placeId)
+    const savedSeed = saved ? snapshotSeed(saved, v.alias) : null
     const spot = curatedSpotForId(v.placeId)
     const cat = spot
       ? (spot.kind === 'food' ? 'restaurant' : spot.kind === 'cafe' || spot.kind === 'dessert' ? 'cafe' : spot.kind === 'sight' ? 'sight' : spot.kind === 'shopping' ? 'shopping' : undefined)
       : undefined
-    const name = v.alias ?? spot?.ko
+    // 이름만 저장된 기존 스냅샷에도 자체 추천 좌표를 보완한다. 기존 값은 덮어쓰지 않는다.
+    const name = savedSeed?.name ?? v.alias ?? spot?.ko
+    const lat = savedSeed?.lat ?? spot?.lat
+    const lng = savedSeed?.lng ?? spot?.lng
+    const savedCat = savedSeed?.cat ?? cat
     return {
       id: v.placeId,
       ...(name ? { name } : {}),
-      ...(spot ? { lat: spot.lat, lng: spot.lng, country: 'JP', ...(cat ? { cat } : {}) } : {}),
+      ...(savedSeed?.address ? { address: savedSeed.address } : {}),
+      ...(lat !== undefined && lng !== undefined ? { lat, lng } : {}),
+      ...(spot ? { country: 'JP' } : {}),
+      ...(savedCat ? { cat: savedCat } : {}),
     }
-  }), [vault])
+  }), [vault, snapshotTick])
   const seedsKey = seeds.map(s => `${s.id}:${s.name ?? ''}:${s.lat ?? ''}:${s.lng ?? ''}`).join('|')
   // id/별칭/좌표가 바뀔 때만 최소 카드를 보장한다.
-  useEffect(() => { ensure(vault.map(v => v.placeId), seeds) }, [idsKey, seedsKey]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { seedPlaces(seeds) }, [idsKey, seedsKey]) // eslint-disable-line react-hooks/exhaustive-deps
+  // 자체 추천에서 이미 확보한 좌표를 사용자 스냅샷으로 승격한다. Google 호출은 없다.
+  useEffect(() => {
+    if (!snapshotsReady()) return
+    const backfill = seeds.flatMap(s => {
+      if (snapshotHasCoord(snapshotOf(s.id)) || s.lat === undefined || s.lng === undefined) return []
+      return curatedSpotForId(s.id) ? [{ ...s, source: 'curated' as const }] : []
+    })
+    if (backfill.length) void capturePlaceSeeds(backfill)
+  }, [seedsKey, snapshotTick])
   // 저장된 좌표(30일 허용)를 한 번의 batch로 읽는다. Google 상세 조회와 독립적이다.
   useEffect(() => {
     let alive = true
@@ -89,26 +112,27 @@ export function VaultScreen({ vault, collections, update, onBack, onExplore }: P
   const active = collections.find(x => x.id === col)
   // 조건에 맞는 장소 (카테고리는 실시간 조회 값으로 거른다 — 저장하지 않는 원칙 유지)
   const list = useMemo(() => vault.filter(v =>
-    (!cat || infoOf(get(v.placeId))?.cat === cat) && (!active || active.placeIds.includes(v.placeId)),
-  ), [vault, cat, active, get])
+    (!cat || (infoOf(get(v.placeId))?.cat ?? snapshotOf(v.placeId)?.cat) === cat) && (!active || active.placeIds.includes(v.placeId)),
+  ), [vault, cat, active, get, snapshotTick])
 
   // 지도 마커: 상세가 없어도 L2 좌표가 있으면 표시한다.
   const results = useMemo(() => {
     const pinOf = (v: PlaceRef) => {
       const p = infoOf(get(v.placeId))
+      const saved = snapshotOf(v.placeId)
       const f = resolveMapFocus(
         { id: v.placeId, ...(v.alias ? { name: v.alias } : {}) },
-        p,
+        p ?? (snapshotHasCoord(saved) ? { id: v.placeId, name: saved.name ?? v.alias ?? '저장한 장소', address: saved.address ?? '', lat: saved.lat, lng: saved.lng, source: 'google', minimal: true } : null),
         savedCoords.current.get(v.placeId) ?? cachedPlaceCoord(v.placeId),
       )
-      return f ? { lat: f.coord.lat, lng: f.coord.lng, id: v.placeId, cat: p?.cat, cuisine: p?.cuisine, name: v.alias ?? p?.name ?? f.name } : null
+      return f ? { lat: f.coord.lat, lng: f.coord.lng, id: v.placeId, cat: p?.cat ?? saved?.cat, cuisine: p?.cuisine, name: v.alias ?? saved?.name ?? p?.name ?? f.name } : null
     }
     const pins = list.flatMap(v => { const r = pinOf(v); return r ? [r] : [] })
     // 카테고리 필터로 목록에서 빠져도 사용자가 고른 장소는 지도에 남긴다.
     const picked = sel ? vault.find(v => v.placeId === sel) : undefined
     const r = picked ? pinOf(picked) : null
     return r && !pins.some(p => p.id === r.id) ? [...pins, r] : pins
-  }, [list, get, sel, vault, coordTick])
+  }, [list, get, sel, vault, coordTick, snapshotTick])
 
   // 상세로 보여줄 장소
   const detail = useMemo(() => {
@@ -116,13 +140,14 @@ export function VaultScreen({ vault, collections, update, onBack, onExplore }: P
     const ref = vault.find(v => v.placeId === sel)
     const p = infoOf(get(sel))
     if (p) return { p, alias: ref?.alias }
+    const saved = snapshotOf(sel)
     const f = ref ? resolveMapFocus(
       { id: sel, ...(ref.alias ? { name: ref.alias } : {}) },
-      null,
+      snapshotHasCoord(saved) ? { id: sel, name: saved.name ?? ref.alias ?? '저장한 장소', address: saved.address ?? '', lat: saved.lat, lng: saved.lng, source: 'google', minimal: true } : null,
       savedCoords.current.get(sel) ?? cachedPlaceCoord(sel),
     ) : null
     return f ? { p: placeInfoOfFocus(f), alias: ref?.alias } : null
-  }, [sel, vault, get, coordTick])
+  }, [sel, vault, get, coordTick, snapshotTick])
 
   // 보관함에서 빼기 (컬렉션에서도 함께 제거 — DB FK 규칙과 같다)
   const remove = (id: string) => update(s => {
@@ -135,29 +160,31 @@ export function VaultScreen({ vault, collections, update, onBack, onExplore }: P
     setFocusNote('')
     const ref = vault.find(v => v.placeId === id)
     const p = infoOf(get(id))
+    const saved = snapshotOf(id)
     const f = resolveMapFocus(
       { id, ...(ref?.alias ? { name: ref.alias } : {}) },
-      p,
+      p ?? (snapshotHasCoord(saved) ? { id, name: saved.name ?? ref?.alias ?? '저장한 장소', address: saved.address ?? '', lat: saved.lat, lng: saved.lng, source: 'google', minimal: true } : null),
       savedCoords.current.get(id) ?? cachedPlaceCoord(id),
     )
     if (f) setFocus({ points: [f.coord], key: Date.now() })
     // L2 좌표를 아직 읽는 중이면 완료 후 한 번 더 시도한다.
     else if (!coordsReady) setPendingSel(id)
-    else setFocusNote('이 장소의 좌표를 확인할 수 없어 지도로 이동하지 않았어요. Google 장소 한도가 풀린 뒤 다시 시도해 주세요.')
+    else setFocusNote('이 장소는 지도 위치가 확인되지 않았어요. 저장한 장소와 메모는 그대로 이용할 수 있어요.')
   }
   // L2 좌표 읽기가 끝난 뒤, 좌표가 없어 보류했던 선택을 한 번 처리한다.
   useEffect(() => {
     if (!pendingSel || !coordsReady) return
     const ref = vault.find(v => v.placeId === pendingSel)
+    const saved = snapshotOf(pendingSel)
     const f = resolveMapFocus(
       { id: pendingSel, ...(ref?.alias ? { name: ref.alias } : {}) },
-      infoOf(get(pendingSel)),
+      infoOf(get(pendingSel)) ?? (snapshotHasCoord(saved) ? { id: pendingSel, name: saved.name ?? ref?.alias ?? '저장한 장소', address: saved.address ?? '', lat: saved.lat, lng: saved.lng, source: 'google', minimal: true } : null),
       savedCoords.current.get(pendingSel) ?? cachedPlaceCoord(pendingSel),
     )
     if (f) { setFocus({ points: [f.coord], key: Date.now() }); setFocusNote('') }
-    else setFocusNote('이 장소의 좌표를 확인할 수 없어 지도로 이동하지 않았어요. Google 장소 한도가 풀린 뒤 다시 시도해 주세요.')
+    else setFocusNote('이 장소는 지도 위치가 확인되지 않았어요. 저장한 장소와 메모는 그대로 이용할 수 있어요.')
     setPendingSel(null)
-  }, [pendingSel, coordsReady, coordTick, get, vault])
+  }, [pendingSel, coordsReady, coordTick, get, vault, snapshotTick])
 
   // 결과가 처음 준비됐을 때만 fit 하고, 이후 카테고리 변경에는 중심·확대를 유지한다.
   if (!fitted.current && results.length) fitted.current = true
@@ -182,7 +209,7 @@ export function VaultScreen({ vault, collections, update, onBack, onExplore }: P
       <div className="vault-body">
         {/* 지도: 겹치는 마커는 묶어서 표시, 클릭하면 상세 */}
         <div className="vault-map">
-          <GoogleMap
+          <VectorMap
             pins={[]} results={results} selectedId={null} selectedResultId={sel}
             fitKey={fitKey} focus={focus} me={null} cluster
             onPin={() => {}} onResult={id => setSel(id)} onView={() => {}}
@@ -255,7 +282,6 @@ function VaultRow({ placeId, alias, note, entry, selected, onPick, onRemove }: {
       media={<span className="tile"><Icon d={iconOf(p ?? {})} /></span>}
       selected={selected}
       onOpen={onPick}
-      openLabel={`${name} 지도에서 보기`}
       note={<>
         {note && <span className="ui-place-card-desc">{note}</span>}
         {entry === 'error' && (placeQuotaDead()

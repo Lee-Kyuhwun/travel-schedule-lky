@@ -113,14 +113,14 @@ isOneToOne: false
                   ]
                 },"discovery_evidence": {
                   Row: {
-                    "ad_disclosure": boolean,"category": string,"checked_at": string,"claim": string | null,"created_at": string,"engagement": Json | null,"excerpt": string | null,"external_id": string | null,"id": string,"place_key": string,"platform": string | null,"published_at": string | null,"publisher": string,"source_kind": string,"source_label": string,"source_url": string
+                    "ad_disclosure": boolean,"ad_status": string,"canonical_url": string,"category": string,"checked_at": string,"claim": string | null,"content_key": string | null,"created_at": string,"engagement": Json | null,"excerpt": string | null,"expires_at": string | null,"external_id": string | null,"id": string,"place_key": string,"platform": string | null,"published_at": string | null,"publisher": string,"source_kind": string,"source_label": string,"source_url": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "ad_disclosure"?: boolean,"category": string,"checked_at": string,"claim"?: string | null,"created_at"?: string,"engagement"?: Json | null,"excerpt"?: string | null,"external_id"?: string | null,"id"?: string,"place_key": string,"platform"?: string | null,"published_at"?: string | null,"publisher": string,"source_kind": string,"source_label": string,"source_url": string
+                    "ad_disclosure"?: boolean,"ad_status"?: string,"canonical_url": string,"category": string,"checked_at": string,"claim"?: string | null,"content_key"?: string | null,"created_at"?: string,"engagement"?: Json | null,"excerpt"?: string | null,"expires_at"?: string | null,"external_id"?: string | null,"id"?: string,"place_key": string,"platform"?: string | null,"published_at"?: string | null,"publisher": string,"source_kind": string,"source_label": string,"source_url": string
                   }
                   Update: {
-                    "ad_disclosure"?: boolean,"category"?: string,"checked_at"?: string,"claim"?: string | null,"created_at"?: string,"engagement"?: Json | null,"excerpt"?: string | null,"external_id"?: string | null,"id"?: string,"place_key"?: string,"platform"?: string | null,"published_at"?: string | null,"publisher"?: string,"source_kind"?: string,"source_label"?: string,"source_url"?: string
+                    "ad_disclosure"?: boolean,"ad_status"?: string,"canonical_url"?: string,"category"?: string,"checked_at"?: string,"claim"?: string | null,"content_key"?: string | null,"created_at"?: string,"engagement"?: Json | null,"excerpt"?: string | null,"expires_at"?: string | null,"external_id"?: string | null,"id"?: string,"place_key"?: string,"platform"?: string | null,"published_at"?: string | null,"publisher"?: string,"source_kind"?: string,"source_label"?: string,"source_url"?: string
                   }
                   Relationships: [
                     {
@@ -133,14 +133,14 @@ isOneToOne: false
                   ]
                 },"discovery_places": {
                   Row: {
-                    "active": boolean,"area": string,"city": string,"cuisine": string | null,"first_seen_at": string,"intro": string,"kind": string,"last_seen_at": string,"lat": number,"lng": number,"name_ja": string | null,"name_ko": string,"opened_at": string | null,"osm_id": number | null,"osm_type": string | null,"place_key": string,"price_range": string | null,"source_checked_at": string,"source_label": string,"source_license": string,"source_url": string,"tag": string,"website": string | null,"wiki": string | null
+                    "active": boolean,"address": string | null,"area": string,"city": string,"cuisine": string | null,"first_seen_at": string,"geom": unknown,"intro": string,"kind": string,"last_seen_at": string,"lat": number,"lng": number,"name_ja": string | null,"name_ko": string,"opened_at": string | null,"opening_hours": string | null,"osm_id": number | null,"osm_type": string | null,"phone": string | null,"place_key": string,"price_range": string | null,"source_checked_at": string,"source_label": string,"source_license": string,"source_url": string,"tag": string,"website": string | null,"wiki": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "active"?: boolean,"area": string,"city": string,"cuisine"?: string | null,"first_seen_at"?: string,"intro": string,"kind": string,"last_seen_at"?: string,"lat": number,"lng": number,"name_ja"?: string | null,"name_ko": string,"opened_at"?: string | null,"osm_id"?: number | null,"osm_type"?: string | null,"place_key": string,"price_range"?: string | null,"source_checked_at": string,"source_label": string,"source_license": string,"source_url": string,"tag": string,"website"?: string | null,"wiki"?: string | null
+                    "active"?: boolean,"address"?: string | null,"area": string,"city": string,"cuisine"?: string | null,"first_seen_at"?: string,"geom"?: never,"intro": string,"kind": string,"last_seen_at"?: string,"lat": number,"lng": number,"name_ja"?: string | null,"name_ko": string,"opened_at"?: string | null,"opening_hours"?: string | null,"osm_id"?: number | null,"osm_type"?: string | null,"phone"?: string | null,"place_key": string,"price_range"?: string | null,"source_checked_at": string,"source_label": string,"source_license": string,"source_url": string,"tag": string,"website"?: string | null,"wiki"?: string | null
                   }
                   Update: {
-                    "active"?: boolean,"area"?: string,"city"?: string,"cuisine"?: string | null,"first_seen_at"?: string,"intro"?: string,"kind"?: string,"last_seen_at"?: string,"lat"?: number,"lng"?: number,"name_ja"?: string | null,"name_ko"?: string,"opened_at"?: string | null,"osm_id"?: number | null,"osm_type"?: string | null,"place_key"?: string,"price_range"?: string | null,"source_checked_at"?: string,"source_label"?: string,"source_license"?: string,"source_url"?: string,"tag"?: string,"website"?: string | null,"wiki"?: string | null
+                    "active"?: boolean,"address"?: string | null,"area"?: string,"city"?: string,"cuisine"?: string | null,"first_seen_at"?: string,"geom"?: never,"intro"?: string,"kind"?: string,"last_seen_at"?: string,"lat"?: number,"lng"?: number,"name_ja"?: string | null,"name_ko"?: string,"opened_at"?: string | null,"opening_hours"?: string | null,"osm_id"?: number | null,"osm_type"?: string | null,"phone"?: string | null,"place_key"?: string,"price_range"?: string | null,"source_checked_at"?: string,"source_label"?: string,"source_license"?: string,"source_url"?: string,"tag"?: string,"website"?: string | null,"wiki"?: string | null
                   }
                   Relationships: [
 
@@ -161,14 +161,14 @@ isOneToOne: false
                   ]
                 },"discovery_sources": {
                   Row: {
-                    "city": string | null,"enabled": boolean,"failure_count": number,"items_seen": number,"label": string,"last_attempt_at": string | null,"last_error": string | null,"last_success_at": string | null,"platform": string,"source_key": string,"success_count": number,"updated_at": string,"url": string
+                    "city": string | null,"enabled": boolean,"failure_count": number,"items_seen": number,"label": string,"last_attempt_at": string | null,"last_duplicate_count": number,"last_duration_ms": number | null,"last_error": string | null,"last_invalid_count": number,"last_items_seen": number,"last_matched_count": number,"last_new_count": number,"last_status": string | null,"last_success_at": string | null,"next_attempt_at": string | null,"platform": string,"refresh_minutes": number,"retention_days": number,"source_key": string,"success_count": number,"updated_at": string,"url": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "city"?: string | null,"enabled"?: boolean,"failure_count"?: number,"items_seen"?: number,"label": string,"last_attempt_at"?: string | null,"last_error"?: string | null,"last_success_at"?: string | null,"platform": string,"source_key": string,"success_count"?: number,"updated_at"?: string,"url": string
+                    "city"?: string | null,"enabled"?: boolean,"failure_count"?: number,"items_seen"?: number,"label": string,"last_attempt_at"?: string | null,"last_duplicate_count"?: number,"last_duration_ms"?: number | null,"last_error"?: string | null,"last_invalid_count"?: number,"last_items_seen"?: number,"last_matched_count"?: number,"last_new_count"?: number,"last_status"?: string | null,"last_success_at"?: string | null,"next_attempt_at"?: string | null,"platform": string,"refresh_minutes"?: number,"retention_days"?: number,"source_key": string,"success_count"?: number,"updated_at"?: string,"url": string
                   }
                   Update: {
-                    "city"?: string | null,"enabled"?: boolean,"failure_count"?: number,"items_seen"?: number,"label"?: string,"last_attempt_at"?: string | null,"last_error"?: string | null,"last_success_at"?: string | null,"platform"?: string,"source_key"?: string,"success_count"?: number,"updated_at"?: string,"url"?: string
+                    "city"?: string | null,"enabled"?: boolean,"failure_count"?: number,"items_seen"?: number,"label"?: string,"last_attempt_at"?: string | null,"last_duplicate_count"?: number,"last_duration_ms"?: number | null,"last_error"?: string | null,"last_invalid_count"?: number,"last_items_seen"?: number,"last_matched_count"?: number,"last_new_count"?: number,"last_status"?: string | null,"last_success_at"?: string | null,"next_attempt_at"?: string | null,"platform"?: string,"refresh_minutes"?: number,"retention_days"?: number,"source_key"?: string,"success_count"?: number,"updated_at"?: string,"url"?: string
                   }
                   Relationships: [
 
@@ -351,6 +351,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"place_snapshots": {
+                  Row: {
+                    "address": string | null,"category": string | null,"lat": number | null,"lng": number | null,"name": string | null,"place_id": string,"source": string,"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "address"?: string | null,"category"?: string | null,"lat"?: number | null,"lng"?: number | null,"name"?: string | null,"place_id": string,"source": string,"updated_at"?: string,"user_id"?: string
+                  }
+                  Update: {
+                    "address"?: string | null,"category"?: string | null,"lat"?: number | null,"lng"?: number | null,"name"?: string | null,"place_id"?: string,"source"?: string,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "place_snapshots_place_id_fkey"
+      columns: ["place_id"]
+isOneToOne: false
+      referencedRelation: "places"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"places": {
                   Row: {
                     "address": string | null,"category": string | null,"created_at": string,"id": string,"lat": number | null,"lng": number | null,"name": string | null,"owner_id": string | null,"provider": string,"provider_place_id": string | null,"updated_at": string
@@ -485,14 +505,37 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "finish_google_api_event":
+            "create_custom_place":
+{ Args: { "p": Json }; Returns: Json
+                           },
+"discovery_canonical_url":
+{ Args: { "p_url": string }; Returns: string
+                           },
+"discovery_is_valid_date":
+{ Args: { "p_date": string }; Returns: boolean
+                           },
+"discovery_platform_from_url":
+{ Args: { "p_url": string }; Returns: string
+                           },
+"discovery_sanitize_error":
+{ Args: { "p_error": string }; Returns: string
+                           },
+"finish_google_api_event":
 { Args: { "p_error"?: string,"p_event": string,"p_ms"?: number,"p_outcome": string }; Returns: undefined
+                           },
+"nearby_discovery_places":
+{ Args: { "p_east": number,"p_limit"?: number,"p_north": number,"p_south": number,"p_west": number }; Returns: {
+              "address": string,"area": string,"city": string,"cuisine": string,"intro": string,"kind": string,"lat": number,"lng": number,"name_ja": string,"name_ko": string,"opening_hours": string,"osm_id": number,"osm_type": string,"phone": string,"place_id": string,"place_key": string,"price_range": string,"source_label": string,"source_url": string,"tag": string,"website": string
+            }[]
                            },
 "ping":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
 "prune_google_place_coords":
 { Args: { "p_limit"?: number }; Returns: number
+                           },
+"record_discovery_source_result":
+{ Args: { "p_city": string,"p_duplicate_count": number,"p_duration_ms": number,"p_error": string,"p_invalid_count": number,"p_items_seen": number,"p_label": string,"p_matched_count": number,"p_new_count": number,"p_ok": boolean,"p_platform": string,"p_refresh_minutes": number,"p_retention_days": number,"p_source_key": string,"p_url": string }; Returns: undefined
                            },
 "remember_curated_place":
 { Args: { "p_key": string,"p_place_id": string }; Returns: boolean
@@ -505,6 +548,9 @@ isOneToOne: false
                            },
 "save_library":
 { Args: { "p_collections": Json,"p_vault": Json }; Returns: undefined
+                           },
+"save_place_snapshots":
+{ Args: { "p_items": Json }; Returns: number
                            },
 "save_trip":
 { Args: { "p": Json }; Returns: undefined

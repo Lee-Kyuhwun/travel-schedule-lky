@@ -87,6 +87,9 @@ export function TripHome({ trip, state, update, onBack, onOpenMap, onOpenVault, 
   const [live, setLive] = useState<Live | null>(null)
   // DB 수집 피드. 도시를 바꾸면 다시 읽고, 실패하면 정적 큐레이션으로 폴백한다.
   const [discovery, setDiscovery] = useState<DiscoveryFeedData | null>(null)
+  // 수집 피드가 도착하기 전에 정적 피드를 먼저 그리면, 위에 SNS 섹션이 삽입되며
+  // 이미 보이던 피드가 아래로 밀린다(CLS). 성공·실패가 확정된 뒤 한 번만 그린다.
+  const [discoveryReady, setDiscoveryReady] = useState(false)
   const [done, setDone] = useState<{ text: string; place?: MapPlaceTarget; plan?: boolean } | null>(null)
   const req = useRef(0)
   // 상세 모달 요청 번호: 닫거나 다른 카드·도시로 바꾼 뒤 늦게 온 응답을 버린다
@@ -108,10 +111,13 @@ export function TripHome({ trip, state, update, onBack, onOpenMap, onOpenVault, 
 
   // 도시를 바꾸면 수집 피드를 한 번 읽는다(같은 도시는 5분 캐시). 실패하면 기존 정적 섹션을 그대로 쓴다.
   useEffect(() => {
-    if (!city) { setDiscovery(null); return }
+    if (!city) { setDiscovery(null); setDiscoveryReady(true); return }
     let active = true
     setDiscovery(null)
-    void loadDiscovery(city.id).then(data => { if (active) setDiscovery(data) })
+    setDiscoveryReady(false)
+    void loadDiscovery(city.id)
+      .then(data => { if (active) { setDiscovery(data); setDiscoveryReady(true) } })
+      .catch(() => { if (active) { setDiscovery(null); setDiscoveryReady(true) } })
     return () => { active = false }
   }, [city?.id])
 
@@ -178,15 +184,25 @@ export function TripHome({ trip, state, update, onBack, onOpenMap, onOpenVault, 
     void loadLive(`‘${d.name}’ 맛집`, () => searchText(`${d.ja} ${city.name}`, cityView(city)), { at: city, keyword: d.ja })
   }
 
+  /**
+   * Google 한도·검색 실패에도 추천 카드를 열고 저장·일정 추가할 수 있게 하는 폴백 ID.
+   * OSM 좌표를 함께 캐시해 지도·동선 화면이 Google 상세 없이도 위치를 찾게 한다.
+   */
+  const fallbackSpotId = (spot: Spot) => {
+    const id = 'pinlog-' + spot.key.replace(/[^a-z0-9-]/gi, '-')
+    seedPlaces([{ id, name: spot.ko, lat: spot.lat, lng: spot.lng, country: 'JP' }])
+    rememberPlaceCoords([{ id, lat: spot.lat, lng: spot.lng }])
+    return id
+  }
+
   // 추천 카드 → Google place_id 연결 → 상세 모달
   const openSpot = async (spot: Spot) => {
     const my = ++pickReq.current
     setDone(null)
     setPick({ spot, status: 'loading' })
     try {
-      const id = await resolveSpot(spot)
+      const id = await resolveSpot(spot).catch(() => null) ?? fallbackSpotId(spot)
       if (my !== pickReq.current) return
-      if (!id) { setPick({ spot, status: 'notfound' }); return }
       // PINLOG 추천의 이름·좌표를 먼저 사용한다. Google 평점·사진은 카드에서 명시적으로 요청할 때만 조회한다.
       seedPlaces([{ id, name: spot.ko, lat: spot.lat, lng: spot.lng, country: 'JP' }])
       setPick({ spot, placeId: id, status: 'ok' })
@@ -218,16 +234,6 @@ export function TripHome({ trip, state, update, onBack, onOpenMap, onOpenVault, 
     if (d < 0) return
     addPlace(update, trip.id, d, placeId, alias)
     setDone({ text: `${d + 1}일차에 ‘${alias}’을(를) 추가했어요.`, place: mapTarget(placeId, spot) })
-  }
-  /**
-   * Google 한도·검색 실패에도 SNS 카드를 저장·일정 추가할 수 있게 하는 폴백 ID.
-   * OSM 좌표를 함께 캐시해 지도·동선 화면이 Google 상세 없이도 위치를 찾게 한다.
-   */
-  const fallbackSpotId = (spot: Spot) => {
-    const id = 'pinlog-' + spot.key.replace(/[^a-z0-9-]/gi, '-')
-    seedPlaces([{ id, name: spot.ko, lat: spot.lat, lng: spot.lng, country: 'JP' }])
-    rememberPlaceCoords([{ id, lat: spot.lat, lng: spot.lng }])
-    return id
   }
   const saveSpot = async (spot: Spot) => {
     const id = curatedIdOf(spot.key) ?? (await resolveSpot(spot).catch(() => null)) ?? fallbackSpotId(spot)
@@ -377,8 +383,13 @@ export function TripHome({ trip, state, update, onBack, onOpenMap, onOpenVault, 
         )}
 
         {city && !term && cat === 'all' && (
+          <DiscoveryCover key={city.id + '-cover'} city={city} date={fmtPeriod(trip.start, trip.end)} dday={dday} onPlan={() => onOpenMap('plan')} />
+        )}
+        {city && !term && cat === 'all' && !discoveryReady && (
+          <p className="empty discover-loading" role="status">추천을 불러오는 중…</p>
+        )}
+        {city && !term && cat === 'all' && discoveryReady && (
           <>
-            <DiscoveryCover key={city.id + '-cover'} city={city} date={fmtPeriod(trip.start, trip.end)} dday={dday} onPlan={() => onOpenMap('plan')} />
             {discovery?.sns && <SnsTrendSection key={city.id + '-sns'} cityName={city.name} feed={discovery.sns}
               actions={actions} today={today} dayLabel={`${day + 1}일차`} />}
             <InstagramSection key={city.id + '-ig'} cityName={city.name} posts={discovery?.instagram ?? []} />
@@ -410,7 +421,7 @@ export function TripHome({ trip, state, update, onBack, onOpenMap, onOpenVault, 
         {!term && live && <LiveSection key={live.title} live={live} date={today} saved={isSaved} onOpen={m => void openMixed(m)}
           cityPick={cities.length > 1 && LIVE_CAT[cat] && city ? { cities, value: city.id, onChange: switchListCity } : undefined} onRetry={() => loadCat(cat === 'all' ? 'food' : cat)} />}
 
-        {city && !term && cat === 'all' && <details className="discover-method">
+        {city && !term && cat === 'all' && discoveryReady && <details className="discover-method">
           <summary>추천 기준과 출처</summary>
           <p>신상은 오픈 날짜, 최근 소개는 독립 출처의 게시 날짜, 대기와 가격은 가이드 또는 가게의 공개 정보를 확인했어요. 영상은 원본으로 연결하며 Google 평점과 SNS 인기 지표는 별도로 다룹니다.</p>
           {guide && <a href={guide.official.url} target="_blank" rel="noreferrer">{guide.official.label} ↗</a>}

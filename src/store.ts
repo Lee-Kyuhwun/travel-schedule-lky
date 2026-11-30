@@ -68,6 +68,25 @@ export function useStore() {
   // ── 첫 조회: 로그인 사용자의 데이터를 DB 에서 읽는다 (@PostConstruct 와 비슷) ──
   useEffect(() => {
     let alive = true
+    // 개발 서버의 디자인 QA fixture. 운영 번들에서는 분기 자체가 제거된다.
+    if (process.env.NODE_ENV !== 'production') {
+      const fixture = (window as Window & { __PINLOG_DESIGN_FIXTURE__?: unknown }).__PINLOG_DESIGN_FIXTURE__
+      if (fixture) {
+        try {
+          const loaded = validateState(fixture)
+          synced.current = loaded
+          ready.current = false
+          setEmail('design-fixture@pinlog.local')
+          setState(loaded)
+          setStatus('saved')
+          return () => { alive = false }
+        } catch (error) {
+          setError(`디자인 fixture를 읽지 못했어요. (${(error as Error).message})`)
+          setStatus('error')
+          return () => { alive = false }
+        }
+      }
+    }
     void (async () => {
       try {
         const db = getSupabase()

@@ -17,7 +17,7 @@
  */
 
 import type { CityId } from './discoveryOsm.ts'
-import type { EvidenceRow, PlaceRow } from './discoveryBuild.ts'
+import { isAdEvidence, type EvidenceRow, type PlaceRow } from './discoveryBuild.ts'
 
 export type SocialPlatform = 'youtube' | 'instagram' | 'tiktok' | 'naver_blog' | 'reddit' | 'x' | 'facebook' | 'web'
 
@@ -142,8 +142,12 @@ export type SnsSourceStatus = {
   city: CityId | null
   ok: boolean
   lastSuccessAt: string | null
-  lastError: string | null
+  lastStatus: 'ok' | 'partial' | 'failed' | null
+  nextAttemptAt: string | null
   itemsSeen: number
+  lastNewCount: number
+  lastDuplicateCount: number
+  lastInvalidCount: number
 }
 
 export type SnsTrendFeed = {
@@ -152,6 +156,13 @@ export type SnsTrendFeed = {
   attribution: string
   sections: SnsSection[]
   sources: SnsSourceStatus[]
+}
+
+/** 섹션별로 내려보낼 카드 수. total 은 전체 후보 수를 유지한다. */
+export type SnsSectionLimits = {
+  social?: number
+  media?: number
+  topic?: number
 }
 
 export type SnsSignals = {
@@ -222,7 +233,9 @@ export function canonicalPostUrl(raw: string): string {
   try {
     const url = new URL(raw)
     for (const key of [...url.searchParams.keys()]) {
-      if (/^(utm_|si$|feature$|t$|pp$)/i.test(key)) url.searchParams.delete(key)
+      if (/^(utm_|si$|feature$|t$|pp$|igshid$|fbclid$|gclid$|yclid$|mc_cid$|mc_eid$|ref$|ref_src$)/i.test(key)) {
+        url.searchParams.delete(key)
+      }
     }
     url.hash = ''
     return url.toString()
@@ -423,15 +436,23 @@ function evidenceDate(row: EvidenceRow): string | null {
   return row.published_at ?? row.checked_at ?? null
 }
 
-function engagementOf(row: EvidenceRow): { value: number; max: number; capturedAt: string } | null {
+type EngagementMetric = 'views' | 'likes' | 'comments' | 'saves'
+
+/**
+ * 실제 반응 지표를 읽는다. max 는 값의 범위 검증에만 쓰고, 플랫폼 간 순위를 만들기 위한
+ * 임의 정규화에는 쓰지 않는다. 따라서 점수는 max 로 나눈 비율이 아니라 '확인된 지표가 있는가'만 본다.
+ */
+function engagementOf(row: EvidenceRow): { value: number; metric: EngagementMetric; capturedAt: string } | null {
   const raw = row.engagement
   if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return null
   const record = raw as Record<string, unknown>
   const value = Number(record.value), max = Number(record.max)
+  const metric = typeof record.metric === 'string' ? record.metric : ''
   const capturedAt = typeof record.capturedAt === 'string' ? record.capturedAt.slice(0, 10) : ''
   if (!Number.isFinite(value) || !Number.isFinite(max) || max <= 0 || !capturedAt) return null
-  if (value < 0 || value > max) return null
-  return { value, max, capturedAt }
+  if (!['views', 'likes', 'comments', 'saves'].includes(metric)) return null
+  if (value <= 0 || value > max) return null
+  return { value, metric: metric as EngagementMetric, capturedAt }
 }
 
 /** 같은 게시물(외부 ID 또는 추적 파라미터 제거 URL)과 재게시 제목을 한 번만 남긴다. */
@@ -439,8 +460,10 @@ export function dedupeEvidence(rows: readonly EvidenceRow[]): EvidenceRow[] {
   const seen = new Set<string>()
   const out: EvidenceRow[] = []
   for (const row of rows) {
-    const urlKey = `${row.platform ?? platformOfUrl(row.source_url)}:${canonicalPostUrl(row.source_url)}`
-    const idKey = row.external_id ? `${row.platform ?? 'web'}:${row.external_id}` : ''
+    const canonical = row.canonical_url || canonicalPostUrl(row.source_url)
+    const platform = row.platform ?? platformOfUrl(row.source_url)
+    const urlKey = `${platform}:${canonical}`
+    const idKey = row.external_id ? `${platform}:${row.external_id}` : ''
     const titleKey = row.excerpt
       ? `${row.publisher.toLowerCase()}:${normalizePostTitle(row.excerpt)}`
       : ''
@@ -466,7 +489,7 @@ export function snsTrendSignals(
 ): SnsSignals {
   const rows = dedupeEvidence(rawRows)
   // 광고 글은 독립 발행처·반응·최근성 계산에서 빼고, 광고 비율만 점수 감점에 쓴다.
-  const organic = rows.filter(row => !row.ad_disclosure)
+  const organic = rows.filter(row => !isAdEvidence(row))
   const parts: SnsSignals['parts'] = []
   const missing: string[] = []
   const ages = organic.flatMap(row => {
@@ -475,7 +498,7 @@ export function snsTrendSignals(
     return Number.isNaN(age) ? [] : [age]
   }).filter(age => age >= 0 && age <= 120)
   const eligible = organic.length > 0 && ages.length > 0
-  const adShare = rows.length ? rows.filter(row => row.ad_disclosure).length / rows.length : 0
+  const adShare = rows.length ? rows.filter(isAdEvidence).length / rows.length : 0
 
   if (ages.length) {
     // 반감기 30일 지수 감쇠. 7일 0.85, 30일 0.50, 90일 0.14.
@@ -516,8 +539,9 @@ export function snsTrendSignals(
     })
   const popularityVerified = engagement.length > 0
   if (popularityVerified) {
-    const best = engagement.reduce((a, b) => (b.value / b.max > a.value / a.max ? b : a))
-    parts.push({ label: `확인된 반응 ${best.value}/${best.max}`, value: clamp01(best.value / best.max), weight: 10 })
+    // 값 자체는 플랫폼마다 의미와 규모가 달라 순위로 바꾸지 않는다. 최신·검증된 지표가 있다는 사실만 쓴다.
+    const metric = engagement[0]!.metric
+    parts.push({ label: `확인된 반응 지표(${metric})`, value: 1, weight: 10 })
   } else missing.push('확인 가능한 반응')
 
   const possible = parts.reduce((sum, part) => sum + part.weight, 0)
@@ -588,10 +612,15 @@ export function buildSnsTrendFeed(input: {
   evidence: readonly EvidenceRow[]
   today: string
   limit?: number
+  limits?: SnsSectionLimits
   sources?: readonly SnsSourceStatus[]
 }): SnsTrendFeed {
   const { city, today } = input
   const limit = input.limit ?? 60
+  const limits = input.limits ?? {}
+  const limitOf = (id: SnsSection['id']) => id === 'social'
+    ? limits.social ?? limit
+    : id === 'media' ? limits.media ?? limit : limits.topic ?? limit
   const places = input.places.filter(place => place.city === city && place.active !== false)
   const byKey = new Map(places.map(place => [place.place_key, place]))
   const byPlace = new Map<string, EvidenceRow[]>()
@@ -610,7 +639,7 @@ export function buildSnsTrendFeed(input: {
     const valid = dedupeEvidence(rows).filter(row => {
       const date = evidenceDate(row)
       const age = date ? daysSince(date, today) : NaN
-      return age >= 0 && age <= 120 && !row.ad_disclosure
+      return age >= 0 && age <= 120 && !isAdEvidence(row)
     })
     if (!valid.length) continue
     const socialRows = valid.filter(row => {
@@ -619,8 +648,9 @@ export function buildSnsTrendFeed(input: {
     })
     const mediaRows = valid.filter(row => {
       const platform = platformOfRow(row)
+      // award 는 미쉐린·타베로그처럼 공개된 선정 가이드다. SNS 반응이 아니라 '현지 매체·가이드'로만 분류한다.
       return (platform === 'web' || platform === 'naver_blog') &&
-        (row.source_kind === 'official' || row.source_kind === 'editorial') &&
+        (row.source_kind === 'official' || row.source_kind === 'editorial' || row.source_kind === 'award') &&
         isAllowedOriginalUrl(platform, row.source_url)
     })
     for (const [family, familyRows] of [['social', socialRows], ['media', mediaRows]] as const) {
@@ -637,7 +667,11 @@ export function buildSnsTrendFeed(input: {
       const topics = topicsOf(place, familyRows, family, signals, today)
       const reason = family === 'social'
         ? `${PLATFORM_LABELS[platform]} 원본 ${familyRows.length}건 · 최근 ${newest}일 전`
-        : `${first.publisher} ${first.published_at ?? first.checked_at} 소개`
+        : first.source_kind === 'award'
+          ? `${first.publisher} 선정 · ${first.checked_at} 확인`
+          : first.published_at
+            ? `${first.publisher} ${first.published_at} 소개`
+            : `${first.publisher} ${first.checked_at} 확인`
       const item: SnsItem = {
         key: place.place_key,
         city: place.city,
@@ -682,13 +716,13 @@ export function buildSnsTrendFeed(input: {
   const sections: SnsSection[] = []
   const addSection = (id: SnsSection['id'], title: string, deck: string, items: SnsItem[], basis: SnsSection['basis']) => {
     if (!items.length) return
-    const sorted = order(items).slice(0, limit).map((item, index) => ({ ...item, rank: index + 1 }))
+    const sorted = order(items).slice(0, limitOf(id)).map((item, index) => ({ ...item, rank: index + 1 }))
     const previewKeys = mmrKeys(sorted, 5, new Set())
     sections.push({ id, title, deck, basis, total: items.length, items: sorted, previewKeys })
   }
   addSection('social', '지금 SNS에서 뜨는 곳', 'Instagram·TikTok·YouTube·블로그 원본 링크가 있는 최근 소개.', social,
     social.some(item => item.popularityVerified) ? '인기 근거 확인' : '최근 소개')
-  addSection('media', '일본 현지 매체가 최근 소개한 곳', '관광국·현지 매체 기사에 원본 링크가 있는 장소.', media, '최근 소개')
+  addSection('media', '현지 매체·공식 가이드가 소개한 곳', '관광국·현지 매체와 미쉐린·타베로그 같은 공개 가이드에 원본 링크가 있는 장소.', media, '최근 소개')
 
   for (const topic of Object.keys(TOPIC_META) as Exclude<SnsTopic, 'all'>[]) {
     // 같은 장소가 원본(social)과 매체(media) 양쪽에 있어도 주제 카드에는 한 번만 보여준다.

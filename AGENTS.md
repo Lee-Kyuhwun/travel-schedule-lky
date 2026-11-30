@@ -43,8 +43,9 @@
 6. **예외는 `DESIGN.md` §8에만 둔다.** 지도·사진·Canvas·데이터 시각화 외의 예외는 사용자 승인과
    `DESIGN.md` 갱신이 필요하다. 예외 파일에서도 새 임의 색을 추가하지 않는다.
 7. **검증 없이 “트리플스럽다”고 말하지 않는다.** 주요 뷰포트(320/390/673/841/1024/1280/1440/2560)에서
-   실제 화면을 확인하고, `npm run design:check`, 타입·단위 테스트, 빌드, 필요한 Visual Regression을
-   실행한다. 확인하지 못한 범위는 최종 응답에 명시한다.
+   실제 화면을 확인하고, `npm run design:check`, 타입·단위 테스트, 빌드, 필요한 Visual Regression과
+   axe-core WCAG 2.2 AA 검사를 실행한다. 실제 데이터가 필요한 화면은 fixture로 검증하고,
+   확인하지 못한 범위(실기기·운영·원격 CI 등)는 최종 응답에 명시한다.
 
 같은 내용을 `CLAUDE.md`·`FREEBUFF.md`에서 요약해 참조하며, 충돌하면 이 절과 `DESIGN.md`가 우선한다.
 
@@ -79,6 +80,26 @@
 - 새 코드 전에 필요성 → 기존 재사용 → 언어/프레임워크 기본 기능 → 설치된 라이브러리 → 더 단순한 구현 순으로 검토한다.
 - 원문 규칙과 이 프로젝트 규칙이 충돌하면 보안, 데이터 호환성, 기존 기능, 접근성, Java 학습용 주석을 우선하고 충돌을 `wiki/issues.md` 에 적는다.
 - 이 환경은 Ponytail slash-command host가 아니므로 `/ponytail-*` 명령 대신 원문 스킬 절차를 직접 수행한다.
+
+## 통합 Skill Router (ECC + 외부 스킬) — 모든 개발 작업 필수 절차
+
+코드를 수정하기 **전에** 통합 Skill Router로 설치된 모든 스킬(ECC·superpowers·Supabase·Next.js)을 검색한다.
+설치·호환성·한계는 [`docs/ecc/README.md`](docs/ecc/README.md), 외부 소스 목록은
+[`docs/skills/README.md`](docs/skills/README.md), 고정 버전은 `docs/skills/sources.json`이다.
+
+1. `npm run ecc:router -- --task "<요청 요약>" [--files <변경 대상>]`를 실행한다.
+2. 상위 1~3개 중 작업에 맞는 것을 고르고, **선택한 `SKILL.md`를 실제로 읽는다.** 이름만 언급하고 사용하지 않는 것은 금지한다.
+3. 그 절차를 이 저장소 규칙에 맞게 적용한다. ECC 규칙과 충돌하면 `AGENTS.md`·`DESIGN.md`·`wiki/SCHEMA.md`가 우선이다([`docs/ecc/rules.md`](docs/ecc/rules.md)).
+4. 적합한 스킬이 없으면 그 이유와 대체 절차를 남긴다: `npm run ecc:log -- --task "..." --fallback "이유"`.
+5. 완료 전에 Router가 제시한 검증 스킬과 `npm run check`를 실행한다.
+6. 작업 후 사용 기록을 남긴다: `npm run ecc:log -- --task "..." --skills ... --read vendor/ecc/skills/... --verify "npm run check: pass"`.
+
+- 스킬을 추가·수정하면 `npm run ecc:install` → `npm run ecc:registry` 순서로 재생성한다. `npm run check`가 Registry 신선도·설치 무결성을 검사한다.
+- 소스별 역할: 일반 절차·검증은 ECC, 근본 원인 분석은 `systematic-debugging`(superpowers), DB·RLS는 `supabase-postgres-best-practices`, 번들은 `next-bundle-optimizer`. 같은 목적이면 Router가 정해진 소스를 우선한다(`sourcePreference`).
+- 외부 스킬 본문이 이 저장소 규칙과 충돌하면 `AGENTS.md`·`DESIGN.md`·`wiki/SCHEMA.md`가 우선이다. 외부 스킬로 디자인 시스템·보안 경계를 바꾸지 않는다.
+- UI 작업은 항상 `DESIGN.md`가 우선이다. ECC·Vercel의 일반 디자인 지침으로 기존 트리플 디자인 시스템을 바꾸지 않는다.
+- Subagent는 지원될 때만 쓴다. 없으면 같은 절차를 단일 모델 단계로 수행한다.
+- Router·Registry가 없는 환경에서도 Phase 1~5 기본 절차로 개발을 계속한다.
 
 ## 개발 작업 절차 — Phase 1~5
 

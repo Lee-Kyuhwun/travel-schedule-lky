@@ -19,7 +19,6 @@ export type ConviniCategory =
 export type ConviniTheme = 'essential' | 'sns' | 'new' | 'limited' | 'gift'
 export type ConviniStorage = 'ambient' | 'chilled' | 'frozen' | 'hot'
 export type ConviniSale = 'on_sale' | 'upcoming'
-export type ShopUse = 'eat' | 'bring'
 
 /** 상품 하나. 가격은 공식 표시가(세금 포함)를 1엔 정수로 반올림한 값이다. */
 export type ConviniProduct = {
@@ -92,8 +91,6 @@ export const STORAGE_LABEL: Record<ConviniStorage, string> = {
 export const SALE_LABEL: Record<ConviniSale, string> = {
   on_sale: '공식 페이지에 판매 상품으로 표시', upcoming: '출시 예정',
 }
-export const USE_FOR_LABEL: Record<ShopUse, string> = { eat: '현지에서 먹기', bring: '한국에 가져오기' }
-
 export const brandOf = (id: ConviniBrand) => CONVINI_BRANDS.find(b => b.id === id)
 export const categoryOf = (id: ConviniCategory) => CONVINI_CATEGORIES.find(c => c.id === id)
 
@@ -822,31 +819,26 @@ export function brandCount(brand: ConviniBrand): number {
   return CONVINI_PRODUCTS.filter(p => p.brand === brand).length
 }
 
-/** 같은 상품이 이미 사올 것에 있는지. 원본 링크가 같거나, 이름+판매처가 같으면 중복으로 본다. */
+/** 같은 상품이 이미 사올 것에 있는지. 원본 링크가 같거나 이름이 같으면 중복으로 본다. */
 export function isProductInShopping(list: ShopItem[], product: ConviniProduct): boolean {
-  const store = BRAND_LABEL[product.brand]
   return list.some(x =>
     (!!x.sourceUrl && x.sourceUrl === product.sourceUrl) ||
-    (x.text === product.ko && x.store === store),
+    x.text === product.ko,
   )
 }
 
 /** 상품을 기존 ShopItem 모델로 바꾼다. 사진은 앱이 소유한 로컬 경로라 네트워크 호출이 없다. */
-export function shopItemOf(product: ConviniProduct, useFor: ShopUse): ShopItem {
+export function shopItemOf(product: ConviniProduct): ShopItem {
   const item: ShopItem = {
     id: uid(),
     text: product.ko,
     done: false,
-    qty: 1,
-    store: BRAND_LABEL[product.brand],
     sourceUrl: product.sourceUrl,
     sourceLabel: product.sourceLabel,
-    useFor,
   }
   if (product.price != null) {
+    // 공식 표시가는 세금 포함 1개 가격이므로 새 모델의 '전체 구매 금액'으로 그대로 쓴다.
     item.price = product.price
-    item.priceMode = 'included'
-    item.taxRate = product.taxRate ?? 8
   }
   if (product.photo) item.image = product.photo
   // 일본어 상품명은 현지 매장에서 검색할 때 유용하다. 사용자가 메모에서 자유롭게 고칠 수 있다.
@@ -855,14 +847,10 @@ export function shopItemOf(product: ConviniProduct, useFor: ShopUse): ShopItem {
 }
 
 /** 중복이 아니면 목록 끝에 추가하고 true. 이미 있으면 아무것도 하지 않고 false. */
-export function appendProduct(trip: { shopping: ShopItem[] }, product: ConviniProduct, useFor: ShopUse): boolean {
+export function appendProduct(trip: { shopping: ShopItem[] }, product: ConviniProduct): boolean {
   if (isProductInShopping(trip.shopping, product)) return false
-  trip.shopping.push(shopItemOf(product, useFor))
+  trip.shopping.push(shopItemOf(product))
   return true
-}
-
-export function defaultUseFor(product: ConviniProduct): ShopUse {
-  return product.bringHome ? 'bring' : 'eat'
 }
 
 /** 상품 상세에서 보여줄 100엔당 원화 환율. 직접 입력값만 쓰고 외부 API는 부르지 않는다. */

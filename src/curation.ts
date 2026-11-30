@@ -16,6 +16,7 @@
 import { NEW_DISCOVERY_SPOTS } from './discoveryEvidence.ts'
 import { CITIES, type City } from './cities.ts'
 import { distance, type PlaceInfo } from './logic.ts'
+import type { AwardInfo } from './awards.ts'
 
 /** 장소 종류 (여행 홈 카테고리와 대응) */
 export type Kind = 'food' | 'cafe' | 'dessert' | 'sight' | 'shopping'
@@ -77,6 +78,10 @@ export type Spot = {
   social?: Source
   /** DB 수집 장소의 근거. 정적 편집 장소는 discoveryEvidence.ts 를 그대로 쓴다. */
   evidence?: SpotEvidenceView
+  /** 공개 선정 명단에서 확인한 등급·연도(미쉐린·타베로그). */
+  award?: AwardInfo
+  /** 한 장소가 여러 선정 이력을 가질 때 모두 보존한다. */
+  awards?: AwardInfo[]
 }
 
 /** 여행지 대표 음식. 누르면 그 음식으로 도시 안을 검색한다. */

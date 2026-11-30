@@ -47,6 +47,7 @@ test('저장 행에는 화이트리스트 필드만 있고 반응 수치는 만�
   assert.equal(row.claim, GOOD.note) // 우리가 쓴 메모만 들어간다
   assert.equal(row.source_url, 'https://www.instagram.com/p/AbC123_-x/')
   assert.equal(row.platform, 'instagram')
+  assert.equal(row.ad_status, 'unknown')
 })
 
 test('oEmbed 확인은 상태만 보고 본문을 쓰지 않는다 (한도·장애는 판단 보류)', async () => {

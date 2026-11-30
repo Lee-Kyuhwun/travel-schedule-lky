@@ -17,9 +17,10 @@ import { DISCOVERY_PHOTOS } from './discoveryPhotos'
 import { useCityPhoto } from './photos'
 import { useKoName } from './placeName'
 import { daysSince, openingLabel, rankDiscovery } from './trend'
-import { loadDiscoveryPage, toSpot, type DiscoveryFeedData, type DiscoveryPage } from './lib/discovery'
-import type { DiscoveryCategory, DiscoveryItem } from './discoveryBuild'
-import { SearchInput } from './ui'
+import { loadAwardPage, loadDiscoveryPage, toSpot, type DiscoveryFeedData, type DiscoveryPage } from './lib/discovery'
+import type { AwardFacet, DiscoveryCategory, DiscoveryItem } from './discoveryBuild'
+import { AWARD_FILTERS, awardReason, awardSourceUrl, awardsOfSources, type AwardFilter } from './awards'
+import { EmptyState, FilterChip, SearchInput } from './ui'
 
 type Rating = (s: Spot) => { value: number; count: number } | undefined
 export type PlaceActions = {
@@ -259,7 +260,7 @@ function Chapter({ id, kicker, title, children }: { id: string; kicker: string; 
   )
 }
 
-type TabEntry = { key: string; node: ReactNode }
+type TabEntry = { key: string; node: ReactNode; item?: DiscoveryItem; awards?: DiscoveryItem['awards'] }
 type Tab = { id: string; label: string; criteria: string; basis: string; total: number; entries: TabEntry[]; previewKeys?: string[] }
 /**
  * 맛집 큐레이션 탭: 근거 종류가 다른 목록을 한 블록에 모은다.
@@ -274,22 +275,109 @@ function CurationTabs({ tabs, attribution, cityId, feed, actions, onPage }: {
   const [shown, setShown] = useState(PAGE)
   const [extra, setExtra] = useState<Record<string, DiscoveryItem[]>>({})
   const [loading, setLoading] = useState('')
+  const [awardFilter, setAwardFilter] = useState<AwardFilter>('all')
+  const [awardPrice, setAwardPrice] = useState('')
+  const [awardTag, setAwardTag] = useState('')
+  const [awardArea, setAwardArea] = useState('')
+  const [awardPage, setAwardPage] = useState<DiscoveryPage | null>(null)
+  const [awardLoading, setAwardLoading] = useState(false)
+  const [awardError, setAwardError] = useState('')
   const base = useId()
+  const tabId = live.find(t => t.id === cur)?.id ?? live[0]?.id ?? ''
+  const isAward = tabId === 'award'
+  const activeAward = isAward && (awardFilter !== 'all' || Boolean(awardPrice) || Boolean(awardTag) || Boolean(awardArea))
+  const awardFacets = feed?.awardFacets ?? awardPage?.awardFacets ?? undefined
+
+  useEffect(() => {
+    if (!isAward || !cityId) return
+    if (!activeAward) {
+      setAwardPage(null)
+      setAwardError('')
+      setAwardLoading(false)
+      return
+    }
+    let cancelled = false
+    setAwardLoading(true)
+    setAwardError('')
+    setAwardPage(null)
+    void loadAwardPage(cityId, awardFilter, {
+      ...(awardPrice ? { price: awardPrice } : {}),
+      ...(awardTag ? { tag: awardTag } : {}),
+      ...(awardArea ? { area: awardArea } : {}),
+      limit: PAGE * 2,
+    }).then(page => {
+      if (cancelled) return
+      setAwardLoading(false)
+      if (!page) {
+        setAwardError('선정 목록을 불러오지 못했어요.')
+        return
+      }
+      setAwardPage(page)
+      onPage?.(page)
+    })
+    return () => { cancelled = true }
+  }, [isAward, cityId, awardFilter, awardPrice, awardTag, awardArea, activeAward])
+
+  // hooks 는 항상 같은 순서로 호출되어야 하므로, 빈 탭 조기 반환은 모든 hooks 뒤에 둔다.
   if (!live.length) return null
   const tab = live.find(t => t.id === cur) ?? live[0]
   const section = feed?.sections.find(item => item.category === tab.id)
   const loaded = extra[tab.id] ?? []
-  const entries: TabEntry[] = section && loaded.length
+  const awardEntries: TabEntry[] = (awardPage?.items ?? []).map(item => ({
+    key: item.key,
+    item,
+    awards: item.awards ?? (item.award ? [item.award] : []),
+    node: <DiscoveryCard key={item.key} spot={toSpot(item)} reason={item.reason} variant="ranking" {...actions} />,
+  }))
+  const entries: TabEntry[] = activeAward
+    ? awardEntries
+    : section && loaded.length
     ? [...tab.entries, ...loaded.filter(item => !tab.entries.some(entry => entry.key === item.key))
-      .map(item => ({ key: item.key, node: <DiscoveryCard key={item.key} spot={toSpot(item)} reason={item.reason} variant="ranking" {...actions} /> }))]
+      .map(item => ({ key: item.key, item, awards: item.awards ?? (item.award ? [item.award] : []), node: <DiscoveryCard key={item.key} spot={toSpot(item)} reason={item.reason} variant="ranking" {...actions} /> }))]
     : tab.entries
   const previewKeys = tab.previewKeys
-  const preview = previewKeys?.length
+  const preview = !activeAward && previewKeys?.length
     ? entries.filter(entry => previewKeys.includes(entry.key)).slice(0, 3)
     : entries.slice(0, 3)
   const visible = open ? entries.slice(0, shown) : preview
   const choose = (id: string) => { setCur(id); setOpen(false); setShown(PAGE) }
+  const chooseAward = (filter: AwardFilter) => {
+    setAwardFilter(filter)
+    setAwardPage(null)
+    setOpen(false)
+    setShown(PAGE)
+  }
+  const chooseFacet = (setter: (value: string) => void, value: string) => {
+    setter(value)
+    setAwardPage(null)
+    setOpen(false)
+    setShown(PAGE)
+  }
+  const total = activeAward ? (awardPage?.total ?? 0) : (section?.total ?? tab.total)
+  const nextCursor = activeAward ? awardPage?.nextCursor : section?.nextCursor
   const more = async () => {
+    if (activeAward) {
+      if (!nextCursor || !cityId || awardLoading) return
+      setAwardLoading(true)
+      const page = await loadAwardPage(cityId, awardFilter, {
+        ...(awardPrice ? { price: awardPrice } : {}),
+        ...(awardTag ? { tag: awardTag } : {}),
+        ...(awardArea ? { area: awardArea } : {}),
+        cursor: nextCursor,
+        limit: PAGE * 2,
+      })
+      setAwardLoading(false)
+      if (!page) { setAwardError('다음 선정 목록을 불러오지 못했어요.'); return }
+      const known = new Set((awardPage?.items ?? []).map(item => item.key))
+      const fresh = page.items.filter(item => !known.has(item.key))
+      setAwardPage(previous => previous
+        ? { ...previous, items: [...previous.items, ...fresh], total: page.total, nextCursor: page.nextCursor, awardFacets: page.awardFacets ?? previous.awardFacets }
+        : page)
+      // 새로 받은 만큼 바로 펼쳐서 '불러오기'를 누른 뒤 또 '더 보기'를 누르게 하지 않는다.
+      if (fresh.length) setShown(value => value + fresh.length)
+      onPage?.(page)
+      return
+    }
     const next = section?.nextCursor
     if (!next || !cityId || loading) return
     setLoading(tab.id)
@@ -321,11 +409,55 @@ function CurationTabs({ tabs, attribution, cityId, feed, actions, onPage }: {
       </div>
       <div id={base + 'panel'} role="tabpanel" aria-labelledby={base + tab.id}>
         <p className="discover-tab-criteria"><b className="discover-basis">{tab.basis}</b>{tab.criteria}</p>
+        {isAward && (
+          <div className="award-filter-block">
+            <div className="award-filters" role="group" aria-label="선정 유형 필터">
+              {AWARD_FILTERS.map(filter => (
+                <FilterChip key={filter.id} active={awardFilter === filter.id}
+                  ariaLabel={`${filter.label} 선정만 보기`}
+                  onClick={() => chooseAward(filter.id)}>
+                  {filter.label} <small>{awardFacets?.counts[filter.id] ?? (filter.id === 'all' ? tab.total : 0)}</small>
+                </FilterChip>
+              ))}
+            </div>
+            <div className="award-selects" role="group" aria-label="선정 음식점 세부 필터">
+              {!!awardFacets?.prices.length && (
+                <label><span>가격대</span><select value={awardPrice} onChange={e => chooseFacet(setAwardPrice, e.target.value)}>
+                  <option value="">전체</option>
+                  {awardFacets.prices.map((price: AwardFacet) => <option key={price.value} value={price.value}>{price.label} ({price.count})</option>)}
+                </select></label>
+              )}
+              {!!awardFacets?.tags.length && (
+                <label><span>음식 종류</span><select value={awardTag} onChange={e => chooseFacet(setAwardTag, e.target.value)}>
+                  <option value="">전체</option>
+                  {awardFacets.tags.map((tag: AwardFacet) => <option key={tag.value} value={tag.value}>{tag.label} ({tag.count})</option>)}
+                </select></label>
+              )}
+              {!!awardFacets?.areas.length && (
+                <label><span>지역</span><select value={awardArea} onChange={e => chooseFacet(setAwardArea, e.target.value)}>
+                  <option value="">전체</option>
+                  {awardFacets.areas.map((area: AwardFacet) => <option key={area.value} value={area.value}>{area.label} ({area.count})</option>)}
+                </select></label>
+              )}
+            </div>
+            <p className="award-source">
+              최신 발표 연도가 확인되지 않은 선정은 현재 선정으로 표시하지 않아요.
+              {' '}<a href={awardSourceUrl(awardFilter, cityId ?? 'osaka')} target="_blank" rel="noreferrer">공식 선정 명단 ↗</a>
+            </p>
+          </div>
+        )}
+        {activeAward && awardLoading && <p className="discover-tab-note" role="status">선정 목록을 불러오는 중…</p>}
+        {activeAward && !awardLoading && awardError && <p className="discover-tab-note" role="alert">{awardError}</p>}
+        {activeAward && !awardLoading && !awardError && !entries.length && (
+          <EmptyState title="조건에 맞는 선정 음식점이 없어요."
+            description="타베로그·미쉐린의 전체 명단은 이용 조건에 따라 공식 페이지에서 확인할 수 있어요."
+            action={<a className="btn" href={awardSourceUrl(awardFilter, cityId ?? 'osaka')} target="_blank" rel="noreferrer">공식 선정 명단 보기 ↗</a>} />
+        )}
         <div className="discover-items discover-ranking" key={tab.id + (open ? '-all' : '-preview')}>{visible.map(entry => entry.node)}</div>
-        {(section?.total ?? tab.total) > 3 && (
+        {total > 3 && (
           <button type="button" className="discover-more" aria-expanded={open}
             onClick={() => { setOpen(value => !value); setShown(PAGE) }}>
-            {open ? '접기' : `전체보기 ${section?.total ?? tab.total}`}
+            {open ? '접기' : `전체보기 ${total}`}
           </button>
         )}
         {open && entries.length > shown && (
@@ -333,13 +465,13 @@ function CurationTabs({ tabs, attribution, cityId, feed, actions, onPage }: {
             더 보기 ({shown}/{entries.length})
           </button>
         )}
-        {open && section?.nextCursor && entries.length <= shown && (
-          <button type="button" className="discover-more" disabled={loading === tab.id} onClick={() => void more()}>
-            {loading === tab.id ? '불러오는 중…' : '검증된 다음 20곳 불러오기'}
+        {open && nextCursor && entries.length <= shown && (
+          <button type="button" className="discover-more" disabled={loading === tab.id || awardLoading} onClick={() => void more()}>
+            {loading === tab.id || awardLoading ? '불러오는 중…' : '검증된 다음 20곳 불러오기'}
           </button>
         )}
-        {open && (section?.total ?? tab.total) > entries.length && !section?.nextCursor && (
-          <p className="discover-tab-note">검증 {(section?.total ?? tab.total)}곳 중 {entries.length}곳을 표시합니다.</p>
+        {open && total > entries.length && !nextCursor && (
+          <p className="discover-tab-note">검증 {total}곳 중 {entries.length}곳을 표시합니다.</p>
         )}
         {attribution && <p className="discover-attribution">{attribution}</p>}
       </div>
@@ -378,6 +510,23 @@ export function DiscoveryFeed({ city, today, rating, actions, dishes, onDish, ne
   const opening = dbNew.length ? dbNew : ranked(bySuffix('new'))
   const recent = dbTrending.length ? dbTrending : ranked(bySuffix('recent'))
   const social = dbSns.length ? dbSns : ranked(bySuffix('clips'))
+  const entryOf = (item: DiscoveryItem): TabEntry => {
+    const awards = item.awards ?? (item.award ? [item.award] : [])
+    return {
+      key: item.key,
+      item,
+      awards,
+      node: <DiscoveryCard key={item.key} spot={toSpot(item)} reason={item.reason} variant="ranking" {...actions} />,
+    }
+  }
+  const staticEntry = (spot: Spot, reason?: string): TabEntry => {
+    const awards = awardsOfSources(spot.evidence?.sources ?? [])
+    return {
+      key: spot.key,
+      awards,
+      node: <DiscoveryCard key={spot.key} spot={spot} reason={awardReason(awards) ?? reason} variant="ranking" {...actions} />,
+    }
+  }
   const tabs: Tab[] = ([['local', '현지인 추천'], ['korean', '한국인 여행객'], ['queue', '줄 서는 맛집'], ['award', '미쉐린·타베로그 선정'], ['budget', '가성비'], ['table', city.name + '식 한 끼']] as const)
     .map(([suffix, label]) => {
       const section = liveByCategory.get(suffix)
@@ -388,10 +537,7 @@ export function DiscoveryFeed({ city, today, rating, actions, dishes, onDish, ne
           criteria: section.deck + ' ' + section.criteria,
           basis: section.basis,
           total: section.total,
-          entries: section.items.map(item => ({
-            key: item.key,
-            node: <DiscoveryCard key={item.key} spot={toSpot(item)} reason={item.reason} variant="ranking" {...actions} />,
-          })),
+          entries: section.items.map(entryOf),
           previewKeys: section.previewKeys,
         }
       }
@@ -403,7 +549,7 @@ export function DiscoveryFeed({ city, today, rating, actions, dishes, onDish, ne
         criteria: s ? s.deck + ' ' + CRITERIA[s.mode] : '',
         basis: s ? basisOf(s.mode) : '',
         total: items.length,
-        entries: items.map(x => ({ key: x.spot.key, node: <DiscoveryCard key={x.spot.key} spot={x.spot} reason={x.reason} variant="ranking" {...actions} /> })),
+        entries: items.map(x => staticEntry(x.spot, x.reason)),
         previewKeys: items.slice(0, 3).map(x => x.spot.key),
       }
     })

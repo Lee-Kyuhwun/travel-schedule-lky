@@ -7,7 +7,7 @@ sources: [src/convini.ts, src/convini.test.ts, src/ConviniScreen.tsx, src/TripHo
 
 # 일본 편의점 도감과 사올 것 연동
 
-오사카·교토·나라 여행 홈에서 편의점 상품을 발견하고, 상세를 확인한 뒤 기존 **사올 것 리스트**에 바로 담아 예산·면세 계산까지 잇는 기능. 새 화면은 `src/ConviniScreen.tsx`, 상품 데이터와 순수 로직은 `src/convini.ts`에 있다.
+오사카·교토·나라 여행 홈에서 편의점 상품을 발견하고, 상세를 확인한 뒤 기존 **사올 것 체크리스트**에 바로 담는 기능. 새 화면은 `src/ConviniScreen.tsx`, 상품 데이터와 순수 로직은 `src/convini.ts`에 있다.
 
 ## 조사와 데이터 이용 조건
 
@@ -72,23 +72,14 @@ sources: [src/convini.ts, src/convini.test.ts, src/ConviniScreen.tsx, src/TripHo
 
 상품 카드의 `담기`와 상세의 `사올 것에 담기`가 같은 `appendProduct()`를 쓴다.
 
-- 자동 입력: 상품명, 사진(로컬 `/convini/*.jpg`), 가격(세금 포함), 판매처(브랜드 라벨), 원본 링크·출처 라벨, 사용 목적, 일본어명 메모.
-- `useFor`: `eat`(현지에서 먹기) / `bring`(한국에 가져오기). 상품의 `bringHome`으로 기본값을 정하고 상세에서 바꿀 수 있다.
-- 중복 방지: 원본 링크가 같거나 `상품명 + 판매처`가 같으면 담지 않는다. 카드 버튼은 비활성화되고 상세는 `이미 담았어요`로 바뀐다.
-- 기존 사올 것 시트에서 수량·메모·가격·구매 완료를 수정한다. 브랜드 라벨이 `store`에 들어가므로 기존 `shopGroups()`가 브랜드별 묶음으로 보여 준다.
-- 예산·면세 계산은 기존 `shopAmount()`·`shopGroups()`·`shopSummary()`를 그대로 탄다. 면세는 매장·구매일·상품 조건을 사용자가 확인해야 계산되며, 도감이 자동으로 면세를 적용하지 않는다.
+- 자동 입력: 상품명, 사진(로컬 `/convini/*.jpg`), 가격(공식 표시가, 세금 포함 1개), 원본 링크·출처 라벨, 일본어명 메모.
+- 사올 것 모델은 2026-11-29에 **상품명·전체 가격·메모·사진·완료**로 단순해졌다. `store`·`useFor`·수량·세율은 자동 입력하지 않는다.
+- 중복 방지: 원본 링크가 같거나 상품명이 같으면 담지 않는다. 카드 버튼은 비활성화되고 상세는 `이미 담았어요`로 바뀐다.
+- 담은 뒤에는 사올 것 시트에서 전체 가격·메모·사진·구매 완료를 수정한다. 브랜드별 묶음·면세 계산은 없다.
 
 ### 스키마
 
-`20261128200000_shopping_source.sql`은 기존 `shopping_items`에 nullable 컬럼 3개를 더한다.
-
-| 컬럼 | 제약 |
-|---|---|
-| `source_url` | null 또는 `https://`로 시작하는 1~1000자 |
-| `source_label` | null 또는 1~100자 |
-| `use_for` | null, `eat`, `bring` |
-
-`save_trip(p jsonb)`을 `create or replace`로 다시 정의해 세 필드를 저장한다. 모두 nullable이라 기존 행과 이전 앱 버전은 호환된다. 로컬 Supabase와 원격 프로젝트 `fpaipezxxykjxbzkptpb`에 적용했고, 원격은 SQL Editor에서 `Success. No rows returned`를 확인했다.
+`20261128200000_shopping_source.sql`의 `source_url`·`source_label`은 계속 사용한다. `use_for` 컬럼은 DB에 남아 있지만 새 앱은 쓰지 않는다. `save_trip(p jsonb)`은 새 쇼핑 JSON의 `price`·`memo`·`image`·`sourceUrl`·`sourceLabel`만 저장하고 나머지는 NULL로 둔다. 로컬 Supabase와 원격 프로젝트 `fpaipezxxykjxbzkptpb`에는 2026-11-28에 적용했고, 2026-11-29 간소화는 DB 마이그레이션 없이 앱 호환만으로 처리했다.
 
 ## 반응형
 
@@ -108,11 +99,11 @@ sources: [src/convini.ts, src/convini.test.ts, src/ConviniScreen.tsx, src/TripHo
 
 ## 검증
 
-- `npm run check`: `tsc --noEmit` + **129/129** 테스트 통과. `src/convini.test.ts` 8개가 카탈로그 필수 필드·공식 https 원본·금지 출처, 한·일 검색, 브랜드/카테고리/한정/테마 조합, 가격·신상 정렬, 인기순 근거, `ShopItem` 변환, 중복 방지, 가격·환율·출시일 표시를 검사한다.
+- `npx tsc --noEmit` 통과, `npm test` **193/193** 통과. `src/convini.test.ts` 8개가 카탈로그 필수 필드·공식 https 원본·금지 출처, 한·일 검색, 브랜드/카테고리/한정/테마 조합, 가격·신상 정렬, 인기순 근거, `ShopItem` 변환(전체 가격·원본·사진), 이름/원본 중복 방지, 가격·환율·출시일 표시를 검사한다.
 - Playwright Chromium(로컬 `127.0.0.1:3010`, 임시 로컬 Supabase 계정)으로 다음을 실제 DOM에서 확인했다.
   - 33개 로드, `明太子` 검색 1개, 로손 필터 4개, 아이스크림 카테고리, 한정 5개, 가격 오름/내림, 신상품순 복귀.
   - `파미치키` 상세: `¥248`, 패밀리마트 공식 원본 링크·`target=_blank`, 일본어 복사 안내.
-  - 상세에서 `한국에 가져오기`·수량 2·메모로 추가 → 사올 것 행에 원본 링크·사용 목적·`¥496` 확인. 가격 260·수량 3·메모 수정 → `¥780`, 새로고침 뒤에도 가격·수량·메모·원본·사용 목적 유지. 구매 완료 체크도 새로고침 뒤 유지.
+  - 상세에서 메모를 넣어 추가 → 사올 것 행에 원본 링크·가격 확인. 새 모델에서는 수량·사용 목적 입력을 제거했으므로 이 흐름은 `tests/e2e/shopping-list.spec.ts`에서 새 화면 기준으로 다시 검증했다.
   - 카드 `담기` 후 `담음` 비활성화(중복 차단).
   - 여행 홈 선반 5개·브랜드 카드 5개·대표 카드 20개, `SNS 픽` 문구에 `인기 순위가 아니라` 포함. `전체보기` → 테마 딥링크, 브랜드 카드 → 로손 4개 딥링크.
   - 344/390/673/1280px 그리드 1/2/3/5열, 가로 넘침 0, 673px 상세 폭 649 이하.

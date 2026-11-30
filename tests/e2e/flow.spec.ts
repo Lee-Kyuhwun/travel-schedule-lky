@@ -62,6 +62,8 @@ test('여행을 만들고 장소를 저장·편성한 뒤 다시 접속해도 �
   await page.getByLabel('종료일').fill('2027-03-12')
   await expect(page.getByText('3일 일정이 만들어져요')).toBeVisible()
   await page.getByRole('button', { name: '저장', exact: true }).click()
+  // 새 여행은 여행 홈이 먼저 열린다. 일정 편집 화면으로 들어간 뒤 계속 검증한다.
+  await page.getByRole('button', { name: '내 일정 보기' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'E2E 오사카 여행' })).toBeVisible()
   await saved(page)
   await expect(page.getByRole('tab', { name: /3일차/ })).toBeVisible()
@@ -71,7 +73,7 @@ test('여행을 만들고 장소를 저장·편성한 뒤 다시 접속해도 �
   if (mobile) await page.getByRole('button', { name: '장소 탐색' }).click()
   // 지도가 첫 화면 영역을 알려 줄 때까지 기다린다 (그 전에 검색하면 앱이 '지도가 아직 준비되지 않았어요' 를 보여준다)
   await expect(page.locator('.map-find')).toBeVisible({ timeout: 30_000 })
-  await page.getByLabel('장소 검색').fill('도톤보리 라멘')
+  await page.getByLabel('장소 검색').first().fill('도톤보리 라멘')
   await page.getByRole('button', { name: '검색', exact: true }).click()
   const firstCard = page.locator('.pcard').first()
   await expect(firstCard).toBeVisible({ timeout: 30_000 })
@@ -81,6 +83,9 @@ test('여행을 만들고 장소를 저장·편성한 뒤 다시 접속해도 �
 
   // 5. 즐겨찾기(보관함) 저장
   await firstCard.getByRole('button', { name: '보관함에 저장' }).click()
+  // 저장 전에 보관함에 표시할 이름을 입력하는 폼이 열린다.
+  await firstCard.getByLabel('가게 이름 (필수)').fill(placeName)
+  await firstCard.locator('form').getByRole('button', { name: '보관함에 저장' }).click()
   await expect(firstCard.getByRole('button', { name: '저장됨' })).toBeVisible()
   await saved(page)
 
@@ -138,7 +143,8 @@ test('여행을 만들고 장소를 저장·편성한 뒤 다시 접속해도 �
   await verifyPlan()
 
   // 9. 로그아웃 → 다시 로그인해도 복원
-  await page.getByRole('button', { name: mobile ? '여행 홈' : '내 여행으로' }).click()
+  await page.getByRole('button', { name: mobile ? '여행 홈' : '여행 홈으로', exact: true }).click()
+  await page.getByRole('button', { name: '내 여행 목록으로' }).click()
   await signOut(page)
   await signIn(page, email)
   await expect(page.getByRole('heading', { name: 'E2E 오사카 여행' }).first()).toBeVisible()
@@ -199,7 +205,8 @@ test('여행을 만들고 장소를 저장·편성한 뒤 다시 접속해도 �
   await sheet.getByRole('button', { name: '닫기', exact: true }).click()
 
   // 여행 삭제까지
-  await page.getByRole('button', { name: mobile ? '여행 홈' : '내 여행으로' }).click()
+  await page.getByRole('button', { name: mobile ? '여행 홈' : '여행 홈으로', exact: true }).click()
+  await page.getByRole('button', { name: '내 여행 목록으로' }).click()
   await page.getByRole('button', { name: '삭제', exact: true }).click()
   await expect(page.getByRole('heading', { name: '첫 여행을 만들어보세요' })).toBeVisible()
   await saved(page)

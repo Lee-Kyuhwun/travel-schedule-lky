@@ -12,7 +12,7 @@
 // 지도 카드·보관함·여행 탐색에서 같은 모양을 쓰도록 한 곳에 모았다.
 // 사진은 Google Places 사진 URL 을 그대로 쓰고(저장하지 않음), 출처(작성자)를 사진마다 표기한다.
 import { useEffect, useRef, useState } from 'react'
-import { catOf, placeUrl, ratingLabel, type PlaceInfo } from './logic'
+import { catOf, placeUrl, ratingLabel, tabelogLink, type PlaceInfo } from './logic'
 import { I, Icon } from './Cover'
 import { nativeOf, placeQuotaDead, retryDetail, useDetail, PLACE_QUOTA_MESSAGE } from './places'
 import { useCommonsPhotos } from './photos'
@@ -43,9 +43,11 @@ export type PlaceDetailProps = {
   inPlan?: boolean
 }
 
-// 길찾기 URL: 목적지만 지정하면 Google 지도가 현재 위치에서 길을 안내한다
-const directionsUrl = (p: PlaceInfo) =>
-  `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(p.name)}&destination_place_id=${encodeURIComponent(p.id)}`
+// 길찾기 URL: 목적지만 지정하면 Google 지도가 현재 위치에서 길을 안내한다.
+// OSM 대체 ID(pinlog-...)는 Google Place ID 가 아니므로 이름+좌표로 목적지를 지정한다.
+const directionsUrl = (p: PlaceInfo) => p.id.startsWith('pinlog-')
+  ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${p.lat},${p.lng}`)}`
+  : `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(p.name)}&destination_place_id=${encodeURIComponent(p.id)}`
 
 // 로딩에 실패한 사진 URL. 모듈 스코프(Java 의 static Set)라 카드를 닫았다 다시 열어도
 // 같은 URL 을 <img> 로 또 걸지 않는다 → 실패한 이미지를 반복 요청하지 않는다.
@@ -74,11 +76,16 @@ export function PlaceDetail({ place: p, alias, saved, onToggleSave, onClose, add
   const rd = rich && typeof rich === 'object' ? rich : null
   // 검색 시점 또는 상세 조회 시점의 현재 영업 여부
   const openNow = rd?.openNow ?? p.openNow
-  // 현지 원문 이름 (일본·중국 등). 없으면 표시하지 않는다
-  const native = rd?.nativeName ?? nativeOf(p.id)?.name
-  // 영어로 오는 소개·후기 요약은 한국어로 바꿔 보여준다 (실패하면 숨김)
-  const summaryKo = useKoText(rd?.summary)
+  // 현지 원문 이름 (일본·중국 등). Google 상세가 없으면 OSM 카탈로그 원문을 쓴다.
+  const native = rd?.nativeName ?? nativeOf(p.id)?.name ?? p.nativeName
+  // 영어로 오는 소개·후기 요약은 한국어로 바꿔 보여준다 (실패하면 숨김).
+  // Google 요약이 없으면 DB 카탈로그의 한 줄 소개를 쓴다.
+  const summaryKo = useKoText(rd?.summary ?? p.intro)
   const gistKo = useKoText(rd?.reviewSummary?.text)
+  // OSM에서 확인된 값은 Google 상세가 없어도 표시한다. 없으면 항목 자체를 숨긴다.
+  const website = rd?.website ?? p.website
+  const hours = rd?.hours ?? p.openingHours
+  const tabelog = tabelogLink(p, { name: rd?.nativeName ?? p.nativeName, area: rd?.nativeArea ?? p.area })
   // 카테고리 라벨
   const cat = catOf(p.cat)?.label ?? '장소'
   // 제목: 별칭 > 한국어 이름
@@ -166,7 +173,7 @@ export function PlaceDetail({ place: p, alias, saved, onToggleSave, onClose, add
             {p.rating != null
               ? <small className="rating"><span className="pd-star" aria-hidden="true">★</span> {p.rating.toFixed(1)} <span className="pd-count">({(p.ratingCount ?? 0).toLocaleString('ko-KR')}) · Google</span></small>
               : <small className="rating none">{ratingLabel(p)}</small>}
-            {rd?.price && <small className="pd-price">{rd.price}</small>}
+            {(rd?.price ?? p.priceLabel) && <small className="pd-price">{rd?.price ?? p.priceLabel}</small>}
           </span>
         </div>
       </div>
@@ -206,13 +213,14 @@ export function PlaceDetail({ place: p, alias, saved, onToggleSave, onClose, add
       {rich === 'loading' && <p className="hint">장소 정보 불러오는 중…</p>}
       {p.minimal && rich !== 'loading' && rich !== 'error' && (
         <p className="hint pd-minimal">
-          저장된 이름·좌표로 표시하고 있어요. 평점·사진·영업시간은 필요할 때만 불러옵니다.
-          {' '}
-          <button type="button" className="link" onClick={() => retryDetail(p.id, p.country)}>Google 정보 불러오기</button>
+          {p.id.startsWith('pinlog-')
+            ? `DB·OpenStreetMap 정보로 표시하고 있어요. ${p.openingHours ? '영업시간은 OSM 원문이며, ' : ''}평점·리뷰·사진은 확인되지 않았습니다.`
+            : <>저장된 이름·좌표로 표시하고 있어요. 평점·사진·영업시간은 필요할 때만 불러옵니다.{' '}
+              <button type="button" className="link" onClick={() => retryDetail(p.id, p.country)}>Google 정보 불러오기</button></>}
         </p>
       )}
-      {/* 최소 카드도 한도 상태를 숨기지 않는다. 버튼을 누르기 전에 왜 평점·사진이 없는지 알 수 있다. */}
-      {p.minimal && rich !== 'loading' && rich !== 'error' && placeQuotaDead() && (
+      {/* 최소 카드도 한도 상태를 숨기지 않는다. Google ID 가 없으면 호출 자체가 없으므로 표시하지 않는다. */}
+      {p.minimal && !p.id.startsWith('pinlog-') && rich !== 'loading' && rich !== 'error' && placeQuotaDead() && (
         <p className="hint">{PLACE_QUOTA_MESSAGE}</p>
       )}
       {rich === 'error' && (
@@ -262,15 +270,15 @@ export function PlaceDetail({ place: p, alias, saved, onToggleSave, onClose, add
       {/* ⑤ 기본정보 (회색 상자: 라벨 + 값) */}
       <dl className="pd-info">
         <div><dt>주소</dt><dd>{p.address}</dd></div>
-        {rd?.website && <div><dt>홈페이지</dt><dd><a href={rd.website} target="_blank" rel="noreferrer">{rd.website.replace(/^https?:\/\//, '').replace(/\/$/, '')}</a></dd></div>}
+        {website && <div><dt>홈페이지</dt><dd><a href={website} target="_blank" rel="noreferrer">{website.replace(/^https?:\/\//, '').replace(/\/$/, '')}</a></dd></div>}
+        {p.phone && <div><dt>전화</dt><dd><a href={`tel:${p.phone.replace(/[^\d+]/g, '')}`}>{p.phone}</a></dd></div>}
+        {p.sourceUrl && <div><dt>출처</dt><dd><a href={p.sourceUrl} target="_blank" rel="noreferrer">{p.sourceLabel ?? '원문'}</a></dd></div>}
         <div><dt>더 보기</dt><dd className="pd-links">
           <a href={placeUrl(p)} target="_blank" rel="noreferrer">Google 지도</a>
           {rd?.photosUrl && <a href={rd.photosUrl} target="_blank" rel="noreferrer">사진</a>}
           {rd?.reviewsUrl && <a href={rd.reviewsUrl} target="_blank" rel="noreferrer">후기</a>}
-          {/* 일본 음식점: 타베로그는 일본어 상점명으로 검색해야 매장이 나온다 */}
-          {p.country === 'JP' && catOf(p.cat)?.food && (
-            <a href={`https://tabelog.com/rstLst/?vs=1&sa=${encodeURIComponent(rd?.nativeArea ?? p.area ?? '')}&sk=${encodeURIComponent(rd?.nativeName ?? p.name)}`} target="_blank" rel="noreferrer">타베로그</a>
-          )}
+          {/* 일본 음식점: 검증된 상세 URL이 없으면 일본어 상점명 검색 링크만 제공한다 */}
+          {tabelog && <a href={tabelog} target="_blank" rel="noreferrer">타베로그</a>}
         </dd></div>
       </dl>
 
@@ -289,11 +297,12 @@ export function PlaceDetail({ place: p, alias, saved, onToggleSave, onClose, add
       )}
 
       {/* ⑦ 이용 가능 시간 (오늘 기준, 영업 여부 배지) */}
-      {(openNow !== undefined || rd?.hours) && (
+      {(openNow !== undefined || hours) && (
         <div className="pd-hours-box">
           <span>이용 가능 시간</span>
           {openNow !== undefined && <em className={'pd-open ' + (openNow ? 'on' : 'off')}>{openNow ? '영업 중' : '영업 종료'}</em>}
-          {rd?.hours && <b className="pd-hours">{rd.hours}</b>}
+          {hours && <b className="pd-hours">{hours}</b>}
+          {!rd?.hours && p.openingHours && <small className="pd-hours-src">OpenStreetMap 원문</small>}
         </div>
       )}
 

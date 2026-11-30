@@ -1,0 +1,10 @@
+{
+  "version": "2.2.3",
+  "tag": "v2.2.3",
+  "commit": "c05b2d6614f62f6db0047669aa4eefb223d478f9",
+  "source": "https://github.com/affaan-m/ECC",
+  "license": "MIT",
+  "vendorDir": "vendor/ecc",
+  "installedAt": "2026-11-30",
+  "notes": "공식 태그 v2.2.3의 커밋을 그대로 vendoring했다. hooks/와 workflows/는 Claude Code 전용이라 복사하지 않았다."
+}

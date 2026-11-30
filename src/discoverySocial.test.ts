@@ -113,14 +113,19 @@ test('최근성·독립 발행처·확인된 반응만 점수에 넣고 120일�
   assert.equal(two.popularityVerified, false)
 
   const measured = snsTrendSignals(place('a', '新店', '신점'), [
-    evidence('a', { engagement: { value: 900, max: 1000, capturedAt: '2026-11-28' } }),
+    evidence('a', { engagement: { value: 900, max: 1000, capturedAt: '2026-11-28', metric: 'views' } }),
   ], TODAY)
   assert.equal(measured.popularityVerified, true)
   assert.ok(measured.parts.some(part => part.label.includes('확인된 반응')))
+  // 값의 크기(max 정규화)로 점수를 바꾸지 않는다. 실제 지표가 확인됐다는 사실만 반영한다.
+  const smaller = snsTrendSignals(place('a', '新店', '신점'), [
+    evidence('a', { engagement: { value: 9, max: 1000, capturedAt: '2026-11-28', metric: 'views' } }),
+  ], TODAY)
+  assert.equal(smaller.score, measured.score)
 })
 
 test('광고 표시 글은 후보에서 빼고, 일부만 광고면 점수를 깎는다', () => {
-  const adOnly = snsTrendSignals(place('a', '新店', '신점'), [evidence('a', { ad_disclosure: true })], TODAY)
+  const adOnly = snsTrendSignals(place('a', '新店', '신점'), [evidence('a', { ad_disclosure: true, ad_status: 'ad' })], TODAY)
   assert.equal(adOnly.eligible, false)
   const mixed = snsTrendSignals(place('a', '新店', '신점'), [
     evidence('a'),

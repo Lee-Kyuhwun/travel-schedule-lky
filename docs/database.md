@@ -1,6 +1,8 @@
 # 데이터베이스 설계 (Supabase PostgreSQL)
 
-마이그레이션: `supabase/migrations/20261116000000_init.sql` 부터 `20261128130000_shopping_taxfree.sql` 까지 · 타입: `src/lib/database.types.ts` (`npm run db:types` 로 재생성)
+마이그레이션: `supabase/migrations/20261116000000_init.sql` 부터 `20261130120000_discovery_social_integrity.sql` 까지 · 타입: `src/lib/database.types.ts` (`npm run db:types` 로 재생성)
+
+2026-11-30 로컬 확인: `npx supabase migration list`에서 위 최신 migration까지 로컬 DB 적용을 확인했고, `npm run test:rls:local` **14/14**를 통과했다. 원격 DB에는 적용하지 않았다. 배포 전 절차는 [지도·POI 운영 반영](map-poi-release.md)을 따른다.
 
 ## ERD
 
@@ -30,7 +32,7 @@ erDiagram
   FLIGHTS { uuid id PK uuid trip_id FK int position text flight_no text from_code date dep_date time dep_time text to_code date arr_date time arr_time }
   STAYS { uuid id PK uuid trip_id FK int position uuid place_id FK text alias date check_in date check_out int[] day_indexes "비면 날짜로 계산" }
   CHECKLIST_ITEMS { uuid id PK uuid trip_id FK int position text text boolean done }
-  SHOPPING_ITEMS { uuid id PK uuid trip_id FK int position text text boolean done int qty text image int price_yen "1엔 정수" text price_mode "included | excluded" numeric tax_rate "0~100" boolean tax_free "null=미확인" text tax_free_counter text store date purchased_on text memo numeric refund_fee_pct }
+  SHOPPING_ITEMS { uuid id PK uuid trip_id FK int position text text boolean done text image int price_yen "새 행: 전체 금액 | 이전 행: 단가" int qty "이전 행 호환" text price_mode "이전 행 호환" numeric tax_rate "이전 행 호환" boolean tax_free "이전 행 호환" text tax_free_counter "이전 행 호환" text store "이전 행 호환" date purchased_on "이전 행 호환" text memo numeric refund_fee_pct "이전 행 호환" }
   EXPENSES { uuid id PK uuid trip_id FK int position date spent_on text title numeric amount text currency }
   SAVED_PLACES { uuid id PK uuid user_id FK uuid place_id FK "UNIQUE(user_id, place_id)" text alias text note int position }
   COLLECTIONS { uuid id PK uuid user_id FK text name "UNIQUE(user_id, name)" int position }
@@ -51,13 +53,13 @@ erDiagram
 | 삭제 | 여행 삭제 → 자식 `cascade`. 일정·보관함이 참조 중인 장소는 `restrict`. 계정 삭제 → 전부 `cascade` |
 | Google 데이터 | **Place ID 만 영구 저장**. 이름·주소·평점·좌표·리뷰는 저장하지 않고 열 때마다 조회 (약관 준수). `places_shape` CHECK 가 google 행에 다른 값이 들어가는 것을 막는다 |
 | 직접 등록 장소 | `provider = 'custom'` + `owner_id` 로 구분 (스키마·RLS 준비됨, 화면은 아직 없음) |
-| 쇼핑 금액 | 가격은 **1엔 단위 정수** `price_yen`. 세전가·세액·환급액 같은 파생 금액은 저장하지 않고 `src/logic.ts`의 `shopAmount`가 원본에서 계산한다. 세율·수수료만 `numeric(5,2)` |
+| 쇼핑 금액 | 새 화면은 상품의 **전체 구매 금액**을 1엔 단위 정수 `price_yen`에 저장한다. `qty`·`price_mode`·`tax_rate`는 이전 행을 읽어 전체 금액으로 변환하기 위한 호환 컬럼이며 새 저장에서는 쓰지 않는다. 세전가·세액·환급액은 더 이상 계산·저장하지 않는다 |
 
 ## 쓰기 경로 (트랜잭션)
 
 화면은 테이블에 직접 쓰지 않고 두 RPC 를 부릅니다. 둘 다 `security invoker` 라 호출자의 RLS 가 그대로 적용됩니다.
 
-- `save_trip(p jsonb)` — 여행 한 건과 일정·항공·숙소·준비물·쇼핑·가계부를 **한 트랜잭션**으로 저장. 일정 이동·순서 변경이 중간 상태로 남지 않는다. 기간과 일차 수가 다르면 거부. `20261128130000_shopping_taxfree.sql`에서 쇼핑 확장 컬럼과 `stays.day_indexes`를 저장하도록 재정의했다.
+- `save_trip(p jsonb)` — 여행 한 건과 일정·항공·숙소·준비물·쇼핑·가계부를 **한 트랜잭션**으로 저장. 일정 이동·순서 변경이 중간 상태로 남지 않는다. 기간과 일차 수가 다르면 거부. 새 쇼핑 앱은 `price`(전체 금액)·`memo`·`image`·`sourceUrl`만 보내고, RPC는 빠진 이전 필드를 NULL로 저장한다.
 - `save_library(p_vault jsonb, p_collections jsonb)` — 보관함과 컬렉션을 한 번에 맞춘다(추가·수정·삭제).
 
 ## RLS 요약

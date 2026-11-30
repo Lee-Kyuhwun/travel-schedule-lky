@@ -11,11 +11,12 @@
 
 // 데이터 접근 계층 (Java 의 Repository). 화면 코드는 Supabase 를 직접 부르지 않고 이 모듈만 쓴다.
 // 읽기: 정규화된 테이블 → 앱 상태(AppState) 로 조립.  쓰기: 바뀐 부분만 RPC(트랜잭션)로 저장.
-import type { AppState, Collection, Item, PlaceRef, Trip } from '../logic.ts'
+import { legacyShopTotal, type AppState, type Collection, type Item, type PlaceRef, type Trip } from '../logic.ts'
 import type { Db } from './supabase/client.ts'
 
 // ── 조회 결과 행 타입 (DB 컬럼명 그대로. JPA 의 Projection DTO 에 해당) ──
-type PlaceJoin = { provider_place_id: string | null } | null
+// custom 장소는 provider_place_id 가 없으므로 places.id 로 `custom:<uuid>` 키를 만든다.
+type PlaceJoin = { id?: string; provider?: string; provider_place_id: string | null } | null
 export type TripRow = {
   id: string; name: string; city: string; country: string | null; start_date: string; end_date: string
   itinerary_items: { id: string; day_index: number; position: number; kind: string; alias: string | null; visit_time: string | null; stay_minutes: number | null; memo: string | null; places: PlaceJoin }[]
@@ -24,9 +25,8 @@ export type TripRow = {
   checklist_items: { id: string; position: number; text: string; done: boolean }[]
   shopping_items: {
     id: string; position: number; text: string; done: boolean; qty: number | null; image: string | null
-    price_yen: number | null; price_mode: string | null; tax_rate: number | null; tax_free: boolean | null
-    tax_free_counter: string | null; store: string | null; purchased_on: string | null; memo: string | null; refund_fee_pct: number | null
-    source_url: string | null; source_label: string | null; use_for: string | null
+    price_yen: number | null; price_mode: string | null; tax_rate: number | null; memo: string | null
+    source_url: string | null; source_label: string | null
   }[]
   expenses: { id: string; position: number; spent_on: string; title: string; amount: number; currency: string }[]
 }
@@ -35,11 +35,11 @@ export type CollectionRow = { id: string; name: string; position: number }
 
 // PostgREST 중첩 조회: 한 번의 요청으로 여행과 자식 행을 함께 가져온다 (JPA 의 fetch join)
 const TRIP_SELECT = `id, name, city, country, start_date, end_date,
-  itinerary_items(id, day_index, position, kind, alias, visit_time, stay_minutes, memo, places(provider_place_id)),
+  itinerary_items(id, day_index, position, kind, alias, visit_time, stay_minutes, memo, places(id, provider, provider_place_id)),
   flights(id, position, flight_no, from_code, dep_date, dep_time, to_code, arr_date, arr_time),
-  stays(id, position, alias, check_in, check_out, day_indexes, places(provider_place_id)),
+  stays(id, position, alias, check_in, check_out, day_indexes, places(id, provider, provider_place_id)),
   checklist_items(id, position, text, done),
-  shopping_items(id, position, text, done, qty, image, price_yen, price_mode, tax_rate, tax_free, tax_free_counter, store, purchased_on, memo, refund_fee_pct, source_url, source_label, use_for),
+  shopping_items(id, position, text, done, qty, image, price_yen, price_mode, tax_rate, memo, source_url, source_label),
   expenses(id, position, spent_on, title, amount, currency)`
 
 // position 오름차순 정렬용 비교자 (Comparator.comparingInt)
@@ -48,6 +48,10 @@ const byPos = (a: { position: number }, b: { position: number }) => a.position -
 const hm = (t: string) => t.slice(0, 5)
 // 양 끝 날짜를 포함한 일수
 const days = (start: string, end: string) => Math.round((Date.parse(end) - Date.parse(start)) / 864e5) + 1
+
+/** places 조인 행을 일정·보관함에서 쓰는 장소 키로 바꾼다. */
+export const placeKey = (p: PlaceJoin): string | null =>
+  !p ? null : p.provider === 'custom' && p.id ? `custom:${p.id}` : p.provider_place_id
 
 /** DB 행 → Trip (순수 함수라 DB 없이 단위 테스트할 수 있다). */
 export function toTrip(r: TripRow): Trip {
@@ -58,8 +62,8 @@ export function toTrip(r: TripRow): Trip {
     // 기간 밖 일차는 건너뛴다 (정상 경로에서는 생기지 않음)
     if (!day) continue
     if (it.kind === 'memo') { day.push({ id: it.id, kind: 'memo', text: it.memo ?? '' }); continue }
-    const placeId = it.places?.provider_place_id
-    // ponytail: 직접 등록(custom) 장소는 아직 화면이 없어 건너뛴다. 화면을 만들 때 PlaceInfo 로 매핑할 것.
+    const placeId = placeKey(it.places)
+    // 장소 행이 없거나 해석할 수 없는 참조만 건너뛴다. custom 장소는 좌표가 없어도 일정에 남긴다.
     if (!placeId) continue
     day.push({
       id: it.id, kind: 'place', placeId,
@@ -73,38 +77,43 @@ export function toTrip(r: TripRow): Trip {
   return {
     id: r.id, name: r.name, city: r.city, ...(r.country ? { country: r.country } : {}), start: r.start_date, end: r.end_date, days: list,
     flights: [...r.flights].sort(byPos).map(f => ({ id: f.id, no: f.flight_no, from: f.from_code, depDate: f.dep_date, depTime: hm(f.dep_time), to: f.to_code, arrDate: f.arr_date, arrTime: hm(f.arr_time) })),
-    stays: [...r.stays].sort(byPos).flatMap(s => (s.places?.provider_place_id
-      ? [{ id: s.id, placeId: s.places.provider_place_id, ...(s.alias ? { alias: s.alias } : {}), checkIn: s.check_in, checkOut: s.check_out, ...(s.day_indexes?.length ? { days: s.day_indexes } : {}) }] : [])),
+    stays: [...r.stays].sort(byPos).flatMap(s => {
+      const placeId = placeKey(s.places)
+      return placeId ? [{ id: s.id, placeId, ...(s.alias ? { alias: s.alias } : {}), checkIn: s.check_in, checkOut: s.check_out, ...(s.day_indexes?.length ? { days: s.day_indexes } : {}) }] : []
+    }),
     checklist: [...r.checklist_items].sort(byPos).map(c => ({ id: c.id, text: c.text, done: c.done })),
-    shopping: [...r.shopping_items].sort(byPos).map(s => ({
-      id: s.id, text: s.text, done: s.done,
-      ...(s.qty ? { qty: s.qty } : {}),
-      ...(s.image ? { image: s.image } : {}),
-      ...(s.price_yen != null ? { price: s.price_yen } : {}),
-      ...(s.price_mode === 'included' || s.price_mode === 'excluded' ? { priceMode: s.price_mode } : {}),
-      ...(s.tax_rate != null ? { taxRate: Number(s.tax_rate) } : {}),
-      ...(s.tax_free != null ? { taxFree: s.tax_free } : {}),
-      ...(s.tax_free_counter ? { taxFreeCounter: s.tax_free_counter } : {}),
-      ...(s.store ? { store: s.store } : {}),
-      ...(s.purchased_on ? { purchasedOn: s.purchased_on } : {}),
-      ...(s.memo ? { memo: s.memo } : {}),
-      ...(s.source_url ? { sourceUrl: s.source_url } : {}),
-      ...(s.source_label ? { sourceLabel: s.source_label } : {}),
-      ...(s.use_for === 'eat' || s.use_for === 'bring' ? { useFor: s.use_for } : {}),
-      ...(s.refund_fee_pct != null && Number(s.refund_fee_pct) > 0 ? { refundFeePct: Number(s.refund_fee_pct) } : {}),
-    })),
+    shopping: [...r.shopping_items].sort(byPos).map(s => {
+      // 예전 단가·수량·세율 행을 전체 구매 금액으로 바꾼다. 새 행은 qty/price_mode/tax_rate가 NULL이다.
+      const price = legacyShopTotal(
+        s.price_yen ?? undefined,
+        s.qty ?? undefined,
+        s.price_mode ?? undefined,
+        s.tax_rate != null ? Number(s.tax_rate) : undefined,
+      )
+      return {
+        id: s.id, text: s.text, done: s.done,
+        ...(s.image ? { image: s.image } : {}),
+        ...(price !== undefined ? { price } : {}),
+        ...(s.memo ? { memo: s.memo } : {}),
+        ...(s.source_url ? { sourceUrl: s.source_url } : {}),
+        ...(s.source_label ? { sourceLabel: s.source_label } : {}),
+      }
+    }),
     expenses: [...r.expenses].sort(byPos).map(e => ({ id: e.id, date: e.spent_on, title: e.title, amount: Number(e.amount), currency: e.currency })),
   }
 }
 
 /** 보관함·컬렉션 행 → 앱 상태 조각. */
 export function toLibrary(saved: SavedRow[], cols: CollectionRow[]): { vault: PlaceRef[]; collections: Collection[] } {
-  const rows = [...saved].sort(byPos).filter(s => s.places?.provider_place_id)
-  const vault = rows.map(s => ({ placeId: s.places!.provider_place_id!, ...(s.alias ? { alias: s.alias } : {}), ...(s.note ? { note: s.note } : {}) }))
+  const rows = [...saved].sort(byPos).flatMap(s => {
+    const placeId = placeKey(s.places)
+    return placeId ? [{ row: s, placeId }] : []
+  })
+  const vault = rows.map(({ row: s, placeId }) => ({ placeId, ...(s.alias ? { alias: s.alias } : {}), ...(s.note ? { note: s.note } : {}) }))
   const collections = [...cols].sort(byPos).map(c => ({
     id: c.id, name: c.name,
     // 이 컬렉션에 연결된 보관함 장소의 Place ID 목록
-    placeIds: rows.filter(s => s.collection_places.some(cp => cp.collection_id === c.id)).map(s => s.places!.provider_place_id!),
+    placeIds: rows.filter(({ row: s }) => s.collection_places.some(cp => cp.collection_id === c.id)).map(({ placeId }) => placeId),
   }))
   return { vault, collections }
 }
@@ -114,7 +123,7 @@ export async function loadState(db: Db): Promise<AppState> {
   // 네 개의 조회를 동시에 실행 (CompletableFuture.allOf)
   const [trips, saved, cols, profile] = await Promise.all([
     db.from('trips').select(TRIP_SELECT).order('created_at'),
-    db.from('saved_places').select('alias, note, position, places(provider_place_id), collection_places(collection_id)'),
+    db.from('saved_places').select('alias, note, position, places(id, provider, provider_place_id), collection_places(collection_id)'),
     db.from('collections').select('id, name, position'),
     db.from('profiles').select('last_trip_id').maybeSingle(),
   ])

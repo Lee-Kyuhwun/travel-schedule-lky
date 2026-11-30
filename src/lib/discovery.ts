@@ -7,17 +7,17 @@
  */
 
 import type { InstagramPost } from '../instagram'
-import type { DiscoveryCategory, DiscoveryFeed, DiscoveryItem } from '../discoveryBuild'
+import type { AwardFacets, DiscoveryCategory, DiscoveryFeed, DiscoveryItem } from '../discoveryBuild'
 import type { SnsTrendFeed } from '../discoverySocial'
 import type { Spot, SpotEvidenceSource } from '../curation'
+import type { AwardFilter } from '../awards'
 import { registerCuratedIds } from './curatedPlace'
 
+/** 사용자 화면에 내려도 되는 실행 요약. 내부 오류·통계는 API 에서 제외한다. */
 export type DiscoveryRun = {
   run_type: string
   status: string
   finished_at: string | null
-  stats: unknown
-  errors: unknown
 }
 
 export type DiscoveryFeedData = DiscoveryFeed & {
@@ -41,6 +41,7 @@ export type DiscoveryPage = {
   total: number
   items: DiscoveryItem[]
   nextCursor: string | null
+  awardFacets?: AwardFacets | null
 }
 
 /** 발견 피드와 SNS 피드가 공통으로 가진 카드 필드. */
@@ -52,6 +53,8 @@ type SpotSourceItem = Pick<DiscoveryItem,
   price?: string
   reason?: string
   evidence: readonly SpotEvidenceSource[]
+  award?: DiscoveryItem['award']
+  awards?: DiscoveryItem['awards']
 }
 
 /** API 항목 → 기존 여행 홈 카드·상세가 쓰는 Spot. 근거도 함께 붙여 상세에서 출처를 보여준다. */
@@ -70,9 +73,11 @@ export function toSpot(item: SpotSourceItem): Spot {
     source: item.source,
     ...(item.wiki ? { wiki: item.wiki } : {}),
     ...(item.openedAt ? { openedAt: item.openedAt } : {}),
+    ...(item.award ? { award: item.award } : {}),
+    ...(item.awards ? { awards: item.awards } : {}),
     evidence: {
       checkedAt: item.checkedAt,
-      ...(item.price ? { price: item.price } : {}),
+      ...(item.price || item.award?.price ? { price: item.price ?? item.award?.price } : {}),
       ...(item.reason ? { reason: item.reason } : {}),
       sources: item.evidence,
     },
@@ -88,6 +93,29 @@ export async function loadDiscoveryPage(city: string, category: DiscoveryCategor
     if (!res.ok) return null
     const page = await res.json() as Partial<DiscoveryPage>
     if (page.category !== category || !Array.isArray(page.items)) return null
+    registerCuratedIds(page.items.map(item => ({ key: item.key, placeId: item.placeId })))
+    return page as DiscoveryPage
+  } catch {
+    return null
+  }
+}
+
+/** 선정 탭의 등급·가격대·음식 종류·지역 필터 페이지. 서버가 전체 후보에서 필터링한다. */
+export async function loadAwardPage(
+  city: string,
+  filter: AwardFilter,
+  options: { price?: string; tag?: string; area?: string; cursor?: string | null; limit?: number } = {},
+): Promise<DiscoveryPage | null> {
+  try {
+    const query = new URLSearchParams({ city, category: 'award', award: filter, limit: String(options.limit ?? 20) })
+    if (options.cursor) query.set('cursor', options.cursor)
+    if (options.price) query.set('price', options.price)
+    if (options.tag) query.set('tag', options.tag)
+    if (options.area) query.set('area', options.area)
+    const res = await fetch(`/api/v1/discovery?${query}`, { headers: { Accept: 'application/json' } })
+    if (!res.ok) return null
+    const page = await res.json() as Partial<DiscoveryPage>
+    if (page.category !== 'award' || !Array.isArray(page.items)) return null
     registerCuratedIds(page.items.map(item => ({ key: item.key, placeId: item.placeId })))
     return page as DiscoveryPage
   } catch {
@@ -113,7 +141,11 @@ export async function loadDiscovery(city: string, force = false): Promise<Discov
   const hit = cache.get(city)
   if (!force && hit && Date.now() - hit.at < CACHE_MS) return hit.data
   try {
-    const res = await fetch(`/api/v1/discovery?city=${encodeURIComponent(city)}`, { headers: { Accept: 'application/json' } })
+    // 위 SNS·정적 피드 게이트가 네트워크 지연에 영원히 머물지 않도록 8초 뒤 정적 폴백으로 넘긴다.
+    const res = await fetch(`/api/v1/discovery?city=${encodeURIComponent(city)}`, {
+      headers: { Accept: 'application/json' },
+      signal: AbortSignal.timeout(8000),
+    })
     if (!res.ok) return null
     const data = (await res.json()) as Partial<DiscoveryFeedData>
     // 근거가 하나도 없으면 sections 가 빈 배열일 수 있다. 모양만 확인하고 그대로 쓴다.

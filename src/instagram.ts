@@ -66,7 +66,7 @@ export function parseInstagramQueueItem(raw: unknown): QueueParse {
 /** DB 에 저장하는 필드 화이트리스트. oEmbed 응답에서 온 값은 하나도 없다. */
 export const INSTAGRAM_EVIDENCE_FIELDS = [
   'place_key', 'category', 'source_label', 'source_url', 'publisher', 'source_kind',
-  'published_at', 'checked_at', 'claim', 'platform', 'external_id', 'ad_disclosure', 'excerpt', 'engagement',
+  'published_at', 'checked_at', 'claim', 'platform', 'external_id', 'ad_disclosure', 'ad_status', 'excerpt', 'engagement',
 ] as const
 
 export function evidenceRowFromQueueItem(item: InstagramQueueItem, today: string) {
@@ -83,6 +83,7 @@ export function evidenceRowFromQueueItem(item: InstagramQueueItem, today: string
     platform: 'instagram' as const,
     external_id: instagramShortcode(item.url),
     ad_disclosure: false,
+    ad_status: 'unknown' as const,
     excerpt: null,
     engagement: null,
   }

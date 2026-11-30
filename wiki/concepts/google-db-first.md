@@ -2,7 +2,7 @@
 title: Google Maps DB First 조회와 호출 예산
 type: concept
 updated: 2026-11-29
-sources: [src/places.ts, src/lib/placeHydration.ts, src/googleUsage.ts, src/usageLimits.ts, src/PlaceDetail.tsx, src/Editor.tsx, src/Vault.tsx, supabase/migrations/20261129140000_google_usage_monthly.sql, supabase/migrations/20261127134000_google_place_coords.sql, scripts/bench-google-db-first.mjs, https://developers.google.com/maps/documentation/places/web-service/policies, https://cloud.google.com/maps-platform/terms/maps-service-terms, https://developers.google.com/maps/billing-and-pricing/pricing, https://developers.google.com/maps/billing-and-pricing/manage-costs]
+sources: [src/places.ts, src/lib/placeHydration.ts, src/lib/placeSnapshot.ts, src/lib/placeSnapshotCache.ts, src/FreeMap.tsx, src/googleUsage.ts, src/usageLimits.ts, src/PlaceDetail.tsx, src/Editor.tsx, src/Vault.tsx, supabase/migrations/20261129170000_place_snapshots.sql, supabase/migrations/20261129140000_google_usage_monthly.sql, supabase/migrations/20261127134000_google_place_coords.sql, scripts/bench-google-db-first.mjs, https://developers.google.com/maps/documentation/places/web-service/policies, https://cloud.google.com/maps-platform/terms/maps-service-terms, https://developers.google.com/maps/billing-and-pricing/pricing, https://developers.google.com/maps/billing-and-pricing/manage-costs]
 ---
 
 # Google Maps DB First 조회와 호출 예산
@@ -19,7 +19,8 @@ PINLOG의 Google 호출은 **Maps JavaScript 로드, Places Text Search, Nearby 
 
 | 기능/경로 | Google 호출 | 횟수·조건 | 중복 제어 | 앱 사용량 집계 |
 |---|---|---|---:|---|
-| 지도 화면 진입 | Maps JavaScript | 페이지당 1회 (`loadGoogle` Promise 캐시) | 모듈 Promise | `maps-js` 1 |
+| 지도 화면 진입 | **FreeMap OSM 타일 0회** | 기본 지도는 Google SDK를 로드하지 않는다 | OSM 타일만 요청 | — |
+| Google 지도 렌더러(미사용) | Maps JavaScript | 사용 시 페이지당 1회 (`loadGoogle` Promise 캐시) | 모듈 Promise | `maps-js` 1 |
 | 지도 이동·확대·축소 | 없음 | 0 | 카메라만 갱신 | — |
 | 여행 홈 진입 | 없음 | 0 | 정적 추천·DB 발견 피드 | — |
 | 여행 홈 추천 카드 열기 | GetPlace **이제 0** | 자체 이름·좌표로 최소 카드. 버튼을 누를 때만 1회 | `seedPlaces` + `minimal` | `places-get-place` |
@@ -81,9 +82,10 @@ Google 데이터를 번역하거나 Provider를 바꿔 영구 저장하지 않�
   → 상세 카드: minimal이면 Google 정보 버튼, 누르면 GetPlace 1회
 ```
 
+- `src/lib/placeSnapshot.ts`·`placeSnapshotCache.ts`: 사용자 소유 `place_snapshots`의 이름·주소·좌표를 읽어 Google 없이 카드·핀을 만든다. 출처는 OSM·Geoapify·사용자·자체 추천·가져오기만 허용한다.
 - `src/lib/placeHydration.ts`: `minimalPlaceInfo()`·`hydrateSeeds()` 순수 함수. 좌표가 없으면 `unresolved`로 남긴다.
-- `src/places.ts` `seedPlaces()`: 이미 실제 Google 정보가 있으면 덮어쓰지 않는다.
-- `ensure(ids, seeds)`: seed → L2 좌표 → 미해결 ID만 GetPlace. 새로고침 뒤 일정·보관함은 L2에서 끝난다. 사용자가 `다시 시도`를 누르면 `fresh=true`로 seed/L2를 건너뛰고 실제 GetPlace를 다시 호출한다.
+- `src/places.ts` `seedPlaces()`: 이미 실제 Google 정보가 있으면 덮어쓰지 않는다. 일정·보관함 진입은 `ensure()` 대신 이 경로를 쓴다.
+- `ensure(ids, seeds)`: seed → L2 좌표 → 미해결 ID만 GetPlace. 명시적 조회 경로에만 남아 있다. 사용자가 `다시 시도`를 누르면 `fresh=true`로 seed/L2를 건너뛰고 실제 GetPlace를 다시 호출한다.
 - `PlaceInfo.minimal`: DB·자체 데이터로 만든 카드 표식. `PlaceDetail`은 이 표식이 있으면 자동 GetPlace를 하지 않는다.
 - `PlaceDetail`의 `Google 정보 불러오기`: GetPlace 1회로 이름·주소·평점·사진·영업시간을 함께 가져와 런타임 카드를 교체한다. `DETAIL_FIELDS`에 기본 필드를 넣어 추가 호출 없이 갱신한다.
 - `minimal` 카드도 Wikimedia Commons 사진은 무료로 시도한다. Google 평점·사진은 사용자가 요청할 때만 나온다.
@@ -99,7 +101,9 @@ Google 데이터를 번역하거나 Provider를 바꿔 영구 저장하지 않�
 | `detailsCache` | 브라우저 탭 | 탭 생애 | 같은 카드 재열기 0회 |
 | 검색 캐시 | 브라우저 모듈 | 60초 | 같은 검색·카테고리 재사용 |
 | `sharedRequest` | 브라우저 모듈 | 진행 중 + 60초 | 동시 요청 single-flight |
-| `google_place_coords` | Supabase 전체 사용자 | 30일 | 새로고침·탭 전환 좌표 재사용 |
+| `place_snapshots` | Supabase 사용자별 | 영구(사용자 삭제까지) | OSM·자체 추천·사용자 입력 이름·좌표, Google 없이 일정·마커 표시 |
+| `discovery_places` | Supabase 전체 | 영구 | OSM 카탈로그 이름·좌표, 장소 후보·매칭 |
+| `google_place_coords` | Supabase 전체 사용자 | 30일 | 새로고침·탭 전환 좌표 재사용(Google 허용 범위) |
 | `curated_place_ids` | Supabase 전체 | 영구 | 추천 key→Place ID, Text Search 생략 |
 | 사용량 RPC | Supabase 전체 | 일·월 | 여러 브라우저·Vercel 인스턴스 원자 예약 |
 
@@ -125,7 +129,7 @@ Google Cloud 예산 알림은 **과금을 자동으로 막지 않는다**. 공�
 
 - 검색 한도: 기존 저장 장소·PINLOG 추천·Hot Pepper는 그대로 보이고, Google 검색만 안내 문구로 대체한다.
 - GetPlace 한도: 일정·보관함은 alias + 30일 좌표 + 자체 추천으로 이름/핀/지도/일정 추가/삭제 유지. 평점·사진·영업시간만 숨긴다.
-- 지도: Maps JS가 이미 로드된 화면은 마커·카메라 이동을 계속한다. 새 지도 로드가 막히면 기존 화면은 유지된다.
+- 지도: 기본 `FreeMap`은 OSM 타일만 쓰므로 Google Maps JS 장애와 무관하다. 타일 서버 장애는 지도 배경만 비우고 저장 핀은 유지한다. Google Places 한도와 타일 장애를 같은 오류로 표시하지 않는다.
 - 동선 최적화: Haversine·직선 추정이라 Google과 무관하게 동작한다.
 - 공유 링크: Place ID 확인이 막히면 이름/좌표 후보 폼으로 수동 추가할 수 있다.
 - 상세 카드: `minimal` 카드와 `Google 정보 불러오기` 버튼을 유지해 전체 상세 화면이 사라지지 않는다.
@@ -149,15 +153,15 @@ Google Cloud 예산 알림은 **과금을 자동으로 막지 않는다**. 공�
 
 ### 검증
 
-- `npm test` **153/153 통과**. `placeHydration.test.ts`가 1,000회 0호출, 동시 20요청 1호출, TTL 만료 후 1회 재조회, DB 좌표 미스 시 1회 폴백을 검증. 실제 Supabase 장애 주입은 하지 않았다.
+- `npm test` **192/192 통과**(2026-11-29). `placeHydration.test.ts`가 1,000회 0호출, 동시 20요청 1호출, TTL 만료 후 1회 재조회, DB 좌표 미스 시 1회 폴백을 검증하고, `placeSnapshot.test.ts`가 이름만 있던 스냅샷의 좌표 보완과 기존 좌표 보존을 검증한다. 실제 Supabase 장애 주입은 하지 않았다.
 - 새 월간 RPC를 로컬 Supabase에 적용하고 트랜잭션 롤백으로 `allowed=true` → `api-monthly` → `global-monthly`를 확인. 월간 사용자/전역 행도 1·3으로 증가.
 - `npm run build` 성공(2026-11-29, Next.js 16.4.6).
-- Playwright `trip-discovery.spec.ts` desktop/mobile **2/2 통과**: 한도 소진 상태에서 추천 카드가 Google 호출 0회로 열리고, 저장·일정 추가가 동작하며, quota 안내와 최소 카드가 표시된다. (`flow.spec.ts`는 기존 TripHome 진입 화면 기대값과 맞지 않아 별도 실패 — 이번 변경과 무관)
-- 실제 Google 429·Vercel 다중 인스턴스·Galaxy Z Fold는 미검증.
+- Playwright 전체 **28 passed, 4 skipped**: `google-offline.spec.ts`가 Google 전체 차단·429·403·새로고침·재로그인·다른 기기·폴더블 폭에서 저장 핀과 이름을 확인했고, 지도 기본 POI 클릭·상세·2일차 추가도 Google 0회로 통과했다. `flow.spec.ts`·`trip-discovery.spec.ts`도 통과했다.
+- 실제 Google 429·Vercel 다중 인스턴스·Galaxy Z Fold는 미검증. 429/403은 브라우저 route로 모사했다.
 
 ## 9. 운영 방법
 
-1. 마이그레이션 적용: `20261127130000_google_usage.sql`부터 `20261129140000_google_usage_monthly.sql`까지. 새 환경은 `npm run db:reset`.
+1. 마이그레이션 적용: `20261127130000_google_usage.sql`부터 `20261129170000_place_snapshots.sql`까지. 새 환경은 `npm run db:reset`. 운영에는 아직 적용하지 않았다.
 2. `.env.local`에 API별 일일·월간, 사용자/전체 일일·월간, 분당 한도를 설정한다. 0은 앱 제한 없음. 월간 기본값은 무료 구간 가정의 80%인 Maps JS 8,000 / Search Text 4,000 / Search Nearby 4,000 / GetPlace 800이다.
 3. Google Cloud Console → API 및 서비스 → 할당량에서 Text/Nearby/GetPlace/Maps JS의 프로젝트 쿼터를 실제 트래픽에 맞게 제한한다. 예산 알림만 믿지 않는다.
 4. `#/usage`에서 앱 예약·차단·월간 잔여를 확인한다. Google Cloud 실제 사용량과 차이가 날 수 있다.
@@ -170,6 +174,8 @@ Google Cloud 예산 알림은 **과금을 자동으로 막지 않는다**. 공�
 - 사진 `<img>` 미디어 요청은 앱 카운터 밖이다. Place Photos SKU 청구 여부·횟수는 별도 확인이 필요하다.
 - 브라우저 개발자도구 직접 SDK 호출은 우회 가능하다. Google Cloud Quota·API 키 제한이 최종 방어선이다.
 - 운영 Supabase에는 이 마이그레이션을 아직 적용하지 않았다(로컬만 적용). 원격 적용 전 `supabase db push` 대상 확인이 필요하다.
+- Google 정책상 저장할 수 없는 사진·평점·리뷰는 오프라인에서 표시할 수 없다. 저장 일정·이름·좌표·마커만 독립적이다.
+- `FreeMap`은 OSM 공개 타일에 의존한다. 대량 트래픽용 타일 서버·오프라인 타일 캐시는 아직 없다.
 - 실제 Google 429/월간 무료 소진, Vercel 다중 인스턴스 경쟁, 물리 Fold 기기는 이 환경에서 재현하지 않았다.
 
 ## 링크
@@ -177,5 +183,7 @@ Google Cloud 예산 알림은 **과금을 자동으로 막지 않는다**. 공�
 - [Google API 사용량 보호·모니터링](google-api-usage-guard.md)
 - [Google 장소 데이터 규칙](google-places-policy.md)
 - [Google 장소 좌표 DB 캐시](google-place-cache.md)
+- [Google 장애와 무관한 일정·마커](google-independent-schedule.md)
+- [지도 기본 POI 클릭과 장소 상세·일정 추가](map-poi-click.md)
 - [데이터 모델과 RLS](data-model-and-rls.md)
 - [성능·비용 성과 지표](performance-and-cost-metrics.md)

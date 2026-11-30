@@ -1,8 +1,8 @@
 ---
 title: 여행 홈 (여행 선택 후 첫 화면)
 type: feature
-updated: 2026-11-29
-sources: [src/TripDiscovery.tsx, src/discoveryEvidence.ts, src/discoveryPlaceIds.ts, src/discoveryPhotos.ts, src/trend.ts, tests/e2e/trip-discovery.spec.ts, src/TripHome.tsx, src/hotpepper.ts, src/hotpepper.test.ts, src/curation.ts, src/curation.test.ts, src/lib/curatedPlace.ts, src/lib/discovery.ts, src/app/api/v1/discovery/route.ts, supabase/migrations/20261129120000_discovery_pipeline.sql, supabase/migrations/20261129123000_discovery_rederive.sql, scripts/collect-discovery.mjs, scripts/curate-discovery.mjs, supabase/migrations/20261128120000_curated_place_ids.sql, src/App.tsx, src/Editor.tsx, src/Explore.tsx, src/Sheet.tsx, src/places.ts, src/googleUsage.ts, src/usageLimits.ts, src/cities.ts, src/styles.css, src/convini.ts, src/ConviniScreen.tsx]
+updated: 2026-11-30
+sources: [src/TripDiscovery.tsx, src/SnsTrend.tsx, src/discoverySocial.ts, supabase/migrations/20261130120000_discovery_social_integrity.sql, tests/e2e/sns-trend.spec.ts, src/discoveryEvidence.ts, src/discoveryPlaceIds.ts, src/discoveryPhotos.ts, src/trend.ts, tests/e2e/trip-discovery.spec.ts, src/TripHome.tsx, src/hotpepper.ts, src/hotpepper.test.ts, src/curation.ts, src/curation.test.ts, src/lib/curatedPlace.ts, src/lib/discovery.ts, src/app/api/v1/discovery/route.ts, supabase/migrations/20261129120000_discovery_pipeline.sql, supabase/migrations/20261129123000_discovery_rederive.sql, scripts/collect-discovery.mjs, scripts/curate-discovery.mjs, supabase/migrations/20261128120000_curated_place_ids.sql, src/App.tsx, src/Editor.tsx, src/Explore.tsx, src/Sheet.tsx, src/places.ts, src/googleUsage.ts, src/usageLimits.ts, src/cities.ts, src/styles.css, src/convini.ts, src/ConviniScreen.tsx, src/awards.ts, src/awards.test.ts, src/discoveryBuild.ts, src/discovery.test.ts, tests/e2e/award-filters.spec.ts, data/curation/sources/michelin-2026-ja.json, data/curation/verified-award-2026-11.json]
 ---
 
 # 여행 홈 (여행 선택 후 첫 화면)
@@ -38,9 +38,22 @@ sources: [src/TripDiscovery.tsx, src/discoveryEvidence.ts, src/discoveryPlaceIds
 ### 지속 수집 피드 연결 (2026-11-29)
 
 - `TripHome` 이 도시별로 `/api/v1/discovery?city=...` 를 1회 읽고(5분 메모리 캐시), `DiscoveryFeed` 에 live 로 넘긴다. 실패하면 기존 정적 `SPOTS`/`DISCOVERY_EVIDENCE` 로 폴백한다. 여행 홈 진입에서 Overpass·Google·Hot Pepper 호출은 0회다.
-- 6탭은 DB 근거가 있으면 `local 4 / korean 2 / queue 2 / award 1 / budget 5 / table 234`(오사카)를 쓴다. `전체보기 n` 은 10개씩 더 보기이며 table 234곳을 전부 볼 수 있다. attribution 은 `© OpenStreetMap contributors · ODbL 1.0 · 수집 후보 10,059곳 · 근거 확인 241곳`.
+- 6탭은 DB 근거가 있으면 `local 31 / korean 23 / queue 3 / award 246 / budget 251 / table 234`(오사카)를 쓴다. `전체보기 n` 은 10개씩 더 보기이며 table 234곳을 전부 볼 수 있다. attribution 은 `© OpenStreetMap contributors · ODbL 1.0 · 수집 후보 10,896곳 · 근거 확인 541곳`.
 - 카드 상세는 `Spot.evidence.sources` 의 출처·확인일·claim 을 보여주고, 검색은 live 장소를 포함한다. 저장·일정 추가·지도 보기는 기존 경로 그대로다.
 - 검증: 390×844/1280×900, 6탭 카운트, table 10→234, 가로 넘침 0, 콘솔 오류 0, API 200. 구조·출처 제약·리포트는 [지속 수집·검증 맛집 추천 파이프라인](../concepts/recommendation-pipeline.md).
+
+### 미쉐린·타베로그 선정 탭 (2026-11-29)
+
+- **1곳만 보이던 원인**: 운영 Supabase에는 공식 선정 목록의 `discovery_places`·`discovery_evidence`가 없고, API가 실패하면 `TripHome`이 정적 `SPOTS`로 폴백해 `osaka:fukutaro` 1곳만 남았다. 로컬 DB에는 미쉐린 536건과 타베로그 검증 3건이 있었고 award 후보 계산도 정상이라, 원인은 화면 코드가 아니라 **데이터 적재 위치**였다.
+- **미쉐린 2026**: `data/curation/official-lists-2026-11.json`의 536건(오사카 245·교토 253·나라 38)을 그대로 쓴다. 등급별 장소 수는 오사카 빕 59·스타 78·셀렉티드 108, 교토 46·94·113, 나라 1·12·25다. 셀렉티드는 별도 칩이 없어 `전체`에만 포함한다.
+- **타베로그**: 공식 약관 제6·8·9조가 정보의 복제·저장·전송을 제한하므로 100곳을 새로 긁지 않았다. 기존 검증 3건만 둔다 — 2025 라멘 WEST(교토 本家 第一旭 本店), 2026 찻집(교토 フランソア喫茶室), 2025 오코노미야키(오사카 福太郎 本店). Tabelog Award 저장 행은 0이며, 공식 목록 링크와 빈 상태로 보완한다.
+- **필터**: `전체 / 미쉐린 빕 구르망 / 미쉐린 스타 / 타베로그 백명점 / Tabelog Award` 칩 + 가격대·음식 종류·지역 select. `awardFacets`가 전체 award 후보에서 등급별 개수를 먼저 계산하므로 첫 3장만 보이는 상태에서도 59·78 등을 표시한다. 필터를 바꾸면 서버가 전체 후보에서 다시 필터링한다.
+- **정직성**: 미쉐린 2026, Tabelog Award 2026, 백명점 라멘 2025·오코노미야키 2025·찻집 2026만 최신 발표 연도로 확인했다. 확인하지 않은 음식 종류는 `최신 선정 미확인`, 과거 연도는 `지난 선정`으로 표시하고 현재 선정처럼 부르지 않는다.
+- **가격**: 선정 근거와 가격대 근거가 DB에서 별도 행이므로 같은 장소의 `budget` 근거에서 확인한 `¥`~`¥¥¥¥`를 선정 이력에 연결했다. 오사카 전체 246곳은 `¥` 21·`¥¥` 51·`¥¥¥` 142·`¥¥¥¥` 32, 빕 59곳은 `¥` 20·`¥¥` 38·`¥¥¥` 1곳이다.
+- **공식 목록**: 칩 아래 `공식 선정 명단 ↗`이 선택한 필터에 맞는 미쉐린/타베로그 공식 페이지로 이동한다. Tabelog Award 필터는 저장 행이 없어 `조건에 맞는 선정 음식점이 없어요`와 공식 링크를 보여 준다.
+- **Google 한도**: 미쉐린 카드에는 확인된 Google Place ID가 없어도 `openSpot`이 OSM 좌표 기반 `pinlog-...` ID로 상세를 열고 저장·일정 추가를 이어 간다. E2E는 `pinlog.placeQuotaUntil`을 켠 상태에서 빕 카드 상세, 후쿠타로 저장·일정 추가를 확인했다.
+- **검증**: `npm test` 198/198(awards 5·discovery 12 포함), `awards.test.ts`/`discovery.test.ts` 17/17, E2E `tests/e2e/award-filters.spec.ts` desktop/mobile 2/2. 전체 `¥¥¥¥` 32, 59 전체보기 10→20, 다음 20곳 40, 빕 `¥` 20, 음식 종류 `스시` 3, 지역 `키타` 31, quota 상태 상세·저장·일정 추가·지도 이동을 확인했다.
+- **한계**: 운영 DB·원격 마이그레이션은 적용하지 않았다. 타베로그 100곳 목표는 이용 권한 부족으로 미달이며, Tabelog Award·로고·선정 이미지·음식점 사진은 권한 확인 전 사용하지 않는다. 실제 Galaxy Z Fold·Safari는 미검증이다.
 
 ### SNS 트렌드 NOW (2026-11-29)
 
@@ -51,7 +64,18 @@ sources: [src/TripDiscovery.tsx, src/discoveryEvidence.ts, src/discoveryPlaceIds
 - 사진은 Commons WebP 7장(오사카성·구로몬·신사이바시·후시미 이나리·니시키·도다이지·가스가)과 저작자·라이선스 표기. 사진 없는 4곳은 글 카드다.
 - Google 한도가 막혀도 `pinlog-...` 합성 ID + OSM 좌표로 저장·일정 추가가 된다. SNS 카드에도 서버가 `curated_place_ids`를 붙여 첫 조회를 줄인다.
 - 390×844·673×841·1280×900에서 가로 넘침 0, 8개 요구 콘텐츠를 담은 9개 섹션, `viral` 후쿠타로 1건, 신상 카페 오픈일, quota 상태 일정 추가, Google 요청 0을 확인했다.
-- 수집·점수·출처 제한·한계는 [SNS 트렌드 장소 발견·갱신](../concepts/sns-trend-discovery.md)에 있다. 교토·나라 화면 전체와 실제 Fold는 미검증이다.
+- **2026-11-30 보강**: `전체 기간 / 7일 / 30일 / 90일` 칩을 추가했다. 게시일을 우선하고 없으면 확인일을 쓰며, 개업일(`opened_at`)과 섞지 않는다. 기간별 실제 건수를 칩에 표시하고 결과가 없으면 빈 상태를 보여 준다.
+- 2026-11-30 로컬 15회 측정: 오사카 API 평균 56.1ms/P95 77.1ms/166,626B, 교토 45.9/50.2ms/119,049B, 나라 30.5/43.9ms/136,089B. 외부 SNS 요청 0회, 섹션별 중복 키 0, `popularityVerified` 0건이다.
+- 초기 카드 공급은 오사카 `SNS 7 + 현지 매체·공식 가이드 30`, 교토 `2 + 30`, 나라 `4 + 30`이다. `media`에는 미쉐린·타베로그 같은 선정 가이드가 포함되므로 SNS 반응으로 부르지 않는다. 순수 SNS+비선정 official/editorial 최근 120일 고유 장소는 22/10/5로 도시별 30곳 목표에 미달했다.
+- SNS E2E `tests/e2e/sns-trend.spec.ts`가 7일→전체 기간, 원본 링크·확인일, 전체보기, 저장, 일정 추가, **새로고침 뒤 일정 유지**, 390/673/1280px 가로 넘침 0, 외부 SNS 요청 0을 확인했다. 전체 E2E 49 passed/1 skipped(모바일 중복 실행 skip), `npm test` 201/201, RLS 14/14, `design:check` 9 passed, build 성공.
+- 수집·점수·출처 제한·한계는 [SNS 트렌드 장소 발견·갱신](../concepts/sns-trend-discovery.md)에 있다. 교토·나라 화면 전체와 실제 Fold 기기는 미검증이다.
+
+### 최종 디자인 통합 검증 (2026-11-30)
+
+- 실제 데이터 fixture 5일·20곳·숙소 2·보관함 12·사올 것 8로 여행 홈을 1280/390에서 다시 검증했다. `design-rich.spec.ts` desktop 15/15 + mobile 10/10, visual 5 skip.
+- 수집 피드보다 SNS가 늦게 삽입되어 여행 홈 CLS가 **0.219**였고, 피드가 아래로 밀렸다. discovery 성공·실패가 확정된 뒤 SNS·Instagram·DiscoveryFeed·추천 기준을 함께 렌더하도록 바꿔 **CLS 0**(1280/390), LCP 356ms(로컬 dev)로 개선했다. 8초 timeout 뒤에는 정적 추천으로 폴백한다.
+- SNS 6카드, 미쉐린 1스타·타베로그 선정 탭, 편의점 2열, quota 429/Google 한도 차단, API 503 정적 폴백을 같은 fixture로 확인했다.
+- 전체 38개 기존 Visual은 desktop 10/10으로 유지·통과했고, 새 실제 데이터 기준 5개는 별도 디렉터리에 저장했다. 실제 기기·원격 CI·Vercel은 여전히 미검증이다.
 
 ### 검증 (2026-11-29)
 [전후 스크린샷](../artifacts/trip-home-v3/README.md). 로컬 개발 서버 `127.0.0.1:3010` + 로컬 Supabase.
@@ -64,10 +88,10 @@ sources: [src/TripDiscovery.tsx, src/discoveryEvidence.ts, src/discoveryPlaceIds
 ### PINLOG 추천 11곳 교체·한국어 이름 (2026-11-29)
 
 - **원인**: `PINLOG 추천 맛집`은 `spotsOf(city.id, kinds)`가 돌려주는 정적 11곳을 그대로 썼다. DB 발견 피드 6탭은 별도 경로였고, `recommendedFood`는 이 정적 목록에서 시작해 새 수집 후보를 반영하지 못했다. 카테고리 칩은 `맛집`을 누를 때마다 같은 11곳을 다시 그렸다.
-- **수정**: `recommendedFood`를 `discoverySpots`의 food 후보 + 정적 후보로 합치고, `dailyDiverseOrder`로 날짜 기반 결정적 순서·음식 종류 버킷·브랜드/지역 상한을 적용했다. `Section`은 `전체보기 238` 뒤 첫 20개를 보여 주고 `더 보기 (20/238)`로 20개씩 늘린다. 새로고침해도 같은 날짜에는 순서가 같고, 날짜가 바뀌면 순서가 달라진다(단위 테스트로 11/29·11/30 비교).
-- **이름**: 오사카 DB 후보 238곳 중 223곳의 `name_ko`가 원래 일본어였다. 정적 60곳은 한국어였지만 DB OSM 행은 `お好み焼 ジロー`처럼 일본어가 섞였다. `SpotRow`·`SpotCard`·`DiscoveryCard`·`SpotEvidence`에 `useKoName(..., { persist: true })`를 적용해 OSM 이름만 Supabase 번역 캐시에 저장하고, 이미 한국어인 이름은 요청하지 않는다. 첫 20개 표시에서 일본어 이름 0, 일본어 복사 버튼 20개를 확인했다. 원문은 `pd-native`로 남는다.
-- **검증**: 실제 오사카 DB·Chromium 390×844/1280×900. `검증된 후보 238곳 · 매일 다른 순서로 보여드려요`, `전체보기 238`, 첫 페이지 20행, `더 보기 (20/238)`, 가로 넘침 0, 콘솔 오류 0. 1280px 목록은 2열(554px×2). `E2E_BASE_URL=http://127.0.0.1:3010 npx playwright test tests/e2e/trip-discovery.spec.ts --project=desktop` 1/1, `--project=mobile` 1/1.
-- **한계**: 238개 전체를 한 번에 번역하지 않는다(첫 페이지 20개 단위). 따라서 238개 전체의 한국어 완료율은 측정하지 않았고, 화면에 마운트되는 페이지마다 번역·캐시한다. 교토·나라 여행 홈 화면 전체, 실제 Galaxy Z Fold는 미검증이다.
+- **수정**: `recommendedFood`를 `discoverySpots`의 food 후보 + 정적 후보로 합치고, `dailyDiverseOrder`로 날짜 기반 결정적 순서·음식 종류 버킷·브랜드/지역 상한을 적용했다. `Section`은 `전체보기 536` 뒤 첫 20개를 보여 주고 `더 보기 (20/536)`로 20개씩 늘린다. 새로고침해도 같은 날짜에는 순서가 같고, 날짜가 바뀌면 순서가 달라진다(단위 테스트로 11/29·11/30 비교).
+- **이름**: 오사카 DB 후보 536곳 중 다수의 `name_ko`가 원래 일본어였다. 정적 60곳은 한국어였지만 DB OSM 행은 `お好み焼 ジロー`처럼 일본어가 섞였다. `SpotRow`·`SpotCard`·`DiscoveryCard`·`SpotEvidence`에 `useKoName(..., { persist: true })`를 적용해 OSM 이름만 Supabase 번역 캐시에 저장하고, 이미 한국어인 이름은 요청하지 않는다. 첫 20개 표시에서 일본어 이름 0, 일본어 복사 버튼 20개를 확인했다. 원문은 `pd-native`로 남는다.
+- **검증**: 2026-11-29 실제 오사카 DB·Chromium 390×844에서 6탭 `31/23/3/246/251/234`, `한국인 여행객` `전체보기 23`·카드 3장, 콘솔 오류 0을 확인했다. `E2E_BASE_URL=http://127.0.0.1:3010 npx playwright test tests/e2e/trip-discovery.spec.ts tests/e2e/discovery-pagination.spec.ts` desktop/mobile 4/4. 1280px 2열·가로 넘침 0은 같은 날 이전 실행에서 확인했다.
+- **한계**: 536곳 전체를 한 번에 번역하지 않는다(첫 페이지 20개 단위). 따라서 536곳 전체의 한국어 완료율은 측정하지 않았고, 화면에 마운트되는 페이지마다 번역·캐시한다. 교토·나라 여행 홈 화면 전체, 실제 Galaxy Z Fold는 미검증이다.
 
 ## 도시별 발견 홈 재설계 (2026-11-28) — 이전 단계
 

@@ -8,13 +8,14 @@
  * Java 대응: 상품 목록 화면 + 상세 dialog + 장바구니 변환 서비스. 카탈로그는 코드에 있는 불변 데이터다.
  */
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { copyText } from './copy'
 import type { AppState, Trip } from './logic'
 import { I, Icon } from './Cover'
+import { Button, EmptyState, FilterChip, IconButton, Modal, SearchInput, Toast } from './ui'
 import {
   BRAND_LABEL, CONVINI_BRANDS, CONVINI_CATEGORIES, CONVINI_CHECKED_AT, CONVINI_PRODUCTS, CONVINI_THEMES,
-  SALE_LABEL, STORAGE_LABEL, appendProduct, brandCount, categoryOf, defaultUseFor,
+  SALE_LABEL, STORAGE_LABEL, appendProduct, brandCount, categoryOf,
   filterProducts, hasPopularRanking, isProductInShopping, krwOf, netProductPrice, readFx, releaseText,
   shopItemOf, writeFx,
   type ConviniBrand, type ConviniCategory, type ConviniProduct, type ConviniSort, type ConviniTheme,
@@ -63,7 +64,7 @@ function ProductCard({ product, trip, onOpen, onQuickAdd }: {
   const net = netProductPrice(product)
   return (
     <article className="cv-card">
-      <button type="button" className="cv-card-open" onClick={onOpen} aria-label={`${product.ko} 상세 보기`}>
+      <button type="button" className="cv-card-open" onClick={onOpen}>
         <ProductPhoto product={product} />
         <div className="cv-card-body">
           <div className="cv-card-meta"><Badge product={product} /><span>{categoryOf(product.category)?.label}</span></div>
@@ -129,7 +130,7 @@ export function ConviniHome({ trip, update, onOpenGuide, onOpenShopping }: {
     update(s => {
       const t = s.trips.find(x => x.id === trip.id)
       if (!t) return
-      appendProduct(t, p, defaultUseFor(p))
+      appendProduct(t, p)
     })
     setNotice(`‘${p.ko}’을(를) 사올 것에 담았어요.`)
   }
@@ -142,12 +143,12 @@ export function ConviniHome({ trip, update, onOpenGuide, onOpenShopping }: {
           <p>공식 상품 페이지에서 확인한 {CONVINI_PRODUCTS.length}개를 골랐어요. 세븐일레븐·패밀리마트·로손·미니스톱을 한 화면에서 비교해 보세요.</p>
         </div>
         <div className="cv-home-actions">
-          <button type="button" className="btn strong" onClick={() => onOpenGuide()}>전체 상품 보기</button>
-          <button type="button" className="btn" onClick={onOpenShopping}>내 사올 것 {trip.shopping.length}</button>
+          <Button variant="strong" onClick={() => onOpenGuide()}>전체 상품 보기</Button>
+          <Button onClick={onOpenShopping}>내 사올 것 {trip.shopping.length}</Button>
         </div>
       </div>
 
-      {notice && <p className="cv-notice" role="status">{notice}<button type="button" className="link" onClick={() => setNotice('')}>닫기</button></p>}
+      {notice && <Toast className="cv-notice" onClose={() => setNotice('')}>{notice}</Toast>}
 
       <div className="cv-shelves">
         {CONVINI_THEMES.map(theme => (
@@ -222,7 +223,7 @@ export function ConviniGuide({ trip, update, initialTheme, initialBrand, onBack,
     update(s => {
       const t = s.trips.find(x => x.id === trip.id)
       if (!t) return
-      appendProduct(t, p, defaultUseFor(p))
+      appendProduct(t, p)
     })
     setNotice(`‘${p.ko}’을(를) 사올 것에 담았어요. 메모는 리스트에서 고칠 수 있어요.`)
   }
@@ -235,17 +236,13 @@ export function ConviniGuide({ trip, update, initialTheme, initialBrand, onBack,
           <h1>사기 전에, 한 번에 비교해요</h1>
           <p>{CONVINI_PRODUCTS.length}개 상품 · 공식 페이지 확인일 {CONVINI_CHECKED_AT.replaceAll('-', '.')} · 매장 재고는 확인하지 않음</p>
         </div>
-        <button type="button" className="btn strong cv-shopping-link" onClick={onOpenShopping}>내 사올 것 {trip.shopping.length}</button>
+        <Button variant="strong" className="cv-shopping-link" onClick={onOpenShopping}>내 사올 것 {trip.shopping.length}</Button>
       </header>
 
-      {notice && <p className="cv-notice" role="status">{notice}<button type="button" className="link" onClick={() => setNotice('')}>닫기</button><button type="button" className="link" onClick={onOpenShopping}>리스트 열기</button></p>}
+      {notice && <Toast className="cv-notice" onClose={() => setNotice('')}>{notice}<button type="button" className="link" onClick={onOpenShopping}>리스트 열기</button></Toast>}
 
       <div className="cv-toolbar">
-        <div className="cv-search">
-          <Icon d={I.search} size={18} />
-          <input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="한국어 또는 일본어 상품명으로 찾기" aria-label="편의점 상품 검색" />
-          {query && <button type="button" className="cv-clear" onClick={() => setQuery('')} aria-label="검색어 지우기"><Icon d={I.close} size={16} /></button>}
-        </div>
+        <SearchInput wrapperClassName="cv-search" label="편의점 상품 검색" value={query} onChange={e => setQuery(e.target.value)} onClear={() => setQuery('')} placeholder="한국어 또는 일본어 상품명으로 찾기" />
         <div className="cv-fx">
           <label htmlFor="cv-fx-rate">100엔 =</label>
           <input id="cv-fx-rate" type="number" min="0" step="0.01" inputMode="decimal" value={fx} onChange={e => setRate(e.target.value)} placeholder="환율" />
@@ -254,16 +251,16 @@ export function ConviniGuide({ trip, update, initialTheme, initialBrand, onBack,
       </div>
 
       <div className="cv-theme-row" role="group" aria-label="테마">
-        <button type="button" className={theme === 'all' ? 'on' : ''} aria-pressed={theme === 'all'} onClick={() => setTheme('all')}>전체</button>
-        {CONVINI_THEMES.map(t => <button key={t.id} type="button" className={theme === t.id ? 'on' : ''} aria-pressed={theme === t.id} onClick={() => setTheme(t.id)}>{t.label}</button>)}
+        <FilterChip active={theme === 'all'} onClick={() => setTheme('all')}>전체</FilterChip>
+        {CONVINI_THEMES.map(t => <FilterChip key={t.id} active={theme === t.id} onClick={() => setTheme(t.id)}>{t.label}</FilterChip>)}
       </div>
 
       <div className="cv-filter-block">
         <div className="cv-filter-line">
           <span className="cv-filter-label">브랜드</span>
           <div className="cv-chips" role="group" aria-label="브랜드 필터">
-            <button type="button" className={brand === 'all' ? 'on' : ''} aria-pressed={brand === 'all'} onClick={() => setBrand('all')}>전체</button>
-            {CONVINI_BRANDS.map(b => <button key={b.id} type="button" className={brand === b.id ? 'on' : ''} aria-pressed={brand === b.id} onClick={() => setBrand(b.id)}>{b.short}</button>)}
+            <FilterChip active={brand === 'all'} onClick={() => setBrand('all')}>전체</FilterChip>
+            {CONVINI_BRANDS.map(b => <FilterChip key={b.id} active={brand === b.id} onClick={() => setBrand(b.id)}>{b.short}</FilterChip>)}
           </div>
         </div>
         <div className="cv-filter-line">
@@ -272,7 +269,7 @@ export function ConviniGuide({ trip, update, initialTheme, initialBrand, onBack,
             <option value="all">전체 카테고리</option>
             {CONVINI_CATEGORIES.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
           </select>
-          <button type="button" className={'cv-limit' + (limited ? ' on' : '')} aria-pressed={limited} onClick={() => setLimited(v => !v)}>한정·지역 한정만</button>
+          <FilterChip className="cv-limit" active={limited} onClick={() => setLimited(v => !v)}>한정·지역 한정만</FilterChip>
           <button type="button" className="link cv-reset" onClick={clear}>필터 초기화</button>
         </div>
       </div>
@@ -280,10 +277,10 @@ export function ConviniGuide({ trip, update, initialTheme, initialBrand, onBack,
       <div className="cv-sort-row">
         <span>{shown}개 상품</span>
         <div className="cv-chips" role="group" aria-label="정렬">
-          <button type="button" className={sort === 'new' ? 'on' : ''} aria-pressed={sort === 'new'} onClick={() => setSort('new')}>신상품순</button>
-          <button type="button" className={sort === 'price-asc' || sort === 'price-desc' ? 'on' : ''} aria-pressed={sort === 'price-asc' || sort === 'price-desc'} onClick={() => setSort(sort === 'price-asc' ? 'price-desc' : 'price-asc')}>가격순 {sort === 'price-desc' ? '↓' : '↑'}</button>
-          <button type="button" className={sort === 'name' ? 'on' : ''} aria-pressed={sort === 'name'} onClick={() => setSort('name')}>이름순</button>
-          {popular && <button type="button" className={sort === 'popular' ? 'on' : ''} aria-pressed={sort === 'popular'} onClick={() => setSort('popular')}>인기순</button>}
+          <FilterChip active={sort === 'new'} onClick={() => setSort('new')}>신상품순</FilterChip>
+          <FilterChip active={sort === 'price-asc' || sort === 'price-desc'} onClick={() => setSort(sort === 'price-asc' ? 'price-desc' : 'price-asc')}>가격순 {sort === 'price-desc' ? '↓' : '↑'}</FilterChip>
+          <FilterChip active={sort === 'name'} onClick={() => setSort('name')}>이름순</FilterChip>
+          {popular && <FilterChip active={sort === 'popular'} onClick={() => setSort('popular')}>인기순</FilterChip>}
         </div>
       </div>
 
@@ -292,10 +289,7 @@ export function ConviniGuide({ trip, update, initialTheme, initialBrand, onBack,
           {results.map(p => <ProductCard key={p.id} product={p} trip={trip} onOpen={() => setDetail(p)} onQuickAdd={() => add(p)} />)}
         </div>
       ) : (
-        <div className="cv-empty">
-          <p>조건에 맞는 상품이 없어요.</p>
-          <button type="button" className="btn" onClick={clear}>필터 초기화</button>
-        </div>
+        <EmptyState className="cv-empty" title="조건에 맞는 상품이 없어요." action={<Button onClick={clear}>필터 초기화</Button>} />
       )}
 
       <section className="cv-guide-method">
@@ -310,8 +304,8 @@ export function ConviniGuide({ trip, update, initialTheme, initialBrand, onBack,
 
       {detail && <ProductDialog product={detail} trip={trip} update={update} onClose={() => setDetail(null)} onOpenShopping={onOpenShopping} />}
       <div className="cv-guide-bottom">
-        <button type="button" className="btn" onClick={onBack}><Icon d={I.back} size={16} />여행 홈으로</button>
-        <button type="button" className="btn strong" onClick={onOpenShopping}>사올 것 리스트 열기</button>
+        <Button onClick={onBack}><Icon d={I.back} size={16} />여행 홈으로</Button>
+        <Button variant="strong" onClick={onOpenShopping}>사올 것 리스트 열기</Button>
       </div>
     </div>
   )
@@ -325,7 +319,6 @@ function ProductDialog({ product, trip, update, onClose, onOpenShopping }: {
   onClose: () => void
   onOpenShopping: () => void
 }) {
-  const ref = useRef<HTMLDialogElement>(null)
   const [memo, setMemo] = useState('')
   const [copyMsg, setCopyMsg] = useState('')
   const [fx] = useState(readFx)
@@ -333,12 +326,6 @@ function ProductDialog({ product, trip, update, onClose, onOpenShopping }: {
   const already = added || isProductInShopping(trip.shopping, product)
   const net = netProductPrice(product)
   const krw = product.price != null ? krwOf(product.price, fx) : null
-
-  useEffect(() => {
-    const d = ref.current
-    if (d && !d.open) d.showModal()
-    return () => { if (d?.open) d.close() }
-  }, [])
 
   const copyJa = async () => {
     const ok = await copyText(product.ja)
@@ -350,7 +337,7 @@ function ProductDialog({ product, trip, update, onClose, onOpenShopping }: {
       const t = s.trips.find(x => x.id === trip.id)
       if (!t) return
       if (isProductInShopping(t.shopping, product)) return
-      const item = shopItemOf(product, defaultUseFor(product))
+      const item = shopItemOf(product)
       if (memo.trim()) item.memo = memo.trim()
       t.shopping.push(item)
     })
@@ -358,17 +345,14 @@ function ProductDialog({ product, trip, update, onClose, onOpenShopping }: {
   }
 
   return (
-    <dialog ref={ref} className="cv-dialog" aria-label={`${product.ko} 상세`}
-      onCancel={e => { e.preventDefault(); onClose() }}
-      onClick={e => { if (e.target === e.currentTarget) onClose() }}>
-      <div className="cv-dialog-body">
-        <button type="button" className="icon cv-dialog-close" aria-label="닫기" onClick={onClose}><Icon d={I.close} /></button>
+    <Modal onClose={onClose} label={`${product.ko} 상세`} className="cv-dialog" bodyClassName="cv-dialog-body">
+        <IconButton label="닫기" className="cv-dialog-close" onClick={onClose}><Icon d={I.close} /></IconButton>
         <ProductPhoto product={product} large />
         <div className="cv-dialog-head">
           <div className="cv-card-meta"><Badge product={product} /><span>{categoryOf(product.category)?.label}</span></div>
           <h2>{product.ko}</h2>
           <p className="cv-ja" lang="ja">{product.ja}</p>
-          <button type="button" className="btn cv-copy" onClick={() => void copyJa()}><Icon d={I.copy} size={16} />일본어 상품명 복사</button>
+          <Button className="cv-copy" onClick={() => void copyJa()}><Icon d={I.copy} size={16} />일본어 상품명 복사</Button>
           {copyMsg && <p className="hint" role="status">{copyMsg}</p>}
         </div>
 
@@ -398,14 +382,13 @@ function ProductDialog({ product, trip, update, onClose, onOpenShopping }: {
           </div>
           <p className="hint">일본어 상품명과 원본 링크도 함께 저장돼요. 메모는 리스트에서 고칠 수 있어요.</p>
           <div className="cv-dialog-actions">
-            <button type="button" className="btn primary" onClick={add} disabled={already}>{already ? '이미 담았어요' : '사올 것에 담기'}</button>
-            <button type="button" className="btn" onClick={onOpenShopping}>사올 것 리스트 열기</button>
+            <Button variant="primary" onClick={add} disabled={already}>{already ? '이미 담았어요' : '사올 것에 담기'}</Button>
+            <Button onClick={onOpenShopping}>사올 것 리스트 열기</Button>
           </div>
           {already && <p className="hint">같은 상품은 중복으로 담지 않아요. 리스트에서 메모를 수정할 수 있어요.</p>}
         </div>
 
         <a className="cv-source" href={product.sourceUrl} target="_blank" rel="noreferrer">{product.sourceLabel}에서 원본 보기 ↗</a>
-      </div>
-    </dialog>
+    </Modal>
   )
 }

@@ -103,15 +103,19 @@ export function loadGoogle(): Promise<void> {
   // ??= : 값이 없을 때만 대입 (computeIfAbsent), resolve/reject = future.complete/completeExceptionally
   // Maps JS는 스크립트 1회 로드도 Google 사용량으로 집계된다. 앱 공통 계층에 1회만 예약한다.
   loading ??= withGoogleUsage('maps-js', 'map-load', () => new Promise<void>((resolve, reject) => {
+    // 응답이 오지 않으면 로딩 Promise 가 영원히 대기해 검색·상세가 멈춘다.
+    // 10초 뒤 실패로 끝내고 다음 시도에서 새 스크립트를 요청할 수 있게 한다.
+    const timeout = window.setTimeout(() => reject(new Error('Google Maps 응답이 지연되고 있어요. 네트워크를 확인한 뒤 다시 시도해 주세요.')), 10_000)
+    const done = (fn: () => void) => { window.clearTimeout(timeout); fn() }
     // window 객체를 키-값 맵처럼 다루기 위한 타입 변환 (캐스팅)
     const w = window as unknown as Record<string, unknown>
     // 이미 페이지에 있음(예: 모듈 핫리로드): 스크립트를 두 번 로드하면 API가 깨짐.
     // 이미 로드돼 있으면 즉시 완료 (중복 로딩 방지, ?. = null-safe 호출)
-    if ((w.google as typeof google | undefined)?.maps?.importLibrary) { resolve(); return }
+    if ((w.google as typeof google | undefined)?.maps?.importLibrary) { done(resolve); return }
     // 스크립트 로드 완료 시 호출될 전역 콜백 등록 (람다)
-    w.__pinlogGm = () => resolve()
+    w.__pinlogGm = () => done(resolve)
     // 인증 실패 시 호출될 전역 콜백 등록 (예외로 reject)
-    w.gm_authFailure = () => reject(new Error('Google Maps 키 인증에 실패했어요. 키와 허용 도메인·API 제한을 확인해주세요.'))
+    w.gm_authFailure = () => done(() => reject(new Error('Google Maps 키 인증에 실패했어요. 키와 허용 도메인·API 제한을 확인해주세요.')))
     // <script> 태그 요소 생성 (DOM API)
     const s = document.createElement('script')
     // 스크립트 URL 설정 (템플릿 리터럴 = String.format, 키는 URL 인코딩)
@@ -119,10 +123,10 @@ export function loadGoogle(): Promise<void> {
     // 비동기 로딩 설정
     s.async = true
     // 로딩 실패 시 reject (에러 콜백 람다)
-    s.onerror = () => reject(new Error('Google Maps 스크립트를 불러오지 못했어요. 네트워크를 확인해주세요.'))
+    s.onerror = () => done(() => reject(new Error('Google Maps 스크립트를 불러오지 못했어요. 네트워크를 확인해주세요.')))
     // 페이지 <head>에 스크립트 추가 → 실제 로딩 시작
     document.head.append(s)
-  }))
+  })).catch(error => { loading = null; throw error })
   // Promise(CompletableFuture) 반환
   return loading
 }

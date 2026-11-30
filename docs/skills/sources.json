@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "description": "외부 스킬 소스 고정 목록. Router/Registry/설치 스크립트가 이 파일만 보고 소스를 찾는다. 새 소스를 추가하려면 vendor/skills/<id>/에 고정 사본을 두고 sources와 .pin.json을 함께 갱신한 뒤 `npm run ecc:registry && npm run ecc:install && npm run ecc:check`를 실행한다.",
+  "sources": [
+    {
+      "id": "ecc",
+      "label": "Everything Claude Code",
+      "role": "일반 개발 절차·검증·보안·DB·성능 기본값",
+      "url": "https://github.com/affaan-m/ECC",
+      "license": "MIT",
+      "skillsRoot": "vendor/ecc/skills",
+      "pin": "docs/ecc/.ecc-pin.json",
+      "autoUpdate": false
+    },
+    {
+      "id": "superpowers",
+      "label": "obra/superpowers",
+      "role": "근본 원인 분석·계획·리뷰 (ECC와 중복되는 TDD는 ECC를 정본으로 쓴다)",
+      "url": "https://github.com/obra/superpowers",
+      "license": "MIT",
+      "skillsRoot": "vendor/skills/superpowers/skills",
+      "pin": "vendor/skills/superpowers/.pin.json",
+      "autoUpdate": false,
+      "skills": [
+        "systematic-debugging",
+        "verification-before-completion",
+        "requesting-code-review",
+        "receiving-code-review",
+        "writing-plans",
+        "executing-plans",
+        "brainstorming",
+        "dispatching-parallel-agents"
+      ]
+    },
+    {
+      "id": "supabase",
+      "label": "supabase/agent-skills",
+      "role": "Supabase·Postgres·RLS·마이그레이션 정본 (ECC postgres-patterns보다 구체적일 때 우선)",
+      "url": "https://github.com/supabase/agent-skills",
+      "license": "MIT",
+      "skillsRoot": "vendor/skills/supabase/skills",
+      "pin": "vendor/skills/supabase/.pin.json",
+      "autoUpdate": false,
+      "skills": ["supabase", "supabase-postgres-best-practices"]
+    },
+    {
+      "id": "nextjs",
+      "label": "vercel/next.js skills",
+      "role": "Next.js 번들·캐시 최적화 (프레임워크 버전에 맞춘 공식 스킬)",
+      "url": "https://github.com/vercel/next.js/tree/canary/skills",
+      "license": "MIT",
+      "skillsRoot": "vendor/skills/nextjs/skills",
+      "pin": "vendor/skills/nextjs/.pin.json",
+      "autoUpdate": false,
+      "skills": ["next-bundle-optimizer"]
+    }
+  ]
+}

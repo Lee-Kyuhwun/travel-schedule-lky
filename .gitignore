@@ -11,6 +11,9 @@
 *.tsbuildinfo
 /next-env.d.ts
 
+# MapLibre 정적 worker (predev/prebuild가 node_modules에서 복사)
+/public/maplibre/*.mjs
+
 # 테스트·커버리지·Playwright
 /coverage/
 /.nyc_output/
@@ -59,3 +62,6 @@ Thumbs.db
 # AI 에이전트·로컬 도구 설정 (공통 규칙은 루트 AGENTS.md·CLAUDE.md)
 /.claude/
 /.freebuff/
+
+# ECC 스킬 라우터 로컬 사용 기록 (개인 작업 이력, 소스 아님)
+/.ecc/

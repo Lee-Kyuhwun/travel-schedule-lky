@@ -13,7 +13,7 @@ import { useMemo, useState } from 'react'
 import { I, Icon } from './Cover'
 import type { PlaceRow } from './discoveryBuild'
 import { DISCOVERY_PHOTOS } from './discoveryPhotos'
-import { kindCounts, PLATFORM_LABELS, type SnsItem, type SnsTopic, type SnsTrendFeed } from './discoverySocial'
+import { daysSince, kindCounts, PLATFORM_LABELS, type SnsItem, type SnsTopic, type SnsTrendFeed } from './discoverySocial'
 import { toSpot } from './lib/discovery'
 import { openingLabel } from './trend'
 import { SpotPhoto, type PlaceActions } from './TripDiscovery'
@@ -32,6 +32,25 @@ const TOPIC_LABEL: Readonly<Record<SnsTopic, string>> = {
   dessert: 'SNS 디저트',
   shopping: '쇼핑 명소',
   sight: '관광·포토스팟',
+}
+
+const RANGE_LABEL = [
+  { value: 'all', label: '전체 기간' },
+  { value: 7, label: '7일' },
+  { value: 30, label: '30일' },
+  { value: 90, label: '90일' },
+] as const
+
+type SnsRange = (typeof RANGE_LABEL)[number]['value']
+
+/** 카드의 가장 최근 게시일(없으면 확인일)이 선택한 기간 안에 있는지 본다. 개업일과 섞지 않는다. */
+function inRange(item: SnsItem, range: SnsRange, today: string): boolean {
+  if (range === 'all') return true
+  const ages = item.evidence.flatMap(evidence => {
+    const age = daysSince(evidence.publishedAt ?? evidence.checkedAt, today)
+    return Number.isNaN(age) ? [] : [age]
+  })
+  return ages.length > 0 && Math.min(...ages) >= 0 && Math.min(...ages) <= range
 }
 
 /** 주제 섹션에서 카드까지 이어지는 항목. social/media 두 목록만 실제 카드다. */
@@ -61,15 +80,23 @@ export function SnsTrendSection({ cityName, feed, actions, today, dayLabel }: {
 }) {
   const [topic, setTopic] = useState<SnsTopic>('all')
   const [kind, setKind] = useState<'all' | PlaceRow['kind']>('all')
+  const [range, setRange] = useState<SnsRange>('all')
   const [open, setOpen] = useState(false)
 
-  const base = useMemo(() => topicItems(feed, topic), [feed, topic])
+  const base = useMemo(
+    () => topicItems(feed, topic).filter(item => inRange(item, range, today)),
+    [feed, topic, range, today],
+  )
   const topics = useMemo(() =>
     (['all', 'viral', 'newcafe', 'japan', 'korean', 'dessert', 'shopping', 'sight'] as SnsTopic[])
       .flatMap(id => {
-        const count = topicItems(feed, id).length
+        const count = topicItems(feed, id).filter(item => inRange(item, range, today)).length
         return count ? [{ id, label: TOPIC_LABEL[id], count }] : []
-      }), [feed])
+      }), [feed, range, today])
+  const rangeCounts = useMemo(() => RANGE_LABEL.map(entry => ({
+    ...entry,
+    count: topicItems(feed, topic).filter(item => inRange(item, entry.value, today)).length,
+  })), [feed, topic, today])
   const kinds = useMemo(() => kindCounts(base), [base])
   const items = useMemo(() => kind === 'all' ? base : base.filter(item => item.kind === kind), [base, kind])
   const visible = open ? items : items.slice(0, 6)
@@ -84,9 +111,17 @@ export function SnsTrendSection({ cityName, feed, actions, today, dayLabel }: {
         <p className="discover-kicker">SNS NOW</p>
         <h2 id="sns-trend-title">지금 SNS에서 뜨는 곳</h2>
         <p className="sns-deck">Instagram·TikTok·YouTube·블로그 원본 링크와 확인 날짜가 있는 곳만 모았어요. 일본 현지 매체의 최근 소개도 함께 표시합니다.</p>
-        <p className="sns-basis"><b>{basis}</b>{dayLabel ? ` · ${dayLabel}에 추가` : ''}</p>
+        <p className="sns-basis"><b>{basis}</b>{range === 'all' ? '' : ` · 최근 ${range}일 게시·확인`}{dayLabel ? ` · ${dayLabel}에 추가` : ''}</p>
       </header>
 
+      <div className="sns-filters is-range" role="group" aria-label="SNS 트렌드 기간">
+        {rangeCounts.map(entry => (
+          <FilterChip key={entry.value} active={range === entry.value}
+            onClick={() => { setRange(entry.value); setKind('all'); setOpen(false) }}>
+            {entry.label} <small>{entry.count}</small>
+          </FilterChip>
+        ))}
+      </div>
       <div className="sns-filters" role="group" aria-label="SNS 트렌드 주제">
         {topics.map(entry => (
           <FilterChip key={entry.id} active={topic === entry.id}
@@ -114,7 +149,7 @@ export function SnsTrendSection({ cityName, feed, actions, today, dayLabel }: {
           {open ? '접기' : `전체보기 ${items.length}`}
         </button>
       )}
-      {!items.length && <EmptyState className="sns-empty" title="이 주제에 표시할 검증된 원본 링크가 아직 없어요." />}
+      {!items.length && <EmptyState className="sns-empty" title="이 기간·주제에 표시할 검증된 원본 링크가 아직 없어요." />}
       <p className="sns-attribution">{feed.attribution}</p>
     </section>
   )

@@ -2,7 +2,7 @@
 title: 2026-11 로컬 매체·수상 근거 실검증 기록
 type: source
 updated: 2026-11-29
-sources: [data/curation/verified-media-2026-11.json, data/curation/verified-award-2026-11.json, scripts/curate-discovery.mjs, scripts/curateVerify.mjs, https://www.lmaga.jp/terms/, https://www.lmaga.jp/feed/, https://osaka-info.jp/en/octb-site-policy/, https://osaka-info.jp/en/discover-kansai/osaka-gourmet/, https://tabelog.com/help/rules/]
+sources: [data/curation/verified-media-2026-11.json, data/curation/verified-award-2026-11.json, data/curation/official-lists-2026-11.json, data/curation/sources/michelin-2026-ja.json, scripts/curate-discovery.mjs, scripts/curateVerify.mjs, https://www.lmaga.jp/terms/, https://www.lmaga.jp/feed/, https://osaka-info.jp/en/octb-site-policy/, https://osaka-info.jp/en/discover-kansai/osaka-gourmet/, https://tabelog.com/help/rules/, https://guide.michelin.com/en/jp/osaka-region/osaka/restaurants/bib-gourmand, https://guide.michelin.com/en/jp/osaka-region/osaka/restaurants, https://guide.michelin.com/jp/ja/article/michelin-guide-ceremony/michelin-guide-kyoto-osaka-2026-bib-gourmand, https://award.tabelog.com/hyakumeiten, https://award.tabelog.com/en/restaurants, https://award.tabelog.com/hyakumeiten/okonomiyaki/2025]
 ---
 
 # 2026-11 로컬 매체·수상 근거 실검증 기록
@@ -110,6 +110,47 @@ npm run discovery:curate -- --file data/curation/verified-award-2026-11.json --a
 `--apply` 직후 `discovery_runs` 에 `curation` 2건이 `status=ok` 로 기록됐다. 로컬 카탈로그는 15,713→**15,722곳**, 근거는 424→**437행**이다. 신규 3곳(`osaka:hanaza`, `kyoto:kameya-yoshinaga`, `nara:hanana-kumagashi`)은 각각 `local` 섹션 후보에 들어가 전체보기에서 확인된다(첫 페이지 미리보기 12건보다 낮은 순위라 전체보기에서 노출된다).
 
 `dry-run`의 `places` 수는 DB에 새로 넣을 full 레코드 수이므로 12개 place 항목 중 evidenceOnly 3개는 제외된 9다. 스크립트는 근거 URL에 `GET`(리다이렉트 추적, 15초 제한, `PINLOG-curation/1.0`)을 보내고, `pageText`가 script·style·태그를 제거하고 공백을 정규화한 텍스트에서 `placeName`과 `mustContain` 전부를 찾는다. 하나라도 없으면 실패이고 401/403도 본문 확인 실패로 처리한다. 장소 출처 URL은 HEAD→GET 상태만 확인한다. 이번 실행에서 경고와 오류는 0이었다.
+
+## 미쉐린·타베로그 선정 (2026-11-29)
+
+기존 기록의 수상 근거 1건은 타베로그가 아니라 오사카 관광국의 “미쉐린 등재” 언급이었다. 이번에는 미쉐린 2026 공개 목록을 선정 등급까지 파싱한 JSON과, 기존에 검증한 타베로그 3건을 분리해 화면에 연결했다. **로컬 DB만** 사용했고 원격 DB·배포는 하지 않았다.
+
+### 미쉐린 2026
+
+- 공식 페이지: `https://guide.michelin.com/en/jp/osaka-region/osaka/restaurants/bib-gourmand`, `https://guide.michelin.com/en/jp/osaka-region/osaka/restaurants`, `https://guide.michelin.com/jp/ja/article/michelin-guide-ceremony/michelin-guide-kyoto-osaka-2026-bib-gourmand`.
+- `data/curation/sources/michelin-2026-ja.json`는 이름·주소·좌표·등급·음식 종류·가격대·원문 URL만 기록하고 설명문은 복제하지 않았다. `retrieved_at`은 2026-11-29, 라이선스 표기는 “MICHELIN Guide 2026 공개 목록(사실 정보만 기록, 설명문 미복제)”이다.
+- 536곳: 오사카 245, 교토 253, 나라 38. 등급별 장소 수:
+
+| 도시 | 빕 구르망 | 스타 | 셀렉티드 | 합계 |
+|---|---:|---:|---:|---:|
+| 오사카 | 59 | 78 | 108 | 245 |
+| 교토 | 46 | 94 | 113 | 253 |
+| 나라 | 1 | 12 | 25 | 38 |
+| **합계** | **106** | **184** | **246** | **536** |
+
+- 스타는 1·2·3스타를 모두 `미쉐린 스타` 필터에 포함한다. `claim` 문장에 등급이 없는 미쉐린 언급은 셀렉티드로 추정하지 않는다.
+
+### 타베로그
+
+- 공식 목록: `https://award.tabelog.com/hyakumeiten`, `https://award.tabelog.com/en/restaurants`, 카테고리 예 `https://award.tabelog.com/hyakumeiten/okonomiyaki/2025`.
+- 약관 `https://tabelog.com/help/rules/` 제6·8·9조는 정보의 복제·저장·전송을 제한한다. 공개 명단이라는 이유로 전체를 크롤링·저장하지 않았고, 평점이 높은 가게를 백명점으로 분류하지도 않았다. 로고·선정 이미지·사진은 권한 확인 전 사용하지 않는다.
+- 검증된 3건만 DB에 있다.
+
+| 장소 | 선정 | 원문 |
+|---|---|---|
+| 교토 `kyoto:daiichi-asahi` 本家 第一旭 本店 | 2025 타베로그 라멘 WEST 백명점 | `https://award.tabelog.com/hyakumeiten/ramen_west/2025` |
+| 교토 `kyoto:francois` フランソア喫茶室 | 2026 타베로그 찻집 백명점 | `https://award.tabelog.com/hyakumeiten/kissaten` |
+| 오사카 `osaka:fukutaro` 福太郎 本店 | 2025 타베로그 오코노미야키 백명점 | `https://tabelog.com/osaka/A2701/A270202/27002665/` |
+
+- Tabelog Award(`Gold/Silver/Bronze`) 저장 행은 0이다. 화면에는 공식 목록 링크와 빈 상태만 둔다. 최신 연도는 라멘 2025·오코노미야키 2025·찻집 2026만 확인했고, 다른 음식 종류는 최신 선정 미확인으로 둔다.
+- 100곳 목표는 **미달**이다. 이용 권한이 확인된 근거가 3건뿐이므로 수치를 채우지 않았다.
+
+### 데이터 연결과 검증
+
+- 로컬 DB의 award 근거는 오사카 246(미쉐린 245+타베로그 1), 교토 255(253+2), 나라 38이다. `award` 후보 전체에서 등급별 facet을 만들고 서버에서 `award`·`price`·`tag`·`area`를 필터링한다.
+- 가격은 같은 장소의 `budget` 근거에서 확인한 `¥`~`¥¥¥¥`를 연결했다. 오사카 전체 246곳은 `¥` 21·`¥¥` 51·`¥¥¥` 142·`¥¥¥¥` 32, 빕 59곳은 `¥` 20·`¥¥` 38·`¥¥¥` 1곳이다.
+- `node --test src/awards.test.ts src/discovery.test.ts` 17/17, `npm test` 198/198. E2E `tests/e2e/award-filters.spec.ts` desktop/mobile 2/2에서 전체 `¥¥¥¥` 32, 59 전체보기 10→20→다음 20곳 40, 빕 `¥` 20, 음식 종류 `스시` 3, 지역 `키타` 31, Tabelog Award 빈 상태와 공식 링크, quota 상태의 빕 상세·후쿠타로 저장·일정 추가·지도 이동을 확인했다. 전체 E2E는 2차 실행 30 passed/4 skipped였고, 1차에서 기존 `google-offline` 모바일 1건이 로그인 직후 일시 실패했으나 단독·재실행에서 통과했다.
+- 원격 DB에는 이 데이터를 넣지 않았다. 운영 화면 검증도 하지 않았다.
 
 ## 한계
 

@@ -8,7 +8,7 @@
     "credential_source": "process env",
     "evidence_rows": 1731,
     "evidence_places": 1084,
-    "catalog_rows": 16349,
+    "catalog_rows": 16350,
     "gold_rows": 61,
     "tune_rows": 30,
     "holdout_rows": 31,

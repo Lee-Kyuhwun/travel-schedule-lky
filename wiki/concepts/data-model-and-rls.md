@@ -11,13 +11,13 @@ sources: [docs/database.md, docs/adr-0001-nextjs-supabase.md, supabase/migration
 
 ## 테이블
 init 마이그레이션 11개: `profiles`, `trips`, `places`, `itinerary_items`, `flights`, `stays`, `checklist_items`, `expenses`, `saved_places`, `collections`, `collection_places`.
-**12번째 `shopping_items`**(`20261125120000_shopping.sql`)는 사진·수량·검색에서 시작해, `20261128130000_shopping_taxfree.sql`에서 가격·세율·면세·매장·구매일·메모·수수료 컬럼을 얻었다. ERD 는 `docs/database.md`에 반영했다.
+**12번째 `shopping_items`**(`20261125120000_shopping.sql`)는 사진·수량·검색에서 시작해, `20261128130000_shopping_taxfree.sql`에서 가격·세율·면세·매장·구매일·메모·수수료 컬럼을 얻었다. 2026-11-29 사올 것 화면을 상품명·전체 가격·메모·사진·완료로 단순화하면서 새 저장은 `price_yen`(전체 금액)·`memo`·`image`·`source_url`·`source_label`만 쓴다. 나머지 쇼핑 컬럼은 이전 행 호환용으로 남긴다. ERD 는 `docs/database.md`에 반영했다.
 
 ## 핵심 규칙
 - 기본키는 전부 UUID. 앱이 `crypto.randomUUID()` 로 미리 만들어 낙관적 업데이트와 맞춘다.
 - 여행 날짜는 `date`, 방문·항공 시각은 타임존 없는 **현지 벽시계 시각**. 일정의 실제 날짜 = `start_date + day_index`.
 - 순서는 `position`(0부터) + `UNIQUE(trip_id, day_index, position)`. `shopping_items` 도 `UNIQUE(trip_id, position)`.
-- 쇼핑 가격은 **1엔 단위 정수 `price_yen`** 이고, 세전가·세액·환급액 같은 파생 금액은 저장하지 않는다. `tax_rate`·`refund_fee_pct` 만 `numeric(5,2)` 이다. 계산은 `src/logic.ts`의 `shopAmount` 한 곳에서 한다 → [일본 면세 계산](japan-tax-free-calculation.md).
+- 쇼핑 가격은 **1엔 단위 정수 `price_yen`** 이고, 새 행에서는 상품 전체 구매 금액을 뜻한다. 세전가·세액·환급액은 더 이상 계산·저장하지 않는다. 이전 행의 `qty`·`price_mode`·`tax_rate`는 `src/logic.ts`의 `legacyShopTotal()`로 전체 금액을 보존하는 데만 읽는다 → [일본 면세 계산](japan-tax-free-calculation.md).
 - 여행 삭제 → 자식 cascade. 일정·보관함이 참조 중인 장소는 restrict.
 - Google 장소는 **Place ID 만 저장** → [Google 장소 데이터 규칙](google-places-policy.md). `places_shape` CHECK 가 막는다.
 - `provider = 'custom'` 직접 등록 장소는 스키마·RLS 만 있고 화면이 없다.
@@ -30,7 +30,7 @@ init 마이그레이션 11개: `profiles`, `trips`, `places`, `itinerary_items`,
 
 ## RLS
 - `trips`, `saved_places`, `collections`: `user_id = auth.uid()` (USING + WITH CHECK 라 소유자 바꿔치기 불가).
-- 자식 테이블(`itinerary_items`, `flights`, `stays`, `checklist_items`, `expenses`, `shopping_items`): 부모 여행 소유자만. 쇼핑 확장 마이그레이션은 RLS 정책을 바꾸지 않았다.
+- 자식 테이블(`itinerary_items`, `flights`, `stays`, `checklist_items`, `expenses`, `shopping_items`): 부모 여행 소유자만. 쇼핑 확장·간소화는 RLS 정책을 바꾸지 않았다.
 - `anon` 은 모든 테이블 권한 회수, `ping()` 만 실행 가능.
 - 검증: `npm run test:rls` (사용자 A·B 분리 테스트). service role / secret 키는 이 앱에서 쓰지 않는다.
 

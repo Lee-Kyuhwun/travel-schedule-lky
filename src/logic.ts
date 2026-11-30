@@ -16,222 +16,46 @@ export type LatLng = { lat: number; lng: number }
 export type Bounds = { north: number; south: number; east: number; west: number }
 /** 지도가 현재 보여주는 영역. 주변 검색은 중심 + 반경을 사용. */
 // View: 현재 지도 상태(중심 + 반경 + 범위) DTO
-export type View = { center: LatLng; radius: number; bounds: Bounds }
+export type View = { center: LatLng; radius: number; bounds: Bounds; /** 현재 지도 확대 수준(없으면 15로 본다). */ zoom?: number }
 
 
-// 사올 것 (쇼핑) 항목: 나중에 수량을 붙일 수 잇게 분리 
-// 타입선언 (컴파일 후 사라짐)
-export type ShopPriceMode = 'included' | 'excluded'
+// 사올 것 (쇼핑) 항목: 상품명·전체 가격·메모·사진·완료 여부만 관리한다.
+// 예전 단가·수량·세율 데이터는 legacyShopTotal()로 전체 구매 금액을 보존한 뒤 이 모델로 변환한다.
+/** 사올 것 가격 상한(JPY). DB CHECK `shopping_items_price_yen_check` 와 같은 값이다. */
+export const MAX_SHOP_PRICE = 100_000_000
+
 export type ShopItem = {
-  // id: 행 식별자, text: 품목 이름, done: 담았는지(샀는지) 여부
-  id: string; text: string; done: boolean; qty?: number
-  // image: data URL(사용자 사진), https URL, 또는 앱이 소유한 /convini/*.jpg 경로. 없으면 아이콘
-  image?: string
-  /** 1엔 단위 정수. priceMode 가 없으면 세금 포함가로 본다. */
+  // id: 행 식별자, text: 품목 이름, done: 샀는지 여부
+  id: string; text: string; done: boolean
+  /** 사용자가 직접 입력한 상품 전체 구매 금액(JPY). 수량·세금 계산 없이 그대로 표시한다. */
   price?: number
-  /** included = 세금 포함가, excluded = 세금 제외가 */
-  priceMode?: ShopPriceMode
-  /** 소비세율(%). 10·8 또는 직접 입력. 없으면 10%로 계산한다. */
-  taxRate?: number
-  /** true = 면세 가능, false = 면세 제외, 없으면 미확인(예상 계산) */
-  taxFree?: boolean
-  /** 통합 면세 카운터 이름. 같은 카운터·같은 날짜면 매장이 달라도 합산한다. */
-  taxFreeCounter?: string
-  /** 구매 예정 매장. 같은 매장·같은 날짜끼리 ¥5,000 기준을 판정한다. */
-  store?: string
-  /** 구매 날짜(YYYY-MM-DD). 없으면 같은 날짜 여부를 확인할 수 없어 예상으로 표시한다. */
-  purchasedOn?: string
+  // image: data URL(사용자 사진), https URL, 또는 앱이 소유한 /convini/*.jpg 경로. 없으면 표시하지 않는다
+  image?: string
   /** 색상·사이즈·품번·요청 사항 등 자유 메모 */
   memo?: string
   /** 상품 정보를 확인한 원본 페이지(https). 편의점 도감에서 자동 입력한다. */
   sourceUrl?: string
   /** 원본 페이지 표시 이름. 예: 세븐일레븐 공식 상품 페이지 */
   sourceLabel?: string
-  /** 현지에서 먹을 상품(eat)인지 한국에 가져올 상품(bring)인지. 미지정 가능. */
-  useFor?: 'eat' | 'bring'
-  /** 환급 대행 수수료(세액 기준 %). 없으면 0으로 계산한다. */
-  refundFeePct?: number
 }
-
-/** 일본 면세 기준: 동일 매장·동일 날짜의 세금 제외 합계 ¥5,000 이상. */
-export const TAX_FREE_MIN = 5000
-
-/** 한 쇼핑 항목의 금액. 모든 값은 1엔 단위 정수다. */
-export type ShopAmount = {
-  /** 세금 포함 판매가 × 수량 */
-  gross: number
-  /** 세금 제외가 × 수량 */
-  net: number
-  /** 소비세 상당액 × 수량 */
-  tax: number
-  /** 환급 수수료(세액 기준) */
-  fee: number
-  /** 수수료를 뺀 실수령 환급액 */
-  refund: number
-}
-
-// qty: 1~999 정수. 잘못된 값은 1로 본다.
-const shopQty = (v: number | undefined) =>
-  typeof v === 'number' && Number.isFinite(v) ? Math.min(Math.max(Math.round(v), 1), 999) : 1
-
-// rate: 0~100 사이로 제한. 없거나 잘못되면 10%.
-const shopRate = (v: number | undefined) =>
-  typeof v === 'number' && Number.isFinite(v) ? Math.min(Math.max(v, 0), 100) : 10
 
 /**
- * 세금 포함가에서 세액을 역산한다 (세금 포함가 × 100/(100+세율)).
- * 세금 포함가에서 10%를 그대로 빼면 안 된다. 1엔 미만은 버려 gross = net + tax 를 유지한다.
- * 세금 제외가를 입력하면 세액 = 세전가 × 세율/100 을 버림해 gross 를 만든다.
+ * 예전 저장 데이터(단가·수량·세금 포함/제외·세율)의 전체 결제 금액을 보존한다.
+ * 새 화면은 가격을 전체 금액으로 직접 입력하므로 이 변환은 읽기·백업 가져오기 호환에만 쓴다.
+ * 세금 제외가는 예전 계산과 같이 세액을 1엔 미만 버린 뒤 포함가를 만든다.
  */
-export function shopAmount(item: ShopItem): ShopAmount | null {
-  // 가격이 없거나 잘못된 값이면 금액 계산에서 제외한다 (목록에는 남는다).
-  if (typeof item.price !== 'number' || !Number.isFinite(item.price) || item.price < 0) return null
-  const unit = Math.round(item.price)
-  const qty = shopQty(item.qty)
-  const rate = shopRate(item.taxRate)
-  // 세금 제외가 입력: 세액을 먼저 버림한 뒤 포함가를 만든다.
-  const netUnit = item.priceMode === 'excluded' ? unit : Math.floor((unit * 100) / (100 + rate))
-  const grossUnit = item.priceMode === 'excluded' ? unit + Math.floor((unit * rate) / 100) : unit
-  const gross = grossUnit * qty
-  const net = netUnit * qty
-  const tax = gross - net
-  const feePct = typeof item.refundFeePct === 'number' && Number.isFinite(item.refundFeePct)
-    ? Math.min(Math.max(item.refundFeePct, 0), 100) : 0
-  // 수수료도 1엔 미만을 버려 실제 환급보다 커지지 않게 한다.
-  const fee = Math.floor((tax * feePct) / 100)
-  return { gross, net, tax, fee, refund: tax - fee }
-}
-
-/** 매장·날짜 묶음의 면세 판정 상태. unknown 은 매장/날짜/가격 정보가 부족한 경우. */
-export type ShopGroupStatus = 'met' | 'short' | 'unknown' | 'ineligible'
-
-/** 같은 매장·같은 날짜(또는 같은 통합 카운터)의 쇼핑 묶음. */
-export type ShopGroup = {
-  key: string
-  label: string
-  storeNames: string[]
-  counter?: string
-  date?: string
-  items: ShopItem[]
-  gross: number
-  net: number
-  /** 면세 대상(면세 제외가 아닌) 항목의 세액 합계. 기준 미달이어도 잠재 환급액으로 쓴다. */
-  tax: number
-  fee: number
-  /** 기준 충족 시에만 계산한 실수령 환급액. 미달·미확인이면 0. */
-  refund: number
-  /** 면세 판정에 쓰는 세전 합계 (면세 제외 상품은 빼고 계산) */
-  eligibleNet: number
-  shortfall: number
-  status: ShopGroupStatus
-  /** 매장과 날짜가 모두 확인되어 실제 기준을 적용할 수 있는지 */
-  canClaim: boolean
-  /** 면세 가능 여부가 미확인이라 예상치인지 */
-  estimated: boolean
-  excludedCount: number
-  /** 가격이 입력된 항목 수. 0이면 면세 제외가 아니라 가격 미입력이다. */
-  pricedCount: number
-}
-
-/** 쇼핑 전체 예산 요약. 파생 금액은 저장하지 않고 매번 원본에서 계산한다. */
-export type ShopSummary = {
-  qty: number
-  kinds: number
-  gross: number
-  net: number
-  /** 기준을 충족한 묶음의 세액 합계 (수수료 차감 전) */
-  tax: number
-  fee: number
-  /** 수수료를 뺀 실수령 환급액 */
-  refund: number
-  afterRefund: number
-  done: number
-  planned: number
-  /** 매장·날짜가 확인되지 않아 아직 합산하지 않은 잠재 환급액 */
-  pendingTax: number
-  /** 미확인 묶음의 잠재 환급액에서 수수료를 뺀 실수령 예상 */
-  pendingRefund: number
-  groups: ShopGroup[]
-  estimated: boolean
-}
-
-// 매장/카운터 이름 비교용 정규화 (대소문자·앞뒤 공백 무시)
-const shopKey = (s: string) => s.trim().toLocaleLowerCase()
-
-/**
- * 쇼핑 목록을 매장·날짜별로 묶고 ¥5,000 기준을 판정한다.
- * - 통합 면세 카운터가 있으면 매장이 달라도 같은 카운터·같은 날짜끼리 합산한다.
- * - 매장이나 날짜가 없으면 실제 환급으로 단정하지 않고 unknown(예상·확인 필요)으로 둔다.
- * - 여러 매장 금액을 임의로 합산하지 않는다.
- */
-export function shopGroups(list: ShopItem[]): ShopGroup[] {
-  const map = new Map<string, ShopItem[]>()
-  for (const item of list) {
-    const counter = item.taxFreeCounter?.trim()
-    const store = item.store?.trim()
-    const date = item.purchasedOn
-    // 카운터 > 매장 > 매장 미지정 순으로 묶는다. 날짜가 다르면 항상 별도 묶음.
-    const key = counter
-      ? `counter:${shopKey(counter)}|${date ?? ''}`
-      : store ? `store:${shopKey(store)}|${date ?? ''}` : `none|${date ?? ''}`
-    const rows = map.get(key)
-    if (rows) rows.push(item)
-    else map.set(key, [item])
-  }
-
-  const groups: ShopGroup[] = []
-  for (const [key, items] of map) {
-    const counter = items.find(x => x.taxFreeCounter?.trim())?.taxFreeCounter?.trim()
-    const storeNames = [...new Set(items.map(x => x.store?.trim()).filter((x): x is string => !!x))]
-    const date = items.find(x => x.purchasedOn)?.purchasedOn
-    // 가격이 있는 항목만 금액을 더한다. 면세 제외 상품은 기준 합계에서 뺀다.
-    const amounts = items.map(x => ({ item: x, amount: shopAmount(x) })).filter((x): x is { item: ShopItem; amount: ShopAmount } => !!x.amount)
-    const eligible = amounts.filter(x => x.item.taxFree !== false)
-    const gross = amounts.reduce((s, x) => s + x.amount.gross, 0)
-    const net = amounts.reduce((s, x) => s + x.amount.net, 0)
-    const eligibleNet = eligible.reduce((s, x) => s + x.amount.net, 0)
-    const tax = eligible.reduce((s, x) => s + x.amount.tax, 0)
-    const fee = eligible.reduce((s, x) => s + x.amount.fee, 0)
-    const hasStore = !!counter || storeNames.length > 0
-    const hasEligible = eligible.length > 0
-    const status: ShopGroupStatus = !hasEligible ? 'ineligible'
-      : !hasStore || !date ? 'unknown'
-        : eligibleNet >= TAX_FREE_MIN ? 'met' : 'short'
-    const canClaim = status === 'met'
-    groups.push({
-      key, label: counter ? `통합 면세 카운터 · ${counter}` : storeNames[0] ?? '매장 미지정',
-      storeNames, ...(counter ? { counter } : {}), ...(date ? { date } : {}), items,
-      gross, net, tax, fee, refund: canClaim ? tax - fee : 0,
-      eligibleNet, shortfall: hasEligible ? Math.max(0, TAX_FREE_MIN - eligibleNet) : 0,
-      status, canClaim, estimated: eligible.some(x => x.item.taxFree === undefined),
-      excludedCount: items.filter(x => x.taxFree === false).length, pricedCount: amounts.length,
-    })
-  }
-
-  // 매장 묶음 → 통합 카운터 → 매장 미지정, 같은 순위에서는 이름·날짜순.
-  const rank = (g: ShopGroup) => g.key.startsWith('none|') ? 2 : g.counter ? 1 : 0
-  return groups.sort((a, b) => rank(a) - rank(b) || a.label.localeCompare(b.label, 'ko') || (a.date ?? '').localeCompare(b.date ?? ''))
-}
-
-/** 전체 수량·결제·환급·완료/예정 금액을 한 번에 계산한다. */
-export function shopSummary(list: ShopItem[]): ShopSummary {
-  const groups = shopGroups(list)
-  const gross = groups.reduce((s, g) => s + g.gross, 0)
-  const net = groups.reduce((s, g) => s + g.net, 0)
-  const met = groups.filter(g => g.status === 'met')
-  const tax = met.reduce((s, g) => s + g.tax, 0)
-  const fee = met.reduce((s, g) => s + g.fee, 0)
-  const refund = met.reduce((s, g) => s + g.refund, 0)
-  // 매장/날짜 미확인 묶음은 합산하지 않고 "확인 필요"로만 보여준다.
-  const unknown = groups.filter(g => g.status === 'unknown')
-  const pendingTax = unknown.reduce((s, g) => s + g.tax, 0)
-  const pendingRefund = unknown.reduce((s, g) => s + g.tax - g.fee, 0)
-  const done = list.reduce((s, x) => s + (x.done ? shopAmount(x)?.gross ?? 0 : 0), 0)
-  return {
-    qty: list.reduce((s, x) => s + shopQty(x.qty), 0), kinds: list.length, gross, net, tax, fee, refund,
-    afterRefund: gross - refund, done, planned: gross - done, pendingTax, pendingRefund, groups,
-    estimated: met.some(g => g.estimated),
-  }
+export function legacyShopTotal(
+  price: number | undefined,
+  qty: number | undefined,
+  priceMode: string | undefined,
+  taxRate: number | undefined,
+): number | undefined {
+  if (typeof price !== 'number' || !Number.isFinite(price) || price < 0) return undefined
+  const unit = Math.round(price)
+  const count = typeof qty === 'number' && Number.isFinite(qty) ? Math.min(Math.max(Math.round(qty), 1), 999) : 1
+  const rate = typeof taxRate === 'number' && Number.isFinite(taxRate) ? Math.min(Math.max(taxRate, 0), 100) : 10
+  const grossUnit = priceMode === 'excluded' ? unit + Math.floor((unit * rate) / 100) : unit
+  return grossUnit * count
 }
 
 // Cat: 문자열 유니온 타입 = Java enum (이 8개 값만 허용)
@@ -298,6 +122,21 @@ export type PlaceInfo = {
   /** 이 장소의 검증된 타베로그 페이지를 알 때만 설정. */
   // tabelogUrl: 검증된 타베로그 URL이 있을 때만 채움
   tabelogUrl?: string
+  /** OSM 카탈로그에서 확보한 현지 원문 이름. Google 상세 없이도 카드에 보여준다. */
+  nativeName?: string
+  /** OSM 카탈로그의 한 줄 소개. Google 리뷰 요약이 없을 때 카드 소개로 쓴다. */
+  intro?: string
+  /** DB 카탈로그의 가격대(예: ¥1,000~2,000). Google 가격대가 없을 때 표시한다. */
+  priceLabel?: string
+  /** 값의 출처(OSM 등)와 원문 링크. 우리 DB·무료 데이터만 있을 때 근거를 밝힌다. */
+  sourceLabel?: string
+  sourceUrl?: string
+  /** OSM opening_hours 원문. 확인된 경우에만 표시한다(추정 금지). */
+  openingHours?: string
+  /** OSM website/contact:website. https 로 정리된 값만. */
+  website?: string
+  /** OSM phone/contact:phone. */
+  phone?: string
 }
 
 /**
@@ -404,13 +243,18 @@ export function fmtDist(m: number) {
 }
 /** 보이는 지도 안에 들어가는 검색 반경(짧은 변의 절반), Places API 제한 범위 내. */
 // viewOf: 지도 범위로부터 검색 반경을 계산해 View 생성
-export function viewOf(bounds: Bounds, center: LatLng): View {
+export function viewOf(bounds: Bounds, center: LatLng, zoom?: number): View {
   // 지도 세로 길이(m)
   const h = distance({ lat: bounds.south, lng: center.lng }, { lat: bounds.north, lng: center.lng })
   // 지도 가로 길이(m)
   const w = distance({ lat: center.lat, lng: bounds.west }, { lat: center.lat, lng: bounds.east })
   // 반경 = 짧은 변의 절반, 50m~50km로 clamp (Places API 제한)
-  return { center, bounds, radius: Math.min(Math.max(Math.min(h, w) / 2, 50), 50000) }
+  return {
+    center,
+    bounds,
+    radius: Math.min(Math.max(Math.min(h, w) / 2, 50), 50000),
+    ...(typeof zoom === 'number' && Number.isFinite(zoom) ? { zoom } : {}),
+  }
 }
 
 /** 항목을 좌표로 변환(런타임 장소 캐시 사용); 메모/미조회 장소는 null. */
@@ -525,11 +369,12 @@ export function tabelogLink(p: PlaceInfo, native?: NativeName): string | null {
 }
 /** 장소 하나의 Google Maps 페이지: 이름 + place ID. */
 // placeUrl: 구글 지도 장소 페이지 URL 생성
+// OSM 카탈로그에서 만든 대체 ID(pinlog-...)는 Google Place ID 가 아니므로 좌표로 검색한다.
 export const placeUrl = (p: PlaceInfo) =>
-  // 기본 URL (문자열 이어붙이기)
-  'https://www.google.com/maps/search/?api=1&query=' +
-  // 이름과 place ID를 URL 인코딩해 쿼리에 추가
-  `${encodeURIComponent(p.name)}&query_place_id=${encodeURIComponent(p.id)}`
+  p.id.startsWith('pinlog-')
+    ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(`${p.name} ${p.lat},${p.lng}`)
+    : 'https://www.google.com/maps/search/?api=1&query=' +
+      `${encodeURIComponent(p.name)}&query_place_id=${encodeURIComponent(p.id)}`
 /**
  * Google 장소 타입에서 음식 종류를 판정한다. 음식점이 아니면 undefined.
  * 예: ['ramen_restaurant','japanese_restaurant'] → 'ramen'
@@ -914,37 +759,35 @@ export function validateState(x: unknown): AppState {
           const s = v.trim()
           return s && s.length <= max ? s : undefined
         }
-        // 가격: 1엔 단위 정수, 0 이상 1억엔 이하만 허용한다. 잘못된 값은 필드 자체를 버린다.
-        const price = typeof p.price === 'number' && Number.isFinite(p.price) && p.price >= 0 && p.price <= 100_000_000
+        // 가격: 새 모델은 상품 전체 금액(1엔 단위 정수) 하나만 쓴다.
+        // DB CHECK 와 같은 상한(1억 엔)을 쓴다. 상한을 넘는 예전·수정 백업 값은
+        // 조용히 버리면 데이터가 사라지므로, 금액을 메모에 남기고 가격에서만 제외한다.
+        const rawPrice = typeof p.price === 'number' && Number.isFinite(p.price) && p.price >= 0
           ? Math.round(p.price) : undefined
-        // 세율·수수료: 0~100 사이 소수 둘째 자리까지. 잘못된 값은 기본값(세율 10%, 수수료 0%)으로 계산된다.
-        const pct = (v: unknown) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 100
-          ? Math.round(v * 100) / 100 : undefined
-        const taxRate = pct(p.taxRate)
-        const refundFeePct = pct(p.refundFeePct)
-        const taxFreeCounter = text(p.taxFreeCounter, 100)
-        const store = text(p.store, 100)
-        const memo = text(p.memo, 1000)
+        const price = rawPrice !== undefined && rawPrice <= MAX_SHOP_PRICE ? rawPrice : undefined
+        const overCap = rawPrice !== undefined && rawPrice > MAX_SHOP_PRICE ? rawPrice : undefined
+        const total = legacyShopTotal(
+          price,
+          typeof p.qty === 'number' ? p.qty : undefined,
+          typeof p.priceMode === 'string' ? p.priceMode : undefined,
+          typeof p.taxRate === 'number' ? p.taxRate : undefined,
+        )
+        let memo = text(p.memo, 1000)
+        if (overCap !== undefined) {
+          const note = `가격 ${overCap}엔은 저장 상한(1억 엔)을 넘어 가격에서 제외`
+          memo = memo ? `${memo} · ${note}`.slice(0, 1000) : note
+        }
         const sourceLabel = text(p.sourceLabel, 100)
         // 원본 링크는 https만 허용한다. javascript: 같은 스킴이 목록 링크로 들어오지 않게 한다.
         const sourceUrl = typeof p.sourceUrl === 'string' && p.sourceUrl.length <= 1000 && /^https:\/\//.test(p.sourceUrl)
           ? p.sourceUrl : undefined
         return {
           id: str(p.id, '쇼핑 항목 id 누락'), text: str(p.text, '쇼핑 항목 내용 누락'), done: !!p.done,
-          ...(typeof p.qty === 'number' && p.qty >= 1 && p.qty <= 999 ? { qty: Math.round(p.qty) } : {}),
           ...(image ? { image } : {}),
-          ...(price !== undefined ? { price } : {}),
-          ...(p.priceMode === 'included' || p.priceMode === 'excluded' ? { priceMode: p.priceMode } : {}),
-          ...(taxRate !== undefined ? { taxRate } : {}),
-          ...(typeof p.taxFree === 'boolean' ? { taxFree: p.taxFree } : {}),
-          ...(taxFreeCounter ? { taxFreeCounter } : {}),
-          ...(store ? { store } : {}),
-          ...(isDate(p.purchasedOn) ? { purchasedOn: p.purchasedOn } : {}),
+          ...(total !== undefined ? { price: total } : {}),
           ...(memo ? { memo } : {}),
           ...(sourceUrl ? { sourceUrl } : {}),
           ...(sourceLabel ? { sourceLabel } : {}),
-          ...(p.useFor === 'eat' || p.useFor === 'bring' ? { useFor: p.useFor } : {}),
-          ...(refundFeePct ? { refundFeePct } : {}),
         }
       }),
     }

@@ -502,7 +502,7 @@ const SEASON_OF_MONTH = ['겨울', '겨울', '봄', '봄', '봄', '여름', '여
 
 export type FeedProps = {
   city: City; today: string; rating: Rating; actions: PlaceActions
-  dishes: Dish[]; onDish: (d: Dish) => void
+  dishes: Dish[]; onDish: (d: Dish) => void; restaurantGuide?: ReactNode
   nearby: NearbyPick[]; plannedCount: number
   courses: ReactNode[]; areas: ReactNode
   /** DB 수집 피드. 없거나 비어 있으면 아래 정적 큐레이션으로 폴백한다. */
@@ -514,7 +514,7 @@ export type FeedProps = {
 }
 
 /** 주제 바로가기 + 챕터. 첫 챕터만 즉시 렌더하고 나머지는 스크롤에 맞춰 렌더한다. */
-export function DiscoveryFeed({ city, today, rating, actions, dishes, onDish, nearby, plannedCount, courses, areas, live, onPage, hideSocial }: FeedProps) {
+export function DiscoveryFeed({ city, today, rating, actions, dishes, onDish, restaurantGuide, nearby, plannedCount, courses, areas, live, onPage, hideSocial }: FeedProps) {
   const [forceAll, setForceAll] = useState(false)
   const jump = (id: string) => { setForceAll(true); requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView())) }
   const sections = editorialOf(city.id)
@@ -629,7 +629,8 @@ export function DiscoveryFeed({ city, today, rating, actions, dishes, onDish, ne
         <Chapter id="discover-eat" kicker="EAT" title="믿고 가는 맛집">
           <CurationTabs tabs={tabs} cityId={city.id} feed={live} actions={actions} onPage={onPage}
             attribution={live ? `${live.attribution ? live.attribution + ' · ' : ''}수집 후보 ${live.catalogCount.toLocaleString('ko-KR')}곳 · 근거 확인 ${live.recommendedCount}곳` : undefined} />
-          <DiscoveryShelf title={`${city.name}에서 꼭 먹어볼 음식`} criteria="누르면 그 음식을 파는 곳을 Google·Hot Pepper에서 찾아요" layout="rail" preview={8} wide>
+          {restaurantGuide}
+          <DiscoveryShelf title={`${city.name}에서 꼭 먹어볼 음식`} criteria="음식을 선택해 후보 목록을 보고 필요한 경우 실시간으로 검색해요" layout="rail" preview={8} wide>
             {dishes.map(d => (
               <article key={d.name} className="discover-dish">
                 <DiscoveryPhoto id={'dish:' + d.name} className="discover-card-photo is-rail" />

@@ -14,7 +14,7 @@
 // 평점·리뷰는 Google 이 준 값만 표시하고, 없는 값은 만들지 않는다.
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import {
-  addDays, catOf, ratingLabel, sortResults, uid,
+  addDays, catOf, cityTravelResults, ratingLabel, sortResults, uid,
   type AppState, type Cat, type PlaceInfo,
 } from './logic'
 import { remember, searchNearby, searchPopular, searchText, usePlaces, infoOf, placeQuotaDead, retry, searchErrorMessage, type Entry, PLACE_QUOTA_MESSAGE } from './places'
@@ -22,6 +22,7 @@ import { useCityPhoto } from './photos'
 import { CITIES, SEASONS, cityOf, cityView, goodNow, inSeason, seasonOf, type City } from './cities'
 import { CAT_ICON, Cover, I, Icon, Logo, iconOf } from './Cover'
 import { PlaceDetail } from './PlaceDetail'
+import { spotOf } from './curation'
 import { useKoName } from './placeName'
 import { EmptyState, FilterChip, SearchInput } from './ui'
 
@@ -349,7 +350,19 @@ export function CityPage({ city, state, update, onBack }: CityProps) {
     setTitle(text ? `‘${text}’ 검색` : `이 지역 ${catOf(c)?.find ?? '장소'}`)
     try {
       // 검색어가 있으면 텍스트 검색, 없으면 카테고리 주변 검색
-      const list = text ? await searchText(text, view) : sortResults(await searchNearby(c, view), c)
+      let places: PlaceInfo[]
+      if (text) places = await searchText(text, view)
+      else if (city.id === 'osaka') {
+        places = []
+        // 기존 큐레이션의 우메다·도톤보리·신세카이 좌표로 나눠 조회한다. 지도 카메라는 바꾸지 않는다.
+        for (const key of ['osaka:sky', 'osaka:dotonbori', 'osaka:shinsekai']) {
+          const spot = spotOf(key)
+          if (!spot) throw new Error('도시 검색 기준점을 찾을 수 없어요.')
+          places.push(...await searchNearby(c, { ...view, center: { lat: spot.lat, lng: spot.lng }, radius: 2500 }))
+          if (my !== req.current) return
+        }
+      } else places = await searchNearby(c, view)
+      const list = sortResults(cityTravelResults(places), c)
       if (my !== req.current) return
       // 상세 카드가 바로 열리도록 캐시에 넣는다
       remember(list)
@@ -358,7 +371,7 @@ export function CityPage({ city, state, update, onBack }: CityProps) {
     } catch (e) {
       if (my === req.current) { setErr(searchErrorMessage(e)); setStatus('error') }
     }
-  }, [view])
+  }, [view, city.id])
 
   // 도시가 바뀌면 최근 검색에 남기고 관광지부터 보여준다
   useEffect(() => {
@@ -402,7 +415,7 @@ export function CityPage({ city, state, update, onBack }: CityProps) {
       </div>
 
       {/* 결과 상태 */}
-      <p className="hint city-hint"><b>{title}</b> · 평점·평가 수 출처: Google</p>
+      <p className="hint city-hint"><b>{title}</b> · Google 평점 3.8 이상 · 평가 50개 이상</p>
       {status === 'loading' && <p className="empty" role="status">{title} 찾는 중…</p>}
       {status === 'empty' && <p className="empty">결과가 없어요. 다른 카테고리나 검색어로 찾아보세요.</p>}
       {status === 'error' && (

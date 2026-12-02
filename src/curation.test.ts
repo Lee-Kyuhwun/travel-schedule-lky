@@ -4,6 +4,7 @@
  */
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { COURSES, EDITORIAL_SECTIONS, GUIDES, SPOTS, citiesOfTrip, ddayLabel, editorialSpots, nearbySpots, pickNearest, spotOf } from './curation.ts'
 import { DISCOVERY_PLACE_IDS } from './discoveryPlaceIds.ts'
 import { DISCOVERY_EVIDENCE } from './discoveryEvidence.ts'
@@ -94,5 +95,17 @@ test('신규 장소는 공개 보도와 실제 오픈 날짜를 가진다', () =
   for (const s of fresh) {
     assert.match(s.openedAt!, /^2026-\d{2}-\d{2}$/)
     assert.ok(s.source.url.startsWith('https://'))
+  }
+})
+
+
+test('전달받은 맛집 후보는 도시별 개수와 안전한 원문 링크를 유지한다', () => {
+  const candidates: { id: string; city: string; tabelogUrl: string; snsSource: string | null }[] = JSON.parse(readFileSync(new URL('./restaurantCandidates.json', import.meta.url), 'utf8'))
+  assert.equal(candidates.length, 36)
+  assert.equal(new Set(candidates.map(p => p.id)).size, 36)
+  assert.deepEqual(['오사카', '교토', '나라'].map(city => candidates.filter(p => p.city === city).length), [27, 5, 4])
+  for (const p of candidates) {
+    assert.match(p.tabelogUrl, /^https:\/\/tabelog\.com\//)
+    if (p.snsSource) assert.match(p.snsSource, /^https:\/\/x\.com\//)
   }
 })

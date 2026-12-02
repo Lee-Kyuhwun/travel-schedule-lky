@@ -328,3 +328,22 @@ test('convini 상세 모달은 포커스를 가두고 Esc로 닫으면 연 카�
   await expect(dialog).toBeHidden()
   await expect(trigger).toBeFocused()
 })
+
+
+test('음식 후보는 실시간 검색 전에 제공받은 목록을 보여 준다', async ({ page }) => {
+  await openFixture(page, `/trip/${DESIGN_TRIP_ID}`)
+  await page.getByRole('link', { name: '믿고 가는 맛집' }).click()
+  await page.getByRole('button', { name: '다코야키 맛집 찾기' }).click()
+  const dialog = page.getByRole('dialog', { name: '다코야키 가게 목록' })
+  await expect(dialog).toContainText('아이즈야 본점')
+  await expect(dialog.getByRole('link', { name: '타베로그에서 확인 ↗' }).first()).toHaveAttribute('href', /tabelog\.com/)
+  await expect(dialog.getByRole('button', { name: '실시간 맛집 더 찾기' })).toBeVisible()
+  for (const viewport of [...VIEWPORTS, { width: 1440, height: 900 }]) {
+    await page.setViewportSize(viewport)
+    expect(await overflowOf(page), `${viewport.width}px 후보 목록`).toBeLessThanOrEqual(1)
+  }
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 900 })
+    await axeViolations(page, `${width}px 후보 목록`)
+  }
+})

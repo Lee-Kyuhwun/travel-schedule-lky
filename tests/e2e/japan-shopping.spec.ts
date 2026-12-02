@@ -11,7 +11,7 @@ test('첨부 상품을 검색·필터·상세 확인한다', async ({ page }) =>
   await page.route('**/rest/v1/japan_shopping_products*', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(products.map(data => ({ id: data.no, data }))) }))
   await page.goto(`/design-fixture#/trip/${DESIGN_TRIP_ID}/japan-shopping`)
   await expect(page.getByRole('heading', { name: '일본 쇼핑 목록' })).toBeVisible()
-  await expect(page.getByRole('status').filter({ hasText: '703개 상품' })).toBeVisible()
+  await expect(page.getByRole('status').filter({ hasText: '768개 상품' })).toBeVisible()
   for (const width of [320, 390, 673, 841, 1024, 1280, 1440, 2560]) {
     await page.setViewportSize({ width, height: 900 })
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), `${width}px`).toBeLessThanOrEqual(1)
@@ -21,6 +21,9 @@ test('첨부 상품을 검색·필터·상세 확인한다', async ({ page }) =>
     const result = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()
     expect(result.violations.map(v => v.id)).toEqual([])
   }
+  await page.getByLabel('매장·종류').selectOption({ label: 'KALDI' })
+  await expect(page.getByRole('status').filter({ hasText: '46개 상품' })).toBeVisible()
+  await page.getByLabel('매장·종류').selectOption({ label: '전체' })
   await page.getByLabel('지역').selectOption({ label: '오사카' })
   await expect(page.getByRole('status').filter({ hasText: '25개 상품' })).toBeVisible()
   await page.getByLabel('지역').selectOption({ label: '전체' })
@@ -33,6 +36,9 @@ test('첨부 상품을 검색·필터·상세 확인한다', async ({ page }) =>
   await expect(page.getByRole('dialog').getByRole('img', { name: /마제마제 스위츠/ })).toHaveAttribute('src', '/convini/trend-1.jpg')
   await expect(page.getByRole('dialog')).toContainText('확인되지 않았어요')
   await expect(page.getByRole('button', { name: '사올 것에 담기' })).toBeEnabled()
+  await page.goto(`/design-fixture#/trip/${DESIGN_TRIP_ID}/japan-shopping/convenience`)
+  await expect(page.getByRole('heading', { name: '편의점 상품', exact: true })).toBeVisible()
+  await expect(page.getByRole('status').filter({ hasText: '139개 상품' })).toBeVisible()
 })
 
 test('비로그인 여행은 이 기기에 저장되고 새로고침 후 유지된다', async ({ page }) => {

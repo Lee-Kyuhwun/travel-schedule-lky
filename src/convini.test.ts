@@ -126,10 +126,21 @@ test('가격·환율·출시일 표시는 확인된 값만 계산한다', () => 
 test('첨부 쇼핑 상품마다 JPEG 사진이 있다', () => {
   const sql = readFileSync(new URL('../supabase/manual/japan_shopping_catalog.sql', import.meta.url), 'utf8')
   const products: { no: number }[] = JSON.parse(sql.split('$pinlog$')[1])
-  assert.equal(products.length, 703)
+  assert.equal(products.length, 769)
   for (const product of products) {
     const image = readFileSync(`public/convini/trend-${product.no}.jpg`)
     assert.equal(image.subarray(0, 3).toString('hex'), 'ffd8ff')
     assert.equal(image.subarray(-2).toString('hex'), 'ffd9')
   }
+})
+
+test('쇼핑 추가 SQL은 704~769번만 포함하고 기존 데이터 덮어쓰기를 막는다', () => {
+  const master = readFileSync(new URL('../supabase/manual/japan_shopping_catalog.sql', import.meta.url), 'utf8')
+  const delta = readFileSync(new URL('../supabase/manual/japan_shopping_catalog_704_769.sql', import.meta.url), 'utf8')
+  const all: { no: number }[] = JSON.parse(master.split('$pinlog$')[1])
+  const extra: { no: number }[] = JSON.parse(delta.split('$pinlog$')[1])
+  assert.equal(extra.length, 66)
+  assert.deepEqual(extra, all.filter(p => p.no >= 704 && p.no <= 769))
+  assert.match(delta, /is distinct from/)
+  assert.match(delta, /on conflict \(id\) do nothing/i)
 })

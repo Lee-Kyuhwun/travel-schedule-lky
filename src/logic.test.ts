@@ -13,7 +13,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 // 테스트 대상 함수/타입 import (Java의 static import, type = 타입 전용 import)
 import {
-  addDays, catOfTypes, cuisineLabelOf, cuisineOf, dayCount, placeUrl, dirUrl, distance, fmtDist, legs, ratingLabel, resizeDays, moveItemsToDay, saveToVault, sortResults,
+  addDays, catOfTypes, cityTravelResults, cuisineLabelOf, cuisineOf, dayCount, placeUrl, dirUrl, distance, fmtDist, legs, ratingLabel, resizeDays, moveItemsToDay, saveToVault, sortResults,
   freshIds, legacyShopTotal, stayDayIndexes, suggestOrder, tabelogLink, validateState, viewOf, isOpenNow, type AppState, type Item, type LatLng, type OpenPeriod, type PlaceInfo,
 } from './logic.ts'
 // 상세 이름 복사 목록 (클립보드 호출 없이 순수 함수만 테스트)
@@ -465,4 +465,9 @@ test('좌표가 없거나 잘못되면 지도로 이동하지 않고 상세 없�
   const focus = resolveMapFocus({ id: 'p1', lat: 34.6, lng: 135.5, name: '추천 가게' }, null, null)
   assert.equal(focus?.name, '추천 가게')
   assert.equal(focus && placeInfoOfFocus(focus).name, '추천 가게')
+})
+
+test('도시 탐색은 평점과 평가 수 경계를 확인하고 중복 ID를 제거한다', () => {
+  const rows = [info({ id: 'valid', rating: 3.8, ratingCount: 50 }), info({ id: 'valid', rating: 4.5, ratingCount: 60 }), info({ id: 'low', rating: 3.79, ratingCount: 100 }), info({ id: 'few', rating: 4, ratingCount: 49 }), info({ id: 'missing', rating: 5 }), info({ id: 'nan', rating: NaN, ratingCount: 100 })]
+  assert.deepEqual(cityTravelResults(rows).map(p => p.id), ['valid'])
 })

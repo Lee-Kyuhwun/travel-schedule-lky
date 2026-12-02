@@ -8,7 +8,7 @@
 - [issues](issues.md) — 낡은 문서, 스키마·코드 불일치, 위험, 확인하지 못한 것
 
 ## 기능 (features)
-- [첨부 일본 쇼핑 목록](features/japan-shopping-list.md) — 703개 상품 DB·이미지, 비로그인 기기 저장, 기존 로그인 주소를 홈으로 이동 (2026-12-02)
+- [첨부 일본 쇼핑 목록](features/japan-shopping-list.md) — 769개 원본 중 768개 표시·13개 매장 분류, 신규 66개 운영 DB 반영 확인, 비로그인 기기 저장 (2026-12-02)
 - [일본 긴급·안전 정보와 상황별 일본어 (여행 도구)](features/jp-emergency-and-phrases.md) — 공식 확인(2026-12-01) 긴급 전화 7개·총영사관(관할·운영시간·오시는 길)·여권 분실 5단계·지진·재난·외국인 의료기관·관광 지원·공식 링크, 8상황 41표현(한국어·일본어·발음), 기존 공통 `copyText`·`Toast`·`Modal` 복사·큰 글자, 새 API·AI 번역 없이 정적·unit 10·E2E desktop/mobile 2/2
 - [여행 기록 요약 (여행 종료 후)](features/trip-record.md) — 여행 후에만 여행 홈 아래에 읽기 전용 카드, 기간·일차별 등록 일정(이름·장소/메모 수)·통화별 경비·구매 n/m·메모·다음 여행 후보(보관함·사지 않은 사올 것), 방문 완료·사진은 저장된 값이 없어 `기록 없음`(추정 금지), 새 테이블 없이 기존 `trip.days`·`expenses`·`shopping`·`vault` 재사용, unit 10·E2E desktop/mobile 3/3 (2026-12-01)
 - [디자인 시스템 — 트리플 기반 UI/UX](features/design-system.md) — CSS Variables 40개 토큰, 공통 컴포넌트 13종·13개 화면 39 import, 320~2560·Fold 344/673/841, 38개 기존+5개 실제 데이터 Visual, axe WCAG 2.2 AA 위반 0, 디자인 검사 11/0/0, tsc 0·201/201·18 routes, CLS 0.219→0 ([전후](artifacts/design-v5/README.md), 2026-11-30)
@@ -18,7 +18,7 @@
 - [일정 장소 일차 이동](features/itinerary-day-move.md) — 더보기·수정 시트·일괄 이동·`전체` 드래그로 모든 일차 간 이동, 대상 끝에 추가, 중복 차단, 실행 취소, 기존 Item 보존과 `save_trip` 순서 저장, 브라우저 1→2·3→1·빈 일차·일괄·새로고침 검증, 실제 중복/모바일 미검증 (2026-11-28)
 - [Hot Pepper 실시간 맛집 탭](features/hotpepper-live.md) — 지도 중심·키워드 조회, `mode=food` 9회 업스트림·5분 캐시, 한국어 이름/음식 종류/영업 안내, 세부 분류·복사, 실제 오사카 90·교토 93·나라 66곳 (2026-11-29)
 - [꾹 눌러 선택 삭제](features/long-press-select-delete.md) — 450ms 길게 누르기, 드래그와 충돌 방지, 확인 단계 제거 (6139aba)
-- [일본 편의점 도감·쇼핑 연동](features/convini-guide.md) — 33개 상품·5브랜드·11카테고리, 영맛살 API 권한 미확인으로 미연동·iframe 차단은 새 탭, 홈·도감 헤더의 영맛살 새 탭 버튼, 인기순 미표시, 사올 것 자동 입력(상품명·전체 가격·사진·원본·일본어 메모)·이름/원본 중복 방지, 344/390/673/1280px 검증 (2026-12-01)
+- [일본 편의점 도감·쇼핑 연동](features/convini-guide.md) — 공식 도감 32개와 첨부 편의점 상품 연결·5브랜드·11카테고리, 영맛살 API 권한 미확인으로 미연동·iframe 차단은 새 탭, 홈·도감 헤더의 영맛살 새 탭 버튼, 인기순 미표시, 사올 것 자동 입력(상품명·전체 가격·사진·원본·일본어 메모)·이름/원본 중복 방지, 344/390/673/1280px 검증 (2026-12-01)
 - [사올 것 리스트](features/shopping-list.md) — 상품명·전체 가격(JPY)·메모·사진·구매 완료만, 전체 금액 합계와 기존 환율의 원화 보조, 기존 수량→총액 읽기 호환, E2E 390/673/1280px (2026-11-29)
 - [항공사 이름·비행 시간](features/flight-info.md) — 편명 접두어로 항공사, 공항 시간대(DST)로 비행 시간 (84db17d)
 - [가게 설명 한국어화](features/korean-translation.md) — 번역 라우트(gtx → MyMemory ja|ko), 정적 사전, OSM만 Supabase 캐시·Google/Hot Pepper는 메모리, 실패 시 숨김 (2026-11-29)
@@ -26,7 +26,7 @@
 - [장소 상세 카드와 사진 갤러리](features/place-detail-and-gallery.md) — 스와이프 갤러리·출처 표기·저장/일정/길찾기·이름/현지 원문 복사, 9곳 공식 실용 정보(영업시간·휴무·예약·결제·혼밥·메뉴·입장료·역)와 버튼을 눌렀을 때만 DB에서 찾는 주변 대체 장소, Google 0회 검증 (src/PlaceDetail.tsx, src/placePractical.ts, src/lib/nearbyAlternatives.ts, 2026-12-01)
 - [음식 종류별 아이콘·한글 라벨·대체 사진](features/cuisine-icons-and-photos.md) — Google `types` 기반 한국어 세부 라벨(추가 API 0회)·12종 아이콘·이름 보조 규칙·필터 검토, Google 사진 없으면 Wikimedia Commons (2026-11-28)
 - [보관함과 지도 연동](features/vault-map.md) — 카테고리 마커·필터·클러스터·선택 동기화, L2 좌표 폴백·카테고리 변경 카메라 유지, ≥840px 필터·목록/지도 2단 (#/vault) (2026-11-28)
-- [여행 탐색 홈과 도시 상세](features/explore-home.md) — 실사진 도시 카드·계절 추천·홈 인기 명소/맛집(버튼·순차 조회)·도시별 탐색 (#/explore)
+- [여행 탐색 홈과 도시 상세](features/explore-home.md) — 실사진 도시 카드·계절 추천·홈 인기 명소/맛집, 도시 검색 평점·평가 수 필터와 오사카 3권역 조회 (#/explore)
 - [지역별 여행 가이드와 테마 추천 코스](features/area-guides-and-courses.md) — 여행 홈 `지역·코스` 카테고리, 오사카 6·교토 6·나라 5개 지역의 성격·목적·관광지·먹거리·쇼핑·주요 역·연계 지역, 기존 `SPOTS` key 8개 테마 코스(대표 관광·쇼핑·먹거리·전통 거리·말차·나라 당일치기·빈티지), 장소별 체크 선택→일차 지정→기존 일정 뒤에 추가, 이미 있는 장소 제외·덮어쓰기 없음, 이동 시간 추정 표기·체류시간 조건 없음, 우지 카탈로그 공백 유지, unit 5·281/281·18 routes·1280/390px 넘침 0 (2026-12-01)
 - [일본 음식·쇼핑 테마 가이드](features/japan-food-shopping-themes.md) — 여행 홈 `음식·쇼핑` 카테고리, 음식 19테마(무엇·세부 종류·주문·공식 가격 4예시·기존 추천 장소), 쇼핑 8상품군·난바/신사이바시/우메다/덴노지/교토/나라 6상권, 공식 매장 링크, 같은 가게 80m·이름 포함 중복 제거, 장소 상세 저장·일정·지도·사올 것·편의점 연결, 진입 API 0회, unit 9·255/255·390/841/1280px (2026-12-01)
 - [방송·유튜브에서 만난 맛집](features/broadcast-food-guide.md) — 여행 홈 음식·쇼핑의 `방송 맛집` 탭, 오사카 41·교토 4·나라 5 = 50곳(오쌍뽀 31·오토나타비 8·고독한 미식가 3·오사사 3·성시경 2·백종원 3), 실제 시식 42·방문만 8, 방송사/원본 URL 50·블로그 0·광고 표기 미확인, GSI 좌표 exact 46·block 2·secondary 2, `pinlog-*` ID로 Google 0회 저장·일정·지도, 기존 `DiscoveryCard`·`PlaceDetail` 재사용, DB Migration 없이 정적 evidence, unit 6·E2E desktop/mobile 1/1·390/673/1280px (2026-12-01)

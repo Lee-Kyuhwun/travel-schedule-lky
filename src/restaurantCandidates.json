@@ -1,0 +1,326 @@
+[
+  {
+    "id": "osaka-aizuya-honten",
+    "nameKr": "아이즈야 본점",
+    "nameJp": "会津屋 本店（あいづや）",
+    "city": "오사카",
+    "foodCategory": "타코야키",
+    "tabelogUrl": "https://tabelog.com/osaka/A2701/A270406/27001123/",
+    "snsSource": "https://x.com/pM2ol1oJIUvRyaA/status/2128031436297113861"
+  },
+  {
+    "id": "osaka-umaiya",
+    "nameKr": "우마이야",
+    "nameJp": "うまい屋",
+    "city": "오사카",
+    "foodCategory": "타코야키",
+    "tabelogUrl": "https://tabelog.com/osaka/A2701/A270103/27000533/",
+    "snsSource": "https://x.com/DtsugABO612/status/2126244298366890181"
+  },
+  {
+    "id": "osaka-hanadako",
+    "nameKr": "하나다코",
+    "nameJp": "はなだこ",
+    "city": "오사카",
+    "foodCategory": "타코야키",
+    "tabelogUrl": "https://tabelog.com/osaka/A2701/A270101/27012248/",
+    "snsSource": null
+  },
+  {
+    "id": "osaka-kougaryu-honten",
+    "nameKr": "고가류 본점",
+    "nameJp": "大阪アメリカ村 甲賀流 本店（こうがりゅう）",
+    "city": "오사카",
+    "foodCategory": "타코야키",
+    "tabelogUrl": "https://tabelog.com/osaka/A2701/A270201/27001436/",
+    "snsSource": "https://x.com/ponsakura396/status/2128056687215173747"
+  },
+  {
+    "id": "osaka-wanaka-dotonbori",
+    "nameKr": "와나카 도톤보리점",
+    "nameJp": "たこ焼き道楽 わなか 道頓堀店",
+    "city": "오사카",
+    "foodCategory": "타코야키",
+    "tabelogUrl": "https://tabelog.com/osaka/A2701/A270202/27104548/",
+    "snsSource": "https://x.com/yuria_takane_P/status/2125564725560029223"
+  },
+  {
+    "id": "osaka-fukutaro-honten",
+    "nameKr": "후쿠타로 본점",
+    "nameJp": "福太郎 本店",
+    "city": "오사카",
+    "foodCategory": "오코노미야키",
+    "tabelogUrl": "https://tabelog.com/osaka/A2701/A270202/27002665/",
+    "snsSource": "https://x.com/kazumi20230209/status/2116096358210044186"
+  },
+  {
+    "id": "osaka-kiji-honten",
+    "nameKr": "키지 본점",
+    "nameJp": "お好み焼 きじ 本店",
+    "city": "오사카",
+    "foodCategory": "오코노미야키",
+    "tabelogUrl": "https://tabelog.com/osaka/A2701/A270101/27000297/",
+    "snsSource": "https://x.com/tomoya_one_love/status/2126306451224469920"
+  },
+  {
+    "id": "osaka-chigusa",
+    "nameKr": "치구사",
+    "nameJp": "お好み焼 千草（ちぐさ）",
+    "city": "오사카",
+    "foodCategory": "오코노미야키",
+    "tabelogUrl": "https://tabelog.com/osaka/A2701/A270103/27002204/",
+    "snsSource": null
+  },
+  {
+    "id": "osaka-ajinoya-honten",
+    "nameKr": "아지노야 본점",
+    "nameJp": "味乃家 本店（あじのや）",
+    "city": "오사카",
+    "foodCategory": "오코노미야키",
+    "tabelogUrl": "https://tabelog.com/osaka/A2701/A270202/27001439/",
+    "snsSource": "https://x.com/kumiko0131/status/2126673326324199869"
+  },
+  {
+    "id": "osaka-daruma-shinsekai",
+    "nameKr": "다루마 신세카이 총본점",
+    "nameJp": "元祖串かつ だるま 新世界総本店",
+    "city": "오사카",
+    "foodCategory": "쿠시카츠",
+    "tabelogUrl": "https://tabelog.com/osaka/A2701/A270206/27004260/",
+    "snsSource": "https://x.com/Titeijin1Go/status/2125820399229579330"
+  },
+  {
+    "id": "osaka-yaekatsu",
+    "nameKr": "야에카쓰",
+    "nameJp": "八重勝（やえかつ）",
+    "city": "오사카",
+    "foodCategory": "쿠시카츠",
+    "tabelogUrl": "https://tabelog.com/osaka/A2701/A270206/27000443/",
+    "snsSource": "https://x.com/billy20140721/status/2127746112119533891"
+  },
+  {
+    "id": "osaka-mugitomensuke",
+    "nameKr": "무기토멘스케",
+    "nameJp": "麦と麺助",
+    "city": "오사카",
+    "foodCategory": "라멘",
+    "tabelogUrl": "https://tabelog.com/osaka/A2701/A270101/27104891/",
+    "snsSource": "https://x.com/mugitomensuke"
+  },
+  {
+    "id": "osaka-jinrui-minamenrui",
+    "nameKr": "진루이 미나멘루이",
+    "nameJp": "人類みな麺類",
+    "city": "오사카",
+    "foodCategory": "라멘",
+    "tabelogUrl": "https://tabelog.com/osaka/A2701/A270301/27064584/",
+    "snsSource": "https://x.com/keiai_keiai/status/2128060199407899111"
+  },
+  {
+    "id": "osaka-chitose-honten",
+    "nameKr": "치토세 본점",
+    "nameJp": "千とせ 本店（ちとせ）",
+    "city": "오사카",
+    "foodCategory": "우동",
+    "tabelogUrl": "https://tabelog.com/osaka/A2701/A270202/27002763/",
+    "snsSource": "https://x.com/wagashibuyer/status/2128061543954927735"
+  },
+  {
+    "id": "osaka-kamatake-udon",
+    "nameKr": "우메다 카마타케 우동",
+    "nameJp": "梅田 釜たけうどん",
+    "city": "오사카",
+    "foodCategory": "우동",
+    "tabelogUrl": "https://tabelog.com/osaka/A2701/A270101/27052204/",
+    "snsSource": null
+  },
+  {
+    "id": "osaka-jiyuken-namba",
+    "nameKr": "지유켄 난바 본점",
+    "nameJp": "自由軒 難波本店",
+    "city": "오사카",
+    "foodCategory": "카레·요쇼쿠",
+    "tabelogUrl": "https://tabelog.com/osaka/A2701/A270202/27001310/",
+    "snsSource": "https://x.com/norio0868/status/2127563706104185305"
+  },
+  {
+    "id": "osaka-hashimotoya",
+    "nameKr": "하시모토야",
+    "nameJp": "橋本屋",
+    "city": "오사카",
+    "foodCategory": "카레",
+    "tabelogUrl": "https://tabelog.com/osaka/A2701/A270201/27107555/",
+    "snsSource": "https://x.com/tkm222222/status/2117958813286621553"
+  },
+  {
+    "id": "osaka-gyokuseiya",
+    "nameKr": "교쿠세이야",
+    "nameJp": "玉製家（ぎょくせいや）",
+    "city": "오사카",
+    "foodCategory": "화과자·디저트",
+    "tabelogUrl": "https://tabelog.com/osaka/A2701/A270202/27001576/",
+    "snsSource": null
+  },
+  {
+    "id": "osaka-jibundoki",
+    "nameKr": "지분도키",
+    "nameJp": "時分時（じぶんどき）",
+    "city": "오사카",
+    "foodCategory": "오코노미야키·철판",
+    "tabelogUrl": "https://tabelog.com/osaka/A2701/A270106/27001808/",
+    "snsSource": null
+  },
+  {
+    "id": "osaka-daibon",
+    "nameKr": "다이본",
+    "nameJp": "串かつ だいぼん",
+    "city": "오사카",
+    "foodCategory": "쿠시카츠",
+    "tabelogUrl": "https://tabelog.com/osaka/A2701/A270101/27144502/",
+    "snsSource": null
+  },
+  {
+    "id": "osaka-pome",
+    "nameKr": "쿄라쿠 야키니쿠 포메",
+    "nameJp": "京洛焼肉 ぽめ",
+    "city": "오사카",
+    "foodCategory": "야키니쿠",
+    "tabelogUrl": "https://tabelog.com/osaka/A2701/A270201/27119987/",
+    "snsSource": null
+  },
+  {
+    "id": "osaka-sumiya",
+    "nameKr": "스미야",
+    "nameJp": "墨や",
+    "city": "오사카",
+    "foodCategory": "스시",
+    "tabelogUrl": "https://tabelog.com/osaka/A2701/A270202/27099496/",
+    "snsSource": null
+  },
+  {
+    "id": "osaka-ando-tempura",
+    "nameKr": "텐푸라 안도",
+    "nameJp": "天麩羅 安藤",
+    "city": "오사카",
+    "foodCategory": "텐푸라",
+    "tabelogUrl": "https://tabelog.com/osaka/A2701/A270202/27123561/",
+    "snsSource": null
+  },
+  {
+    "id": "osaka-udon-kyutaro",
+    "nameKr": "우동 큐타로",
+    "nameJp": "Udon Kyutaro（ウドン キュータロー）",
+    "city": "오사카",
+    "foodCategory": "우동",
+    "tabelogUrl": "https://tabelog.com/osaka/A2701/A270106/27100801/",
+    "snsSource": null
+  },
+  {
+    "id": "osaka-ghar",
+    "nameKr": "가르",
+    "nameJp": "Ghar（ガル）",
+    "city": "오사카",
+    "foodCategory": "카레",
+    "tabelogUrl": "https://tabelog.com/osaka/A2701/A270102/27066220/",
+    "snsSource": null
+  },
+  {
+    "id": "osaka-yoshoku-izumi",
+    "nameKr": "요쇼쿠 이즈미",
+    "nameJp": "洋食 泉",
+    "city": "오사카",
+    "foodCategory": "요쇼쿠",
+    "tabelogUrl": "https://tabelog.com/osaka/A2701/A270101/27118018/",
+    "snsSource": null
+  },
+  {
+    "id": "osaka-fuka",
+    "nameKr": "기타신치 후카",
+    "nameJp": "北新地 ふか",
+    "city": "오사카",
+    "foodCategory": "교자·이노베이티브",
+    "tabelogUrl": "https://tabelog.com/osaka/A2701/A270101/27135796/",
+    "snsSource": null
+  },
+  {
+    "id": "kyoto-ichi-asa-honten",
+    "nameKr": "혼케 다이이치아사히 본점",
+    "nameJp": "本家 第一旭 本店（ほんけ だいいちあさひ）",
+    "city": "교토",
+    "foodCategory": "라멘",
+    "tabelogUrl": "https://tabelog.com/kyoto/A2601/A260101/26000873/",
+    "snsSource": "https://x.com/moon_xing_cyu1/status/2127785785156092213"
+  },
+  {
+    "id": "kyoto-shimpuku-saikan",
+    "nameKr": "신푸쿠사이칸 본점",
+    "nameJp": "新福菜館 本店（シンプクサイカン）",
+    "city": "교토",
+    "foodCategory": "라멘",
+    "tabelogUrl": "https://tabelog.com/kyoto/A2601/A260101/26000791/",
+    "snsSource": null
+  },
+  {
+    "id": "kyoto-gokkei-ichijoji",
+    "nameKr": "멘야 고쿠케이 이치조지 본점",
+    "nameJp": "麺屋 極鶏 一乗寺本店（GOKKEI）",
+    "city": "교토",
+    "foodCategory": "라멘",
+    "tabelogUrl": "https://tabelog.com/kyoto/A2601/A260303/26017870/",
+    "snsSource": null
+  },
+  {
+    "id": "kyoto-okakita",
+    "nameKr": "오카키타",
+    "nameJp": "京うどん 生蕎麦 岡北（おかきた）",
+    "city": "교토",
+    "foodCategory": "우동·소바",
+    "tabelogUrl": "https://tabelog.com/kyoto/A2601/A260302/26000919/",
+    "snsSource": null
+  },
+  {
+    "id": "kyoto-kanei",
+    "nameKr": "가네이",
+    "nameJp": "手打ち蕎麦 かね井（かねい）",
+    "city": "교토",
+    "foodCategory": "소바",
+    "tabelogUrl": "https://tabelog.com/kyoto/A2601/A260503/26001676/",
+    "snsSource": null
+  },
+  {
+    "id": "nara-gen",
+    "nameKr": "겐",
+    "nameJp": "玄（げん）",
+    "city": "나라",
+    "foodCategory": "소바",
+    "tabelogUrl": "https://tabelog.com/nara/A2901/A290101/29000052/",
+    "snsSource": null
+  },
+  {
+    "id": "nara-kashiya",
+    "nameKr": "가시야",
+    "nameJp": "萬御菓子誂處 樫舎（かしや）",
+    "city": "나라",
+    "foodCategory": "화과자·디저트",
+    "tabelogUrl": "https://tabelog.com/nara/A2901/A290101/29002296/",
+    "snsSource": null
+  },
+  {
+    "id": "nara-shizuka-koen",
+    "nameKr": "시즈카 공원점",
+    "nameJp": "志津香 公園店（しづか）",
+    "city": "나라",
+    "foodCategory": "가마메시",
+    "tabelogUrl": "https://tabelog.com/nara/A2901/A290101/29000714/",
+    "snsSource": "https://x.com/torijima_mochi/status/2118691126542733760"
+  },
+  {
+    "id": "nara-nakatanidou",
+    "nameKr": "나카타니도",
+    "nameJp": "中谷堂",
+    "city": "나라",
+    "foodCategory": "화과자·디저트",
+    "tabelogUrl": "https://tabelog.com/nara/A2901/A290101/29000222/",
+    "snsSource": "https://x.com/adayoshi/status/2127995287746789758"
+  }
+]

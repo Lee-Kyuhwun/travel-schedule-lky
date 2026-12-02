@@ -1,8 +1,9 @@
 // Playwright E2E 설정. 실제 Next 개발 서버 + 실제 Supabase(로컬) 를 대상으로 돈다.
 import { defineConfig, devices } from '@playwright/test'
 
-// 포트 3000 을 다른 프로그램이 쓰고 있으면 E2E_BASE_URL 로 바꿔 지정한다
-const base = process.env.E2E_BASE_URL ?? 'http://localhost:3000'
+// 개발 서버는 `npm run dev` = next dev -p 3010 으로 고정한다.
+// 다른 포트를 쓰면 E2E_BASE_URL 로 바꿔 지정한다.
+const base = process.env.E2E_BASE_URL ?? 'http://127.0.0.1:3010'
 
 export default defineConfig({
   testDir: 'tests/e2e',

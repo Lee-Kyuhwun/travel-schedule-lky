@@ -1,0 +1,147 @@
+/**
+ * @file nearbyAlternatives.ts — 현재 장소 주변의 같은 음식/카테고리 대체 장소
+ *
+ * 데이터: 기존 `/api/v1/nearby-pois` (DB RPC nearby_discovery_places). Google 호출 0회.
+ * 원칙: 사용자가 ‘주변에서 찾기’를 눌렀을 때만 조회하고, 직선거리와 확보된 정보만 보여준다.
+ *       평점·리뷰 수·인기 순위는 만들지 않는다.
+ */
+
+export type NearbyPoi = {
+  key: string
+  name: string
+  native?: string
+  area?: string
+  kind?: string
+  tag?: string
+  cuisine?: string
+  price?: string
+  openingHours?: string
+  website?: string
+  phone?: string
+  address?: string
+  lat: number
+  lng: number
+  sourceLabel?: string
+  sourceUrl?: string
+}
+
+export type NearbyAlternative = NearbyPoi & {
+  /** 현재 장소에서의 Haversine 직선거리(m) */
+  distanceM: number
+}
+
+export type CurrentPlace = {
+  name: string
+  lat: number
+  lng: number
+  cat?: string
+  cuisine?: string
+  /** 실용 정보의 대분류. 최소 카드처럼 cat 이 없을 때 사용한다. */
+  kind?: 'food' | 'shop' | 'sight'
+}
+
+const LAT_SPAN = 0.018
+const LNG_SPAN = 0.022
+const SAME_VENUE_M = 40
+const SAME_NAME_M = 150
+const DEFAULT_LIMIT = 6
+
+/** 현재 좌표 주변의 조회 bbox. 위도 0.018도 ≈ 2km, 경도 0.022도 ≈ 2km(일본 기준). */
+export function nearbyBounds(place: Pick<CurrentPlace, 'lat' | 'lng'>) {
+  return {
+    north: place.lat + LAT_SPAN,
+    south: place.lat - LAT_SPAN,
+    east: place.lng + LNG_SPAN,
+    west: place.lng - LNG_SPAN,
+  }
+}
+
+/** 두 좌표 사이 직선거리(m). 지구를 구로 보고 Haversine 공식을 쓴다. */
+export function distanceMeters(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
+  const R = 6_371_000
+  const toRad = (deg: number) => (deg * Math.PI) / 180
+  const dLat = toRad(b.lat - a.lat)
+  const dLng = toRad(b.lng - a.lng)
+  const lat1 = toRad(a.lat)
+  const lat2 = toRad(b.lat)
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLng / 2) ** 2
+  return Math.round(2 * R * Math.asin(Math.sqrt(h)))
+}
+
+/**
+ * 카테고리 → 대분류. 현재 장소의 cat 은 PINLOG 카테고리 키이고,
+ * DB 후보의 kind 는 `food`/`cafe`/`shopping`/`sight` 등이다.
+ */
+export function practicalKindOf(cat: string | undefined): 'food' | 'shop' | 'sight' | undefined {
+  if (!cat) return undefined
+  if (cat === 'restaurant' || cat === 'cafe' || cat === 'bar' || cat === 'bakery' || cat === 'food' || cat === 'dessert') return 'food'
+  if (cat === 'shopping' || cat === 'supermarket' || cat === 'shop') return 'shop'
+  if (cat === 'sight') return 'sight'
+  return undefined
+}
+
+/** DB 후보 kind 와 현재 cat 을 같은 대분류로 맞춘다 (cafe/restaurant → food). */
+function kindMatches(placeKind: string | undefined, wanted: string | undefined): boolean {
+  return practicalKindOf(placeKind) === wanted
+}
+
+const normalizeName = (name: string) => name.replace(/\s+/g, '').toLowerCase()
+
+/**
+ * 후보를 거리·동일 음식 기준으로 추린다.
+ * - 40m 이내는 같은 가게/같은 건물로 보고 제외
+ * - 같은 이름이 150m 이내에 있으면 중복으로 보고 제외
+ * - 같은 cuisine 이면 우선, 없으면 같은 대분류(kind)만
+ * - 동점이면 가까운 순. 인기·평점 정렬은 하지 않는다.
+ */
+export function pickNearbyAlternatives(
+  candidates: readonly NearbyPoi[],
+  current: CurrentPlace,
+  limit = DEFAULT_LIMIT,
+): NearbyAlternative[] {
+  const wantedKind = current.kind ?? practicalKindOf(current.cat)
+  const currentName = normalizeName(current.name)
+
+  return candidates
+    .map(poi => ({ ...poi, distanceM: distanceMeters(current, poi) }))
+    .filter(poi => poi.distanceM > SAME_VENUE_M)
+    .filter(poi => !(normalizeName(poi.name) === currentName && poi.distanceM <= SAME_NAME_M))
+    .filter(poi => {
+      const sameCuisine = !!current.cuisine && poi.cuisine === current.cuisine
+      return sameCuisine || kindMatches(poi.kind, wantedKind)
+    })
+    .sort((a, b) => {
+      const aCuisine = !!current.cuisine && a.cuisine === current.cuisine ? 0 : 1
+      const bCuisine = !!current.cuisine && b.cuisine === current.cuisine ? 0 : 1
+      return aCuisine - bCuisine || a.distanceM - b.distanceM
+    })
+    .slice(0, limit)
+}
+
+/** `/api/v1/nearby-pois` 호출. 로그인/한도 오류는 호출한 쪽에서 안내하도록 그대로 던진다. */
+type FetchLike = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>
+
+export async function loadNearbyAlternatives(
+  current: CurrentPlace,
+  options: { limit?: number; signal?: AbortSignal; fetcher?: FetchLike } = {},
+): Promise<NearbyAlternative[]> {
+  const bounds = nearbyBounds(current)
+  const params = new URLSearchParams({
+    north: String(bounds.north),
+    south: String(bounds.south),
+    east: String(bounds.east),
+    west: String(bounds.west),
+    // 필터 후 6개를 남기려면 후보를 넉넉히 받는다 (API 최대 300).
+    limit: '200',
+  })
+  const fetcher = options.fetcher ?? fetch
+  const res = await fetcher(`/api/v1/nearby-pois?${params.toString()}`, { signal: options.signal })
+  if (!res.ok) throw new Error(`nearby-pois ${res.status}`)
+  const json = await res.json() as { items?: NearbyPoi[] }
+  return pickNearbyAlternatives(json.items ?? [], current, options.limit)
+}
+
+/** 화면 표기용 거리: 1km 미만은 m, 이상은 소수 한 자리 km. */
+export function formatDistance(m: number): string {
+  return m < 1000 ? `${m}m` : `${(m / 1000).toFixed(1)}km`
+}

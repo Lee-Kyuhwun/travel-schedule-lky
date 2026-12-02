@@ -18,7 +18,7 @@ import { curatedSpotForId } from './lib/curatedPlace'
 import { cachedPlaceCoord, loadPlaceCoords } from './lib/placeCoordCache'
 import type { PlaceCoord } from './lib/placeCoord'
 import { placeInfoOfFocus, resolveMapFocus } from './lib/mapFocus'
-import { VectorMap } from './VectorMap'
+import { GoogleMap } from './GoogleMap'
 import { capturePlaceSeeds, loadPlaceSnapshots, snapshotOf, snapshotsReady, usePlaceSnapshots } from './lib/placeSnapshotCache'
 import { snapshotHasCoord, snapshotSeed } from './lib/placeSnapshot'
 import type { MapProps } from './MapView'
@@ -209,7 +209,7 @@ export function VaultScreen({ vault, collections, update, onBack, onExplore }: P
       <div className="vault-body">
         {/* 지도: 겹치는 마커는 묶어서 표시, 클릭하면 상세 */}
         <div className="vault-map">
-          <VectorMap
+          <GoogleMap
             pins={[]} results={results} selectedId={null} selectedResultId={sel}
             fitKey={fitKey} focus={focus} me={null} cluster
             onPin={() => {}} onResult={id => setSel(id)} onView={() => {}}

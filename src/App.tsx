@@ -97,7 +97,8 @@ export default function App() {
   const inVault = hash === '#/vault'
   const inUsage = hash === '#/usage'
   // 여행 열기: 마지막 열람 여행 저장 후 해시 이동
-  const open = (id: string) => { update(s => { s.lastTripId = id }); location.hash = '#/trip/' + id }
+  // 오프라인 저장본에서는 lastTripId 저장을 건너뛴다(읽기 전용). 화면 이동은 그대로 한다.
+  const open = (id: string) => { if (status !== 'offline') update(s => { s.lastTripId = id }); location.hash = '#/trip/' + id }
 
   // 여행 저장(신규/수정 공통) 핸들러
   const saveTrip = (f: TripForm) => {
@@ -202,7 +203,9 @@ export default function App() {
             onExplore={() => { location.hash = '#/explore' }} onVault={() => { location.hash = '#/vault' }} onUsage={() => { location.hash = '#/usage' }} />}
       {/* dialog 상태가 있으면 여행 다이얼로그 표시 (&& 조건부 렌더링) */}
       {/* 저장 상태 표시: 저장 중 / 저장됨 / 실패 (E2E 테스트도 이 값을 기다린다) */}
-      {status !== 'loading' && <p className={'sync ' + status} role="status" aria-live="polite" data-sync={status}>{status === 'saving' ? '저장 중…' : status === 'error' ? '저장 실패' : '저장됨'}</p>}
+      {status !== 'loading' && <p className={'sync ' + status} role="status" aria-live="polite" data-sync={status}>{status === 'saving' ? '저장 중…' : status === 'error' ? '저장 실패' : status === 'offline' ? '오프라인' : '저장됨'}</p>}
+      {/* 오프라인: 마지막 저장본을 읽기 전용으로 보여준다. 저장된 것처럼 표시하지 않는다. */}
+      {status === 'offline' && <p className="offline-note" role="status">오프라인 저장본을 보여주고 있어요. 연결되면 최신 일정으로 맞춰요. 지금은 변경이 저장되지 않아요.</p>}
       {/* 조회·저장 오류 안내 (실패 시 변경은 이미 되돌려져 있다) */}
       {error && <p className="sync-error" role="alert">{error}</p>}
       {share && (

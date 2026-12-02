@@ -91,7 +91,7 @@ function projectStack() {
       '@supabase/supabase-js': ['supabase', 'postgres'],
       '@playwright/test': ['playwright'],
       '@axe-core/playwright': ['accessibility', 'axe'],
-      'maplibre-gl': ['map', 'maplibre'],
+      '@types/google.maps': ['map', 'google-maps'],
     };
     for (const dep of Object.keys(deps)) {
       for (const token of mapping[dep] ?? []) tokens.add(token);

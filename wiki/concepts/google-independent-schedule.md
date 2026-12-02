@@ -1,15 +1,20 @@
 ---
 title: Google 장애와 무관한 일정·마커
 type: concept
-updated: 2026-11-29
-sources: [src/Editor.tsx, src/Vault.tsx, src/Sheet.tsx, src/FreeMap.tsx, src/places.ts, src/lib/placeSnapshot.ts, src/lib/placeSnapshotCache.ts, src/lib/db.ts, src/styles.css, supabase/migrations/20261129170000_place_snapshots.sql, tests/e2e/google-offline.spec.ts, tests/e2e/flow.spec.ts]
+updated: 2026-12-01
+sources: [src/Editor.tsx, src/Vault.tsx, src/Sheet.tsx, src/GoogleMap.tsx, src/places.ts, src/lib/placeSnapshot.ts, src/lib/placeSnapshotCache.ts, src/lib/db.ts, src/styles.css, supabase/migrations/20261129170000_place_snapshots.sql, tests/e2e/google-offline.spec.ts, tests/e2e/flow.spec.ts]
 ---
 
 # Google 장애와 무관한 일정·마커
 
+> **현재 상태(2026-12-01): 지도는 Google Maps JavaScript API로 복구됐다.** 이 페이지의 `FreeMap`
+> 검증은 2026-11-29 과거 이력이다. 현재 Google 지도를 불러오지 못하면 지도 마커는 표시되지 않고
+> 오류 안내와 함께 **일정 목록·저장 좌표·보관함**을 유지하며, 다른 지도 Provider로 자동 전환하지 않는다.
+> 현재 구조는 [Google Maps 복구와 지도 아키텍처 잠금](map-architecture-lock.md)을 따른다.
+
 ## 결론
 
-여행 일정의 **사용자 데이터**(여행·일차·장소 참조·별칭·순서·메모)와 **외부 장소 정보**(평점·사진·리뷰·영업시간)를 분리했다. 저장 일정은 Supabase만 읽어 화면·마커를 만들고, Google Places는 사용자가 명시적으로 상세를 요청할 때만 호출한다. 기본 지도는 Google Maps JavaScript가 아니라 OSM 래스터 타일을 그리는 자체 `FreeMap`이다.
+여행 일정의 **사용자 데이터**(여행·일차·장소 참조·별칭·순서·메모)와 **외부 장소 정보**(평점·사진·리뷰·영업시간)를 분리했다. 저장 일정은 Supabase만 읽어 화면·마커를 만들고, Google Places는 사용자가 명시적으로 상세를 요청할 때만 호출한다. 기본 지도는 2026-11-29 당시 Google Maps JavaScript가 아니라 OSM 래스터 타일을 그리는 자체 `FreeMap`이었다. 2026-12-01 Google Maps로 복구했으며, 아래 FreeMap 수치는 과거 검증 기록이다.
 
 2026-11-29 로컬 검증에서 Google 요청을 전부 abort한 상태로:
 
@@ -87,15 +92,17 @@ PlaceInfo / PlaceDetail (평점·사진·리뷰·영업시간)
 - 보관함·직접 등록 화면도 `seedPlaces()`를 써서 자동 상세 조회를 만들지 않는다.
 - 거리·동선 최적화는 저장 좌표의 Haversine 추정으로 계산하며 Google Routes/Distance Matrix를 쓰지 않는다.
 
-## 5. 독립 지도 `FreeMap`
+## 5. 과거 독립 지도 `FreeMap` (현재 삭제)
 
-`src/FreeMap.tsx`는 Web Mercator 투영으로 `https://tile.openstreetmap.org/{z}/{x}/{y}.png` 타일을 그린다. Google Maps JavaScript·Places 응답과 무관하다.
+> 2026-12-01 Google Maps 복구로 `FreeMap`·`VectorMap`은 삭제됐다. 이 절은 당시 구조의 기록이다.
+
+`src/FreeMap.tsx`는 Web Mercator 투영으로 `https://tile.openstreetmap.org/{z}/{x}/{y}.png` 타일을 그렸다. Google Maps JavaScript·Places 응답과 무관했다.
 
 - 일차별 핀 색·방문 번호·선택 핀·숙소 핀·검색 결과 핀·클러스터·내 위치를 유지한다.
 - 일차별 동선은 점선으로 그린다.
-- 드래그·줌·focus/fit API를 기존 `MapView` props와 맞춰 `MapImpl = FreeMap`으로 교체했다.
+- 드래그·줌·focus/fit API를 기존 `MapView` props와 맞춰 당시 `MapImpl = FreeMap`으로 교체했다.
 - 타일 실패는 지도 영역 안내로 처리하고 저장 핀은 유지한다. Google Places 한도와 타일 서버 장애를 같은 오류로 취급하지 않는다.
-- 기존 `GoogleMap` 컴포넌트는 삭제하지 않고 남겨 두었다. 기본 경로는 FreeMap이다.
+- 기존 `GoogleMap` 컴포넌트는 삭제하지 않고 남겨 두었다. 당시 기본 경로는 FreeMap이었다.
 - OSM 타일은 공개 서비스다. 대량 트래픽·상업 배포에는 타일 사용 정책과 대체 타일 서버를 별도로 검토해야 한다(미적용).
 
 ## 6. 기존 데이터 복구
@@ -128,7 +135,7 @@ Google 호출 없이 한 번 실행한다.
 | 하루카스 300 | 이름만, 좌표 없음 | 34.6458, 135.5139, `curated` |
 | 간사이 국제공항 | 이름만, 좌표 없음 | **좌표 없음 유지** — 확인된 자체 추천 좌표가 없어 임의 값을 넣지 않았다 |
 
-같은 여행을 Google 차단 상태로 열었을 때 FreeMap 핀 14개가 표시됐고, 위 4곳을 포함한 일정 이름이 보였으며 Google 요청은 0회였다.
+같은 여행을 Google 차단 상태로 열었을 때 **당시 FreeMap 기준으로** 핀 14개가 표시됐고, 위 4곳을 포함한 일정 이름이 보였으며 Google 요청은 0회였다. 현재 Google 복구 후에는 같은 조건에서 지도 마커 대신 오류 안내와 일정 목록이 남는다.
 
 ### 로컬 DB audit
 
@@ -203,7 +210,7 @@ Google 호출 없이 한 번 실행한다.
 - 운영 DB에는 `20261129170000_place_snapshots.sql`을 아직 적용하지 않았다(로컬만 적용).
 - 자체 추천 좌표가 없는 장소(예: 간사이 국제공항)는 자동 복구하지 못한다. OSM/Geoapify에서 검증된 좌표를 확보한 뒤 보완해야 한다.
 - 30일 만료 전에 Google 좌표를 OSM과 매칭하지 못한 장소는 마이그레이션만으로 좌표를 복구할 수 없다.
-- FreeMap은 OSM 공개 타일 의존이다. 타일 서버 장애 시 지도 배경이 비지만 저장 핀은 남는다. 오프라인 타일 캐시·유료 타일 서버는 구현하지 않았다.
+- 현재 Google Maps 장애 시 지도 마커는 표시되지 않는다. 일정 목록·저장 좌표·보관함은 유지되지만, 지도 위 핀은 Google SDK가 준비돼야 그려진다. 다른 Provider로 자동 전환하지 않는 것은 의도된 정책이다.
 - Google 상세의 사진·평점·리뷰는 정책상 저장하지 않으므로, 한도 소진 중에는 새 장소의 부가 정보를 표시할 수 없다.
 - 실제 429·403·쿼터·키 미설정·타임아웃·운영 다중 기기·실기기 Fold는 미검증이다.
 

@@ -18,6 +18,7 @@
 
 import type { CityId } from './discoveryOsm.ts'
 import { isAdEvidence, type EvidenceRow, type PlaceRow } from './discoveryBuild.ts'
+import { isCurrentEvidence } from './freshness.ts'
 
 export type SocialPlatform = 'youtube' | 'instagram' | 'tiktok' | 'naver_blog' | 'reddit' | 'x' | 'facebook' | 'web'
 
@@ -623,8 +624,11 @@ export function buildSnsTrendFeed(input: {
     : id === 'media' ? limits.media ?? limit : limits.topic ?? limit
   const places = input.places.filter(place => place.city === city && place.active !== false)
   const byKey = new Map(places.map(place => [place.place_key, place]))
+  // SNS 근거도 공통 만료 정책을 먼저 적용한다. 수집 실패로 남은 오래된 행은
+  // 삭제하지 않지만 현재 트렌드 카드로 내보내지 않는다.
+  const currentEvidence = input.evidence.filter(row => isCurrentEvidence(row, today))
   const byPlace = new Map<string, EvidenceRow[]>()
-  for (const row of input.evidence) {
+  for (const row of currentEvidence) {
     if (!byKey.has(row.place_key)) continue
     const list = byPlace.get(row.place_key) ?? []
     list.push(row)

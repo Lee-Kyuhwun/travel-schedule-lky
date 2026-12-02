@@ -17,7 +17,7 @@ import { addDays, catOf, fmtDay, fmtPeriod, ratingLabel, sortResults, type AppSt
 import { infoOf, placeQuotaDead, remember, searchErrorMessage, searchQuotaDead, searchPopular, searchText, seedPlaces, usePlaces, PLACE_QUOTA_MESSAGE, SEARCH_QUOTA_MESSAGE } from './places'
 import { cityView, type City } from './cities'
 import {
-  HOME_CATS, SPOTS, citiesOfTrip, coursesOf, ddayLabel, guideOf, nearbySpots, spotOf, spotsOf, todayIso,
+  HOME_CATS, JP_EMERGENCY, SPOTS, citiesOfTrip, coursesOf, ddayLabel, guideOf, nearbySpots, spotOf, spotsOf, todayIso,
   type Course, type Dish, type HomeCat, type Kind, type NearbyAnchor, type Spot,
 } from './curation'
 import { curatedIdOf, findNear, loadCuratedIds, resolveSpot } from './lib/curatedPlace'
@@ -39,8 +39,19 @@ import { appendDiscoveryPage, loadDiscovery, toSpot, type DiscoveryFeedData } fr
 import type { MapPlaceTarget } from './lib/mapFocus'
 import { cachedPlaceCoord, loadPlaceCoords } from './lib/placeCoordCache'
 import { ConviniHome } from './ConviniScreen'
+import { JapanThemes } from './JapanThemes'
+import { broadcastSpotsOf } from './broadcastGuide'
+import { AreaCourseGuide } from './AreaCourseGuide'
 import type { ConviniBrand, ConviniTheme } from './convini'
 import { BottomNavigation, Modal as UiModal, SectionTitle, Toast } from './ui'
+import { AIRPORT_GROUPS, ENDED_PASS_NOTE, KANSAI_PASSES, TRANSIT_MODES, TRANSPORT_CHECKED_AT, TRANSPORT_INTRO } from './transport'
+import { freshnessSuffix } from './freshness'
+import { TripStatusPanel } from './TripStatusPanel'
+import { TripRecordSection } from './TripRecordSection'
+import { tripRecord } from './tripRecord'
+import { SeasonalEvents } from './SeasonalEvents'
+import { EVENT_CATEGORY_LABEL, type KansaiEvent } from './events'
+import { timeZoneOfCountry, todayInZone, tripStatus } from './tripPhase'
 
 type Update = (fn: (d: AppState) => void) => void
 /** 지도 화면의 하위 화면 (Editor 의 screen 과 같은 값) */
@@ -101,6 +112,17 @@ export function TripHome({ trip, state, update, onBack, onOpenMap, onOpenVault, 
   useEffect(() => { alive.current = true; return () => { alive.current = false } }, [])
   const today = todayIso()
   const dday = ddayLabel(today, trip.start, trip.end)
+  // 여행 상태는 목적지 시간대로 판정한다. 일본권은 JST=KST 라 국내 시간과 같다.
+  const status = tripStatus(trip.start, trip.end, todayInZone(timeZoneOfCountry(city?.code)))
+  // 여행 기록 요약: 여행 후(after)에만 값이 있고, 나머지 상태에서는 null 이라 아무것도 그리지 않는다.
+  const record = tripRecord(trip, status, state.vault)
+  // 여행 중이면 오늘 일정의 첫 장소를 다음 방문 장소로 안내한다(없으면 버튼 숨김).
+  let nextName: string | undefined
+  let nextTarget: MapPlaceTarget | undefined
+  if (status.dayIndex != null) {
+    const item = trip.days[status.dayIndex]?.find(it => it.kind === 'place')
+    if (item && item.kind === 'place') { nextName = item.alias || '장소'; nextTarget = { id: item.placeId, ...(nextName ? { name: nextName } : {}) } }
+  }
   // 일정 추가 기본 일차: 여행 중이면 오늘, 아니면 1일차
   const todayIndex = Math.round((Date.parse(today) - Date.parse(trip.start)) / 864e5)
   const [day, setDay] = useState(todayIndex >= 0 && todayIndex < trip.days.length ? todayIndex : 0)
@@ -183,17 +205,34 @@ export function TripHome({ trip, state, update, onBack, onOpenMap, onOpenVault, 
     setCat('food')
     void loadLive(`‘${d.name}’ 맛집`, () => searchText(`${d.ja} ${city.name}`, cityView(city)), { at: city, keyword: d.ja })
   }
+  // 테마 가이드의 ‘찾기’는 기존 검색 화면으로 넘긴다. 가이드 자체는 API를 부르지 않는다.
+  const searchTheme = (term: string, label: string, kind: 'food' | 'shopping') => {
+    if (!city) return
+    setQuery('')
+    setCat(kind)
+    req.current++
+    setLive(null)
+    closePick()
+    void loadLive(`${city.name} ${label}`, () => searchText(`${term} ${city.name}`, cityView(city)),
+      kind === 'food' ? { at: city, keyword: term } : undefined)
+    scrollTo(0, 0)
+  }
 
   /**
    * Google 한도·검색 실패에도 추천 카드를 열고 저장·일정 추가할 수 있게 하는 폴백 ID.
    * OSM 좌표를 함께 캐시해 지도·동선 화면이 Google 상세 없이도 위치를 찾게 한다.
    */
+  const fallbackIdFor = (spot: Spot) => 'pinlog-' + spot.key.replace(/[^a-z0-9-]/gi, '-')
   const fallbackSpotId = (spot: Spot) => {
-    const id = 'pinlog-' + spot.key.replace(/[^a-z0-9-]/gi, '-')
+    const id = fallbackIdFor(spot)
     seedPlaces([{ id, name: spot.ko, lat: spot.lat, lng: spot.lng, country: 'JP' }])
     rememberPlaceCoords([{ id, lat: spot.lat, lng: spot.lng }])
     return id
   }
+
+  // 방송·유튜브 큐레이션은 Google 검색을 호출하지 않고 확인된 좌표로 바로 연다.
+  // 이미 저장한 카드도 같은 합성 ID를 쓰므로 새로고침 뒤 저장 상태가 유지된다.
+  const savedIdOf = (spot: Spot) => curatedIdOf(spot.key) ?? (spot.broadcast ? fallbackIdFor(spot) : undefined)
 
   // 추천 카드 → Google place_id 연결 → 상세 모달
   const openSpot = async (spot: Spot) => {
@@ -201,7 +240,7 @@ export function TripHome({ trip, state, update, onBack, onOpenMap, onOpenVault, 
     setDone(null)
     setPick({ spot, status: 'loading' })
     try {
-      const id = await resolveSpot(spot).catch(() => null) ?? fallbackSpotId(spot)
+      const id = spot.broadcast ? fallbackSpotId(spot) : await resolveSpot(spot).catch(() => null) ?? fallbackSpotId(spot)
       if (my !== pickReq.current) return
       // PINLOG 추천의 이름·좌표를 먼저 사용한다. Google 평점·사진은 카드에서 명시적으로 요청할 때만 조회한다.
       seedPlaces([{ id, name: spot.ko, lat: spot.lat, lng: spot.lng, country: 'JP' }])
@@ -236,31 +275,50 @@ export function TripHome({ trip, state, update, onBack, onOpenMap, onOpenVault, 
     setDone({ text: `${d + 1}일차에 ‘${alias}’을(를) 추가했어요.`, place: mapTarget(placeId, spot) })
   }
   const saveSpot = async (spot: Spot) => {
-    const id = curatedIdOf(spot.key) ?? (await resolveSpot(spot).catch(() => null)) ?? fallbackSpotId(spot)
+    const id = curatedIdOf(spot.key) ?? (spot.broadcast ? fallbackSpotId(spot) : await resolveSpot(spot).catch(() => null)) ?? fallbackSpotId(spot)
     toggleSave(update, id, spot.ko)
   }
   // SNS 카드의 ‘일정 추가’: Google Text Search 가 막혀도 현재 일차에 좌표와 함께 넣는다.
   const addSpot = async (spot: Spot) => {
     const d = Math.min(day, trip.days.length - 1)
     if (d < 0) return
-    const id = curatedIdOf(spot.key) ?? (await resolveSpot(spot).catch(() => null)) ?? fallbackSpotId(spot)
+    const id = curatedIdOf(spot.key) ?? (spot.broadcast ? fallbackSpotId(spot) : await resolveSpot(spot).catch(() => null)) ?? fallbackSpotId(spot)
     addPlace(update, trip.id, d, id, spot.ko)
     setDone({ text: `${d + 1}일차에 ‘${spot.ko}’을(를) 추가했어요.`, place: mapTarget(id, spot) })
   }
   const isSaved = (id?: string) => !!id && state.vault.some(v => v.placeId === id)
 
-  // 코스 전체를 한 일차에 넣는다. 이미 연결된 장소는 Google 호출 없이, 나머지는 순서대로 1회씩 검색한다.
+  // 행사는 카탈로그 장소가 아니어도 좌표를 알고 있어 Google 호출 없이 지도·일정에 연결한다.
+  const eventSpot = (event: KansaiEvent): Spot => ({
+    key: `event:${event.id}`, city: event.city, kind: 'sight', ko: event.name, ja: event.nameJa ?? event.name,
+    area: event.venue, tag: EVENT_CATEGORY_LABEL[event.category], intro: `${event.periodText} · ${event.venue}`,
+    lat: event.lat, lng: event.lng, source: event.official,
+  })
+  const openEvent = (event: KansaiEvent) => {
+    const spot = eventSpot(event)
+    setDone(null)
+    setPick({ spot, placeId: fallbackSpotId(spot), status: 'ok' })
+  }
+  const addEvent = (event: KansaiEvent, d: number) => {
+    const spot = eventSpot(event)
+    const id = fallbackSpotId(spot)
+    addPlace(update, trip.id, d, id, event.name)
+    setDone({ text: `${d + 1}일차에 ‘${event.name}’을(를) 추가했어요.`, place: mapTarget(id, spot) })
+  }
+
+  // 코스·선택 장소를 한 일차에 넣는다. 이미 연결된 장소는 Google 호출 없이, 나머지는 순서대로 1회씩 검색한다.
   const [courseBusy, setCourseBusy] = useState('')
-  const addCourse = async (c: Course, d: number) => {
+  const addKeys = async (keys: string[], d: number, title: string) => {
     if (courseBusy) return
-    setCourseBusy(c.id); setDone(null)
+    setCourseBusy(title); setDone(null)
     const di = Math.min(d, trip.days.length - 1)
-    // 그 일차에 이미 있는 장소는 다시 넣지 않는다
-    const have = new Set(trip.days[di].flatMap(it => (it.kind === 'place' ? [it.placeId] : [])))
+    if (di < 0) { setCourseBusy(''); return }
+    // 여행 전체에 이미 있는 장소는 다시 넣지 않는다. 기존 일정은 덮어쓰지 않고 뒤에 붙인다.
+    const have = new Set(trip.days.flatMap(day => day.flatMap(it => (it.kind === 'place' ? [it.placeId] : []))))
     let ok = 0, dup = 0
     const miss: string[] = []
-    for (const key of c.stops) {
-      if (!alive.current) return
+    for (const key of keys) {
+      if (!alive.current) { setCourseBusy(''); return }
       const spot = spotOf(key)
       if (!spot) continue
       const id = await resolveSpot(spot).catch(() => null)
@@ -269,8 +327,9 @@ export function TripHome({ trip, state, update, onBack, onOpenMap, onOpenVault, 
       else { addPlace(update, trip.id, di, id, spot.ko); have.add(id); ok++ }
     }
     setCourseBusy('')
-    setDone({ text: `${di + 1}일차에 ${ok}곳을 추가했어요.${dup ? ` 이미 있던 ${dup}곳은 건너뛰었어요.` : ''}${miss.length ? ` 찾지 못한 곳: ${miss.join(', ')}.` : ''} 일정 화면의 ‘동선 최적화’로 순서를 정리할 수 있어요.`, plan: ok > 0 })
+    setDone({ text: `${di + 1}일차에 ‘${title}’ ${ok}곳을 추가했어요.${dup ? ` 이미 일정에 있던 ${dup}곳은 건너뛰었어요.` : ''}${miss.length ? ` 찾지 못한 곳: ${miss.join(', ')}.` : ''} 일정 화면의 ‘동선 최적화’로 순서를 정리할 수 있어요.`, plan: ok > 0 })
   }
+  const addCourse = (c: Course, d: number) => addKeys(c.stops, d, c.title)
 
   const guide = city ? guideOf(city.id) : undefined
   const spots = city ? spotsOf(city.id) : []
@@ -300,26 +359,34 @@ export function TripHome({ trip, state, update, onBack, onOpenMap, onOpenVault, 
     if (cat !== 'food' || !recommendedFood.length) return
     rememberRecentFoodKeys(recommendedFood.slice(0, 8).map(s => s.key))
   }, [cat, recommendedFood])
-  const allSpots = [...spots, ...discoverySpots]
+  const broadcastSpots = city ? broadcastSpotsOf(city.id) : []
+  const allSpots = [...spots, ...broadcastSpots, ...discoverySpots]
+  // 테마 가이드는 오사카·교토·나라 상권을 함께 다루므로 현재 도시 밖의 정적 추천도 넘긴다.
+  const themeSpots = useMemo(() => [...SPOTS, ...discoverySpots], [discoverySpots])
   const courses = city ? coursesOf(city.id) : []
   const kinds = KINDS[cat]
   const row = (s: Spot) => (
-    <SpotRow key={s.key} spot={s} info={infoOf(get(curatedIdOf(s.key) ?? ''))} saved={isSaved(curatedIdOf(s.key))}
+    <SpotRow key={s.key} spot={s} info={infoOf(get(savedIdOf(s) ?? ''))} saved={isSaved(savedIdOf(s))}
       onOpen={() => void openSpot(s)} onSave={() => void saveSpot(s)} />
   )
   const card = (s: Spot) => (
-    <SpotCard key={s.key} spot={s} info={infoOf(get(curatedIdOf(s.key) ?? ''))} saved={isSaved(curatedIdOf(s.key))}
+    <SpotCard key={s.key} spot={s} info={infoOf(get(savedIdOf(s) ?? ''))} saved={isSaved(savedIdOf(s))}
       onOpen={() => void openSpot(s)} onSave={() => void saveSpot(s)} />
   )
 
   const actions = {
-    saved: (s: Spot) => isSaved(curatedIdOf(s.key)),
+    saved: (s: Spot) => isSaved(savedIdOf(s)),
     onOpen: (s: Spot) => void openSpot(s),
     onSave: (s: Spot) => void saveSpot(s),
     onAdd: (s: Spot) => void addSpot(s),
   }
   const planned = trip.days.flatMap(d => d.filter(it => it.kind === 'place'))
   const plannedIds = new Set(planned.map(it => it.placeId))
+  // 지역·코스 가이드에서 이미 일정에 있는 카탈로그 장소를 선택지에서 빼기 위한 key 집합.
+  const plannedSpotKeys = new Set(SPOTS.filter(spot => {
+    const id = curatedIdOf(spot.key)
+    return !!id && plannedIds.has(id)
+  }).map(spot => spot.key))
   const plannedSpots = spots.filter(s => { const id = curatedIdOf(s.key); return id && plannedIds.has(id) })
   const missingCoordIds = [...plannedIds].filter(id => !infoOf(get(id)) && !plannedSpots.some(s => curatedIdOf(s.key) === id)).join(',')
   useEffect(() => {
@@ -371,6 +438,22 @@ export function TripHome({ trip, state, update, onBack, onOpenMap, onOpenVault, 
 
         {city && !term && cat === 'guide' && guide && <GuidePanel city={city} guide={guide} onSpot={k => { const s = spotOf(k); if (s) void openSpot(s) }} />}
         {city && !term && cat === 'guide' && !guide && <p className="empty">{city.name} 가이드는 아직 준비 중이에요.</p>}
+        {city && !term && cat === 'areas' && (
+          <AreaCourseGuide city={city} planned={plannedSpotKeys} dayOptions={dayOptions} busy={!!courseBusy}
+            saved={s => isSaved(curatedIdOf(s.key))}
+            onOpen={s => void openSpot(s)} onSave={s => void saveSpot(s)}
+            onAdd={(keys, d, title) => void addKeys(keys, d, title)} />
+        )}
+        {city && !term && cat === 'themes' && (
+          <JapanThemes city={city} trip={trip} spots={themeSpots}
+            saved={s => isSaved(savedIdOf(s))}
+            onOpen={s => void openSpot(s)} onSave={s => void saveSpot(s)} onSearch={searchTheme}
+            onOpenShopping={onOpenShopping} onOpenConvini={() => onOpenConvini()} />
+        )}
+        {city && !term && cat === 'events' && (
+          <SeasonalEvents cityId={city.id} tripStart={trip.start} tripEnd={trip.end} today={today}
+            dayCount={trip.days.length} onMap={openEvent} onAdd={addEvent} />
+        )}
 
         {city && term && (
           <div className="discover-feed discover-results" key={city.id + '-search-' + term}>
@@ -385,6 +468,21 @@ export function TripHome({ trip, state, update, onBack, onOpenMap, onOpenVault, 
         {city && !term && cat === 'all' && (
           <DiscoveryCover key={city.id + '-cover'} city={city} date={fmtPeriod(trip.start, trip.end)} dday={dday} onPlan={() => onOpenMap('plan')} />
         )}
+        {!term && cat === 'all' && (
+          <TripStatusPanel trip={trip} status={status} nextName={nextName}
+            onNext={nextTarget ? () => onOpenMap('plan', nextTarget) : undefined}
+            onPlan={() => onOpenMap('plan')}
+            onMap={() => onOpenMap('explore')}
+            onTools={() => onOpenMap('tools')}
+            onShopping={onOpenShopping}
+            onBack={onBack}
+            onGuide={() => { pickCat('guide'); scrollTo(0, 0) }}
+            onFood={() => { pickCat('food'); scrollTo(0, 0) }}
+            onSight={() => { pickCat('sight'); scrollTo(0, 0) }}
+          />
+        )}
+        {/* 여행 후 기록: 기존 데이터를 한눈에 보는 읽기 전용 카드. 일정 관리에는 관여하지 않는다. */}
+        {!term && cat === 'all' && record && <TripRecordSection record={record} />}
         {city && !term && cat === 'all' && !discoveryReady && (
           <p className="empty discover-loading" role="status">추천을 불러오는 중…</p>
         )}
@@ -394,6 +492,7 @@ export function TripHome({ trip, state, update, onBack, onOpenMap, onOpenVault, 
               actions={actions} today={today} dayLabel={`${day + 1}일차`} />}
             <InstagramSection key={city.id + '-ig'} cityName={city.name} posts={discovery?.instagram ?? []} />
             <DiscoveryFeed key={city.id + '-feed'} city={city} today={today} rating={rating} actions={actions} live={discovery ?? undefined}
+              hideSocial={!!discovery?.sns}
               onPage={page => setDiscovery(previous => previous ? appendDiscoveryPage(previous, page) : previous)}
               dishes={guide?.dishes ?? []} onDish={searchDish} nearby={nearby} plannedCount={planned.length}
               courses={courses.map(c => <CourseCard key={c.id} course={c} options={dayOptions} busy={!!courseBusy} onAdd={d => void addCourse(c, d)} onSpot={k => { const s = spotOf(k); if (s) void openSpot(s) }} />)}
@@ -573,8 +672,99 @@ function GuidePanel({ city, guide, onSpot }: { city: City; guide: NonNullable<Re
           </div>
         ))}
       </dl>
+      <KansaiTransportGuide />
+      <h3>긴급 연락처</h3>
+      <dl>
+        {JP_EMERGENCY.items.map(e => (
+          <div key={e.label}>
+            <dt>{e.label}</dt>
+            <dd>
+              <a className="btn" href={'tel:' + e.value.replace(/[^+\d]/g, '')} aria-label={`${e.label} ${e.value}번으로 전화`}>전화 {e.value}</a>
+              {e.note && <span className="th-guide-note">{e.note}</span>}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <p className="hint">
+        일본 공통 긴급 번호 확인일 {JP_EMERGENCY.checkedAt}
+        {freshnessSuffix({ kind: 'entrySafety', checkedAt: JP_EMERGENCY.checkedAt, sourceKind: 'official', sourceUrl: JP_EMERGENCY.sources[0]?.url ?? null })} · 출처:{' '}
+        {JP_EMERGENCY.sources.map((s, i) => (
+          <span key={s.url}>{i > 0 ? ', ' : ''}<a href={s.url} target="_blank" rel="noreferrer">{s.label}</a></span>
+        ))}
+      </p>
       <p className="hint">공식 관광 정보: <a href={guide.official.url} target="_blank" rel="noreferrer">{guide.official.label}</a></p>
     </section>
+  )
+}
+
+/**
+ * 간사이공항·시내 교통·패스 공통 안내.
+ * 세 도시 가이드에서 같은 데이터를 쓰고, 구글 지도나 경로 API 없이 공식 링크만 연결한다.
+ */
+function KansaiTransportGuide() {
+  return (
+    <>
+      <h3>공항에서 시내로</h3>
+      <p className="hint">{TRANSPORT_INTRO} 가격·운행 확인일 {TRANSPORT_CHECKED_AT}{freshnessSuffix({ kind: 'transport', checkedAt: TRANSPORT_CHECKED_AT, sourceKind: 'official' })}.</p>
+      {AIRPORT_GROUPS.map(group => (
+        <div className="th-airport-group" key={group.id}>
+          <h4>{group.label} <span>{group.summary}</span></h4>
+          <ul className="th-routes">
+            {group.routes.map(route => (
+              <li className="th-route" key={route.id}>
+                <div className="th-route-top"><b>{route.name}</b><span>{route.time}</span></div>
+                <p className="th-route-fare">{route.fare}</p>
+                <p className="th-route-meta">도착 {route.arrive} · 환승 {route.transfer}</p>
+                <p className="th-route-best">{route.best}</p>
+                <p className="th-route-watch"><b>주의</b> {route.watch}</p>
+                <a href={route.source.url} target="_blank" rel="noreferrer">{route.source.label} ↗</a>
+              </li>
+            ))}
+          </ul>
+          {group.note && <p className="hint">{group.note}</p>}
+        </div>
+      ))}
+
+      <h3>시내 대중교통</h3>
+      <dl className="th-transit">
+        {TRANSIT_MODES.map(mode => (
+          <div key={mode.id}>
+            <dt>{mode.name}</dt>
+            <dd>
+              {mode.detail}{' '}
+              {mode.sources.map(source => (
+                <a key={source.url} href={source.url} target="_blank" rel="noreferrer">{source.label} ↗</a>
+              ))}
+            </dd>
+          </div>
+        ))}
+      </dl>
+
+      <h3>교통패스 비교</h3>
+      <p className="hint">가격은 성인 기준이고, 패스마다 쓸 수 있는 노선과 사는 곳이 달라요. 공항 이동이 포함되는지 먼저 보세요.</p>
+      <div className="th-passes">
+        {KANSAI_PASSES.map(pass => (
+          <article className="th-pass" key={pass.id}>
+            <div className="th-pass-head">
+              <h4>{pass.name}</h4>
+              <span>{pass.tag}</span>
+            </div>
+            <dl className="th-pass-facts">
+              <div><dt>가격</dt><dd>{pass.price}</dd></div>
+              <div><dt>기간</dt><dd>{pass.validity}</dd></div>
+              <div><dt>이용</dt><dd>{pass.coverage}</dd></div>
+              <div><dt>제외</dt><dd>{pass.exclusions}</dd></div>
+              <div><dt>구매</dt><dd>{pass.purchase}</dd></div>
+            </dl>
+            <p className="th-pass-fit"><b>맞는 여행</b> {pass.fit}</p>
+            {pass.note && <p className="hint">{pass.note}</p>}
+            <a href={pass.source.url} target="_blank" rel="noreferrer">{pass.source.label} ↗</a>
+          </article>
+        ))}
+      </div>
+      <p className="th-ended">{ENDED_PASS_NOTE}</p>
+      <p className="hint">운임·운행은 {TRANSPORT_CHECKED_AT}에 공식 페이지에서 확인했어요. 출발 전에 각 공식 링크에서 다시 확인해 주세요.</p>
+    </>
   )
 }
 

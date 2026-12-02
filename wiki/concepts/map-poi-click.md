@@ -1,13 +1,19 @@
 ---
-title: 지도 기본 POI 클릭과 장소 상세·일정 추가
+title: 지도 기본 POI 클릭과 장소 상세·일정 추가 (과거 실험)
 type: concept
-updated: 2026-11-29
+updated: 2026-12-01
 sources: [src/VectorMap.tsx, src/FreeMap.tsx, src/MapView.tsx, src/Editor.tsx, src/PlaceDetail.tsx, src/poi.ts, src/poiDisplay.ts, src/poiLayout.ts, src/lib/mapPois.ts, src/lib/poiLookup.ts, src/lib/osmLookup.ts, src/app/api/v1/nearby-pois/route.ts, src/app/api/v1/poi-lookup/route.ts, supabase/migrations/20261129180000_nearby_discovery_places.sql, supabase/migrations/20261129210000_map_poi_lookup.sql, tests/e2e/google-offline.spec.ts, tests/e2e/map-poi.spec.ts, tests/e2e/map-browser.spec.ts, scripts/bench-map-poi.mjs, https://www.maplibre.org/maplibre-gl-js/docs/API/classes/Map, https://openfreemap.org/, https://openmaptiles.org/schema/, https://developers.google.com/maps/documentation/javascript/reference/map, https://developers.google.com/maps/documentation/javascript/examples/event-poi]
 ---
 
-# 지도 기본 POI 클릭과 장소 상세·일정 추가
+# 지도 기본 POI 클릭과 장소 상세·일정 추가 (과거 실험)
 
-## 결론
+> **현재 상태(2026-12-01): 이 페이지의 MapLibre/OpenFreeMap 구현은 과거 이력이며 현재 코드에 없다.**
+> 사용자 요청으로 Google Maps JavaScript API를 기본이자 유일한 대화형 Provider로 복구하면서
+> `VectorMap`·`FreeMap`·자동 POI 레이어·벡터 POI 클릭 조회를 삭제했다. 현재 구조와 보호 정책은
+> [Google Maps 복구와 지도 아키텍처 잠금](map-architecture-lock.md)을 따른다. 아래 비교·검증 수치는
+> 2026-11-29 당시의 기록으로만 읽는다.
+
+## 결론 (2026-11-29 당시)
 
 기존 지도는 **OSM 래스터 타일 위에 앱이 만든 핀만** 그리는 `FreeMap`이었다. 타일 안의
 난바 파크스·음식점·카페는 지도 제공자가 그린 픽셀이라 DOM 요소도, 클릭 이벤트도,

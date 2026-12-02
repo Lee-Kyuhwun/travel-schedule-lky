@@ -10,7 +10,6 @@ import { expect, test, type Page } from '@playwright/test'
 import { DESIGN_STATE, DESIGN_TRIP_ID } from './fixtures/design-state'
 
 const DISCOVERY = JSON.parse(readFileSync(new URL('./fixtures/discovery-osaka.json', import.meta.url), 'utf8')) as unknown
-const POIS = JSON.parse(readFileSync(new URL('./fixtures/nearby-pois.json', import.meta.url), 'utf8')) as unknown
 
 test.skip(({ browserName }) => browserName === 'chromium', 'Chromium은 design.spec.ts / design-rich.spec.ts에서 검사')
 // PWA 서비스 워커가 fixture API 응답을 우회하지 않게 한다.
@@ -22,8 +21,6 @@ async function install(page: Page) {
   }, DESIGN_STATE)
   await page.route('**/api/v1/discovery*', route =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(DISCOVERY) }))
-  await page.route('**/api/v1/nearby-pois*', route =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(POIS) }))
 }
 
 const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)

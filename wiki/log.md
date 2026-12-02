@@ -684,3 +684,162 @@ append-only. 항상 맨 아래에 추가한다. 형식은 [SCHEMA](SCHEMA.md#log
 - 검증: `ecc:check` 9/9, 9개 시나리오 라우팅(Supabase→supabase-postgres-best-practices, 버그→tdd-workflow+systematic-debugging), `next analyze` 16.4.6 동작 확인
 - 문서: `docs/skills/README.md`, `docs/ecc/{README,compatibility}.md`, AGENTS.md 라우터 절 확장, `wiki/concepts/skill-catalog.md`
 - 한계: 스킬 자동 실행 미검증(skill 도구 없음), 번들 감소 수치 미측정, MCP·Subagent 기본 비활성
+
+## [2026-11-30] fix | HMR WebSocket 오류 해결과 로컬·운영 Supabase 단일화
+
+- 원인: Next.js 16 dev의 오리진 차단. dev stderr의 `allowedDevOrigins` 안내를 근거로 `next.config.ts`에 127.0.0.1·localhost·LAN IP 허용 추가 → WS Upgrade 403→**101**, 콘솔 `[HMR] connected`, 제목 임시 변경 후 `✓ Compiled in 9ms`·새로고침 없이 DOM 갱신 확인
+- 파생 보안 수정: 하이드레이션 실패 시 로그인 폼이 GET으로 제출돼 `?password=`가 URL·dev 로그에 남던 문제 → `<form method="post" action="/login">`
+- 포트 일원화: `dev` = `next dev -p 3010`, Playwright 기본 baseURL도 127.0.0.1:3010
+- DB: 로컬·Preview·Production 모두 운영 프로젝트 사용(키-프로젝트 일치 `/auth/v1/health` 200 확인). 테스트는 `scripts/assert-test-db.mjs`가 운영 host에서 차단(exit 1)하고 로컬에서만 통과
+- 검증: RLS 로컬 14/14, design E2E 8 passed/2 skipped(로컬 DB·E2E_SKIP_AUTH), `npm run check` 통과, `npm run build` 성공
+- 미해결: 운영 DB GRANT/스키마 미적용(원격 42501·PGRST205), Auth Redirect URL·Vercel env는 대시보드 접근 필요
+
+## [2026-11-30] feat | 여행 가이드에 긴급 연락처·공항 이동 섹션 (자율 개선)
+- 트리플 여행 도구의 "긴급 정보"에 대응하는 P1 콘텐츠를 기존 가이드 탭(GuidePanel)에 통합했다. 새 메뉴를 만들지 않고 `#/trip/<id>`의 가이드 카테고리에 섹션만 추가했다.
+- `src/curation.ts`: `CityGuide`에 선택 필드 `airport(from/ways)` 추가, 오사카·교토·나라에 KIX 기준 노선·소요 시간을 넣었다. `JP_EMERGENCY` 상수(110 경찰, 119 화재·구급, 118 해상, JNTO 050-3816-2787, 주오사카 총영사관 +81-6-4256-2345, 영사안전콜센터 +82-2-3210-0404, 영사 긴급 +81-90-3050-0746)를 추가했다.
+- `src/TripHome.tsx`: GuidePanel에 "공항에서 시내로"·"긴급 연락처" 섹션을 추가하고, 번호는 `tel:` 링크로 걸었다. 출처(총영사관·JNTO)·확인일(2026-11-30)을 표시했다.
+- 출처: 주오사카 대한민국 총영사관 연락처 페이지(2026-11-30 확인), JNTO, NAVITIME JR 하루카 시각표. 번호·소요 시간은 공식 공개 값이며 가상 데이터를 만들지 않았다.
+- 검증: `npm run check`(design 11/0/0·ecc 9/0/0·tsc 0·unit 202/202), `npm run wiki:check`, `npm run build`(18 routes) 모두 통과.
+- 한계: 긴급/공항 섹션의 실제 브라우저 렌더(390·673·1280px)는 이번에 확인하지 않았다. 교통패스·경비 팁은 미구현.
+- 갱신: concepts/autonomous-service-improvement, curation.ts, TripHome.tsx, index
+
+## [2026-11-30] test | 가이드 긴급/공항 섹션 실브라우저 확인
+- dev 서버(`npm run dev`, 3010)를 재기동하고 로그인된 세션에서 `#/trip/<id>` 가이드 탭을 열었다.
+- `preview_evaluate`로 `.th-guide`를 검사: h3 순서 = 이동 팁·지역 한눈에 보기·공항에서 시내로·긴급 연락처, `tel:` 링크 7개(110/119/118/050-3816-2787/+81-6-4256-2345/+82-2-3210-0404/+81-90-3050-0746) 정상. 공항 섹션에 난카이·JR 하루카 문구 렌더.
+- 콘솔: `[HMR] connected`만, 오류 0. 673·1280px 폭 렌더는 미확인(390px 뷰포트로만 확인).
+
+## [2026-12-01] fix | Discovery 스키마 드리프트 규명·후속 Migration·503 복구 검증
+- 증상: `/api/v1/discovery` 503 (`discovery_sources.last_status does not exist`). 원인은 코드가 아니라 원격 Supabase 스키마 드리프트. 라우트가 `discovery_sources`의 last_status·next_attempt_at·last_* 를 명시 select 한다.
+- 원격/로컬 전수 대조(읽기 전용 probe): discovery_places 누락 4(address·opening_hours·phone·geom), discovery_evidence 누락 4(canonical_url·ad_status·expires_at·content_key), discovery_sources 누락 10, discovery_runs 0. RPC sanitize/record 원격 미존재. 원격은 20261129150000 까지 적용, 20261129210000·20261130120000·20261130180000·20261130190000 미적용.
+- 조치: 기존 Migration 을 수정하지 않고, 위 4개 본문을 문구 변경 없이 idempotent 재적용하는 후속 `supabase/migrations/20261201090000_discovery_schema_converge.sql`(768줄) 준비. 운영 반영은 승인 대기.
+- 격리 검증(로컬 127.0.0.1:54321): `npx supabase migration up` 성공. `/api/v1/discovery` 200 → 오사카 catalog 10896·rec 541, 교토 4594·405, 나라 860·139. award 246/255/38(미쉐린·타베로그), SNS/trending 섹션 실데이터. 전후: 503→200.
+- 연결 상태: `.env.local` 활성 URL 은 로컬(127.0.0.1:54321), 원격은 주석 처리. 현재 dev 는 로컬을 봄(따라서 200). 보고된 503 은 원격을 보는 환경의 것.
+- 검증: `npx supabase migration up`(성공), 실브라우저 세션 `fetch('/api/v1/discovery')` 3도시 200.
+- 한계: 원격 미적용(승인 대기), 원격 migration 이력 미확인, 데이터 의존 제약은 원격 데이터에 따라 실패 가능(트랜잭션 롤백).
+- 갱신: concepts/discovery-schema-and-503-recovery(신설), issues, index
+
+## [2026-12-01] feat | 여행 상태별 맞춤 여행 홈 (전·중·후)
+- 문제: 여행 홈이 상태와 무관하게 같은 IA를 보여줘 여행 중 오늘 일정·지도·사올 것이 아래에 묻혔고, 여행 전 준비물은 ‘여행 도구’로 들어가야 했다.
+- 바꾼 것: 목적지 국가 코드→IANA 시간대(`src/tripPhase.ts`), `todayInZone`·`tripStatus` 순수 함수(출발 전=D-n, 출발일=0일차, 종료일 포함 여행 중, 다음 날 after, 미설정/형식 오류/역전=unknown). 여행 홈 커버 아래 `TripStatusPanel`을 추가해 상태 요약(준비물 진행·항공/숙소·오늘 일정 수·다음 장소·사올 것 수)과 기존 화면 바로가기만 제공.
+- 재사용/유지: 새 페이지 없음, `onOpenMap('plan'|'explore'|'tools')`·`onOpenShopping`·`onBack`·`pickCat` 재사용, 카테고리 내비·전체보기·하단 내비 그대로. 지오로케이션 요청·Google 자동 호출 없음.
+- 검증: `npm run check` design 11/0/0·ecc 9/0/0·tsc 0·unit 212/212(신규 10), `npm run build` 성공(15 routes), `tests/e2e/trip-status.spec.ts` 3/3(여행 전 D-5·중 1일차·후 기록), 회귀 design.spec+trip-discovery 11/11, 390px scrollWidth 375(넘침 0), 실브라우저 D-8 패널 렌더 확인.
+- 조작: 준비물 2→1단계, 여행 중 오늘 일정/다음 장소 0단계 노출(이동 1단계), 여행 후 목록·구매 1단계.
+- 한계: 실제 Z Fold 힌지·iOS Safari 실기기 미검증(E2E foldable은 Chromium 뷰포트), 자정 경계는 고정 시각 단위 테스트만.
+- 새 페이지: features/trip-status-home. 갱신: index, log.
+- 근거: 사용자 요청 (2026-12-01), src/tripPhase.ts, src/TripStatusPanel.tsx, src/TripHome.tsx, src/styles.css, tests/e2e/trip-status.spec.ts
+
+## [2026-12-01] feat | 오프라인·장애 대응 UX (여행 중 네트워크 단절)
+- 분석: IndexedDB 없음, localStorage는 세션·환율·최근 맛집·차단 시각만, Service Worker는 캐시 없이 통과, 장소 스냅샷은 메모리 Map(새로고침 소멸), 동기화는 낙관적 업데이트+실패 롤백(버전·병합 없음). 지도는 MapLibre/OpenFreeMap, 수집 피드는 실패 시 정적 폴백.
+- 구현: `src/lib/offlineCache.ts`(사용자별 IndexedDB `pinlog-offline`: states/snapshots, `pinlog.offline.user`), store가 조회·저장 성공 상태만 캐시하고 실패 시 `status='offline'` 읽기 전용으로 표시(`update`/`replace` 차단, online 시 재조회), `public/sw.js`가 same-origin 내비게이션 실패를 `/offline.html`로 대체, `public/offline.html`이 IDB를 텍스트로 렌더, `src/proxy.ts` PUBLIC에 `/offline.html` 추가, 로그아웃 시 사용자 키·앱 셸 캐시 삭제, App에 `.sync.offline`·`.offline-note` 추가.
+- 정책: Google/Hot Pepper/타일은 캐시하지 않음. 오프라인 쓰기는 충돌 해결이 없어 도입하지 않음(저장 안 된 변경을 저장됨으로 표시하지 않음).
+- 검증: `npm run check` design 11/0/0·ecc 9/0/0·tsc 0·unit 212/212, `npm run build` 성공(15 routes), 신규 `tests/e2e/offline-cache.spec.ts` **5/5**(오프라인 reload·로그아웃 삭제·Supabase 실패·수집 실패·OpenFreeMap 호스트 장애), `google-offline.spec.ts`+`design.spec.ts` 회귀 **15/15**.
+- 한계: 매우 느린 네트워크 스로틀링 미측정, 다중 기기 병합 없음(마지막 저장 승리), 두 계정 교대 격리 E2E 없음, 실기기·운영 장애 미검증, 오프라인 화면은 읽기 전용 안전망.
+- 새 페이지: concepts/offline-and-failure-ux. 갱신: index, log, issues.
+- 근거: 사용자 요청 (2026-12-01), src/lib/offlineCache.ts, src/store.ts, public/sw.js, public/offline.html, src/proxy.ts, tests/e2e/offline-cache.spec.ts
+
+## [2026-12-01] ux | 콘텐츠 유형별 카드 밀도·중복 점검 (SNS 선반·긴급 전화 버튼)
+- 실제 오사카 2026(D-8, discovery 36건)에서 390×844·771×900 홈과 가이드 탭을 측정했다. 콘텐츠 유형별 표현은 장소=4:3/1:1 카드·행, SNS=4:5(사진 없으면 글 타일), 매거진=리드 16:9+글 행, 공항=`dl`, 준비물=체크리스트로 이미 분리되어 있었다. 행사 데이터·화면은 없어 새로 만들지 않았다.
+- 확인된 문제 ①: 상단 SNS NOW 6장과 NOW 챕터 `SNS에서 소개된 장소` 6장이 같은 6곳을 연속 반복(홈 카드 제목 39개/고유 30곳). ②: 긴급 연락처 `tel:` 링크가 21×32px·13px로 44px 터치 목표 미달.
+- 조치: `DiscoveryFeed`에 `hideSocial` prop, `TripHome`이 `discovery.sns`가 있을 때 social 선반을 건너뜀(정적 폴백에서는 유지). GuidePanel 긴급 번호를 `<a class="btn">` 44px `전화 {번호}` 버튼으로 바꾸고 `aria-label`에 기관·번호를 넣음, 통역·유료 문구 유지. 새 토큰·컴포넌트 없음.
+- 측정: 390px scrollHeight 9,229→8,581(−7.0%), 771px 7,606→6,975(−8.3%), 가로 넘침 0(375/390, 756/771), 홈 카드 39→33. 가이드 1,818→1,902px(버튼 높이), 넘침 0. 첫 화면 상태 패널 top 701px(390×844 안).
+- 검증: `npm run check` design 11/0/0·ecc 9/0/0·tsc 0·unit 212/212, `npm run build` 성공(15 routes), `npm run wiki:check`.
+- 한계: 673·1280px 재측정과 실제 기기·스크린리더 미검증, 새 UI 동작 E2E 미추가.
+- 갱신: features/trip-home, index, log. 근거: 사용자 요청(트리플 기반 콘텐츠 유형별 UI/UX 최적화), src/TripDiscovery.tsx, src/TripHome.tsx, src/SnsTrend.tsx, src/styles.css.
+
+## [2026-12-01] feat | 오사카·교토·나라 공항 이동·대중교통·교통패스 가이드
+- 여행 가이드 탭(`GuidePanel`)의 기존 공항 안내를 `KansaiTransportGuide`로 교체하고, 공항 루트 12개·시내 교통 8개·판매 중 패스 6개를 정적 데이터(`src/transport.ts`)로 넣었다.
+- 새 파일 `src/transport.ts`. 바뀐 파일 `src/TripHome.tsx`, `src/styles.css`.
+- 판매가 끝난 종이 JR 간사이 에어리어 패스는 목록에서 빼고 `ENDED_PASS_NOTE` 문단으로만 안내했다. 운임·운행 확인일 `2026-12-01`을 화면 하단에 표시한다.
+- 계산기·실시간 경로 엔진을 추가하지 않았고 Google API 호출도 늘리지 않았다. 링크는 JR 서일본·난카이·KATE·각 시 교통국·오사카 주유패스 공식 페이지만 쓴다.
+- 검증: `npm run check`(design 11/0/0, ECC 9/0/0, tsc 0, unit 212/212), `npm run build` 18 routes, Playwright 390/841/1280px 가로 넘침 0·루트 12·패스 6·콘솔 오류 0.
+- 새 페이지: features/transport-guide. 갱신: features/trip-home, index.
+
+## [2026-12-01] feat | 일본 여행 준비 가이드 (필수·선택 준비물)
+- 기존 `checklist_items`와 준비물 시트는 그대로 두고, 시트 안에 접히는 `PrepGuide`를 추가했다. `src/japanPrep.ts`에 10개 그룹·준비물 36개(필수 16·선택 20)·계절 4개·공식 출처·확인일(2026-12-01)을 두고, `Sheet.tsx`는 렌더와 추가만 맡는다.
+- 이미 담은 항목은 텍스트 정규화+키워드로 판정해 다시 추가하지 않고, 사용자가 쓴 문장·완료 상태는 건드리지 않는다. 필수 진행 수는 분모를 필수 항목으로 센다.
+- 여행 홈은 기존 `TripStatusPanel`의 `준비물 n/m` 요약과 바로가기만 유지하고 안내 본문은 넣지 않았다.
+- 공식 출처: JNTO·일본 외무성(비자 면제), 디지털청 Visit Japan Web(의무 아님), 일본 세관(20만 엔 면세), JR 서일본 ICOCA, 외교부 영사콜센터. 전압·보험은 요건이 아님을 명시했다.
+- 검증: `node --test src/japanPrep.test.ts` 9/9, `npm run check`(design 11/0/0, ECC 9/0/0, tsc 0, unit 220/220), `npm run build` 성공, Playwright 390/841/1280px 넘침 0·필수 16/16·완료 상태 유지·중복 0·콘솔 오류 0.
+- 새 페이지: features/japan-prep-guide. 갱신: index.
+
+## [2026-12-01] feat | 여행 날짜 기반 축제·행사·시즌 콘텐츠
+- 바꾼 것: 여행 홈 카테고리에 **행사**를 추가하고, `src/events.ts` 정적 데이터(오사카 6·교토 6·나라 2·2027 미정 1)를 여행 기간·오늘·여행 연도로 판정해 `src/SeasonalEvents.tsx` 에서 보여준다. 겹치는 행사 우선, 끝난 행사 제외, 일정 미정(tba)·취소·다음 해 일정 미발표를 구분하고 일회성 팝업은 다음 해 여행에서 숨긴다. 카드에서 지도 확인·겹치는 첫날 일정 추가·공식 링크를 제공하며, 행사 좌표와 `pinlog-event-*` ID로 Google 호출 0회.
+- 새 파일: `src/events.ts`, `src/events.test.ts`, `src/SeasonalEvents.tsx`, `wiki/features/seasonal-events.md`. 바뀐 파일: `src/TripHome.tsx`, `src/curation.ts`, `src/styles.css`, `package.json`, `wiki/index.md`.
+- 검증: unit 13/13, `npm run check` design 11/0/0·unit 234/234, `npm run build` 성공, Playwright 2026 오사카 4건 겹침·종료 제외·추가/지도 동작, 2027 교토 확정 0·미발표 5·미정 1·추가 버튼 0, 390/841/1280px 넘침 0·console error 0.
+- 근거: 사용자 요청, 오사카·교토·나라 공식 관광/주최 페이지(확인일 2026-12-01), `AGENTS.md`·`DESIGN.md`.
+
+## [2026-12-01] feat | 장소 상세 실용 정보·주변 대체 장소
+- 문제: 상세에 예약·결제·혼밥·대표 메뉴·입장료·가까운 역·공식 메뉴 링크가 없었고, Google 상세 한도 초과 시 주변 대안을 찾을 수 없었다.
+- 데이터: `src/placePractical.ts` 에 2026-12-01 공식 확인 9곳(551·이치란·다루마·쿠쿠루·리쿠로·오사카성·구로몬·기요미즈데라·도다이지)만 정적 보강. 확인되지 않은 필드는 만들지 않고, Google Place ID 역조회·`pinlog-` key·공식 URL로 연결.
+- UI: `pd-practical` 블록(영업/관람시간·휴무·예약·결제·혼밥·메뉴·입장료·역·접근·출처·확인일), 영업 배지는 hours 가 있을 때만, 후기 `<details>` 접기. 공식 정보가 없는 장소는 기존 OSM/Google 영업시간 유지.
+- 주변: 기존 `/api/v1/nearby-pois`(DB RPC, Google 0회)를 사용자가 버튼을 눌렀을 때만 호출. 약 2km bbox, 40m 이내·동명 중복 제외, 같은 cuisine 우선→같은 대분류, Haversine 거리순 6곳. 인기·평점 생성 없음.
+- 검증: `npm run check`(디자인 11, ECC 9, tsc 0, 단위 246/246), `npm run build` 성공. 새 계정·Google route abort·한도 초과 상태에서 551 상세 실용 정보, 390/841/1280px 넘침 없음, 저장·2일차 추가·지도 핀 1·보관함, 주변 API 200/6곳, Google 요청 0회, 브라우저 오류 0건.
+- 미검증: 9곳 외 실용 정보, 실제 429 서버 응답, 비로그인 주변 API(401), 실기기·스크린리더·운영 DB.
+- 갱신: features/place-detail-and-gallery, index.
+
+## [2026-12-01] feat | 일본 음식·쇼핑 테마 가이드
+- 여행 홈에 `음식·쇼핑` 카테고리를 추가하고, 음식 19테마·쇼핑 상품군 8개·상권 6개(난바·신사이바시·우메다·덴노지·교토·나라)를 정적 데이터로 구성했다. 음식마다 무엇·세부 종류·주문 방법·공식 확인 가격 예시(4개)·추천 장소·출처를 보여주고, 나머지 가격은 `공개 가격 미확인`으로 남겼다.
+- 새 API·DB Migration·SPOTS를 만들지 않았다. 기존 `SPOTS`와 현재 도시 discovery를 재사용하고, 상권은 구로몬·덴덴타운·신사이바시·스카이빌딩·하루카스·니시키·산넨자카·모치이도노·하루시카 같은 검증 장소를 앵커로 쓴다. 장소 카드는 기존 상세의 저장·일정 추가·지도 보기로 이어지고, 사올 것·편의점 도감 버튼도 기존 화면을 연다.
+- 같은 가게 중복 제거를 강화했다. key·정규화 이름이 같은 경우에 더해, 수집 피드의 긴 이름과 큐레이션 이름이 서로 포함하면서 80m 안이면 같은 가게로 본다. 실제 오사카 쿠시카츠 다루마가 두 카드로 보이던 문제를 없앴고, 같은 이름의 다른 지점은 거리로 남긴다.
+- 테마 가이드에는 현재 도시 밖 정적 `SPOTS`도 넘겨 오사카 여행 중 교토·나라 상권을 열어도 앵커 장소가 보이게 했다. 검색은 사용자가 `찾기`를 눌렀을 때만 기존 Google·Hot Pepper로 연결하며, 가이드 진입 API 호출은 0회다.
+- 새 파일: `src/themeGuide.ts`, `src/JapanThemes.tsx`, `src/themeGuide.test.ts`, `wiki/features/japan-food-shopping-themes.md`. 바뀐 파일: `src/TripHome.tsx`, `src/curation.ts`, `src/styles.css`, `package.json`, `wiki/index.md`, `wiki/issues.md`.
+- 검증: `npm run check` design 11/0/0·ECC 9/0/0·tsc 0·unit 255/255, `npm run build` 18 routes. 실제 오사카 2026에서 390/841/1280px 가로 넘침 0, 19테마 전환·6상권·8상품군·교토 정적 장소·상세 저장→1일차 추가→지도 핀·사올 것·편의점 33개를 확인했다. 테스트로 저장·추가한 항목은 삭제해 원래 5곳·보관함 0으로 되돌렸다.
+- 한계: 다른 도시 discovery는 미리 읽지 않아 정적 앵커만 보이고, 야키토리·츠케멘·우동·돈카츠·덴푸라·카레는 연결 장소가 없어 검색 안내만 나온다. 가격·재고는 실시간 조회하지 않으며 실제 기기·스크린리더·운영 DB는 미검증이다.
+
+## [2026-12-01] feat | 여행 콘텐츠 신뢰성·최신성 관리 체계
+- `src/freshness.ts` 를 추가해 원본 게시일·마지막 확인일·적용 기간·다음 갱신일·마지막 수집 성공일·만료 상태를 서로 다른 값으로 다룬다. URL 200 응답은 최신성 근거로 쓰지 않고, `checkedAt` 이 없거나 미래면 `unverified` 로 현재 정보에서 제외한다.
+- 콘텐츠 8종에 다른 정책을 둔다: 행사 14/120, 영업시간·폐업 30/90, 교통 30/60, SNS 7/120, 미쉐린·타베로그 30/365, 쇼핑 14/45, 일반 가이드 180/365, 입국·안전 14/30(검토/만료 일수). 검토 주기는 항상 만료보다 짧고, 공식 출처가 필수인 정책은 editorial·social·open 근거만으로 현재 정보가 되지 않는다.
+- 새 테이블·Migration·관리 화면을 만들지 않았다. 기존 `discovery_evidence.expires_at`·`checked_at`·`published_at`, `discovery_sources.last_success_at`·`last_status`·`next_attempt_at`·`refresh_minutes`, `discovery_runs` 를 재사용한다. `buildDiscoveryFeed`·`buildSnsTrendFeed`·`/api/v1/discovery` 에 같은 필터를 걸어 만료 근거는 DB에 남기고 현재 피드·추천 수에서만 뺀다.
+- discovery 근거 매핑에서 `table`·`budget` 은 OSM `source_kind='open'` 파생이라 일반 가이드 정책을 쓴다. `placeDetails`(공식만)로 두면 오사카 251곳 등 가격대 근거가 전부 사라지기 때문이다. 상품 가격은 별도 쇼핑 정책이 맡는다.
+- UI 7곳(`SeasonalEvents`·`PlaceDetail`·`TripHome`·`Sheet`·`ConviniScreen`·`JapanThemes`·`SnsTrend`)은 기존 확인일 문장 끝에 `갱신 검토 필요`·`유효기간 지남`·`갱신 실패`·`적용 전` 같은 짧은 문구만 조건부로 붙인다. 정상이면 빈 문자열이다.
+- 자동 갱신 점검: GitHub Actions 는 SNS·매체 주 1회, OSM 월 1회만 자동화한다. 행사·영업시간·교통·선정·쇼핑·입국·안전·일반 가이드는 공식 원문 확인이 필요해 수동 검증 대상으로 분류했다.
+- 새 파일: `src/freshness.ts`, `src/freshness.test.ts`, `wiki/concepts/content-freshness-policy.md`. 바뀐 파일: `src/discoveryBuild.ts`, `src/discoverySocial.ts`, `src/app/api/v1/discovery/route.ts`, UI 7개, `src/discovery.test.ts`, `package.json`, `wiki/index.md`, `wiki/issues.md`.
+- 검증: `npm run check` design 11/0/0·ECC 9/0/0·tsc 0·unit 266/266, `npm run build` 18 routes.
+- 한계: 실제 행사·영업시간·운임을 새로 확인하지 않았고, 수동 검증 정기 점검표·알림과 관리 화면은 만들지 않았다. 갱신 문구의 브라우저 노출과 운영 DB 적용은 미검증이다.
+
+## [2026-12-01] feat | 지역별 여행 가이드와 테마 추천 코스
+- 여행 홈에 `지역·코스` 카테고리를 추가했다. 오사카 6·교토 6·나라 5개 지역마다 성격, 여행 목적, 대표 관광지·먹거리·쇼핑, 주요 역, 주변 연계 지역, 기존 PINLOG 장소를 보여준다. 새 라우트·페이지는 만들지 않았다.
+- 8개 테마 코스(오사카 대표 관광, 난바·신사이바시 쇼핑, 우메다 쇼핑·카페, 오사카 먹거리, 교토 전통 거리, 교토 말차·디저트, 나라 당일치기, 일본 빈티지 쇼핑)를 기존 `SPOTS` key 로 구성했다. 코스에서 장소별 체크박스를 골라 일차를 지정하고 `선택한 n곳 일정에 추가` 로 기존 일정 뒤에 붙인다.
+- 이미 일정에 있는 장소는 선택 기본값에서 빼고 추가 단계에서도 여행 전체의 placeId 와 다시 비교해 건너뛴다. 기존 일정을 덮어쓰지 않으며, 가이드를 열거나 코스를 고르는 것만으로는 일정이 바뀌지 않는다.
+- 이동 시간은 분 단위로 만들지 않고 `반나절~하루 · 추정` 처럼 범위만 표시하며 `이동 시간은 추정치` 안내를 고정했다. 체류시간을 넘기지 않아 기존 동선 최적화 알고리즘과 조건은 그대로다.
+- 지역 설명은 기존 `GUIDES`·`SPOTS` 소개와 오사카 관광국·교토시 공식 여행 가이드·Visit Nara·나라시 관광협회 페이지에서 확인한 범위로 썼다. 카탈로그에 현지 장소가 없는 우지는 빈 목록을 유지하고 다른 지역 장소로 채우지 않았다.
+- 새 파일: `src/areaGuide.ts`, `src/AreaCourseGuide.tsx`, `src/areaGuide.test.ts`, `wiki/features/area-guides-and-courses.md`. 바뀐 파일: `src/curation.ts`, `src/TripHome.tsx`, `src/styles.css`, `package.json`, `wiki/index.md`, `wiki/issues.md`, `wiki/features/trip-home.md`.
+- 검증: `npm run check` design 11/0/0·ECC 9/0/0·tsc 0·unit 281/281, `npm run build` 18 routes. 오사카 2026 여행에서 1280×900·390×844로 지역/코스 전환, 나라 지역 5개, 코스 5→4→0곳 선택과 0곳 추가 버튼 비활성화, 가로 넘침 0을 확인했고 일정 데이터는 변경하지 않았다.
+- 한계: 실제 이동 경로·소요 시간, 시설 영업시간·요금은 확인하지 않았고, discovery 수집 장소는 지역 가이드에 자동 연결되지 않는다. 실기기·스크린리더·운영 DB 미검증이다.
+
+## [2026-12-01] ingest | 여행 기록 요약 (여행 종료 후)
+- 바꾼 것: 여행 후(`after`)에만 `TripHome` 의 `TripStatusPanel` 아래에 읽기 전용 `TripRecordSection` 을 더했다. 기간·일차별 등록 일정(장소/메모 수·별칭)·통화별 경비·구매 완료 사올 것(n/m·JPY 합계)·메모·다음 여행 후보(보관함·사지 않은 사올 것)를 보여주고, 방문 완료·여행 사진은 저장된 값이 없어 `기록 없음`으로 밝힌다(방문 추정 금지). 새 페이지·새 테이블·새 저장 상태 없음.
+- 새 파일: `src/tripRecord.ts`, `src/tripRecord.test.ts`, `src/TripRecordSection.tsx`, `src/lib/money.ts`, `wiki/features/trip-record.md`. 바뀐 파일: `src/TripHome.tsx`, `src/Sheet.tsx`(금액 형식 공유), `src/styles.css`, `tests/e2e/trip-status.spec.ts`, `package.json`, `DESIGN.md`, `wiki/index.md`, `wiki/features/trip-status-home.md`.
+- 근거: `itinerary_items` 에 방문 완료 컬럼이 없고 여행 사진 저장 기능이 없으므로 추정하지 않았다(`src/logic.ts` Item, `src/lib/db.ts`). 계산 입력은 `trip.days`·`trip.expenses`·`trip.shopping`·`AppState.vault` 뿐이다.
+- 검증: `node --experimental-strip-types --test src/tripRecord.test.ts` 10/10, `npm run check`(design 11/0/0·ECC pass·tsc 0·unit 281/281), `npm run build` 성공. Playwright `tests/e2e/trip-status.spec.ts` desktop 3/3·mobile 3/3 — 여행 전·중에는 `여행 기록 요약` 0, 여행 후에는 기간·실제 방문·여행 사진·`기록 없음` 표시, 기존 카테고리 내비·여행 메뉴 유지·가로 넘침 0(desktop·390px).
+- 한계: 방문 완료·사진 기능 자체가 없어 값은 `기록 없음`으로만 나온다. 원격 운영 DB·실기기·스크린리더·320/841/2560 넘침·스크린샷 artifact 미검증.
+
+## [2026-12-01] feat | 일본 긴급·안전 정보와 상황별 일본어 (여행 도구)
+- 바꾼 것: 여행 도구(`src/Editor.tsx` `.tools`)의 7개 행 아래에 접히는 정적 블록 `긴급·안전 정보`(`src/JpSafetyGuide.tsx`)와 `상황별 일본어`(`src/JpPhraseBook.tsx`)를 더했다. 전화번호 7개(경찰 110·소방 119·해상 118·JNTO·총영사관·영사안전콜센터·영사 긴급)는 `tel:` 링크로 접지 않고 보이고, 총영사관 관할·주소·오시는 길·운영시간·이메일, 여권 분실 5단계(6,240엔+사진 500엔), 지진·재난·외국인 의료기관·관광객 지원·공식 링크를 확인일 2026-12-01과 함께 보인다. 8가지 상황 41표현은 한국어 의미·일본어 원문·발음과 `복사`(기존 `copyText`)·`큰 글자`(공통 `Modal`)를 제공한다.
+- 기술 판단: 새 라우트·새 시트 타입·새 번역 API 없이 기존 도구 화면 안에만 넣었다. 전화번호는 `JP_EMERGENCY`(`src/curation.ts`)를 단일 소스로 쓰고 `src/jpSafety.ts` 는 `tel:` 만 파생한다. 정적 데이터는 번들에 있어 이 화면은 네트워크 요청을 하지 않지만, 기존 SW 는 한 번도 연 화면을 프리캐시하지 않으므로 첫 방문 오프라인 보장은 아니다. 일본어 원문에 한글을 섞지 않았고 발음은 가나·라틴만 썼다. 확인 날짜 2026-12-01로 `JP_EMERGENCY.checkedAt` 과 JNTO/총영사관 note 를 갱신했다.
+- 새 파일: `src/jpSafety.ts`, `src/jpPhrases.ts`, `src/JpSafetyGuide.tsx`, `src/JpPhraseBook.tsx`, `src/jpSafety.test.ts`, `src/jpPhrases.test.ts`, `tests/e2e/jp-tools.spec.ts`, `wiki/features/jp-emergency-and-phrases.md`. 바뀐 파일: `src/Editor.tsx`, `src/styles.css`, `src/curation.ts`, `package.json`, `DESIGN.md`, `wiki/index.md`.
+- 확인한 공식 값: 총영사관 대표 +81-6-4256-2345(민원 평일 09:00~16:00, 여권·재외국민 09:00~16:00, 공증 09:00~11:00/13:00~15:00, 비자 09:00~11:30·교부 14:00~16:00, 〒542-0086 大阪府大阪市中央区西心斎橋2丁目3-4, 난바역 25번 출구 도보 10분), 영사안전콜센터 +82-2-3210-0404(24시간·유료), 근무시간 외 +81-90-3050-0746, JNTO 050-3816-2787(24시간·365일, 해외 +81-50-3816-2787, 한국어), 간사이 2부 3현 관할, 여권 분실 6,240엔+사진 500엔·업무일 1~2일.
+- 검증: `node --experimental-strip-types --test src/jpSafety.test.ts src/jpPhrases.test.ts` 10/10, `npm run check`(design 11/0/0·ECC pass·tsc 0·unit 273/273), `npm run build` 성공. Playwright `tests/e2e/jp-tools.spec.ts` desktop 1/1·mobile 1/1 — 도구 화면에서 `110`/`119` `tel:` 링크, 여권·지진·의료 접기 열기, JNTO Safety tips `https` 링크, `긴급 상황` 표현 `助けてください` 복사 후 클립보드 값 일치, 큰 글자 모달 열기·닫기, 가로 넘침 0.
+- 한계: 일본어 표현은 작성자가 정중 표현으로 골랐고 원어민 검증을 하지 않았다(테스트는 한글 혼입·중복·필수 표현만 확인). 운영 DB·실기기·스크린리더·320/673/841/2560px 넘침·실제 전화 발신·비행기 모드 오프라인은 미검증이고, 전화번호·운영시간·수수료는 확인일 이후 바뀔 수 있다.
+
+## [2026-12-01] fix | Google Maps 복구와 지도 아키텍처 잠금
+- 원인: `7fa9678`이 `Editor`의 `MapImpl`을 `GoogleMap`→`VectorMap`으로, `Vault`도 `VectorMap`으로 바꾸고 지도 `idle`마다 `loadNearbyPois`→`/api/v1/nearby-pois` 자동 조회·`.fm-poi` 레이어를 추가했다. OpenFreeMap 스타일·OSM 래스터 폴백까지 붙어 사용자가 요청한 Google UI/UX가 사라졌다.
+- 복구: `Editor`/`Vault`를 `GoogleMap`으로 되돌리고 `MapImpl = GoogleMap`, `clickableIcons: true`. `MapProps`의 `pois`·`onPoi`·`onVectorPoi`·`PoiPin` 계약과 POI 상세·저장·추가 경로를 제거했다. `VectorMap`·`FreeMap`·`poi*`·`mapPois`·`poiLookup`·`osmLookup`·`/api/v1/poi-lookup`·`maplibre-gl`·worker 복사·벤치·전용 E2E/CSS를 삭제했다. `/api/v1/nearby-pois`는 사용자 요청 기반 주변 대안용으로 유지했다.
+- 유지: DB First, Quota Manager, 60초 캐시·요청 병합, `place_snapshots`, 30일 좌표, 좌표 기반 일정, 403/429/네트워크 오류 안내. Google 불가 시 다른 Provider로 자동 전환하지 않고 일정 목록·좌표·보관함을 유지한다.
+- 보호: `AGENTS.md`·`DESIGN.md`·`CLAUDE.md`·`FREEBUFF.md`에 `[MAP ARCHITECTURE LOCK]`. `scripts/check-map.mjs` + `npm run map:check`(=`npm run check` 포함)가 GoogleMap 고정, 금지 Provider/자동 POI 흔적, `clickableIcons`, 보호 파일 SHA-256, 문서 원문을 검사한다. `MapImpl = FreeMap` 변조와 `loadPois(v)` 주입에서 실제 실패, 원복 후 통과했다.
+- 검증: `npm run check` design 11/0/0·map 10/0·ECC 9/0/0·tsc 0·unit 273/273, `npm run build` 18 routes. `map-google.spec.ts` desktop/mobile 2/2(Google 타일, 일정 20·숙소 2 핀, Polyline, 카메라 유지, 최적화, Fold 344/673/841, 금지 요청 0), `google-offline.spec.ts` 2/2(403/429/네트워크), `offline-cache` 지도 장애 1/1, `flow` 1/1, `award-filters`의 `지도에서 보기` 1/1, `design-rich` 지도 fixture 1/1.
+- 미검증: 네이티브 Google POI 정보창은 자동 좌표 클릭으로 재현하지 못했다. 모바일 동선 최적화 적용은 하단 내비가 버튼을 가려 desktop만 확인했다. 실제 쿼터 소진은 모사만 했다.
+- 근거: `src/Editor.tsx`, `src/Vault.tsx`, `src/GoogleMap.tsx`, `src/MapView.tsx`, `scripts/check-map.mjs`, `scripts/map-lock.json`, `tests/e2e/map-google.spec.ts`, `tests/e2e/google-offline.spec.ts`, [개념 페이지](concepts/map-architecture-lock.md)
+
+## [2026-12-01] feat | 방송·유튜브에서 만난 맛집 50곳
+- 트리플 원문 4개를 분석해 프로그램/지역별 카드→장소 상세 구조만 참고했다. Street Food Fighter는 도쿄·후쿠오카만 확인되어 오사카 편을 만들지 않았고, 《배틀트립》·《짠내투어》·《원나잇 푸드트립》과 블로그만 언급된 가게는 제외했다.
+- TV Osaka 《오사카 오쌍뽀》 31·《오토나타비》 8, TV Tokyo 《고독한 미식가》 3, YouTube 《오사카에사는사람들TV》 3·《성시경의 먹을텐데》 2·《백종원 출장 중 배고파》 3 = 50곳(오사카 41·교토 4·나라 5). 실제 시식 42·방문만 확인 8, GSI 좌표 exact 46·block 2·secondary 2, 블로그 출처 0, 광고·협찬은 전부 `unknown`.
+- `src/broadcastGuide.ts` 정적 `Spot`+`BroadcastInfo`, `src/BroadcastFoodGuide.tsx`의 기존 `FilterChip`·`DiscoveryShelf`·`DiscoveryCard`, `JapanThemes` 3번째 탭, `TripDiscovery`의 방송 원본/출처 상세, `TripHome`의 `pinlog-*` 합성 ID로 Google 0회 저장·일정·지도 흐름을 구현했다. `discovery_*` DB Migration·대량 적재는 승인 전이라 하지 않았다.
+- 검증: `npx tsc --noEmit` 0, 방송 데이터 unit 6/6, `npm test` 279/279, `npm run build` 18 routes, `design:check` 11/0/0, `map:check` 10개, E2E desktop/mobile 1/1, 390/673/1280px 가로 넘침 0·Google 요청 0. 운영 DB·실제 쿼터 소진·전 매장 현재 영업/가격·TV Osaka 타임스탬프는 미검증.
+- 새 페이지: features/broadcast-food-guide. 갱신: features/japan-food-shopping-themes, index, issues.
+
+## [2026-12-01] feat | 편의점 도감 외부 링크 버튼
+- 여행 홈 `전체 상품 보기` 옆과 전체 도감 헤더에 `영맛살 편의점 도감` 새 탭 버튼을 추가했다. 기존 하단 출처의 같은 URL은 `CONVINI_DOGAM_URL` 상수로 공유한다.
+- `iframe` 대신 네이티브 앵커(`target="_blank" rel="noopener noreferrer"`)를 써서 새 탭·키보드·새 창 열기 동작을 보존했고, 기존 `.btn` 스타일만 사용했다. 599px 이하에서는 `.cv-guide-actions`를 한 열로 왼쪽 정렬한다.
+- 검증: `npm run check` — design 11/0/0, map 10, ECC 9/0/0, tsc 0, unit 279/279. `npx playwright test tests/e2e/shopping-list.spec.ts --project=desktop --project=mobile` 2/2 — 버튼 표시, URL, `target`, `rel`, 390/673/1280px 가로 넘침 0.
+- 한계: 실제 새 탭에서 외부 사이트를 열어 조작하는 검증은 하지 않았고, 운영 배포도 하지 않았다. 갱신: `wiki/features/convini-guide.md`, `wiki/index.md`.

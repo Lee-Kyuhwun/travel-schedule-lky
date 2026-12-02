@@ -21,6 +21,8 @@ import { curatedSpotForId } from './lib/curatedPlace'
 import { createCustomPlace, snapshotOf, usePlaceSnapshots } from './lib/placeSnapshotCache'
 // import: 일정을 PNG 이미지로 그려주는 함수
 import { renderTripImage } from './exportImage'
+// import: 금액 형식 (가계부·사올 것·여행 기록 공통)
+import { money, yen } from './lib/money'
 // import: Google 지도 공유 링크 분석·미리보기·일차 추가 UI
 import { LinkImport } from './LinkImport'
 // import: 아이콘 상수와 Icon 컴포넌트(=재사용 뷰 조각)
@@ -36,6 +38,12 @@ import { useKoName } from './placeName'
 import { toThumbnail } from './image'
 // import: 편명으로 항공사 이름을 찾고 공항 시간대로 비행 시간을 계산하는 함수
 import { airlineName, flightDuration } from './flight'
+// import: 일본 여행 준비 가이드 데이터와 '이미 담은 항목' 판정 함수
+import {
+  PREP_CHECKED_AT, PREP_GROUPS, PREP_INTRO, PREP_SEASONS, hasPrepItem, missingPrepItems, missingSeasonItems, prepProgress,
+  type PrepItem, type PrepSeason,
+} from './japanPrep'
+import { freshnessSuffix } from './freshness'
 // import: Hot Pepper 실시간 맛집 탭과 그 조회 결과 타입 (저장하지 않는 읽기 전용)
 import { HotPepperTab } from './HotPepperTab'
 // import: 넓은 화면에서 지도 위 검색을 왼쪽 패널로 옮기는 공통 검색 조각
@@ -1251,20 +1259,102 @@ function Checklist({ c }: { c: Ctx }) {
           기본 준비물 넣기
         </button>
       )}
+      {/* 일본 여행 준비 가이드: 필수/선택 항목을 공식 출처와 함께 보여주고 없는 것만 더한다 */}
+      <PrepGuide c={c} />
     </>
   )
 }
 
-// ---------- 사올 것 (쇼핑) ----------
-// money: 금액을 통화 형식 문자열로 변환한다 (NumberFormat = Java의 NumberFormat)
-const money = (n: number, currency: string) => {
-  // 지원하지 않는 통화 등 오류가 나면 단순 문자열로 대체한다.
-  try { return new Intl.NumberFormat('ko-KR', { style: 'currency', currency }).format(n) } catch { return `${n.toLocaleString('ko-KR')} ${currency}` }
+// ---------- 일본 여행 준비 가이드 ----------
+// PrepGuide: 접히는 참고 목록. 사용자가 쓴 항목·완료 상태는 읽기만 하고, 없는 항목만 추가한다.
+function PrepGuide({ c }: { c: Ctx }) {
+  // 이미 담은 항목을 빼고 체크리스트 끝에 붙인다 (덮어쓰기 없음)
+  const add = (items: PrepItem[]) => {
+    const missing = missingPrepItems(c.trip.checklist, items)
+    if (!missing.length) return
+    c.up(t => {
+      for (const item of missing) t.checklist.push({ id: uid(), text: item.text, done: false })
+    })
+  }
+  // 계절 옷차림은 문장 단위로 비교한다
+  const addSeason = (season: PrepSeason) => {
+    const missing = missingSeasonItems(c.trip.checklist, season)
+    if (!missing.length) return
+    c.up(t => {
+      for (const text of missing) t.checklist.push({ id: uid(), text, done: false })
+    })
+  }
+  const essential = PREP_GROUPS.flatMap(group => group.items).filter(item => item.essential)
+  const progress = prepProgress(c.trip.checklist)
+  return (
+    <details className="prep-guide">
+      <summary>
+        일본 여행 준비 가이드
+        <span className="hint">필수 {progress.done}/{progress.total}</span>
+      </summary>
+      <div className="prep-guide-body">
+        <p className="hint">{PREP_INTRO} 입국·통신 정보 확인일 {PREP_CHECKED_AT}{freshnessSuffix({ kind: 'entrySafety', checkedAt: PREP_CHECKED_AT, sourceKind: 'official' })}.</p>
+        <div className="prep-actions">
+          <button type="button" className="btn primary" disabled={!progress.missing} onClick={() => add(essential)}>
+            {progress.missing ? `필수 준비물 ${progress.missing}개 추가` : '필수 준비물을 모두 담았어요'}
+          </button>
+        </div>
+        {PREP_GROUPS.map(group => (
+          <section className="prep-group" key={group.id} aria-label={group.title}>
+            <h4>{group.title}</h4>
+            <ul>
+              {group.items.map(item => {
+                // 지금 체크리스트에 있는지 매번 계산한다(추가하면 즉시 '담김'으로 바뀐다)
+                const has = hasPrepItem(c.trip.checklist, item)
+                return (
+                  <li className="prep-item" key={item.text}>
+                    <div className="prep-item-top">
+                      <span className={'prep-tag' + (item.essential ? ' must' : '')}>{item.essential ? '필수' : '선택'}</span>
+                      <span className="prep-text">{item.text}</span>
+                      {has
+                        ? <span className="prep-added">담김</span>
+                        : <button type="button" className="link prep-add" aria-label={`${item.text} 준비물에 추가`} onClick={() => add([item])}>추가</button>}
+                    </div>
+                    {item.detail && <p className="prep-detail">{item.detail}</p>}
+                    {item.source && (
+                      <a className="prep-src" href={item.source.url} target="_blank" rel="noreferrer">{item.source.label} <span aria-hidden="true">↗</span></a>
+                    )}
+                  </li>
+                )
+              })}
+            </ul>
+          </section>
+        ))}
+        <section className="prep-group" aria-label="계절별 옷차림">
+          <h4>계절별 옷차림</h4>
+          <dl className="prep-seasons">
+            {PREP_SEASONS.map(season => {
+              const missing = missingSeasonItems(c.trip.checklist, season)
+              return (
+                <div className="prep-season" key={season.id}>
+                  <dt>{season.label} <span className="hint">{season.months}</span></dt>
+                  <dd>
+                    {season.items.join(' · ')}
+                    {missing.length
+                      ? <button type="button" className="link prep-add" aria-label={`${season.label} 옷차림 ${missing.length}개 추가`} onClick={() => addSeason(season)}>{missing.length}개 추가</button>
+                      : <span className="prep-added">담김</span>}
+                    <span className="prep-detail">{season.note}</span>
+                  </dd>
+                </div>
+              )
+            })}
+          </dl>
+        </section>
+        <p className="hint">계절·입국·세관·통신·교통 안내는 {PREP_CHECKED_AT}에 공식 페이지에서 확인했어요. 제도는 바뀔 수 있으니 출발 전에 링크에서 다시 확인하세요.</p>
+      </div>
+    </details>
+  )
 }
+
+// ---------- 사올 것 (쇼핑) ----------
+// money/yen: 여행 기록 화면과 같은 형식을 쓰도록 `lib/money.ts` 로 옮겼다.
 // 기존에 이 브라우저에 저장된 환율 정보. 새 화면에서는 입력받지 않고 읽기만 한다.
 const FX_KEY = 'pinlog.fx.jpy100krw'
-// 1엔 단위 금액 표시. Intl 의 JPY 표기는 'JP¥'라서 여행 화면에서는 ¥로 통일한다.
-const yen = (n: number) => `¥${Math.round(n).toLocaleString('ko-KR')}`
 
 // Shopping: 상품명·전체 가격·메모·사진·완료 여부만 관리하는 간단한 체크리스트
 function Shopping({ c }: { c: Ctx }) {

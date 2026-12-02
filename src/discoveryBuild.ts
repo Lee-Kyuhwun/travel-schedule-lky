@@ -14,6 +14,7 @@
 
 import type { CityId } from './discoveryOsm.ts'
 import { AWARD_FILTERS, awardMatches, awardReason, awardsOfSources, primaryAward, type AwardFilter, type AwardInfo } from './awards.ts'
+import { isCurrentEvidence } from './freshness.ts'
 
 export type DiscoveryCategory = 'local' | 'korean' | 'queue' | 'award' | 'budget' | 'table' | 'sns' | 'trending' | 'new'
 
@@ -371,8 +372,11 @@ export function buildDiscoveryFeed(input: {
   // SNS·신상·인기에는 관광지·쇼핑도 포함하므로 여기서는 종류를 걸러지 않고 카테고리마다 판단한다.
   const showAllKinds = (category: DiscoveryCategory) => category === 'sns' || category === 'trending' || category === 'new'
   const places = input.places.filter(p => p.city === city && p.active !== false)
+  // 마지막 정상 근거는 DB에 남기되, 유효 기간이 지난 행은 현재 추천에 쓰지 않는다.
+  // checked_at 이 없거나 미래인 행도 URL 응답만으로 최신이라 판정하지 않는다.
+  const evidence = input.evidence.filter(row => isCurrentEvidence(row, today))
   const byPlace = new Map<string, EvidenceRow[]>()
-  for (const row of input.evidence) {
+  for (const row of evidence) {
     if (!row.place_key) continue
     const list = byPlace.get(row.place_key) ?? []
     list.push(row)

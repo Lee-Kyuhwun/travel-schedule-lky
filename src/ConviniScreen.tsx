@@ -20,11 +20,14 @@ import {
   shopItemOf, writeFx,
   type ConviniBrand, type ConviniCategory, type ConviniProduct, type ConviniSort, type ConviniTheme,
 } from './convini'
+import { freshnessSuffix } from './freshness'
 
 type Update = (fn: (s: AppState) => void) => void
 
+const CONVINI_DOGAM_URL = 'https://convini.youngmatsal.workers.dev/'
+
 const SOURCES = [
-  { label: '영맛살 편의점 도감 (외부)', url: 'https://convini.youngmatsal.workers.dev/' },
+  { label: '영맛살 편의점 도감 (외부)', url: CONVINI_DOGAM_URL },
   { label: '트리플 편의점 가이드 (외부)', url: 'https://triple.guide/articles/f18c1004-3ae6-40fa-bd87-6bb77c85774a' },
   { label: '세븐일레븐 간사이 신상품', url: 'https://www.sej.co.jp/products/a/thisweek/area/kinki/' },
   { label: '로손 신상품', url: 'https://www.lawson.co.jp/recommend/new/' },
@@ -33,6 +36,15 @@ const SOURCES = [
 
 const yen = (n: number) => `¥${Math.round(n).toLocaleString('ko-KR')}`
 const won = (n: number) => `₩${Math.round(n).toLocaleString('ko-KR')}`
+
+/** 외부 도감은 iframe 대신 새 탭으로 연다. 앵커를 써서 새 창·키보드 동작도 보존한다. */
+function DogamLink({ className = '' }: { className?: string }) {
+  return (
+    <a className={['btn', className].filter(Boolean).join(' ')} href={CONVINI_DOGAM_URL} target="_blank" rel="noopener noreferrer">
+      영맛살 편의점 도감 <span aria-hidden="true">↗</span>
+    </a>
+  )
+}
 
 /** 이미지가 없거나 깨지면 영역 자체를 그리지 않는다. */
 function ProductPhoto({ product, large = false }: { product: ConviniProduct; large?: boolean }) {
@@ -144,6 +156,7 @@ export function ConviniHome({ trip, update, onOpenGuide, onOpenShopping }: {
         </div>
         <div className="cv-home-actions">
           <Button variant="strong" onClick={() => onOpenGuide()}>전체 상품 보기</Button>
+          <DogamLink />
           <Button onClick={onOpenShopping}>내 사올 것 {trip.shopping.length}</Button>
         </div>
       </div>
@@ -234,9 +247,12 @@ export function ConviniGuide({ trip, update, initialTheme, initialBrand, onBack,
         <div className="cv-guide-title">
           <span className="cv-kicker">일본 편의점 도감</span>
           <h1>사기 전에, 한 번에 비교해요</h1>
-          <p>{CONVINI_PRODUCTS.length}개 상품 · 공식 페이지 확인일 {CONVINI_CHECKED_AT.replaceAll('-', '.')} · 매장 재고는 확인하지 않음</p>
+          <p>{CONVINI_PRODUCTS.length}개 상품 · 공식 페이지 확인일 {CONVINI_CHECKED_AT.replaceAll('-', '.')}{freshnessSuffix({ kind: 'shopping', checkedAt: CONVINI_CHECKED_AT, sourceKind: 'official' })} · 매장 재고는 확인하지 않음</p>
         </div>
-        <Button variant="strong" className="cv-shopping-link" onClick={onOpenShopping}>내 사올 것 {trip.shopping.length}</Button>
+        <div className="cv-guide-actions">
+          <DogamLink />
+          <Button variant="strong" className="cv-shopping-link" onClick={onOpenShopping}>내 사올 것 {trip.shopping.length}</Button>
+        </div>
       </header>
 
       {notice && <Toast className="cv-notice" onClose={() => setNotice('')}>{notice}<button type="button" className="link" onClick={onOpenShopping}>리스트 열기</button></Toast>}
@@ -370,7 +386,7 @@ function ProductDialog({ product, trip, update, onClose, onOpenShopping }: {
           <div><dt>한정 여부</dt><dd>{product.limited ? product.limitedNote ?? '한정' : '한정 표기 없음'}</dd></div>
           <div><dt>보관</dt><dd>{STORAGE_LABEL[product.storage]}</dd></div>
           <div><dt>판매 상태</dt><dd>{SALE_LABEL[product.sale]}<br /><small>매장별 재고는 확인하지 않음</small></dd></div>
-          <div><dt>정보 확인일</dt><dd>{product.checkedAt.replaceAll('-', '.')}</dd></div>
+          <div><dt>정보 확인일</dt><dd>{product.checkedAt.replaceAll('-', '.')}{freshnessSuffix({ kind: 'shopping', checkedAt: product.checkedAt, sourceKind: 'official', sourceUrl: product.sourceUrl })}</dd></div>
         </dl>
 
         {product.photo && <p className="cv-credit">{product.photoCredit}{product.photoNote && <> · {product.photoNote}</>}</p>}

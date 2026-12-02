@@ -17,6 +17,8 @@ import { supabaseEnv } from './lib/supabase/env'
 // 로그인 없이 열 수 있는 경로
 const PUBLIC = [
   '/login', '/auth', '/api/v1/health', '/share', '/manifest.webmanifest', '/sw.js', '/icons',
+  // 오프라인 안전망: 인터넷이 없을 때도 열려야 하므로 인증 리다이렉트에서 제외한다(읽기 전용 저장본).
+  '/offline.html',
   // 디자인 QA fixture는 개발 서버에서만 공개한다. 운영 빌드에서는 page가 404를 반환한다.
   ...(process.env.NODE_ENV !== 'production' ? ['/design-fixture'] : []),
 ]

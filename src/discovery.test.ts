@@ -138,6 +138,21 @@ test('근거가 없는 장소는 어떤 카테고리에도 나오지 않는다',
   assert.equal(feed.sections.length, 0)
 })
 
+test('유효 기간이 지난 근거는 현재 피드에서 빠지고 원본 행은 남는다', () => {
+  const places = [place('a', '미나미', '라멘'), place('b', '키타', '스시')]
+  const rows = [
+    evidence('a', 'sns', '매체', 'social', '최근 소개'),
+    { ...evidence('b', 'sns', '매체', 'social', '지난 소개'), checked_at: '2026-01-01' },
+  ]
+  const before = rows.map(row => ({ ...row }))
+  const feed = buildDiscoveryFeed({ city: 'osaka', cityName: '오사카', places, evidence: rows, today: '2026-11-29' })
+  const sns = feed.sections.find(section => section.category === 'sns')!
+  // SNS 트렌드 만료는 120일이다. 2026-01-01 확인 근거는 332일 지나 현재 정보가 아니다.
+  assert.deepEqual(sns.items.map(item => item.key), ['a'])
+  assert.equal(sns.total, 1)
+  assert.deepEqual(rows, before)
+})
+
 test('선정 탭은 미쉐린 빕·스타·셀렉티드와 타베로그를 구분하고 전체 개수를 먼저 계산한다', () => {
   const places = [
     place('bib', '미나미', '라멘'), place('star', '키타', '스시'),

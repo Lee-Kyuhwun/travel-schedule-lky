@@ -14,6 +14,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { freshIds, validateState, type AppState } from './logic'
 import { loadState, pushDiff } from './lib/db'
+import { allSnapshots, hydrateSnapshots, loadPlaceSnapshots, resetPlaceSnapshots } from './lib/placeSnapshotCache'
+import { clearOfflineCache, clearOfflineUser, forgetOfflineUser, loadOfflineSnapshots, loadOfflineState, offlineUserId, rememberOfflineUser, saveOfflineSnapshots, saveOfflineState } from './lib/offlineCache'
 import { getSupabase } from './lib/supabase/client'
 
 // 예전(로그인 도입 전) 브라우저 저장 키. 첫 로그인 때 한 번만 계정으로 옮긴다.
@@ -22,7 +24,8 @@ const LEGACY_KEY = 'pinlog.v2'
 const EMPTY: AppState = { version: 2, trips: [], vault: [], collections: [] }
 
 // loading: 첫 조회 중 · saved: DB 와 일치 · saving: 저장 중 · error: 마지막 저장/조회 실패
-export type SyncStatus = 'loading' | 'saved' | 'saving' | 'error'
+// offline: 서버에 닿지 않아 마지막 저장본을 읽기 전용으로 보여주는 중(변경 저장 안 됨)
+export type SyncStatus = 'loading' | 'saved' | 'saving' | 'error' | 'offline'
 
 /** 예전 localStorage 데이터를 읽는다. 샘플(데모) 데이터는 버리고, 옮길 것이 없으면 null. */
 function readLegacy(userId: string): AppState | null {
@@ -61,7 +64,13 @@ export function useStore() {
   // busy: 저장 루프가 이미 도는 중인지 (중복 실행 방지용 락)
   const busy = useRef(false)
   // ready: 첫 조회가 끝났는지. 끝나기 전에는 저장하지 않는다 (빈 상태로 DB 를 덮어쓰지 않도록)
+  //        오프라인 저장본을 보여줄 때도 false 로 두어 쓰기를 막는다.
   const ready = useRef(false)
+  // userId: 오프라인 캐시를 사용자별로 분리하는 키
+  const userId = useRef('')
+  // statusRef: 이벤트 리스너(online 등)에서 최신 상태를 읽기 위한 참조
+  const statusRef = useRef<SyncStatus>('loading')
+  statusRef.current = status
   // legacyFor: 옛 데이터를 옮기는 중인 사용자 id. 저장이 성공하면 "옮김" 표시를 남긴다.
   const legacyFor = useRef<string | null>(null)
 
@@ -95,6 +104,8 @@ export function useStore() {
         if (!user) { location.assign('/login'); return }
         const loaded = await loadState(db)
         if (!alive) return
+        userId.current = user.id
+        rememberOfflineUser(user.id)
         setEmail(user.email ?? '')
         synced.current = loaded
         ready.current = true
@@ -103,8 +114,36 @@ export function useStore() {
         if (legacy) legacyFor.current = user.id
         setState(legacy ?? loaded)
         setStatus('saved')
+        // 오프라인 재시작용 읽기 전용 캐시. 서버와 일치한 상태만 저장한다(legacy 이관 전 값은 제외).
+        void saveOfflineState(user.id, loaded)
+        void loadPlaceSnapshots().then(() => void saveOfflineSnapshots(user.id, allSnapshots()))
       } catch (e) {
         if (!alive) return
+        // 네트워크·서버 실패: 마지막으로 정상 조회한 사용자 데이터를 읽기 전용으로 보여준다.
+        // 세션 조회도 실패할 수 있으므로 마지막 사용자 id를 함께 쓴다.
+        let id = userId.current || offlineUserId() || ''
+        if (!id) {
+          try {
+            const { data } = await getSupabase().auth.getSession()
+            id = data.session?.user.id ?? ''
+          } catch { /* 세션도 읽을 수 없음 */ }
+        }
+        if (id) {
+          const cached = await loadOfflineState(id)
+          if (!alive) return
+          if (cached) {
+            const snaps = await loadOfflineSnapshots(id)
+            hydrateSnapshots(snaps)
+            userId.current = id
+            synced.current = cached
+            // 오프라인 쓰기는 서버와 충돌할 수 있어 막는다. '저장됨'으로도 표시하지 않는다.
+            ready.current = false
+            setState(cached)
+            setError('')
+            setStatus('offline')
+            return
+          }
+        }
         setError(`데이터를 불러오지 못했어요. 새로고침해 주세요. (${(e as Error).message})`)
         setStatus('error')
       }
@@ -131,6 +170,11 @@ export function useStore() {
         try { localStorage.setItem(LEGACY_KEY + '.migrated', legacyFor.current) } catch { /* 저장소 사용 불가 */ }
         legacyFor.current = null
       }
+      // 서버 저장이 끝난 상태만 오프라인 캐시에 반영한다.
+      if (userId.current) {
+        void saveOfflineState(userId.current, synced.current)
+        void saveOfflineSnapshots(userId.current, allSnapshots())
+      }
       setError('')
       setStatus('saved')
     } catch (e) {
@@ -140,7 +184,7 @@ export function useStore() {
       synced.current = back
       setState(back)
       setError(`저장하지 못해 방금 변경을 되돌렸어요. 네트워크를 확인하고 다시 시도해주세요. (${(e as Error).message})`)
-      setStatus('error')
+      setStatus(typeof navigator !== 'undefined' && !navigator.onLine ? 'offline' : 'error')
     } finally {
       busy.current = false
     }
@@ -161,13 +205,59 @@ export function useStore() {
     return () => removeEventListener('beforeunload', warn)
   }, [])
 
+  // 재연결: 오프라인 저장본을 보여주는 중이면 서버 상태로 다시 맞춘다(오프라인 쓰기는 없었다).
+  useEffect(() => {
+    const onOnline = () => {
+      if (statusRef.current !== 'offline') return
+      void (async () => {
+        try {
+          const db = getSupabase()
+          const loaded = await loadState(db)
+          resetPlaceSnapshots()
+          await loadPlaceSnapshots()
+          synced.current = loaded
+          ready.current = true
+          const id = userId.current || offlineUserId() || ''
+          if (id) { userId.current = id; rememberOfflineUser(id) }
+          setState(loaded)
+          setError('')
+          setStatus('saved')
+          if (id) {
+            void saveOfflineState(id, loaded)
+            void saveOfflineSnapshots(id, allSnapshots())
+          }
+        } catch { /* 아직 서버에 닿지 않음 — 오프라인 상태 유지 */ }
+      })()
+    }
+    addEventListener('online', onOnline)
+    return () => removeEventListener('online', onOnline)
+  }, [])
+
   /** 깊은 복사본을 수정. id는 `fn` 밖에서 생성 (StrictMode는 업데이터를 두 번 실행). */
-  const update = useCallback((fn: (draft: AppState) => void) => setState(s => { const d = structuredClone(s); fn(d); return d }), [])
+  const update = useCallback((fn: (draft: AppState) => void) => {
+    // 오프라인 저장본은 읽기 전용이다. 저장되지 않은 변경을 저장된 것처럼 보이게 하지 않는다.
+    if (!ready.current) {
+      if (statusRef.current === 'offline') setError('오프라인에서는 변경을 저장할 수 없어요. 연결된 뒤 다시 시도해 주세요.')
+      return
+    }
+    setState(s => { const d = structuredClone(s); fn(d); return d })
+  }, [])
   /** JSON 가져오기: 전체 교체. 다른 계정의 행과 부딪히지 않게 id 를 새로 발급한다. */
-  const replace = useCallback((next: AppState) => setState(freshIds(next)), [])
-  /** 로그아웃 후 로그인 화면으로. */
+  const replace = useCallback((next: AppState) => {
+    if (!ready.current) {
+      if (statusRef.current === 'offline') setError('오프라인에서는 가져오기를 저장할 수 없어요. 연결된 뒤 다시 시도해 주세요.')
+      return
+    }
+    setState(freshIds(next))
+  }, [])
+  /** 로그아웃 후 로그인 화면으로. 이 기기에 남은 사용자 데이터·앱 셸 캐시를 지운다. */
   const signOut = useCallback(async () => {
-    await getSupabase().auth.signOut()
+    const id = userId.current || offlineUserId() || ''
+    try { await getSupabase().auth.signOut() } catch { /* 오프라인이어도 로컬 캐시는 지운다 */ }
+    if (id) await clearOfflineUser(id)
+    forgetOfflineUser()
+    await clearOfflineCache()
+    resetPlaceSnapshots()
     location.assign('/login')
   }, [])
 

@@ -9,6 +9,27 @@ sources: [README.md, docs/database.md, src/, src/discoverySocial.ts, src/SnsTren
 
 해결하면 항목을 지우지 말고 `해결(날짜, 커밋)` 으로 표시한다.
 
+## Discovery 스키마 드리프트 / 503 (2026-12-01)
+- [x] **해결(2026-12-01, 로컬 검증) 원인 규명**: `/api/v1/discovery` 가 `discovery_sources.last_status` 등을 명시 select 하나 원격에 컬럼이 없어 `42703` → 503. 코드 결함이 아니라 원격 스키마 드리프트다. 로컬(완전 적용)에선 200.
+- [x] **해결(2026-12-01) 후속 Migration 준비**: `20261201090000_discovery_schema_converge.sql`. 기존 미적용 4개(20261129210000·20261130120000·20261130180000·20261130190000) 본문을 문구 변경 없이 idempotent 재적용. 기존 Migration 미수정. 로컬 `supabase migration up` 성공.
+- [ ] **운영 DB 미적용 (승인 대기)**: 원격은 여전히 드리프트. `supabase db push`(또는 후속 Migration) 적용 전. 절차·백업·롤백은 [개념 페이지](concepts/discovery-schema-and-503-recovery.md) §7.
+- [ ] **원격 migration 이력 미확인**: 원격 `schema_migrations` 를 서비스 롤/CLI 링크 없이 읽지 못해, 4개가 '적용됨'으로 기록됐는지 확인하지 않았다. 이력 비의존 후속 Migration 으로 대비했다.
+- [ ] **원격 데이터 의존 제약**: canonical URL 중복·platform_host_check·set not null 은 원격 기존 행에 의존. 실패 시 트랜잭션 롤백 후 중복 정리 필요(로컬은 통과).
+
+## 지역 가이드·테마 코스 (2026-12-01)
+- [ ] **우지 등 카탈로그 공백**: `kyoto-uji` 는 기존 `SPOTS` 에 현지 장소가 없어 지역 설명과 공식 링크만 보여준다. 교토 시내 말차 장소로 대신 채우지 않았다. 실제 우지 장소를 추가하려면 공식 출처·좌표·허용 범위 확인이 먼저다.
+- [ ] **이동 시간 미측정**: 코스는 `반나절~하루 · 추정` 범위만 표시한다. 실제 경로·소요 시간·환승을 측정하지 않았고, 체류시간을 고정하지 않아 기존 동선 최적화는 장소 순서만 계산한다.
+- [ ] **지역 설명 갱신**: 대표 관광지·쇼핑 문구는 2026-12-01 확인한 공식 페이지와 기존 카탈로그 소개 범위다. 시설 영업시간·요금·휴무는 별도 확인 대상이다.
+- [ ] **실기기·운영 DB 미검증**: 1280×900·390×844 브라우저에서만 확인했다. 스크린리더와 실제 기기, 운영 DB에서는 확인하지 않았다.
+
+## 콘텐츠 최신성·만료 (2026-12-01)
+- [x] **해결(2026-12-01) URL 200 = 최신 오판**: `discovery_evidence.expires_at` 이 DB에만 있고 피드 빌더가 쓰지 않았다. `src/freshness.ts` 의 `isCurrentEvidence` 로 `buildDiscoveryFeed`·`buildSnsTrendFeed`·API를 거르고, 만료 행은 삭제하지 않는다.
+- [x] **해결(2026-12-01) OSM 가격대 근거 소실 위험**: `budget` 을 공식 전용 `placeDetails` 로 매핑하면 `source_kind='open'` 근거 251곳(오사카)이 사라진다. `generalGuide` 로 조정하고 테스트로 고정했다.
+- [ ] **수동 검증 미실행**: 행사·영업시간·교통·선정·쇼핑·입국·안전의 기존 확인일을 새로 갱신하지 않았다. 정책은 확인일이 오래되면 자동으로 `expired` 처리할 뿐, 내용을 다시 확인하지는 않는다.
+- [ ] **수동 검증 점검표·알림 없음**: 관리 화면 최소화 요구로 정기 점검표·Slack/이메일 알림을 만들지 않았다. GitHub Actions 는 SNS·OSM 만 자동 갱신한다.
+- [ ] **UI 갱신 문구 브라우저 미확인**: `freshnessSuffix` 는 정상이면 빈 문자열이라 레이아웃 변화가 없어야 하지만, 390/841/1280px 실제 노출은 확인하지 않았다.
+- [ ] **운영 DB·원격 스키마**: `expires_at`·`discovery_sources` 컬럼은 로컬에만 완전 적용된 상태다. 원격 적용 전에는 API가 503일 수 있다 → [드리프트 복구](concepts/discovery-schema-and-503-recovery.md).
+
 ## Google DB First·월간 예산 (2026-11-29)
 - [ ] **운영 Supabase 미적용**: `20261129140000_google_usage_monthly.sql`은 로컬 DB에만 적용했다. 원격에 적용하기 전에는 새 앱 코드의 11인자 `reserve_google_api_call` 호출이 실패해 로컬 폴백으로 떨어진다. 배포 전 `supabase db push` 대상 확인 필요.
 - [ ] **사진 미디어가 앱 카운터 밖**: 상세 응답의 photo URI를 `<img>`로 읽는 요청은 `withGoogleUsage`를 거치지 않는다. Place Photos SKU 청구 여부·횟수는 Google Cloud 사용량에서 별도 확인해야 한다 → [DB First](concepts/google-db-first.md).
@@ -161,8 +182,8 @@ sources: [README.md, docs/database.md, src/, src/discoverySocial.ts, src/SnsTren
 - [ ] **운영 카탈로그 규모 미확인**: `discovery_places` 행 수를 운영 DB 에서 확인하지 않았다.
 - [ ] **가게 공식 Instagram 계정 링크(OSM `contact:instagram`)**: 보유율 미측정, 컬럼 마이그레이션 필요로 보류.
 
-## Google 장애 독립성 (2026-11-29)
-- [x] **저장 일정이 Google 응답에 의존**: `place_snapshots`(사용자 소유 이름·주소·좌표)와 OSM/자체 추천으로 분리했다. 일정 진입은 `seedPlaces()`만 쓰고 Google GetPlace를 자동 호출하지 않는다. FreeMap은 OSM 타일로 그린다 → [Google 장애와 무관한 일정·마커](concepts/google-independent-schedule.md).
+## Google 장애 독립성 (2026-11-29, 지도 부분은 2026-12-01 갱신)
+- [x] **저장 일정이 Google 응답에 의존**: `place_snapshots`(사용자 소유 이름·주소·좌표)와 OSM/자체 추천으로 분리했다. 일정 진입은 `seedPlaces()`만 쓰고 Google GetPlace를 자동 호출하지 않는다. **현재 지도는 Google Maps이고, Google 지도 장애 시 마커는 없지만 일정 목록·좌표·보관함은 유지한다** → [Google 장애와 무관한 일정·마커](concepts/google-independent-schedule.md).
 - [x] **이름만 있고 좌표가 없던 기존 스냅샷**: `mergeSnapshotSeed()`가 기존 값을 유지하면서 빠진 자체 추천 좌표만 보완한다. 로컬에서 츠텐카쿠·카이유칸·하루카스 300을 확인했다.
 - [ ] **간사이 국제공항 좌표 미복구**: 확인된 자체 추천/OSM 좌표가 없어 `지도 위치 미확인`으로 남겼다. 임의 좌표를 넣지 않았다. OSM/Geoapify 검증 좌표를 확보한 뒤 보완해야 한다.
 - [ ] **운영 마이그레이션 미적용**: `20261129170000_place_snapshots.sql`은 로컬에만 적용했다. 운영 `supabase db push` 전 백필 대상·RLS·RPC를 확인해야 한다.
@@ -176,20 +197,32 @@ sources: [README.md, docs/database.md, src/, src/discoverySocial.ts, src/SnsTren
 - [ ] **실제 Google 한도 장애 미검증**: 429/403은 Playwright route로 모사했고 실제 Google 일일 쿼터 소진·키 미설정 서버는 재현하지 않았다. 10초 로딩 타임아웃도 실제로 기다리는 테스트는 없다.
 - [ ] **전체 좌표 보유 장소의 브라우저 렌더 미검증**: 로컬 DB audit 기준 좌표 보유 107건 중 데모 여행 14핀을 브라우저에서 확인했다. 107건 전체를 한 화면에 모아 렌더하지는 않았다.
 - [ ] **실제 Galaxy Z Fold 미검증**: 673×841·841×673 뷰포트에서 핀 유지까지만 확인했고 물리 힌지·터치·접기 애니메이션은 미확인이다.
-- [ ] **OSM 공개 타일 의존**: FreeMap은 `tile.openstreetmap.org`를 쓴다. 대량 트래픽·상업 배포용 타일 서버, 오프라인 타일 캐시, 타일 장애 시 대체 배경은 구현하지 않았다.
+- [x] **OSM 공개 타일 의존(해결)**: 2026-12-01 Google Maps 복구로 `FreeMap`·`tile.openstreetmap.org` 의존을 삭제했다. 다른 타일 Provider로 대체하지 않는다.
 
-## 지도 기본 POI 클릭 (2026-11-29)
-- [x] **래스터 타일은 클릭 불가**: `FreeMap` 래스터를 기본 렌더러로 쓰는 한 타일 내부 POI를 식별할 수 없다. `VectorMap`(MapLibre GL JS 6.20 + OpenFreeMap Liberty)으로 전환해 `queryRenderedFeatures`로 feature id·이름·class를 읽는다. WebGL2 실패 시에만 기존 래스터로 폴백한다 → [지도 기본 POI 클릭](concepts/map-poi-click.md).
+## 지도 기본 POI 클릭 (2026-11-29, 2026-12-01 폐기)
+> 아래 항목은 당시 MapLibre 실험 기록이다. 현재 관련 코드는 삭제됐고 Google 기본 POI 클릭을 쓴다.
+- [x] **래스터 타일은 클릭 불가(과거 기록)**: 당시 `VectorMap`으로 전환해 `queryRenderedFeatures`를 썼다. 2026-12-01 Google Maps 복구로 이 경로를 삭제했다 → [지도 기본 POI 클릭](concepts/map-poi-click.md).
 - [x] **도심 라벨 20개 상한**: zoom별 조회 상한(13 미만 0, 13대 30, 14대 50, 15대 100, 16대 180, 17+ 300)과 라벨 상한 120으로 바꿨다. 일정·숙소·검색 마커 자리를 먼저 예약하고, 실제 DOM 폭을 보수적으로 추정해 충돌 0을 확인했다. 20개 고정은 제거됐다.
 - [x] **OSM 카탈로그 공백**: 지도 벡터 POI 클릭 → DB 정확 조회 → Overpass 단일/주변 조회 → 후보 선택 → 이름·좌표 manual 폴백 순서를 구현했다. Overpass 장애·한도에서도 일정 추가가 가능하고, 여러 후보를 자동 등록하지 않는다. 상세는 OSM 태그가 있을 때만 주소·영업시간·웹사이트·전화를 표시한다.
-- [x] **Google 네이티브 POI 클릭**: 이 앱의 기본 렌더러가 아니므로 계속 미검증이다. 검증한 것은 MapLibre 벡터 클릭 경로다. `GoogleMap.tsx`의 `clickableIcons`·`IconMouseEvent.placeId`를 실제 키로 확인하려면 별도 Google 렌더러 실험이 필요하다.
-- [x] **Firefox/WebKit 스모크**: `map-browser.spec.ts`가 두 엔진에서 MapLibre 인스턴스·DB POI 상세·Fold 673×841/841×673을 통과했다. 전체 회귀는 Chromium desktop/mobile이다.
+- [ ] **Google 네이티브 POI 클릭(현재)**: `GoogleMap.tsx`의 `clickableIcons: true`로 동작 경로는 복구했고 Google 지도·타일은 실제 렌더됐다. 다만 좌표 기반 자동 클릭 probe 에서 `.gm-style-iw` 정보창을 재현하지 못해 미검증이다(앱 마커가 클릭을 가로챈 경우 포함).
+- [x] **Firefox/WebKit MapLibre 스모크(폐기)**: `map-browser.spec.ts`는 삭제됐다. 현재 엔진 검증은 Google Maps 외부 키·네트워크에 의존하므로 별도 범위로 둔다.
 - [x] **전체 E2E**: 2026-11-29 최종 **48 passed, 0 skipped, 0 failed**. 1~4일차 저장·복원, DB에 없는 벡터 POI 클릭, 무료 폴백·manual, Google route 차단, 빠른 연속 이동 라벨 겹침 0, Fold viewport, 디자인 8폭이 포함된다.
-- [ ] **캔버스 벡터 POI의 키보드 접근**: 지도에 그려진 OpenFreeMap POI는 MapLibre 캔버스의 포인터 클릭으로만 열 수 있다. 앱이 그리는 `.fm-poi` 버튼은 키보드·ARIA를 지원하고 최소 24px 터치 높이를 갖췄지만, 캔버스 자체 feature에는 동등한 포커스 경로가 없다.
-- [ ] **운영 마이그레이션 미적용**: `20261129180000_nearby_discovery_places.sql`과 `20261129210000_map_poi_lookup.sql`은 로컬 DB에만 적용했다. 원격 Supabase에 적용하지 않으면 `/api/v1/nearby-pois`가 503을 반환하고, PostGIS·상세 필드·300 상한도 동작하지 않는다. 적용 순서·검증·롤백은 [운영 반영 문서](../docs/map-poi-release.md).
+- [x] **캔버스 벡터 POI의 키보드 접근(폐기)**: MapLibre 캔버스·`.fm-poi` 레이어를 삭제해 해당 문제는 더 이상 존재하지 않는다. Google 기본 POI의 키보드 동작은 Google Maps SDK에 맡긴다.
+- [ ] **운영 마이그레이션(범위 축소)**: `20261129210000_map_poi_lookup.sql`은 벡터 클릭 경로 삭제로 현재 앱에서 쓰지 않는다. `20261129180000_nearby_discovery_places.sql`은 사용자 요청 기반 주변 대안에 계속 필요하므로 원격 적용 여부를 확인해야 한다. DB 삭제·되돌림은 하지 않는다.
 - [ ] **실제 Overpass·운영 관측 미검증**: 공개 Overpass의 rate limit·장애·데이터 지연은 route abort와 로컬 캐시로만 모사했다. 운영 Vercel의 다중 인스턴스 rate limit(사용자당 30회/분)은 인스턴스별 메모리라 전역 제한이 아니다.
 - [ ] **실제 Galaxy Z Fold·Safari·Vercel 미검증**: 673×841·841×673은 Playwright viewport이고, Firefox/WebKit은 데스크톱 엔진 스모크다. 물리 힌지·터치·접기 애니메이션·운영 도메인은 확인하지 않았다.
 - [ ] **무료 경로의 정보 한계**: OSM에 평점·리뷰 수·사진·가격대가 없으면 표시하지 않는다. 실제 Google Place ID가 있는 DB 행에서만 명시적 `Google 정보 불러오기`가 가능하다. 타베로그는 검증된 URL이 없으면 검색 링크만 제공한다.
+
+## 지도 아키텍처 복구·잠금 (2026-12-01)
+- [x] **OpenFreeMap 자동 전환·자동 POI**: `7fa9678`의 `VectorMap`·`FreeMap`·`loadNearbyPois`·벡터 POI 클릭 경로를 삭제하고 `GoogleMap`으로 복구했다 → [복구 기록](concepts/map-architecture-lock.md).
+- [x] **문서·자동 검사**: `AGENTS.md`·`DESIGN.md`·`CLAUDE.md`·`FREEBUFF.md`에 MAP LOCK을 추가했고, `npm run map:check`가 Provider·금지 import·자동 POI·보호 파일 지문을 검사한다. `MapImpl = FreeMap` 변조와 `loadPois(v)` 주입에서 실제 실패, 원복 후 통과를 확인했다.
+- [ ] **보호 파일 지문 우회 가능**: `npm run map:lock`은 개발자가 실행할 수 있으므로 완전한 보안 경계가 아니다. 악의적 변경은 막지 못하며 코드 리뷰·사용자 승인이 최종 방어선이다.
+- [ ] **Google 장애 시 지도 마커 없음**: 의도된 정책이다. 일정 목록·저장 좌표·보관함은 남지만 지도 위 핀은 Google SDK 없이 그려지지 않는다. 다른 Provider로 자동 전환하지 않는다.
+- [x] **Google 지도 렌더·마커·경로·카메라**: `map-google.spec.ts` desktop/mobile 2/2, Fold 344/673/841. Google 타일, 일정 20·숙소 2 핀, Polyline, 카테고리 변경 카메라 유지, 동선 최적화 재렌더, 금지 Provider/자동 POI 0회.
+- [x] **Google 403·429·네트워크 장애**: `google-offline.spec.ts` desktop/mobile 2/2, 오류 안내·일정 유지·다른 Provider 미전환.
+- [x] **지도에서 보기**: `award-filters.spec.ts` 1/1, 일정 추가 토스트에서 `/plan` 이동 후 추천 장소 카드·핀 표시.
+- [ ] **모바일 동선 최적화 적용**: mobile fixture 에서 하단 내비가 시트 하단 버튼을 가려 적용 클릭이 차단됐다. 지도·핀은 mobile/Fold에서 확인했고 최적화 적용은 desktop만 확인했다.
+- [ ] **네이티브 POI 클릭 자동 검증**: Google 지도는 렌더됐지만 자동 좌표 클릭으로 정보창을 열지 못했다. 실제 마우스로 별도 확인이 필요하다.
 
 ## 디자인 시스템 최종 통합 검증 (2026-11-30)
 - [x] **최종 코드 기준 정적 검증**: `npx tsc --noEmit` 0, `npm test` **201/201**, `npm run build` 성공 **18 route**, `npm run design:check` **11 passed/0 warnings/0 errors**.
@@ -233,3 +266,25 @@ sources: [README.md, docs/database.md, src/, src/discoverySocial.ts, src/SnsTren
 - [ ] **`next-bundle-optimizer` 실효 미측정**: `next analyze`(Turbopack) 동작만 확인했고 번들 감소 수치는 측정하지 않았다. audit 모드로 소스·의존성을 바꾸지 않았다.
 - [x] **Registry.installed 신선도**: `ecc:registry`를 `ecc:install`보다 먼저 돌리면 native 표시가 낡는 문제를 check 3c로 잡고, 문서 순서를 install→registry로 고쳤다.
 - [ ] **제외한 소스의 대체**: React 성능은 ECC `react-performance`, 브라우저 검증은 기존 Playwright E2E, 최신 문서는 `web_search`/`read_url`·`npx ctx7`. 라이선스가 확인되면 vercel-labs/agent-skills를 다시 검토한다.
+
+## 오프라인·장애 대응 (2026-12-01)
+- [x] **해결(2026-12-01) 오프라인 재시작 데이터 소실**: 사용자별 IndexedDB 읽기 캐시(`states`/`snapshots`)와 SW `/offline.html` 안전망으로 마지막 저장본을 읽을 수 있다. E2E 5/5.
+- [x] **해결(2026-12-01) 오프라인 저장본을 '저장됨'으로 오표시**: `status='offline'` + `ready=false`로 쓰기를 막고 별도 안내를 띄운다.
+- [ ] **매우 느린 네트워크 미측정**: CDP 스로틀링·저속망 E2E를 만들지 않았다. 기존 요청 병합·60초 캐시·10초 타임아웃 경로만 유지.
+- [ ] **다중 기기 수정 충돌 병합 없음**: 기존과 같이 마지막 저장 승리. 오프라인 쓰기를 막아 악화는 피했지만, 동시 편집 병합·버전 컬럼은 없다.
+- [ ] **두 계정 교대 격리 E2E 없음**: IndexedDB key=userId와 로그아웃 삭제 경로로 간접 확인했다. 같은 기기에서 A→로그아웃→B 로그인 후 A 캐시가 안 보이는지 자동화하지 않았다.
+- [ ] **오프라인 화면은 읽기 전용 안전망**: 앱 번들 없이도 읽도록 `/offline.html`이 텍스트 목록만 그린다. TripHome 카드·지도·인터랙션은 오프라인에서 재현하지 않는다.
+- [ ] **실기기·운영 장애 미검증**: iOS Safari, Galaxy Z Fold, 운영 Supabase/Vercel 장애를 재현하지 않았다.
+
+## 일본 음식·쇼핑 테마 가이드 (2026-12-01)
+- [ ] **다른 도시 discovery 피드 미로딩**: 테마 가이드는 현재 도시 discovery + 전체 정적 `SPOTS`만 받는다. 오사카 여행 중 교토 상권은 정적 앵커만 보이고 교토 discovery 장소는 나오지 않는다. 추가 API 호출을 피하려고 택한 범위다.
+- [ ] **장소 없는 음식 테마**: 야키토리·츠케멘·우동·돈카츠·덴푸라·카레 등은 기존 추천·수집 데이터에 맞는 장소가 없어 검색 안내만 나온다. 새 Place ID를 만들지 않기 위한 제한이다.
+- [ ] **가격·재고 실시간 미확인**: 공식 확인 가격 예시 4개 외에는 `공개 가격 미확인`이고, 매장 재고·현재 판매·면세 여부는 조회하지 않는다. 확인일 2026-12-01 이후 변경은 반영되지 않는다.
+
+## 방송·유튜브 맛집 (2026-12-01)
+- [ ] **DB 미편입**: 50곳은 `src/broadcastGuide.ts`의 정적 `Spot`+evidence이고 `discovery_places`/`discovery_evidence`/`discovery_sources` 행이 아니다. `discovery_evidence.category`에 `broadcast`가 없고 운영 Migration·대량 적재는 승인 전이라 하지 않았다. DB 피드·서버 페이지네이션을 쓰려면 category 추가 Migration과 seed가 필요하다.
+- [ ] **현재 영업·가격 재확인 범위**: 방송사 페이지에 폐업·이전 안내가 없다는 것과 방문 전 확인 문구만 있으며, 50곳 전부의 현재 영업·전화·예약·가격을 재확인하지 않았다. 가격은 방송 당시 금액 12건만 표시한다.
+- [ ] **TV Osaka 타임스탬프 없음**: TV Osaka 회차 페이지는 영상 타임스탬프를 제공하지 않아 31곳+8곳 중 원본 영상이 있는 프로그램(오사사·성시경·백종원)에만 타임스탬프가 있다.
+- [ ] **사진·로고 권한**: 방송 로고·영상 캡처·출연자 사진은 이용 권한을 확인하지 않아 카드가 텍스트 중심이다. 라이선스 확인 전 추가하지 않는다.
+- [ ] **Street Food Fighter·여행 예능 제외**: SFF는 도쿄·후쿠오카만 확인되고 오사카·교토·나라 편이 없으며, 《배틀트립》·《짠내투어》·《원나잇 푸드트립》은 공식 페이지가 가게 이름을 확정해 주지 않아 데이터에서 제외했다. 블로그 기반으로 채우지 않는다.
+- [ ] **Google 실제 쿼터 소진 미검증**: E2E는 localStorage 차단으로 모사했고, 운영 서버의 실제 429·키 소진 상태는 재현하지 않았다.

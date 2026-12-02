@@ -11,7 +11,6 @@
 // GoogleMap 이 공유해서 쓰는 지도 props / 핀 마크업.
 // 타입만 import (Java의 import 와 비슷하지만 컴파일 후 사라짐)
 import { type Cat, type Cuisine, type LatLng, type View } from './logic'
-import type { VectorPoi } from './poi'
 // 카테고리별 아이콘 SVG 경로 맵 (Map<String,String> 상수)
 import { I, iconOf } from './Cover'
 
@@ -23,9 +22,6 @@ export type Pin = LatLng & { id: string; n: number; day: number; color: string; 
 export type RPin = LatLng & { id: string; cat?: Cat; cuisine?: Cuisine; name: string }
 /** 숙소: 일차 탭과 무관하게 지도에 남는 침대 아이콘 핀. */
 export type StayPin = LatLng & { id: string; name: string }
-/** 지도 기본 POI 레이어: 일정 핀과 구분되는 카탈로그 장소. `key` 는 discovery_places.place_key. */
-export type PoiPin = LatLng & { key: string; name: string; cat?: Cat; cuisine?: Cuisine }
-
 // GoogleMap 컴포넌트가 받는 props (생성자 인자 DTO / interface)
 export type MapProps = {
   // 일정 핀 목록
@@ -38,17 +34,6 @@ export type MapProps = {
   selectedStayId?: string | null
   /** 숙소 핀 클릭 콜백. */
   onStay?: (id: string) => void
-  /** 지도에 얹는 클릭 가능한 기본 POI. 일정·검색·숙소 마커와 별도 레이어다. */
-  pois?: PoiPin[]
-  /** 선택된 POI key. 같은 장소를 강조한다. */
-  selectedPoiKey?: string | null
-  /** POI 클릭 콜백. 상세 카드는 부모가 연다. */
-  onPoi?: (key: string) => void
-  /**
-   * 지도에 이미 그려진 벡터 POI(OpenFreeMap/OpenMapTiles)를 클릭했을 때.
-   * OSM type+id 를 복원했고, 이름·좌표가 확인된 경우에만 호출된다.
-   */
-  onVectorPoi?: (poi: VectorPoi) => void
   // 선택된 일정 핀 id (없으면 null)
   selectedId: string | null
   // 선택된 검색 결과 id (없으면 null)

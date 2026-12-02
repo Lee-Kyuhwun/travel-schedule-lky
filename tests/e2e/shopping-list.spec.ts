@@ -125,6 +125,11 @@ test('사올 것 체크리스트는 추가·수정·삭제·완료·사진·합�
 
   // 8. 편의점 도감에서 담아도 같은 사올 것 목록으로 들어온다.
   await page.goto(`/#/trip/${tripId}/convini`)
+  const dogam = page.getByRole('link', { name: '영맛살 편의점 도감', exact: true })
+  await expect(dogam).toBeVisible()
+  await expect(dogam).toHaveAttribute('href', 'https://convini.youngmatsal.workers.dev/')
+  await expect(dogam).toHaveAttribute('target', '_blank')
+  await expect(dogam).toHaveAttribute('rel', /noopener/)
   await page.getByRole('button', { name: '담기', exact: true }).first().click()
   await expect(page.getByRole('button', { name: '내 사올 것 2' }).first()).toBeVisible()
   // 저장 debounce(0.4초)가 끝난 뒤 새로 열어 DB 반영까지 확인한다.

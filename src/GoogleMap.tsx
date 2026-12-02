@@ -60,8 +60,8 @@ function MapCanvas(props: MapProps) {
         const m = new google.maps.Map(el.current!, {
           // 초기 중심(오사카 부근), 줌, 지도 ID
           center: { lat: 34.75, lng: 135.6 }, zoom: 9, mapId: GOOGLE_MAP_ID,
-          // 불필요한 컨트롤 숨김, 아이콘 클릭 비활성, 한 손가락 제스처 허용
-          mapTypeControl: false, streetViewControl: false, fullscreenControl: false, clickableIcons: false, gestureHandling: 'greedy',
+          // 불필요한 컨트롤 숨김, Google 기본 POI 클릭 허용, 한 손가락 제스처 허용
+          mapTypeControl: false, streetViewControl: false, fullscreenControl: false, clickableIcons: true, gestureHandling: 'greedy',
         })
         // 지도가 멈추면(idle) 호출되는 리스너 등록
         m.addListener('idle', () => {

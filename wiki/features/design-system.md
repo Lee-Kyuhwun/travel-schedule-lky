@@ -203,11 +203,11 @@ Firefox/WebKit은 `design-browser.spec.ts`가 로그인·여행 홈·일정·보
 
 ### 9.1 실제 데이터와 접근성
 
-`tests/e2e/fixtures/discovery-osaka.json`(245K, 9 sections, award 246, budget 251, table 234, SNS 7/media 30)과 `nearby-pois.json`(100 POI)을 로컬 API에서 캡처해 고정했다. fixture 여행은 5일·20곳·숙소 2·보관함 12·사올 것 8·컬렉션 2다.
+`tests/e2e/fixtures/discovery-osaka.json`(245K, 9 sections, award 246, budget 251, table 234, SNS 7/media 30)을 로컬 API에서 캡처해 고정했다. fixture 여행은 5일·20곳·숙소 2·보관함 12·사올 것 8·컬렉션 2다. 2026-11-29 당시 사용한 `nearby-pois.json`은 2026-12-01 자동 POI 제거로 삭제했다.
 
 - 1·5·10·20곳 일정, 긴 한·일 상호, 사진·가격 없음, SNS 6카드, 미쉐린 1스타·타베로그 선정 탭, 편의점 상품 그리드, quota 429/Google 한도 차단을 실제 컴포넌트로 확인했다.
 - API 503에서 정적 추천 폴백이 보이고 오류 화면이 새지 않았다.
-- 사진 `naturalWidth > 0`, 지도 canvas, 22핀, 확대 후 `/api/v1/nearby-pois`와 `.fm-poi`를 확인했다.
+- 사진 `naturalWidth > 0`, 지도 canvas, 22핀, 확대 후 `/api/v1/nearby-pois`와 `.fm-poi`를 확인했다. **이는 2026-11-29 MapLibre 시절 기록이다.** 현재는 Google Maps 복구로 자동 POI 레이어를 쓰지 않으며, 지도 검증은 [지도 아키텍처 잠금](../concepts/map-architecture-lock.md)과 `npm run map:check`가 담당한다.
 - Convini 모달은 Tab 8회 가두기, Esc 닫기, 트리거 포커스 복원을 확인했다.
 - `#368FFF`는 텍스트 사용 0건이다. 브랜드 면적·Cover fill·1px 테두리만 남겼고, 흰 글자 대비 3.22:1은 비텍스트 3:1 기준으로만 통과한다.
 - `discover-feed`가 수집 피드 도착 전에 먼저 그려지고 SNS가 위에 삽입되며 **CLS 0.219**가 나던 문제를 찾았다. 성공·실패가 확정된 뒤 SNS·피드·추천 기준을 함께 렌더하도록 고쳐 **CLS 0**으로 만들었다.

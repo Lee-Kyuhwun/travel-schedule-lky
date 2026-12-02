@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>PINLOG · 오프라인 저장본</title>
+<style>
+  :root { color-scheme: light dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 20px 16px 48px; font-family: system-ui, -apple-system, "Apple SD Gothic Neo", sans-serif; background: Canvas; color: CanvasText; line-height: 1.5; }
+  main { width: min(100%, 720px); margin: 0 auto; }
+  h1 { font-size: 1.25rem; margin: 0 0 4px; }
+  .note { margin: 0 0 20px; padding: 10px 12px; border: 1px solid ButtonBorder; border-radius: 12px; color: GrayText; font-size: .875rem; }
+  .trip { margin: 0 0 20px; padding: 14px 16px; border: 1px solid ButtonBorder; border-radius: 12px; }
+  h2 { font-size: 1.05rem; margin: 0 0 2px; }
+  .meta { margin: 0 0 10px; color: GrayText; font-size: .875rem; }
+  h3 { font-size: .9rem; margin: 12px 0 4px; }
+  ul { margin: 0; padding-left: 18px; }
+  li { margin: 2px 0; }
+  .coord { color: GrayText; font-size: .8rem; }
+  .empty { color: GrayText; }
+  button { margin-top: 8px; min-height: 44px; padding: 0 16px; border-radius: 10px; border: 1px solid ButtonBorder; background: ButtonFace; color: ButtonText; font: inherit; }
+  .badge { display: inline-block; margin-right: 6px; font-weight: 700; }
+</style>
+</head>
+<body>
+<main>
+  <h1>PINLOG 오프라인 저장본</h1>
+  <p class="note" role="status">인터넷에 연결되어 있지 않아 마지막으로 저장된 사용자 자료를 보여줘요. <strong>지금은 읽기만 가능하고 변경은 저장되지 않아요.</strong></p>
+  <div id="out"><p class="empty">저장된 자료를 읽는 중…</p></div>
+  <button type="button" id="retry">다시 시도</button>
+</main>
+<script>
+(function () {
+  var out = document.getElementById('out')
+  document.getElementById('retry').addEventListener('click', function () { location.reload() })
+
+  function el(tag, text, cls) {
+    var node = document.createElement(tag)
+    if (text != null) node.textContent = String(text)
+    if (cls) node.className = cls
+    return node
+  }
+  function line(text, cls) { var li = el('li', text, cls); return li }
+  function dbOpen() {
+    return new Promise(function (resolve, reject) {
+      if (typeof indexedDB === 'undefined') { reject(new Error('IndexedDB 없음')); return }
+      var req = indexedDB.open('pinlog-offline', 1)
+      req.onsuccess = function () { resolve(req.result) }
+      req.onerror = function () { reject(req.error || new Error('IndexedDB 열기 실패')) }
+    })
+  }
+  function read(store, key) {
+    return dbOpen().then(function (db) {
+      if (!db.objectStoreNames.contains(store)) return undefined
+      return new Promise(function (resolve, reject) {
+        var req = db.transaction(store, 'readonly').objectStore(store).get(key)
+        req.onsuccess = function () { resolve(req.result) }
+        req.onerror = function () { reject(req.error) }
+      })
+    })
+  }
+  function userId() {
+    try { return localStorage.getItem('pinlog.offline.user') } catch (e) { return null }
+  }
+
+  var id = userId()
+  if (!id) {
+    out.replaceChildren(el('p', '이 기기에 저장된 오프라인 자료가 없어요. 인터넷에 연결해 로그인한 뒤 다시 열어 주세요.', 'empty'))
+    return
+  }
+
+  Promise.all([read('states', id), read('snapshots', id)]).then(function (result) {
+    var state = result[0]
+    var snaps = Array.isArray(result[1]) ? result[1] : []
+    var byId = {}
+    snaps.forEach(function (s) { if (s && s.id) byId[s.id] = s })
+    if (!state || !Array.isArray(state.trips)) {
+      out.replaceChildren(el('p', '저장된 여행 자료가 없어요. 인터넷에 연결해 다시 열어 주세요.', 'empty'))
+      return
+    }
+    var frag = document.createDocumentFragment()
+    var trips = state.trips || []
+
+    if (!trips.length) frag.appendChild(el('p', '저장된 여행이 없어요.', 'empty'))
+
+    trips.forEach(function (trip) {
+      var card = el('section', null, 'trip')
+      card.appendChild(el('h2', trip.name || '여행'))
+      card.appendChild(el('p', [trip.city, trip.start, trip.end].filter(Boolean).join(' · '), 'meta'))
+
+      var days = Array.isArray(trip.days) ? trip.days : []
+      days.forEach(function (items, i) {
+        if (!items || !items.length) return
+        card.appendChild(el('h3', (i + 1) + '일차'))
+        var ul = el('ul')
+        items.forEach(function (item) {
+          if (!item) return
+          if (item.kind === 'memo') { ul.appendChild(line(item.text || '메모')); return }
+          var snap = byId[item.placeId] || {}
+          var name = item.alias || snap.name || '장소'
+          var li = el('li')
+          li.appendChild(el('span', name))
+          if (typeof snap.lat === 'number' && typeof snap.lng === 'number') {
+            li.appendChild(document.createTextNode(' '))
+            li.appendChild(el('span', snap.lat.toFixed(4) + ', ' + snap.lng.toFixed(4), 'coord'))
+          }
+          if (item.memo) li.appendChild(el('div', item.memo, 'coord'))
+          ul.appendChild(li)
+        })
+        card.appendChild(ul)
+      })
+
+      var checks = Array.isArray(trip.checklist) ? trip.checklist : []
+      if (checks.length) {
+        var done = checks.filter(function (c) { return c && c.done }).length
+        card.appendChild(el('h3', '준비물 ' + done + '/' + checks.length))
+        var cu = el('ul')
+        checks.forEach(function (c) { if (c) cu.appendChild(line((c.done ? '✓ ' : '· ') + (c.text || ''))) })
+        card.appendChild(cu)
+      }
+
+      var shop = Array.isArray(trip.shopping) ? trip.shopping : []
+      if (shop.length) {
+        card.appendChild(el('h3', '사올 것 ' + shop.length))
+        var su = el('ul')
+        shop.forEach(function (s) {
+          if (!s) return
+          var price = typeof s.price === 'number' ? ' · ' + s.price.toLocaleString('ko-KR') + '엔' : ''
+          su.appendChild(line((s.done ? '✓ ' : '· ') + (s.text || '') + price))
+        })
+        card.appendChild(su)
+      }
+      frag.appendChild(card)
+    })
+
+    var vault = Array.isArray(state.vault) ? state.vault : []
+    if (vault.length) {
+      var box = el('section', null, 'trip')
+      box.appendChild(el('h2', '보관함 ' + vault.length))
+      var vu = el('ul')
+      vault.forEach(function (v) {
+        if (!v) return
+        var snap = byId[v.placeId] || {}
+        var li = el('li')
+        li.appendChild(el('span', v.alias || snap.name || '장소'))
+        if (typeof snap.lat === 'number' && typeof snap.lng === 'number') {
+          li.appendChild(document.createTextNode(' '))
+          li.appendChild(el('span', snap.lat.toFixed(4) + ', ' + snap.lng.toFixed(4), 'coord'))
+        }
+        if (v.note) li.appendChild(el('div', v.note, 'coord'))
+        vu.appendChild(li)
+      })
+      box.appendChild(vu)
+      frag.appendChild(box)
+    }
+
+    out.replaceChildren(frag)
+  }).catch(function () {
+    out.replaceChildren(el('p', '오프라인 저장본을 읽지 못했어요. 연결된 뒤 다시 시도해 주세요.', 'empty'))
+  })
+})()
+</script>
+</body>
+</html>

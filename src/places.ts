@@ -15,7 +15,7 @@
 // React 훅 import (useMemo = 계산 캐싱, useEffect = 라이프사이클, useSyncExternalStore = 외부 저장소 구독)
 import { useEffect, useMemo, useSyncExternalStore } from 'react'
 // logic.ts의 함수/타입 import (type = 타입 전용)
-import { catOf, catOfTypes, cuisineLabelOf, cuisineOf, distance, isOpenNow, type Bounds, type Cat, type LatLng, type OpenPeriod, type PlaceInfo, type View } from './logic'
+import { catOf, catOfTypes, placeDisplayName, cuisineLabelOf, cuisineOf, distance, isOpenNow, type Bounds, type Cat, type LatLng, type OpenPeriod, type PlaceInfo, type View } from './logic'
 import { noteDeduped, usageQuotaDead, withGoogleUsage } from './googleUsage'
 import { sharedRequest, type CacheEntry } from './lib/requestCache'
 import { loadPlaceCoords, rememberPlaceCoords } from './lib/placeCoordCache'
@@ -155,7 +155,7 @@ function toInfo(p: google.maps.places.Place): PlaceInfo | null {
   // 변환 결과 객체 반환 시작
   return {
     // id/이름/주소 (?? = Optional.orElse 기본값)
-    id: p.id, name: p.displayName ?? '(이름 없음)', address: p.formattedAddress ?? '',
+    id: p.id, name: placeDisplayName(p.displayName ?? '(이름 없음)', types), address: p.formattedAddress ?? '',
     // 위도/경도 추출
     lat: p.location.lat(), lng: p.location.lng(),
     // 카테고리 + 세부 음식 종류 (없으면 필드 자체를 넣지 않는다)
@@ -458,6 +458,23 @@ export function seedPlaces(seeds: readonly PlaceSeed[]): void {
     changed = true
   }
   if (changed) bump()
+}
+
+// shortcut: 화면당 이름 없는 장소 10곳만 조회하며, 더 긴 일정은 추가 호출 정책을 정할 때 확장한다.
+const nameRequests = new Set<string>()
+export function ensurePlaceNames(ids: readonly string[]): void {
+  const missing = [...new Set(ids)].filter(id => {
+    const entry = cache.get(id)
+    return !!id && !id.startsWith('custom:') && !id.startsWith('pinlog-') && !nameRequests.has(id) && entry !== 'loading' && (!entry || entry === 'error' || entry.minimal)
+  })
+  for (const id of missing.slice(0, 10)) {
+    if (placeQuotaDead()) return
+    nameRequests.add(id)
+    void details(id).then(p => {
+      const current = cache.get(id)
+      if (!current || current === 'error' || (typeof current === 'object' && current.minimal)) { cache.set(id, p); bump() }
+    }).catch(() => { nameRequests.delete(id) }) // 실패해도 기존 이름·좌표를 유지한다.
+  }
 }
 
 /**

@@ -16,7 +16,7 @@ import {
   type AppState, type Cat, type Item, type LatLng, type PlaceInfo, type Stop, type Trip, type View,
 } from './logic'
 // 장소 정보 조회/캐시/검색 관련 함수들 (서비스 계층과 유사)
-import { MORE_PAGES, ensure, infoOf, placeQuotaDead, remember, retryFailed, seedPlaces, searchErrorMessage, searchMore, searchNearby, searchText, usePlaces, type MoreQuery, type PlaceSeed } from './places'
+import { MORE_PAGES, ensure, ensurePlaceNames, infoOf, placeQuotaDead, remember, retryFailed, seedPlaces, searchErrorMessage, searchMore, searchNearby, searchText, usePlaces, type MoreQuery, type PlaceSeed } from './places'
 import { curatedSpotForId } from './lib/curatedPlace'
 import { citiesOfTrip } from './curation'
 import { cachedPlaceCoord, loadPlaceCoords } from './lib/placeCoordCache'
@@ -325,8 +325,13 @@ export function Editor({ trip, state, update, onBack, onEditTrip, initialScreen 
     ]
   }, [trip.days, trip.stays, state.vault, snapshotTick])
   const seedsKey = placeSeeds.map(s => `${s.id}:${s.name ?? ''}:${s.lat ?? ''}:${s.lng ?? ''}:${s.cat ?? ''}`).join('|')
-  // 저장 값만으로 최소 카드를 보장한다. 필요한 Google 상세는 PlaceDetail 버튼이 명시적으로 요청한다.
+  // 저장 값만으로 최소 카드를 보장하고 별칭 없는 항목은 아래에서 이름을 조회한다.
   useEffect(() => { seedPlaces(placeSeeds) }, [idsKey, seedsKey]) // eslint-disable-line react-hooks/exhaustive-deps
+  // 별칭·자체 이름이 없는 일정은 Google 이름을 메모리에서 복원한다.
+  useEffect(() => {
+    const visibleIds = tab === 'all' ? ids : (trip.days[tab] ?? []).flatMap(it => it.kind === 'place' ? [it.placeId] : [])
+    ensurePlaceNames(placeSeeds.filter(s => !s.name && visibleIds.includes(s.id)).map(s => s.id))
+  }, [idsKey, seedsKey, tab]) // eslint-disable-line react-hooks/exhaustive-deps
   // 자체 추천·직접 입력으로 이미 확보한 좌표는 사용자 스냅샷으로 승격한다. Google 호출은 없다.
   useEffect(() => {
     if (!snapshotsReady()) return

@@ -886,3 +886,8 @@ append-only. 항상 맨 아래에 추가한다. 형식은 [SCHEMA](SCHEMA.md#log
 ## [2026-12-02] ingest | 일정 추가 이름 입력 선택화
 - 장소 추가·수정에서 별칭 없이 진행하고 조회한 장소 이름을 표시한다. Google 이름 영구 저장은 하지 않는다.
 - 근거: `src/Sheet.tsx`, `src/PlaceDetail.tsx`, `src/Explore.tsx`, `src/Editor.tsx`, `tests/e2e/design-rich.spec.ts`.
+
+## [2026-12-02] ingest | 일정 장소명 복원과 역 표시
+- 브라우저에서 나라역의 Google 이름 축약과 GU 지점 새로고침 시 이름 소실을 재현하고 수정했다. 기존 별칭과 Google 저장 제한을 유지하며 요청당 10곳으로 제한했다.
+- 검증: 로컬 브라우저에서 두 장소를 일정에 추가하고 새로고침 후 이름을 확인했다. `npm run check` 292개, `npm run build`, `npm run wiki:check` 통과. 운영·실기기 확인과 성능 측정은 미실시.
+- 근거: `src/logic.ts`, `src/places.ts`, `src/Editor.tsx`, `src/logic.test.ts`, `wiki/features/map-place-card-and-search.md`.

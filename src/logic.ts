@@ -98,6 +98,12 @@ export const catOf = (id?: Cat) => CATS.find(c => c.id === id)
  * 평점, 좌표)는 여행을 열 때마다 place ID로 다시 조회.
  */
 // PlaceInfo: 런타임에만 존재하는 장소 DTO (DB에 저장 안 함)
+/** 한국어 역명이 행정구역명과 같을 때 Google 장소 유형으로 역임을 표시한다. */
+export function placeDisplayName(name: string, types: readonly string[]): string {
+  return /^[가-힣]+$/u.test(name) && !/(역|정류장|터미널)$/u.test(name) &&
+    types.some(type => type === 'train_station' || type === 'subway_station') ? `${name}역` : name
+}
+
 export type PlaceInfo = {
   // id/이름/주소/좌표 (필수 필드)
   id: string; name: string; address: string; lat: number; lng: number

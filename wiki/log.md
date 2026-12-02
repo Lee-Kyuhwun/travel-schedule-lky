@@ -859,3 +859,7 @@ append-only. 항상 맨 아래에 추가한다. 형식은 [SCHEMA](SCHEMA.md#log
 ## [2026-12-02] ingest | 쇼핑 카탈로그 운영 DB 확인
 - 운영 Supabase에서 기존 상품 703개·ID 불일치 0·RLS 및 공개 읽기 정책을 조회했다. 기존 데이터가 있어 SQL을 중복 실행하지 않았다. 앱 배포 후 조회는 미확인.
 - 근거: Supabase SQL Editor, wiki/features/japan-shopping-list.md
+
+## [2026-12-02] fix | 기존 로그인 주소의 비로그인 홈 이동
+- 운영 `/`는 비로그인 진입이 가능하나 `/login`은 로그인 화면이던 원인을 확인. 기존 URL을 홈으로 보내고 선택적 계정 진입과 기기 저장 안내를 추가했다.
+- 근거: src/proxy.ts, src/store.ts, src/App.tsx, tests/e2e/japan-shopping.spec.ts, wiki/features/japan-shopping-list.md

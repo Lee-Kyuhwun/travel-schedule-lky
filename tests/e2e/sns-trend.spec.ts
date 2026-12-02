@@ -16,7 +16,7 @@ test('SNS DB 피드가 모바일·Fold·데스크톱에서 원본 출처와 저�
     }
   })
 
-  await page.goto('/login')
+  await page.goto('/login?account=1')
   await page.getByRole('button', { name: '계정이 없나요? 회원가입' }).click()
   await page.getByLabel('이메일').fill(`sns-${info.project.name}-${Date.now()}@example.com`)
   await page.getByLabel('비밀번호').fill('e2e-sns-local-1234')

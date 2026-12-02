@@ -14,7 +14,7 @@ test('방송에서 만난 맛집을 프로그램별로 찾고 저장·일정·�
   })
   page.on('pageerror', error => errors.push(error.message))
 
-  await page.goto('/login')
+  await page.goto('/login?account=1')
   await page.getByRole('button', { name: '계정이 없나요? 회원가입' }).click()
   await page.getByLabel('이메일').fill(`broadcast-${run.project.name}-${Date.now()}@example.com`)
   await page.getByLabel('비밀번호').fill('e2e-broadcast-local-1234')

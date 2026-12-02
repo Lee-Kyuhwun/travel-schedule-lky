@@ -5,7 +5,7 @@ import { expect, test } from '@playwright/test'
  * 오프셋과 달리 다음 페이지에 중복·누락이 없고, 초기 응답에 모든 장소를 담지 않는다.
  */
 test('카테고리별 커서 페이지네이션은 전체를 중복 없이 읽고 초기 응답을 줄인다', async ({ page }, run) => {
-  await page.goto('/login')
+  await page.goto('/login?account=1')
   await page.getByRole('button', { name: '계정이 없나요? 회원가입' }).click()
   await page.getByLabel('이메일').fill(`pagination-${run.project.name}-${Date.now()}@example.com`)
   await page.getByLabel('비밀번호').fill('e2e-pagination-local-1234')

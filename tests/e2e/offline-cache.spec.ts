@@ -4,7 +4,7 @@ const PASSWORD = 'e2e-offline-cache-1234'
 const TRIP = '오프라인 저장본'
 
 async function signUpAndCreate(page: Page, email: string) {
-  await page.goto('/login')
+  await page.goto('/login?account=1')
   await page.getByRole('button', { name: '계정이 없나요? 회원가입' }).click()
   await page.getByLabel('이메일').fill(email)
   await page.getByLabel('비밀번호').fill(PASSWORD)
@@ -64,7 +64,7 @@ test('로그아웃하면 이 기기의 오프라인 캐시를 지운다', async 
   await page.goto('/')
   await page.getByRole('button', { name: '로그아웃' }).click()
 
-  await expect(page).toHaveURL(/\/login/)
+  await expect(page).not.toHaveURL(/\/login/)
   const after = await page.evaluate(async () => {
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
       const req = indexedDB.open('pinlog-offline', 1)

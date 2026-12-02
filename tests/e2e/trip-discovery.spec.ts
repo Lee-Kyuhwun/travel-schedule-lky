@@ -13,7 +13,7 @@ test('도시별 여행 홈에서 Google 상세 한도 없이 저장하고 일정
     if (message.type() === 'error' && /same key|hydration/i.test(message.text())) errors.push(message.text())
   })
 
-  await page.goto('/login')
+  await page.goto('/login?account=1')
   await page.getByRole('button', { name: '계정이 없나요? 회원가입' }).click()
   await page.getByLabel('이메일').fill(`discovery-${run.project.name}-${Date.now()}@example.com`)
   await page.getByLabel('비밀번호').fill('e2e-discovery-local-1234')

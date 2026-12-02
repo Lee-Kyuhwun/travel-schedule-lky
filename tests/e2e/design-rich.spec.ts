@@ -301,7 +301,7 @@ test('axe WCAG 2.2 AA: 로그인과 실제 콘텐츠 주요 화면에 390/1280 �
   ] as const
   for (const viewport of [{ width: 390, height: 844 }, { width: 1280, height: 900 }]) {
     await page.setViewportSize(viewport)
-    await page.goto('/login')
+    await page.goto('/login?account=1')
     await expect(page.getByRole('heading', { name: '로그인', exact: true })).toBeVisible()
     await axeViolations(page, `login ${viewport.width}`)
     for (const [route, label] of routes) {

@@ -62,3 +62,9 @@ sources: [src/tripPhase.ts, src/TripStatusPanel.tsx, src/TripHome.tsx, src/style
 - 실제 Galaxy Z Fold 힌지·iOS Safari 실기기 검증은 하지 않았다(E2E의 foldable은 Chromium 뷰포트 에뮬레이션). 673px 뷰포트 레이아웃은 design.spec 주요 화면 테스트에 포함되어 통과.
 - 시간대 판정은 분 단위 경계(자정 직전)에서 기기 시계·tz 데이터에 의존한다. 자동 테스트는 고정 시각으로 경계만 검증했다.
 - 패널은 여행 홈 ‘발견(all)’ 탭에서만 보인다(카테고리 화면은 기존 그대로). 여행 중에도 전체 추천을 보려면 기존 카테고리 내비를 쓴다.
+
+## 여행 중 1일차 요약 카드와 공유 링크 (2026-12-02)
+
+- 여행 중(`during`) 상태에서 `TripStatusPanel` 최상단에 오늘 일정 타임라인 미니뷰(최대 4곳 + 남은 수)와 다음 장소 배지를 보여주고, `일정`·`지도 열기`·`다음 장소 지도`·`사올 것`으로 바로 이동한다.
+- 같은 목적지로 가는 CTA는 `일정` 1개로 통일했다(`내 일정 보기`/`오늘의 일정`/`전체 일정 보기` 제거).
+- 여행 홈 우상단 `공유 링크 복사`가 `encodeTripShare`로 여행과 사용 보관함을 gzip Base64URL 토큰으로 압축하고 `#/trip/<id>?s=...` 링크를 복사한다. 다른 기기에서 열면 `decodeTripShare`가 검증·새 ID 부여 후 여행과 보관함을 복원한다. DB 저장이 아니라 URL 복원 방식이며, 256KB 제한과 `CompressionStream` 지원 여부를 따른다.

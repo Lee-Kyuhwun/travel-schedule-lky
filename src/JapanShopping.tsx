@@ -43,11 +43,12 @@ export function JapanShopping({ trip, update, onBack, onOpenShopping, convenienc
   const [region, setRegion] = useState('전체')
   const [group, setGroup] = useState('전체')
   const [limit, setLimit] = useState(30)
+  const [savedOnly, setSavedOnly] = useState(false)
   const [detail, setDetail] = useState<Product | null>(null)
   const [notice, setNotice] = useState('')
   const results = useMemo(() => {
     const term = query.toLowerCase().replace(/\s/g, '')
-    return data.filter(p => (!convenienceOnly || (['seven', 'lawson', 'family', 'other_cvs'].includes(p.group) || p.store.includes('세이코마트'))) && !excludedGoods(p) && (region === '전체' || p.region.includes(region)) && (group === '전체' || p.group === group) &&
+    return data.filter(p => (!convenienceOnly || (['seven', 'lawson', 'family', 'other_cvs'].includes(p.group) || p.store.includes('세이코마트'))) && !excludedGoods(p) && (region === '전체' || p.region.includes(region)) && (group === '전체' || p.group === group) && (!savedOnly || trip.shopping.some(x => x.text === p.kr)) &&
       [p.kr, p.jp, p.store, p.badge, p.cat ?? '', p.brand ?? ''].some(v => v.toLowerCase().replace(/\s/g, '').includes(term)))
   }, [data, query, region, group, convenienceOnly])
   const add = (p: Product) => {
@@ -71,11 +72,12 @@ export function JapanShopping({ trip, update, onBack, onOpenShopping, convenienc
     <div className="cv-filter-block"><div className="cv-filter-line">
       <label htmlFor="shopping-region">지역</label><select id="shopping-region" value={region} onChange={e => { setRegion(e.target.value); setLimit(30) }}><option>전체</option>{regions.map(r => <option key={r}>{r}</option>)}</select>
       <label htmlFor="shopping-group">매장·종류</label><select id="shopping-group" value={group} onChange={e => { setGroup(e.target.value); setLimit(30) }}><option>전체</option>{GROUPS.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select>
+      <label className="check"><input type="checkbox" checked={savedOnly} onChange={e => setSavedOnly(e.target.checked)} />담은 상품만 보기</label>
     </div></div>
     {loadStatus === 'loading' && <p role="status">상품을 불러오는 중…</p>}
     {loadStatus === 'error' && <EmptyState title="상품을 불러오지 못했어요." description="잠시 후 다시 시도해 주세요." action={<Button onClick={() => setRetry(n => n + 1)}>다시 시도</Button>} />}
     {loadStatus === 'ready' && <p role="status">{results.length}개 상품</p>}
-    {loadStatus === 'ready' && (results.length ? <PlaceList label="쇼핑 상품">{results.slice(0, limit).map(p => <PlaceCard key={p.no} media={<img src={photoOf(p)} alt="" loading="lazy" />} title={p.kr} meta={`${p.badge} · ${p.price || '가격 미확인'}`} description={p.jp} onOpen={() => setDetail(p)} action={<Button onClick={() => add(p)} disabled={trip.shopping.some(x => x.text === p.kr)}>{trip.shopping.some(x => x.text === p.kr) ? '담음' : '담기'}</Button>} />)}</PlaceList> : <EmptyState title="조건에 맞는 상품이 없어요." />)}
+    {loadStatus === 'ready' && (results.length ? <PlaceList label="쇼핑 상품">{results.slice(0, limit).map(p => <PlaceCard key={p.no} media={<img src={photoOf(p)} alt="" loading="lazy" />} title={p.kr} meta={`${p.badge} · ${p.price || '가격 미확인'}`} description={p.jp} onOpen={() => setDetail(p)} action={<Button onClick={() => add(p)} disabled={trip.shopping.some(x => x.text === p.kr)}>{trip.shopping.some(x => x.text === p.kr) ? '담음' : '사올 것 담기'}</Button>} />)}</PlaceList> : <EmptyState title="조건에 맞는 상품이 없어요." />)}
     {limit < results.length && <Button onClick={() => setLimit(n => n + 30)}>더 보기</Button>}
     {detail && <Modal label={`${detail.kr} 상세`} onClose={() => setDetail(null)}>
       <div className="cv-photo cv-photo-lg"><img src={photoOf(detail)} alt={`${detail.kr} 상품 사진`} /></div>
@@ -88,7 +90,7 @@ export function JapanShopping({ trip, update, onBack, onOpenShopping, convenienc
       {detail.why && <p>{detail.why}</p>}{detail.pros && <p>{detail.pros}</p>}{detail.cons && <p>{detail.cons}</p>}
       <p>첨부 자료의 설명이며 최신 정보와 사실 여부는 확인되지 않았어요.</p>
       {detail.src?.startsWith('https://') && <p><a href={detail.src} target="_blank" rel="noopener noreferrer">첨부 자료의 참고 링크 ↗</a></p>}
-      <Button onClick={() => add(detail)} disabled={trip.shopping.some(x => x.text === detail.kr)}>사올 것에 담기</Button>
+      <Button onClick={() => add(detail)} disabled={trip.shopping.some(x => x.text === detail.kr)}>사올 것 담기</Button>
     </Modal>}
   </div>
 }

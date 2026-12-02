@@ -347,3 +347,15 @@ test('음식 후보는 실시간 검색 전에 제공받은 목록을 보여 준
     await axeViolations(page, `${width}px 후보 목록`)
   }
 })
+
+test('별칭 없이 저장된 장소의 일정을 수정할 수 있다', async ({ page }) => {
+  await openFixture(page, `/trip/${DESIGN_TRIP_ID}/plan`)
+  const card = page.locator('.day li').filter({ has: page.locator('.card:not(.memo)') }).first()
+  await card.getByRole('button', { name: '수정' }).click()
+  const sheet = page.locator('aside.sheet')
+  const alias = sheet.getByLabel('가게 이름 (선택)')
+  await expect(alias).toHaveValue('')
+  await sheet.locator('textarea').fill('이름 없이 수정')
+  await sheet.getByRole('button', { name: '저장', exact: true }).click()
+  await expect(alias).toBeHidden()
+})

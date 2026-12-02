@@ -233,3 +233,36 @@ export function practicalForPlace(
 export function canShowOpenStatus(hours: string | undefined, openNow: boolean | undefined): boolean {
   return openNow !== undefined && !!hours?.trim()
 }
+
+/**
+ * 공식 실용 정보의 예약 문구를 카드 배지용 짧은 라벨로 요약한다.
+ * 확인되지 않은 문구에서는 빈 값을 반환해 가짜 예약 배지를 만들지 않는다.
+ */
+export function reservationBadgeOf(reservation?: string): '예약불가' | '완전예약제' | '예약가능' | '예약불필요' | undefined {
+  if (!reservation) return undefined
+  if (/완전\s*예약/.test(reservation)) return '완전예약제'
+  if (/예약\s*불가/.test(reservation)) return '예약불가'
+  if (/예약\s*불필요/.test(reservation)) return '예약불필요'
+  if (/예약\s*가능|전화.*예약|타베로그\s*예약|사전\s*구매/.test(reservation)) return '예약가능'
+  return undefined
+}
+
+/** 카드 3줄 요약에 쓸 대표 메뉴·가격 1개를 고른다. */
+export function menuPriceOf(practical?: PlacePractical, evidencePrice?: string): string | undefined {
+  if (evidencePrice?.trim()) return evidencePrice.trim()
+  if (practical?.price?.trim()) return practical.price.trim()
+  if (practical?.admission?.trim()) return practical.admission.trim()
+  return practical?.menu?.[0]
+}
+
+/** 카드 3줄 요약에 쓸 영업·휴무 안내를 간결히 만든다. */
+export function hoursSummaryOf(practical?: PlacePractical, openNow?: boolean): { status?: string; detail?: string } {
+  if (!practical) return {}
+  const status = canShowOpenStatus(practical.hours, openNow)
+    ? (openNow ? '영업 중' : '영업 종료')
+    : undefined
+  const firstHours = practical.hours?.split('/')[0]?.split('·')[0]?.trim()
+  const closed = practical.closed ? `휴무 ${practical.closed.split('(')[0].trim()}` : undefined
+  const detail = [firstHours, closed].filter(Boolean).join(' · ') || undefined
+  return { ...(status ? { status } : {}), ...(detail ? { detail } : {}) }
+}

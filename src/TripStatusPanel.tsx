@@ -10,15 +10,25 @@
  * 학습 문법: 리터럴 유니온 switch, 조건부 렌더, 구조 분해 props, JSX 배열.
  */
 
-import type { Trip } from './logic'
+import type { Item, Trip } from './logic'
 import type { TripStatus } from './tripPhase'
 import { Button } from './ui'
+
+export type TodayStop = {
+  id: string
+  label: string
+  time?: string
+  next?: boolean
+  onOpen?: () => void
+}
 
 type Props = {
   trip: Trip
   status: TripStatus
   /** 여행 중일 때 다음 방문 장소 이름(없으면 버튼을 숨긴다) */
   nextName?: string
+  /** 여행 중일 때 오늘 일정 타임라인 미니뷰용 장소 목록(생략 시 trip.days 에서 조립) */
+  todayStops?: readonly TodayStop[]
   /** 다음 방문 장소를 지도에서 바로 열기 */
   onNext?: () => void
   onPlan: () => void
@@ -29,6 +39,7 @@ type Props = {
   onGuide: () => void
   onFood: () => void
   onSight: () => void
+  onShare?: () => void
 }
 
 const PHASE_META: Record<TripStatus['phase'], { chip: string; region: string }> = {
@@ -38,14 +49,21 @@ const PHASE_META: Record<TripStatus['phase'], { chip: string; region: string }> 
   unknown: { chip: '날짜 미정', region: '여행 상태' },
 }
 
-export function TripStatusPanel({ trip, status, nextName, onNext, onPlan, onMap, onTools, onShopping, onBack, onGuide, onFood, onSight }: Props) {
+export function TripStatusPanel({
+  trip, status, nextName, todayStops, onNext, onPlan, onMap, onTools, onShopping, onBack, onGuide, onFood, onSight, onShare,
+}: Props) {
   const meta = PHASE_META[status.phase]
   const totalPlaces = trip.days.flatMap(day => day.filter(item => item.kind === 'place')).length
   const checkDone = trip.checklist.filter(item => item.done).length
   const checkTotal = trip.checklist.length
   const shopping = trip.shopping.length
   const day = status.dayIndex != null ? trip.days[status.dayIndex] : undefined
-  const todayPlaces = (day ?? []).filter(item => item.kind === 'place').length
+  const todayPlaceItems = (day ?? []).filter((item): item is Extract<Item, { kind: 'place' }> => item.kind === 'place')
+  const todayPlaces = todayPlaceItems.length
+  const stops: readonly TodayStop[] = todayStops ?? todayPlaceItems.map(item => {
+    const label = item.alias || '장소'
+    return { id: item.id, label, time: item.time, next: Boolean(nextName && label === nextName) }
+  })
 
   let headline: string
   let sub: string
@@ -66,19 +84,40 @@ export function TripStatusPanel({ trip, status, nextName, onNext, onPlan, onMap,
   }
 
   return (
-    <section className="th-status" aria-label={meta.region}>
+    <section className={'th-status' + (status.phase === 'during' ? ' is-during' : '')} aria-label={meta.region}>
       <div className="th-status-card">
         <div className="th-status-top">
           <span className="th-status-chip">{meta.chip}</span>
+          {onShare && <button type="button" className="link th-status-share" onClick={onShare}>공유 링크 복사</button>}
         </div>
         <h2 className="th-status-headline">{headline}</h2>
         <p className="th-status-sub">{sub}</p>
+        {status.phase === 'during' && (
+          <div className="th-status-timeline" aria-label="오늘의 일정 요약">
+            {stops.length > 0 ? (
+              <ol className="th-status-stops">
+                {stops.slice(0, 4).map((stop, idx) => (
+                  <li key={stop.id} className={stop.next ? 'is-next' : undefined}>
+                    <span className="th-stop-num">{idx + 1}</span>
+                    {stop.time && <time className="th-stop-time">{stop.time}</time>}
+                    {stop.onOpen
+                      ? <button type="button" className="link th-stop-name" onClick={stop.onOpen}>{stop.label}</button>
+                      : <span className="th-stop-name">{stop.label}</span>}
+                    {stop.next && <span className="th-stop-badge">다음</span>}
+                  </li>
+                ))}
+                {stops.length > 4 && <li className="th-stop-more">외 {stops.length - 4}곳</li>}
+              </ol>
+            ) : (
+              <p className="th-status-empty">오늘 일정이 비어 있어요. 장소 탐색에서 담아보세요.</p>
+            )}
+          </div>
+        )}
         <div className="th-status-links">
           {status.phase === 'before' && (
             <>
+              <Button variant="strong" onClick={onPlan}>일정</Button>
               <Button onClick={onTools}>준비물 체크</Button>
-              <Button onClick={onPlan}>일정 짜기</Button>
-              <Button onClick={onTools}>항공·숙소</Button>
               <Button onClick={onGuide}>공항 이동·긴급 정보</Button>
               <Button onClick={onFood}>추천 맛집</Button>
               <Button onClick={onSight}>추천 관광</Button>
@@ -86,7 +125,7 @@ export function TripStatusPanel({ trip, status, nextName, onNext, onPlan, onMap,
           )}
           {status.phase === 'during' && (
             <>
-              <Button onClick={onPlan}>오늘의 일정</Button>
+              <Button variant="strong" onClick={onPlan}>일정</Button>
               <Button onClick={onMap}>지도 열기</Button>
               {onNext && nextName && <Button onClick={onNext}>다음 장소 지도</Button>}
               <Button onClick={onShopping}>사올 것</Button>
@@ -95,16 +134,15 @@ export function TripStatusPanel({ trip, status, nextName, onNext, onPlan, onMap,
           )}
           {status.phase === 'after' && (
             <>
-              <Button onClick={onPlan}>전체 일정 보기</Button>
-              <Button onClick={onShopping}>구매 내역·사올 것</Button>
+              <Button variant="strong" onClick={onPlan}>일정</Button>
+              <Button onClick={onShopping}>사올 것</Button>
               <Button onClick={onTools}>여행 메모</Button>
               <Button onClick={onBack}>지난 여행 목록</Button>
-              <Button onClick={onFood}>다시 볼 맛집</Button>
             </>
           )}
           {status.phase === 'unknown' && (
             <>
-              <Button onClick={onPlan}>일정 짜기</Button>
+              <Button variant="strong" onClick={onPlan}>일정</Button>
               <Button onClick={onTools}>준비물 체크</Button>
               <Button onClick={onMap}>지도 열기</Button>
             </>

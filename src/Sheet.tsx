@@ -335,8 +335,7 @@ function PlaceResultCard({ c, id, selected, onSelect, inVault, picking, picked, 
     ev.preventDefault()
     // 일정 항목 객체 생성 후 추가. 스프레드(...)로 값이 있을 때만 필드를 조건부로 포함
     const label = alias.trim() || ref?.alias?.trim() || saved?.name?.trim() || ''
-    if (!label) return
-    c.addItem({ id: uid(), kind: 'place', placeId: id, alias: label, ...(memo.trim() ? { memo: memo.trim() } : {}) }, day, label)
+    c.addItem({ id: uid(), kind: 'place', placeId: id, ...(label ? { alias: label } : {}), ...(memo.trim() ? { memo: memo.trim() } : {}) }, day, label || name)
     // 추가 후 폼 닫고 입력값 초기화
     setAdding(false); setMemo(''); setAlias(ref?.alias ?? '')
   }
@@ -376,11 +375,11 @@ function PlaceResultCard({ c, id, selected, onSelect, inVault, picking, picked, 
           {/* 타베로그 링크가 있을 때만 표시 */}
           {tabelog && <a className="link" href={tabelog} target="_blank" rel="noreferrer">타베로그에서 확인</a>}
         </span>
-        {/* 보관함 저장/해제 토글 버튼 */}
-        <button type="button" className={'btn' + (ref ? ' on' : '')} aria-pressed={!!ref}
+        {/* 저장/해제 토글 버튼 */}
+        <button type="button" className={'btn act-heart' + (ref ? ' on' : '')} aria-pressed={!!ref}
           onClick={() => {
             if (ref) {
-              // 보관함에서 빼면 컬렉션에서도 함께 뺀다 (DB 의 FK cascade 와 같은 규칙)
+              // 저장 목록에서 빼면 컬렉션에서도 함께 뺀다 (DB 의 FK cascade 와 같은 규칙)
               c.up((_, s) => {
                 s.vault = s.vault.filter(v => v.placeId !== id)
                 s.collections.forEach(k => { k.placeIds = k.placeIds.filter(x => x !== id) })
@@ -391,13 +390,12 @@ function PlaceResultCard({ c, id, selected, onSelect, inVault, picking, picked, 
             const label = alias.trim()
             if (!label) { setAdding(false); setSavingName(true); return }
             c.up((_, s) => saveToVault(s.vault, { placeId: id, alias: label }))
-            c.say('보관함에 저장했어요')
+            c.say('장소를 저장했어요')
           }}>
-          {/* 저장 여부에 따라 문구 변경 */}
-          {ref ? '저장됨' : '보관함에 저장'}
+          <Icon d={I.heart} size={15} /><span>{ref ? '저장됨' : '저장'}</span>
         </button>
         {/* 일정 추가 폼 열고 닫기 토글 (setAdding에 함수를 넘기면 이전 값 기반 갱신) */}
-        <button type="button" className="btn strong" aria-expanded={adding} onClick={() => { setDay(c.day); setSavingName(false); setAdding(a => !a) }}>일정에 추가</button>
+        <button type="button" className="btn strong" aria-expanded={adding} onClick={() => { setDay(c.day); setSavingName(false); setAdding(a => !a) }}>+ 일정 추가</button>
         </>}
       </div>
       {savingName && !ref && (
@@ -406,13 +404,13 @@ function PlaceResultCard({ c, id, selected, onSelect, inVault, picking, picked, 
           const label = alias.trim()
           if (!label) return
           c.up((_, s) => saveToVault(s.vault, { placeId: id, alias: label }))
-          c.say('보관함에 저장했어요')
+          c.say('장소를 저장했어요')
           setSavingName(false)
         }}>
           <Field label="가게 이름 (필수)"><input value={alias} onChange={ev => setAlias(ev.target.value)} maxLength={80} placeholder="가게 이름을 입력하세요" required autoFocus /></Field>
           <div className="form-actions">
             <button type="button" className="btn" onClick={() => setSavingName(false)}>취소</button>
-            <button className="btn primary" disabled={!alias.trim()}>보관함에 저장</button>
+            <button className="btn primary" disabled={!alias.trim()}>저장</button>
           </div>
         </form>
       )}
@@ -458,7 +456,7 @@ function PlaceResultCard({ c, id, selected, onSelect, inVault, picking, picked, 
           {/* 날짜 선택 (범위 초과 방지) */}
           <Field label="날짜"><DaySelect trip={c.trip} value={Math.min(day, c.trip.days.length - 1)} onChange={setDay} /></Field>
           {/* 사용자 별칭: Google 상세가 없어도 일정에서 알아볼 수 있게 한다 */}
-          <Field label="가게 이름 (필수)"><input value={alias} onChange={ev => setAlias(ev.target.value)} maxLength={80} placeholder="가게 이름을 입력하세요" required /></Field>
+          <Field label="가게 이름 (선택)"><input value={alias} onChange={ev => setAlias(ev.target.value)} maxLength={80} placeholder="장소 이름 자동 표시" /></Field>
           {/* 메모 입력 필드 */}
           <Field label="메모 (선택)"><input value={memo} onChange={ev => setMemo(ev.target.value)} placeholder="예약 번호, 주문할 메뉴 등" /></Field>
           {/* 폼 버튼 영역 */}
@@ -466,7 +464,7 @@ function PlaceResultCard({ c, id, selected, onSelect, inVault, picking, picked, 
             {/* 취소 버튼: 폼 닫기 */}
             <button type="button" className="btn" onClick={() => setAdding(false)}>취소</button>
             {/* 제출 버튼 (button 기본 type=submit) */}
-            <button className="btn primary" disabled={!alias.trim() && !ref?.alias?.trim()}>이 날짜에 추가</button>
+            <button className="btn primary">이 날짜에 추가</button>
           </div>
         </form>
       )}
@@ -476,8 +474,9 @@ function PlaceResultCard({ c, id, selected, onSelect, inVault, picking, picked, 
 
 // PlaceTab: 탐색 결과 / 보관함 전환 탭 컴포넌트
 function PlaceTab({ c, explore, more, onLoadMore, openOnly, setOpenOnly, selectedId, onSelect, onRetry, peek, initialLink, onInitialLinkConsumed }: { c: Ctx; explore: Explore; more: 'idle' | 'loading' | 'error' | 'done'; onLoadMore: () => void; openOnly: boolean; setOpenOnly: (v: boolean) => void; selectedId: string | null; onSelect: (id: string) => void; onRetry: () => void; peek: boolean; initialLink?: string; onInitialLinkConsumed?: () => void }) {
-  // 현재 보는 목록 상태 ('results' | 'hotpepper' | 'vault')
-  const [view, setView] = useState<'results' | 'hotpepper' | 'vault'>('results')
+  // 현재 보는 목록 상태 ('vault' | 'results' | 'hotpepper')
+  // 검색 결과가 없는 상태에서 저장한 장소가 있으면 '내가 저장한 장소'를 가장 먼저 연다.
+  const [view, setView] = useState<'results' | 'hotpepper' | 'vault'>(() => explore.status === 'idle' && c.vault.length > 0 ? 'vault' : 'results')
   // Google·OSM 검색에 없는 장소를 사용자가 직접 입력한다. 좌표는 선택이며 없으면 위치 미확인으로 저장한다.
   const [direct, setDirect] = useState({ name: '', address: '', category: '' as Cat | '', lat: '', lng: '' })
   const [directBusy, setDirectBusy] = useState(false)
@@ -565,41 +564,23 @@ function PlaceTab({ c, explore, more, onLoadMore, openOnly, setOpenOnly, selecte
     setStalled(false)
     loadMoreRef.current()
   }, [peek, view, explore.status, more, explore.items.length, visible.length, openOnly])
-  // explore가 바뀔 때마다 실행되는 콜백: 결과 탭으로 되돌림
-  useEffect(() => setView('results'), [explore]) // 새 검색이 오면 항상 결과 탭을 앞으로 보여줌
+  // 새 검색이 시작되거나 완료되었을 때만 결과 탭으로 전환한다 (초기 idle 때는 저장한 장소 우선).
+  useEffect(() => {
+    if (explore.status !== 'idle') setView('results')
+  }, [explore])
+  const linkImportNode = (
+    <LinkImport trip={c.trip} day={c.day} search={c.search} initialUrl={initialLink} onInitialConsumed={onInitialLinkConsumed} add={(place, d, alias) => {
+      c.addItem({ id: uid(), kind: 'place', placeId: place.id, ...(alias ? { alias } : {}) }, d, alias ?? place.name)
+    }} />
+  )
   return (
     <>
-      {/* 구글 지도 공유 링크: 현재 선택된 일차를 기본값으로 바로 추가한다. */}
-      <LinkImport trip={c.trip} day={c.day} search={c.search} initialUrl={initialLink} onInitialConsumed={onInitialLinkConsumed} add={(place, d, alias) => {
-        c.addItem({ id: uid(), kind: 'place', placeId: place.id, ...(alias ? { alias } : {}) }, d, alias ?? place.name)
-      }} />
-      {/* 검색에 없는 장소도 일정에 남길 수 있다. 좌표가 없으면 임의 좌표 없이 '위치 미확인'으로 저장한다. */}
-      <details className="direct-place">
-        <summary>목록에 없는 장소 직접 등록</summary>
-        <form className="form add-form" onSubmit={submitDirect}>
-          <Field label="장소 이름 (필수)"><input value={direct.name} onChange={e => setDirect({ ...direct, name: e.target.value })} maxLength={120} required placeholder="예: 숙소 근처 작은 우동집" /></Field>
-          <Field label="주소 (선택)"><input value={direct.address} onChange={e => setDirect({ ...direct, address: e.target.value })} maxLength={300} placeholder="확인한 주소만 입력" /></Field>
-          <Field label="카테고리 (선택)">
-            <select value={direct.category} onChange={e => setDirect({ ...direct, category: e.target.value as Cat | '' })}>
-              <option value="">선택 안 함</option>
-              {CATS.map(k => <option key={k.id} value={k.id}>{k.label}</option>)}
-            </select>
-          </Field>
-          <Field label="위도 (선택)"><input type="number" step="any" value={direct.lat} onChange={e => setDirect({ ...direct, lat: e.target.value })} placeholder="예: 35.6812" /></Field>
-          <Field label="경도 (선택)"><input type="number" step="any" value={direct.lng} onChange={e => setDirect({ ...direct, lng: e.target.value })} placeholder="예: 139.7671" /></Field>
-          {directError && <p className="error" role="alert">{directError}</p>}
-          <p className="hint">좌표를 모르면 비워 두세요. 일정·메모는 저장되고 지도에는 임의 위치를 찍지 않아요.</p>
-          <div className="form-actions"><button className="btn primary" disabled={directBusy || !direct.name.trim()}>{directBusy ? '저장 중…' : '이 장소를 일정에 추가'}</button></div>
-        </form>
-      </details>
-      {/* 서브 탭 버튼 묶음 */}
+      {initialLink && linkImportNode}
+      {/* 서브 탭 버튼 묶음: 내가 저장한 장소 우선 */}
       <div className="tabs sub" role="tablist" aria-label="장소 목록">
-        {/* 탐색 결과 탭 버튼 */}
+        <button type="button" role="tab" aria-selected={view === 'vault'} className={view === 'vault' ? 'on' : ''} onClick={() => setView('vault')}>내가 저장한 장소 {c.vault.length}</button>
         <button type="button" role="tab" aria-selected={view === 'results'} className={view === 'results' ? 'on' : ''} onClick={() => setView('results')}>탐색 결과 {explore.items.length || ''}</button>
-        {/* Hot Pepper 탭: 일본 지역 실시간 조회, 저장·일정 추가 없음 */}
         <button type="button" role="tab" aria-selected={view === 'hotpepper'} className={view === 'hotpepper' ? 'on' : ''} onClick={() => setView('hotpepper')}>Hot Pepper</button>
-        {/* 보관함 탭 버튼 */}
-        <button type="button" role="tab" aria-selected={view === 'vault'} className={view === 'vault' ? 'on' : ''} onClick={() => setView('vault')}>보관함 {c.vault.length}</button>
       </div>
 
       {/* 결과 탭일 때만 렌더링 */}
@@ -656,8 +637,31 @@ function PlaceTab({ c, explore, more, onLoadMore, openOnly, setOpenOnly, selecte
       {/* Hot Pepper 탭: 실시간 조회 결과만 표시하고 저장 동작은 제공하지 않는다. */}
       {view === 'hotpepper' && <HotPepperTab search={c.hotPepperSearch} />}
 
-      {/* 보관함 탭: 비어있지 않으면 목록, 비어있으면 안내 (삼항 연산자) */}
+      {/* 저장한 장소 탭 */}
       {view === 'vault' && <VaultView c={c} />}
+      {/* 링크 가져오기 및 직접 등록 도구는 저장 목록/검색 결과 아래에 둔다. */}
+      <div className="place-extra-tools">
+        {!initialLink && linkImportNode}
+        {/* 검색에 없는 장소도 일정에 남길 수 있다. 좌표가 없으면 임의 좌표 없이 '위치 미확인'으로 저장한다. */}
+        <details className="direct-place">
+          <summary>목록에 없는 장소 직접 등록</summary>
+          <form className="form add-form" onSubmit={submitDirect}>
+            <Field label="장소 이름 (필수)"><input value={direct.name} onChange={e => setDirect({ ...direct, name: e.target.value })} maxLength={120} required placeholder="예: 숙소 근처 작은 우동집" /></Field>
+            <Field label="주소 (선택)"><input value={direct.address} onChange={e => setDirect({ ...direct, address: e.target.value })} maxLength={300} placeholder="확인한 주소만 입력" /></Field>
+            <Field label="카테고리 (선택)">
+              <select value={direct.category} onChange={e => setDirect({ ...direct, category: e.target.value as Cat | '' })}>
+                <option value="">선택 안 함</option>
+                {CATS.map(k => <option key={k.id} value={k.id}>{k.label}</option>)}
+              </select>
+            </Field>
+            <Field label="위도 (선택)"><input type="number" step="any" value={direct.lat} onChange={e => setDirect({ ...direct, lat: e.target.value })} placeholder="예: 35.6812" /></Field>
+            <Field label="경도 (선택)"><input type="number" step="any" value={direct.lng} onChange={e => setDirect({ ...direct, lng: e.target.value })} placeholder="예: 139.7671" /></Field>
+            {directError && <p className="error" role="alert">{directError}</p>}
+            <p className="hint">좌표를 모르면 비워 두세요. 일정·메모는 저장되고 지도에는 임의 위치를 찍지 않아요.</p>
+            <div className="form-actions"><button className="btn primary" disabled={directBusy || !direct.name.trim()}>{directBusy ? '저장 중…' : '이 장소를 일정에 추가'}</button></div>
+          </form>
+        </details>
+      </div>
     </>
   )
 }
@@ -729,7 +733,7 @@ function VaultView({ c }: { c: Ctx }) {
     setName(''); setCol(id)
     c.say(`‘${n}’ 컬렉션을 만들었어요. 장소 카드에서 눌러 담아보세요`)
   }
-  if (!c.vault.length) return <p className="empty">보관함이 비어 있어요. 탐색 결과에서 <b>보관함에 저장</b>을 눌러보세요.</p>
+  if (!c.vault.length) return <p className="empty">저장한 장소가 아직 없어요. 탐색 결과에서 <b>저장</b>을 눌러보세요.</p>
   return (
     <>
       <div className="vault-tools">
@@ -1101,8 +1105,6 @@ function ItemEdit({ c, day, id, close }: { c: Ctx; day: number; id: string; clos
   const save = (ev: FormEvent) => {
     // 기본 동작 방지
     ev.preventDefault()
-    // 가게 이름은 필수. 폼 검증과 별개로 한 번 더 막는다.
-    if (item.kind === 'place' && !alias.trim()) return
     // 다른 일차로 옮기는데 같은 Place ID 가 이미 있으면 저장하지 않고 이유를 보여준다.
     if (item.kind === 'place' && to !== day && c.trip.days[to]?.some(x => x.kind === 'place' && x.placeId === item.placeId)) {
       setDayError(`${to + 1}일차에 같은 장소가 이미 있어요. 다른 일차를 선택해 주세요.`)
@@ -1120,8 +1122,7 @@ function ItemEdit({ c, day, id, close }: { c: Ctx; day: number; id: string; clos
       const it = list[i]
       // 장소 항목이면 별칭·시간·메모 갱신
       if (it.kind === 'place') {
-        // 가게 이름은 필수. 빈 값으로 저장해 이름을 지우지 않는다.
-        it.alias = alias.trim()
+        if (alias.trim()) it.alias = alias.trim(); else delete it.alias
         // 방문 시간은 24시간 형식일 때만 저장한다. 비우면 고정이 해제된다.
         if (/^([01]?\d|2[0-3]):[0-5]\d$/.test(time.trim())) it.time = time.trim()
         else delete it.time
@@ -1172,17 +1173,17 @@ function ItemEdit({ c, day, id, close }: { c: Ctx; day: number; id: string; clos
               : <p className="error">장소 정보를 불러오지 못했어요. 메모와 시간은 그대로 있어요. <button type="button" className="link" onClick={() => retry(item.placeId)}>다시 시도</button></p>)}
           </div>
           {/* 별칭 입력 */}
-          <Field label="가게 이름 (필수)"><input value={alias} onChange={ev => setAlias(ev.target.value)} maxLength={80} placeholder="가게 이름을 입력하세요" required /></Field>
+          <Field label="가게 이름 (선택)"><input value={alias} onChange={ev => setAlias(ev.target.value)} maxLength={80} placeholder="장소 이름 자동 표시" /></Field>
           {/* 방문 시간·체류: 입력한 시간은 최적화에서 절대 순서를 바꾸지 않는 고정 일정이 된다. */}
           <div className="field-row">
             <Field label="방문 시간 (선택)"><input type="time" value={time} onChange={ev => setTime(ev.target.value)} /></Field>
-            <Field label="체류 시간 (분)"><input type="number" min={1} max={1440} step={5} value={stay} onChange={ev => setStay(ev.target.value)} placeholder="카테고리 기본" /></Field>
+            <Field label="체류 시간 (분)"><input type="number" min={1} max={1440} step={1} value={stay} onChange={ev => setStay(ev.target.value)} placeholder="카테고리 기본" /></Field>
           </div>
           <p className="hint">방문 시간을 입력하면 예약으로 보고 동선 최적화에서 순서를 고정해요.</p>
-          {/* 일정에 있는 장소를 보관함(즐겨찾기)에 저장 */}
-          <button type="button" className={'btn' + (c.vault.some(v => v.placeId === item.placeId) ? ' on' : '')} disabled={c.vault.some(v => v.placeId === item.placeId) || !alias.trim()}
-            onClick={() => { c.up((_, s) => saveToVault(s.vault, { placeId: item.placeId, alias: alias.trim() })); c.say('보관함에 저장했어요') }}>
-            {c.vault.some(v => v.placeId === item.placeId) ? '보관함에 저장됨' : '보관함에 저장'}
+          {/* 일정에 있는 장소를 저장 목록에 저장 */}
+          <button type="button" className={'btn act-heart' + (c.vault.some(v => v.placeId === item.placeId) ? ' on' : '')} disabled={c.vault.some(v => v.placeId === item.placeId) || !alias.trim()}
+            onClick={() => { c.up((_, s) => saveToVault(s.vault, { placeId: item.placeId, alias: alias.trim() })); c.say('장소를 저장했어요') }}>
+            <Icon d={I.heart} size={15} /><span>{c.vault.some(v => v.placeId === item.placeId) ? '저장됨' : '저장'}</span>
           </button>
         </>
       )}
@@ -1196,7 +1197,7 @@ function ItemEdit({ c, day, id, close }: { c: Ctx; day: number; id: string; clos
         {/* 삭제 버튼: 해당 항목 제거 후 시트 닫기 */}
         <Del onDelete={() => { c.up(t => { t.days[day] = t.days[day].filter(x => x.id !== id) }); close() }} />
         {/* 저장 버튼 */}
-        <button className="btn primary" disabled={item.kind === 'place' && !alias.trim()}>저장</button>
+        <button className="btn primary">저장</button>
       </div>
     </form>
   )

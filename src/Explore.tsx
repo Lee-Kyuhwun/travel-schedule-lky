@@ -243,7 +243,7 @@ function PopularPlaces({ state, update, onOpenCity }: { state: AppState; update:
     const key = `${pick.id}:${cat}`
     setData(d => ({ ...d, [key]: 'loading' }))
     try {
-      const list = sortResults(await searchPopular(cat, cityView(pick)), cat)
+      const list = sortResults(cityTravelResults(await searchPopular(cat, cityView(pick))), cat)
       remember(list)
       setData(d => ({ ...d, [key]: list }))
       setFail('')
@@ -492,15 +492,15 @@ function CityPlace({ place: p, trips, saved, onSave, onAdd, onOpen, entry }: {
         ? <p className="hint">{PLACE_QUOTA_MESSAGE}</p>
         : <p className="error">장소 정보를 불러오지 못했어요. <button type="button" className="link" onClick={() => retry(p.id)}>다시 시도</button></p>)}
       <div className="pcard-acts">
-        <button type="button" className={'btn' + (saved ? ' on' : '')} aria-pressed={saved}
+        <button type="button" className={'btn act-heart' + (saved ? ' on' : '')} aria-pressed={saved}
           onClick={() => {
             if (saved) { onSave(); return }
             const name = alias.trim()
             if (!name) { setAdding(false); setSavingName(true); return }
             onSave(name)
-          }}>{saved ? '저장됨' : '보관함에 저장'}</button>
+          }}><Icon d={I.heart} size={15} /><span>{saved ? '저장됨' : '저장'}</span></button>
         {trips.length > 0 && (
-          <button type="button" className="btn strong" aria-expanded={adding} onClick={() => { setDone(false); setSavingName(false); setAdding(a => !a) }}>일정에 추가</button>
+          <button type="button" className="btn strong" aria-expanded={adding} onClick={() => { setDone(false); setSavingName(false); setAdding(a => !a) }}>+ 일정 추가</button>
         )}
       </div>
       {savingName && !saved && (
@@ -516,13 +516,13 @@ function CityPlace({ place: p, trips, saved, onSave, onAdd, onOpen, entry }: {
           </label>
           <div className="form-actions">
             <button type="button" className="btn" onClick={() => setSavingName(false)}>취소</button>
-            <button className="btn primary" disabled={!alias.trim()}>보관함에 저장</button>
+            <button className="btn primary" disabled={!alias.trim()}>저장</button>
           </div>
         </form>
       )}
       {/* 일정 추가: 여행 → 일차를 고르고 한 번에 넣는다 */}
       {adding && trip && (
-        <form className="form add-form" onSubmit={e => { e.preventDefault(); const name = alias.trim(); if (!name) return; onAdd(trip.id, Math.min(day, trip.days.length - 1), name); setDone(true); setAdding(false); setAlias('') }}>
+        <form className="form add-form" onSubmit={e => { e.preventDefault(); const name = alias.trim(); onAdd(trip.id, Math.min(day, trip.days.length - 1), name); setDone(true); setAdding(false); setAlias('') }}>
           <div className="grid2">
             <label className="field"><span>여행</span>
               <select value={tripId} onChange={e => { setTripId(e.target.value); setDay(0) }}>
@@ -535,12 +535,12 @@ function CityPlace({ place: p, trips, saved, onSave, onAdd, onOpen, entry }: {
               </select>
             </label>
           </div>
-          <label className="field"><span>가게 이름 (필수)</span>
-            <input value={alias} onChange={e => setAlias(e.target.value)} maxLength={80} placeholder="가게 이름을 입력하세요" required />
+          <label className="field"><span>가게 별칭 (선택)</span>
+            <input value={alias} onChange={e => setAlias(e.target.value)} maxLength={80} placeholder="장소 이름 자동 표시" />
           </label>
           <div className="form-actions">
             <button type="button" className="btn" onClick={() => setAdding(false)}>취소</button>
-            <button className="btn primary" disabled={!alias.trim()}>이 일차에 추가</button>
+            <button className="btn primary">이 일차에 추가</button>
           </div>
         </form>
       )}

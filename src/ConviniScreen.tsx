@@ -89,7 +89,7 @@ function ProductCard({ product, trip, onOpen, onQuickAdd }: {
       </button>
       <div className="cv-card-actions">
         <button type="button" className={'cv-add' + (added ? ' on' : '')} aria-pressed={added} onClick={onQuickAdd} disabled={added}>
-          <Icon d={added ? I.check : I.plus} size={16} />{added ? '담음' : '담기'}
+          <Icon d={added ? I.check : I.plus} size={16} />{added ? '담음' : '사올 것 담기'}
         </button>
         <button type="button" className="cv-detail" onClick={onOpen}>상세</button>
       </div>
@@ -394,13 +394,13 @@ function ProductDialog({ product, trip, update, onClose, onOpenShopping }: {
         {product.photo && <p className="cv-credit">{product.photoCredit}{product.photoNote && <> · {product.photoNote}</>}</p>}
 
         <div className="cv-add-box">
-          <h3>사올 것에 담기</h3>
+          <h3>사올 것 담기</h3>
           <div className="cv-add-fields">
             <label>메모<input value={memo} onChange={e => setMemo(e.target.value)} maxLength={1000} placeholder="색상·요청 사항 (선택)" /></label>
           </div>
           <p className="hint">일본어 상품명과 원본 링크도 함께 저장돼요. 메모는 리스트에서 고칠 수 있어요.</p>
           <div className="cv-dialog-actions">
-            <Button variant="primary" onClick={add} disabled={already}>{already ? '이미 담았어요' : '사올 것에 담기'}</Button>
+            <Button variant="primary" onClick={add} disabled={already}>{already ? '이미 담았어요' : '사올 것 담기'}</Button>
             <Button onClick={onOpenShopping}>사올 것 리스트 열기</Button>
           </div>
           {already && <p className="hint">같은 상품은 중복으로 담지 않아요. 리스트에서 메모를 수정할 수 있어요.</p>}

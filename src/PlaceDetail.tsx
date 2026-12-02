@@ -106,7 +106,7 @@ export function PlaceDetail({ place: p, alias, saved, onToggleSave, onClose, add
   const [entryName, setEntryName] = useState(alias ?? '')
   // 다른 장소로 바뀌면 입력값을 그 장소의 별칭으로 되돌린다.
   useEffect(() => { setEntryName(alias ?? '') }, [p.id, alias])
-  // 이름 입력이 필요한 동작: 새로 보관함에 저장하거나 일정에 추가할 때
+  // 저장 또는 일정 추가에 별칭을 입력할 수 있다.
   const needsName = (!saved && !!onToggleSave) || (!!add && !inPlan)
   // Google 사진이 없을 때(데모 키 포함) Wikimedia Commons 에서 장소 사진을 찾는다.
   // 훅이므로 조건문 밖(컴포넌트 최상위)에서 호출한다.
@@ -260,12 +260,12 @@ export function PlaceDetail({ place: p, alias, saved, onToggleSave, onClose, add
           : <p className="hint">장소 정보를 불러오지 못했어요. <button type="button" className="link" onClick={() => retryDetail(p.id, p.country)}>다시 시도</button></p>
       )}
 
-      {/* ② 이름·일차 입력 (저장·일정 추가에 필요할 때만). Google 이름은 자동으로 채우지 않는다. */}
+      {/* ② 별칭과 일차 입력. Google 이름은 저장하지 않는다. */}
       {(needsName || (add && !inPlan)) && (
         <div className="pd-entry">
           {needsName && (
             <input className="pd-name" value={entryName} onChange={e => setEntryName(e.target.value)}
-              maxLength={80} placeholder="가게 이름" aria-label="저장할 가게 이름" />
+              maxLength={80} placeholder="가게 별칭 (선택)" aria-label="가게 별칭 (선택)" />
           )}
           {add && !inPlan && (
             <select className="pd-day" aria-label="추가할 일차" value={add.value} onChange={e => add.onChange(+e.target.value)}>
@@ -275,17 +275,17 @@ export function PlaceDetail({ place: p, alias, saved, onToggleSave, onClose, add
         </div>
       )}
 
-      {/* ③ 액션 줄: 저장 · 일정 추가 · 공유 (트리플의 저장하기·일정추가·공유하기 줄. 리뷰쓰기는 자체 리뷰가 없어 두지 않는다) */}
+      {/* ③ 액션 줄: 저장 · + 일정 추가 · 공유 (트리플의 저장하기·일정추가·공유하기 줄. 리뷰쓰기는 자체 리뷰가 없어 두지 않는다) */}
       <div className="pd-actbar">
         {onToggleSave && (
-          <button type="button" className={saved ? 'on' : ''} aria-pressed={!!saved}
+          <button type="button" className={'act-heart' + (saved ? ' on' : '')} aria-pressed={!!saved}
             disabled={!saved && !entryName.trim()} onClick={() => onToggleSave(entryName.trim() || undefined)}>
-            <Icon d={I.bookmark} size={22} /><span>{saved ? '저장됨' : '저장'}</span>
+            <Icon d={I.heart} size={22} /><span>{saved ? '저장됨' : '저장'}</span>
           </button>
         )}
         {add && !inPlan && (
-          <button type="button" disabled={!entryName.trim()} onClick={() => add.onSubmit(entryName.trim())}>
-            <Icon d={I.cal} size={22} /><span>일정 추가</span>
+          <button type="button" onClick={() => add.onSubmit(entryName.trim())}>
+            <Icon d={I.cal} size={22} /><span>+ 일정 추가</span>
           </button>
         )}
         <button type="button" onClick={() => void share(title, placeUrl(p), setShareMsg)}>

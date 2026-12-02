@@ -20,6 +20,7 @@ import { getSupabase } from './lib/supabase/client'
 
 // 예전(로그인 도입 전) 브라우저 저장 키. 첫 로그인 때 한 번만 계정으로 옮긴다.
 const LEGACY_KEY = 'pinlog.v2'
+const GUEST_KEY = 'pinlog.guest.v1'
 // 빈 초기 상태 (Java 의 빈 DTO)
 const EMPTY: AppState = { version: 2, trips: [], vault: [], collections: [] }
 
@@ -56,6 +57,8 @@ export function useStore() {
   const [status, setStatus] = useState<SyncStatus>('loading')
   const [error, setError] = useState('')
   const [email, setEmail] = useState('')
+  const [guest, setGuest] = useState(false)
+  const guestRef = useRef(false)
   // synced: 마지막으로 DB 와 같았던 스냅샷. 저장할 차이를 계산하고, 실패 시 되돌릴 기준이 된다.
   const synced = useRef<AppState>(EMPTY)
   // latest: 비동기 코드에서 "지금" 상태를 읽기 위한 참조 (렌더마다 갱신)
@@ -100,8 +103,20 @@ export function useStore() {
       try {
         const db = getSupabase()
         const { data: { user } } = await db.auth.getUser()
-        // 세션이 없으면 로그인 화면으로 (평소에는 proxy.ts 가 먼저 막는다)
-        if (!user) { location.assign('/login'); return }
+        // 비로그인 데이터는 계정 데이터와 별도의 브라우저 저장소에 둔다.
+        if (!user) {
+          if (process.env.NEXT_PUBLIC_GUEST_ACCESS === 'false') { location.assign('/login'); return }
+          const raw = localStorage.getItem(GUEST_KEY)
+          const loaded = raw ? validateState(JSON.parse(raw)) : structuredClone(EMPTY)
+          if (!alive) return
+          guestRef.current = true
+          setGuest(true)
+          synced.current = loaded
+          ready.current = true
+          setState(loaded)
+          setStatus('saved')
+          return
+        }
         const loaded = await loadState(db)
         if (!alive) return
         userId.current = user.id
@@ -156,6 +171,19 @@ export function useStore() {
   const flush = useCallback(async () => {
     if (busy.current || !ready.current) return
     busy.current = true
+    if (guestRef.current) {
+      try {
+        localStorage.setItem(GUEST_KEY, JSON.stringify(latest.current))
+        synced.current = latest.current
+        setError('')
+        setStatus('saved')
+      } catch {
+        setState(synced.current)
+        setError('이 기기에 저장하지 못해 변경을 되돌렸어요. 저장 공간을 확인해 주세요.')
+        setStatus('error')
+      } finally { busy.current = false }
+      return
+    }
     const db = getSupabase()
     try {
       // 저장하는 동안 사용자가 또 고치면 한 번 더 돈다
@@ -265,5 +293,5 @@ export function useStore() {
   // (effect 에서 바꾸면 한 박자 늦어, 그 사이 새로고침하면 '저장됨' 을 믿고 변경을 잃을 수 있다)
   const shown: SyncStatus = status === 'saved' && state !== synced.current ? 'saving' : status
 
-  return { state, update, replace, status: shown, error, email, signOut }
+  return { state, update, replace, status: shown, error, email, signOut, guest }
 }

@@ -1,16 +1,38 @@
-import { useMemo, useState } from 'react'
-import data from './japanShopping.json'
+import { useEffect, useMemo, useState } from 'react'
+import { getSupabase } from './lib/supabase/client'
+import type { Json } from './lib/database.types'
 import { uid, type AppState, type Trip } from './logic'
 import { Button, EmptyState, Modal, PlaceCard, PlaceList, SearchInput, Toast } from './ui'
 
-type Product = (typeof data)[number]
-const regions = [...new Set(data.flatMap(p => p.region))]
+type Product = { no: number; kr: string; jp: string; store: string; badge: string; price: string; desc: string; region: string[]; cat?: string; brand?: string; avail?: string; storage?: string; serve?: string; korea?: string; why?: string; pros?: string; cons?: string; src?: string }
+function isProduct(value: Json): value is Product & { [key: string]: Json | undefined } {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false
+  return typeof value.no === 'number' && ['kr', 'jp', 'store', 'badge', 'price', 'desc'].every(k => typeof value[k] === 'string') &&
+    Array.isArray(value.region) && value.region.every(r => typeof r === 'string') &&
+    ['cat', 'brand', 'avail', 'storage', 'serve', 'korea', 'why', 'pros', 'cons', 'src'].every(k => value[k] === undefined || typeof value[k] === 'string')
+}
 const photoOf = (p: Product) => `/convini/trend-${p.no}.jpg`
-const groups = [...new Set(data.map(p => p.badge))]
 
 export function JapanShopping({ trip, update, onBack, onOpenShopping }: {
   trip: Trip; update: (fn: (s: AppState) => void) => void; onBack: () => void; onOpenShopping: () => void
 }) {
+  const [data, setData] = useState<Product[]>([])
+  const [loadStatus, setLoadStatus] = useState<'loading' | 'ready' | 'error'>('loading')
+  const [retry, setRetry] = useState(0)
+  useEffect(() => {
+    let active = true
+    setLoadStatus('loading')
+    void (async () => {
+      try {
+        const { data: rows, error } = await getSupabase().from('japan_shopping_products').select('id,data').order('id').limit(1000)
+        if (error || !rows || rows.some(row => !isProduct(row.data) || row.id !== row.data.no)) throw new Error('catalog unavailable')
+        if (active) { setData(rows.flatMap(row => isProduct(row.data) ? [row.data] : [])); setLoadStatus('ready') }
+      } catch { if (active) setLoadStatus('error') }
+    })()
+    return () => { active = false }
+  }, [retry])
+  const regions = useMemo(() => [...new Set(data.flatMap(p => p.region))], [data])
+  const groups = useMemo(() => [...new Set(data.map(p => p.badge))], [data])
   const [query, setQuery] = useState('')
   const [region, setRegion] = useState('전체')
   const [group, setGroup] = useState('전체')
@@ -21,7 +43,7 @@ export function JapanShopping({ trip, update, onBack, onOpenShopping }: {
     const term = query.toLowerCase().replace(/\s/g, '')
     return data.filter(p => (region === '전체' || p.region.includes(region)) && (group === '전체' || p.badge === group) &&
       [p.kr, p.jp, p.store, p.badge, p.cat ?? '', p.brand ?? ''].some(v => v.toLowerCase().replace(/\s/g, '').includes(term)))
-  }, [query, region, group])
+  }, [data, query, region, group])
   const add = (p: Product) => {
     if (trip.shopping.some(x => x.text === p.kr)) { setNotice('이미 사올 것에 담긴 상품이에요.'); return }
     update(s => {
@@ -44,8 +66,10 @@ export function JapanShopping({ trip, update, onBack, onOpenShopping }: {
       <label htmlFor="shopping-region">지역</label><select id="shopping-region" value={region} onChange={e => { setRegion(e.target.value); setLimit(30) }}><option>전체</option>{regions.map(r => <option key={r}>{r}</option>)}</select>
       <label htmlFor="shopping-group">매장·종류</label><select id="shopping-group" value={group} onChange={e => { setGroup(e.target.value); setLimit(30) }}><option>전체</option>{groups.map(g => <option key={g}>{g}</option>)}</select>
     </div></div>
-    <p role="status">{results.length}개 상품</p>
-    {results.length ? <PlaceList label="쇼핑 상품">{results.slice(0, limit).map(p => <PlaceCard key={p.no} media={<img src={photoOf(p)} alt="" loading="lazy" />} title={p.kr} meta={`${p.badge} · ${p.price || '가격 미확인'}`} description={p.jp} onOpen={() => setDetail(p)} action={<Button onClick={() => add(p)} disabled={trip.shopping.some(x => x.text === p.kr)}>{trip.shopping.some(x => x.text === p.kr) ? '담음' : '담기'}</Button>} />)}</PlaceList> : <EmptyState title="조건에 맞는 상품이 없어요." />}
+    {loadStatus === 'loading' && <p role="status">상품을 불러오는 중…</p>}
+    {loadStatus === 'error' && <EmptyState title="상품을 불러오지 못했어요." description="잠시 후 다시 시도해 주세요." action={<Button onClick={() => setRetry(n => n + 1)}>다시 시도</Button>} />}
+    {loadStatus === 'ready' && <p role="status">{results.length}개 상품</p>}
+    {loadStatus === 'ready' && (results.length ? <PlaceList label="쇼핑 상품">{results.slice(0, limit).map(p => <PlaceCard key={p.no} media={<img src={photoOf(p)} alt="" loading="lazy" />} title={p.kr} meta={`${p.badge} · ${p.price || '가격 미확인'}`} description={p.jp} onOpen={() => setDetail(p)} action={<Button onClick={() => add(p)} disabled={trip.shopping.some(x => x.text === p.kr)}>{trip.shopping.some(x => x.text === p.kr) ? '담음' : '담기'}</Button>} />)}</PlaceList> : <EmptyState title="조건에 맞는 상품이 없어요." />)}
     {limit < results.length && <Button onClick={() => setLimit(n => n + 30)}>더 보기</Button>}
     {detail && <Modal label={`${detail.kr} 상세`} onClose={() => setDetail(null)}>
       <div className="cv-photo cv-photo-lg"><img src={photoOf(detail)} alt={`${detail.kr} 상품 사진`} /></div>

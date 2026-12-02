@@ -124,7 +124,8 @@ test('가격·환율·출시일 표시는 확인된 값만 계산한다', () => 
 })
 
 test('첨부 쇼핑 상품마다 JPEG 사진이 있다', () => {
-  const products: { no: number }[] = JSON.parse(readFileSync(new URL('./japanShopping.json', import.meta.url), 'utf8'))
+  const sql = readFileSync(new URL('../supabase/manual/japan_shopping_catalog.sql', import.meta.url), 'utf8')
+  const products: { no: number }[] = JSON.parse(sql.split('$pinlog$')[1])
   assert.equal(products.length, 703)
   for (const product of products) {
     const image = readFileSync(`public/convini/trend-${product.no}.jpg`)

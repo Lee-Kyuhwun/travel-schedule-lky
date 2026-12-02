@@ -1,7 +1,7 @@
 /**
- * @file proxy.ts — Next.js 16 의 프록시(예전 middleware). 모든 요청 앞에서 세션 갱신·접근 차단
+ * @file proxy.ts — Next.js 16 의 프록시(예전 middleware). 모든 요청 앞에서 세션 갱신·API 접근 차단
  *
- * 역할: ① 만료된 Supabase 세션 토큰을 쿠키에 갱신 ② 비로그인 사용자를 /login 으로 리다이렉트.
+ * 역할: ① 만료된 Supabase 세션 토큰을 쿠키에 갱신 ② 보호 API를 차단하고 비로그인 페이지 접근을 임시 허용.
  * 의존성: `@supabase/ssr`(쿠키 기반 서버 클라이언트), `lib/supabase/env.ts`.
  * 데이터 흐름: 요청 → getUser() 로 토큰 검증(인증 서버 왕복) → 통과/리다이렉트 → 라우트/페이지.
  * Java 대응: Spring Security 의 OncePerRequestFilter + SecurityFilterChain. `config.matcher` 는 필터 제외 패턴이다.
@@ -9,7 +9,7 @@
  */
 
 // Next.js 16 의 proxy (예전 middleware.ts). 모든 요청 앞에서 실행된다 (Spring 의 OncePerRequestFilter).
-// 역할: ① 만료된 세션 토큰 갱신 ② 비로그인 사용자를 /login 으로 보냄.
+// 비로그인 페이지는 임시 허용하고 보호 API는 인증을 유지한다.
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 import { supabaseEnv } from './lib/supabase/env'
@@ -57,8 +57,8 @@ export async function proxy(request: NextRequest) {
   }
 
   const isPublic = PUBLIC.some(p => path === p || path.startsWith(p + '/'))
-  // 비로그인 + 보호 경로 → 로그인 화면으로
-  if (!user && !isPublic) {
+  // 보호 API와 게스트 모드 해제 시 비로그인 요청을 로그인으로 보낸다.
+  if (!user && !isPublic && (path.startsWith('/api/') || process.env.NEXT_PUBLIC_GUEST_ACCESS === 'false')) {
     const to = request.nextUrl.clone()
     to.pathname = '/login'
     to.search = ''

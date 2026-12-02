@@ -2,14 +2,14 @@
 title: 첨부 일본 쇼핑 목록
 type: feature
 updated: 2026-12-02
-sources: [src/JapanShopping.tsx, src/japanShopping.json, src/App.tsx, src/ConviniScreen.tsx, public/convini/, src/convini.test.ts, src/logic.test.ts, tests/e2e/japan-shopping.spec.ts]
+sources: [src/JapanShopping.tsx, supabase/manual/japan_shopping_catalog.sql, src/App.tsx, src/ConviniScreen.tsx, public/convini/, src/convini.test.ts, src/logic.test.ts, tests/e2e/japan-shopping.spec.ts]
 ---
 
 # 첨부 일본 쇼핑 목록
 
 사용자가 제공한 `japan_sns_trends-3.html`에는 화면의 403개 표기와 달리 상품 703개가 있다. `ITEMS`의 703개와 추출 JSON을 비교해 이미지와 브라우저 체크 상태를 제외한 모든 필드가 일치하며 상품 번호가 중복되지 않음을 확인했다.
 
-여행 홈의 편의점 영역에서 별도 쇼핑 목록을 연다. 이름·매장 검색, 지역·매장/종류 필터, 30개씩 더 보기, 상세와 기존 사올 것 담기를 제공한다. 중복은 상품명으로 막고 일본어 이름을 메모에 넣는다. 기존 편의점 카탈로그는 공식 확인 데이터이므로 출처가 다른 목록과 섞지 않았다. 카탈로그는 별도 화면 진입 시 로드한다.
+여행 홈의 편의점 영역에서 별도 쇼핑 목록을 연다. 이름·매장 검색, 지역·매장/종류 필터, 30개씩 더 보기, 상세와 기존 사올 것 담기를 제공한다. 중복은 상품명으로 막고 일본어 이름을 메모에 넣는다. 기존 편의점 카탈로그는 공식 확인 데이터이므로 출처가 다른 목록과 섞지 않았다. 카탈로그는 별도 화면 진입 시 Supabase에서 조회한다.
 
 첨부 자료의 가격·설명·판매·SNS 인기·반입 가능 여부는 독립 검증하지 않았다. 화면에 미확인 사실을 명시하고 가격은 사올 것 합계에 자동 입력하지 않는다. 490개 항목의 참고 링크는 상품별 페이지가 아닌 경우도 있어 공식 검증 출처로 표시하지 않는다. 사용자 요청에 따라 HTML에 포함된 JPEG 703개를 추출해 목록·상세·사올 것에 연결했다. 사진별 출처와 저작권·재사용 허가는 미확인이다. 213개 항목에는 참고 링크가 없다. 실시간 판매·재고 확인 및 사진 권리 확인은 미수행이다.
 
@@ -20,3 +20,10 @@ sources: [src/JapanShopping.tsx, src/japanShopping.json, src/App.tsx, src/Convin
 - 첨부 이미지 703개를 `public/convini/trend-{번호}.jpg`에 원본 그대로 저장(합계 13,136,946 bytes)하고 목록 썸네일·상세 사진으로 표시한다. 사올 것에는 기존 검증이 허용하는 같은 경로를 저장한다.
 - 703개 파일을 원본과 바이트 단위로 비교했다. JPEG 시작·끝과 기존 상태 검증 경로 보존을 단위 테스트로 확인한다. 브라우저 fixture에서 첫 사진의 실제 로딩과 상세 연결을 확인했다.
 - 대안인 base64를 앱 데이터 번들에 포함하는 방식은 초기 전송 부담이 커서 제외했다. 목록 사진은 지연 로딩한다. 사진 출처·라이선스 및 운영 DB 저장은 미확인이다.
+
+## DB 카탈로그와 비로그인 이용 (2026-12-02)
+
+- `supabase/manual/japan_shopping_catalog.sql`은 독립 `japan_shopping_products` 테이블, RLS 읽기 정책과 상품 703개를 한 트랜잭션으로 준비한다. 사용자별 `shopping_items`와 분리한다. 703개의 모든 비이미지 필드를 `data` JSONB에 보존하고 `id`를 기본키로 쓴다. SQL 재실행은 기존 ID를 덮어쓰지 않는다. 이미지 파일은 기존 `/convini/` 경로에 남는다.
+- 기존 JSON과 SQL의 703개 레코드를 비교해 일치함을 확인한 후 앱의 정적 JSON을 제거했다. 앱은 DB를 조회하며 실패하면 오류와 재시도를 제공한다. SQL 적용 전에는 상품 목록이 로드되지 않는다. SQL은 수동 실행용이다. 2026-12-02 운영 Supabase SQL Editor에서 테이블과 기존 703개 행을 확인해 중복 실행하지 않았다. SQL을 실행하기 전 DB 백업 및 읽기 권한을 검토해야 한다.
+- 임시로 비로그인 페이지 접근을 허용한다. 기존 보호 API와 개인 데이터 RLS는 유지하며 비로그인 여행은 별도 `pinlog.guest.v1` 브라우저 저장소에 둔다. 계정에 자동 이관되거나 다른 기기와 동기화되지 않는다. 저장 실패 시 변경을 되돌리고 오류를 보여준다. `NEXT_PUBLIC_GUEST_ACCESS=false`로 설정한 뒤 다시 빌드·배포하면 로그인 요구를 복원한다.
+- `npm run check` 단위 테스트 280/280, `npm run build`, `npm run wiki:check` 통과. Playwright desktop/mobile 6/6에서 모의 DB 상품·오류 및 비로그인 저장·새로고침과 보호 API 리다이렉트를 확인했다. 운영 DB 조회에서 703행·ID 1~703·ID 불일치 0, RLS 활성, anon SELECT 허용 및 INSERT 거부, anon/authenticated SELECT 정책을 확인했다. 전체 원본 값 대조 및 앱 배포 후 실제 조회는 미확인이다.

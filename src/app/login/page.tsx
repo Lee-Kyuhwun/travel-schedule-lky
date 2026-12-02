@@ -75,7 +75,9 @@ export default function LoginPage() {
 
   return (
     <main className="auth">
-      <form className="form auth-card" onSubmit={submit}>
+      {/* method/action 은 JS 없이 제출될 때의 안전장치다. 기본 GET 이면 비밀번호가 URL·로그에 남는다.
+          정상 동작에서는 submit 이 preventDefault 로 막아 Supabase SDK 로 보낸다. */}
+      <form className="form auth-card" method="post" action="/login" onSubmit={submit}>
         <Logo />
         <h1>{mode === 'in' ? '로그인' : mode === 'up' ? '회원가입' : '비밀번호 찾기'}</h1>
         <p className="hint">{mode === 'reset'

@@ -131,4 +131,3 @@ export const DESIGN_STATE: AppState = {
 }
 
 export const DESIGN_DISCOVERY = 'tests/e2e/fixtures/discovery-osaka.json'
-export const DESIGN_POIS = 'tests/e2e/fixtures/nearby-pois.json'

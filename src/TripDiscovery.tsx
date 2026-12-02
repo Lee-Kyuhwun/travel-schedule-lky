@@ -190,6 +190,7 @@ export function DiscoveryCard({ spot, reason, rank, variant, lead, saved, onOpen
         {reason && <p className="discover-reason">{reason}</p>}
         {variant !== 'grid' && variant !== 'rail' && <p className="discover-card-intro">{spot.intro}</p>}
         {video && <a className="discover-original" href={video.url} target="_blank" rel="noreferrer">원본 영상 · {video.publisher}{video.publishedAt && ' · ' + video.publishedAt} ↗</a>}
+        {!video && spot.broadcast && <a className="discover-original" href={spot.broadcast.sourceUrl} target="_blank" rel="noreferrer">방송 원본 · {spot.broadcast.program} ↗</a>}
         <div className="discover-actions">
           <button type="button" aria-label={name + ' 저장'} aria-pressed={isSaved} onClick={() => onSave(spot)}>
             <Icon d={I.bookmark} size={16} />
@@ -198,6 +199,23 @@ export function DiscoveryCard({ spot, reason, rank, variant, lead, saved, onOpen
         </div>
       </div>
     </article>
+  )
+}
+
+/** 방송·유튜브 출연 상세: 원본 링크, 회차, 실제 방문/시식, 가격·좌표 정확도, 광고 표기 여부. */
+function BroadcastEvidence({ broadcast: b }: { broadcast: NonNullable<Spot['broadcast']> }) {
+  const coord = b.coordPrecision === 'block' ? '시장·건물 블록 좌표' : b.coordPrecision === 'secondary' ? '2차 자료 좌표' : '지번 좌표'
+  const ad = b.adDisclosure === 'ad' ? '광고·협찬 표기 있음' : b.adDisclosure === 'none' ? '광고·협찬 없음' : '광고·협찬 표기 미확인'
+  return (
+    <div className="discover-broadcast">
+      <p><b>방송·영상</b> {b.program} · {b.episode} · {b.airedAt}</p>
+      <p>{b.visit === 'meal' ? '출연자가 직접 먹은 장면 확인' : '방문 장면 확인 · 시식 장면은 방송 페이지에 미확인'} · {ad}</p>
+      <p>{b.address} · {coord}</p>
+      <p>{b.status}</p>
+      {b.priceNote && <p>가격: {b.priceNote}</p>}
+      <a href={b.sourceUrl} target="_blank" rel="noreferrer">방송 원본 보기 ↗</a>
+      {b.timestamp && <span> · 영상 {b.timestamp}</span>}
+    </div>
   )
 }
 
@@ -217,6 +235,7 @@ export function SpotEvidence({ spot, today, showPhoto }: { spot: Spot; today: st
       {showPhoto && <SpotPhoto spot={spot} className="discover-detail-photo" />}
       <p>{spot.intro}</p>
       {evidence?.reason && <p className="discover-reason">{evidence.reason}</p>}
+      {spot.broadcast && <BroadcastEvidence broadcast={spot.broadcast} />}
       <details>
         <summary>추천 출처{evidence?.checkedAt ? ' · ' + evidence.checkedAt + ' 확인' : ''}</summary>
         <ul>
@@ -490,10 +509,12 @@ export type FeedProps = {
   live?: DiscoveryFeedData
   /** 더 보기로 받은 페이지를 상위 상태(추천 목록 검색)에도 반영한다. */
   onPage?: (page: DiscoveryPage) => void
+  /** 상단 SNS NOW가 같은 원본을 보여 줄 때 같은 4:5 카드 섹션을 한 번 더 그리지 않는다. */
+  hideSocial?: boolean
 }
 
 /** 주제 바로가기 + 챕터. 첫 챕터만 즉시 렌더하고 나머지는 스크롤에 맞춰 렌더한다. */
-export function DiscoveryFeed({ city, today, rating, actions, dishes, onDish, nearby, plannedCount, courses, areas, live, onPage }: FeedProps) {
+export function DiscoveryFeed({ city, today, rating, actions, dishes, onDish, nearby, plannedCount, courses, areas, live, onPage, hideSocial }: FeedProps) {
   const [forceAll, setForceAll] = useState(false)
   const jump = (id: string) => { setForceAll(true); requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView())) }
   const sections = editorialOf(city.id)
@@ -597,11 +618,11 @@ export function DiscoveryFeed({ city, today, rating, actions, dishes, onDish, ne
           basis={dbTrending.length ? liveByCategory.get('trending')!.basis : '근거 확인'} layout="ranking" preview={5}>
           {recent.map((x, i) => <DiscoveryCard key={x.spot.key} spot={x.spot} reason={x.reason} variant="ranking" rank={i + 1} {...actions} />)}
         </DiscoveryShelf>
-        <DiscoveryShelf title="SNS에서 소개된 장소"
+        {!hideSocial && <DiscoveryShelf title="SNS에서 소개된 장소"
           criteria={dbSns.length ? liveByCategory.get('sns')!.criteria : CRITERIA.social}
           basis={dbSns.length ? liveByCategory.get('sns')!.basis : '근거 확인'} layout="social" preview={6} wide>
           {social.map(card('social'))}
-        </DiscoveryShelf>
+        </DiscoveryShelf>}
       </Chapter>}
 
       {(tabs.some(t => t.entries.length) || dishes.length > 0) && <Lazy id="discover-eat" force={forceAll}>

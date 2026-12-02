@@ -19,6 +19,9 @@ import { useCommonsPhotos } from './photos'
 import { useKoText } from './translate'
 import { useKoName } from './placeName'
 import { copyText, placeNameCopies } from './copy'
+import { canShowOpenStatus, practicalForPlace } from './placePractical'
+import { freshnessSuffix } from './freshness'
+import { formatDistance, loadNearbyAlternatives, type NearbyAlternative } from './lib/nearbyAlternatives'
 
 // 상세 카드에 필요한 값들. 일정에 추가가 필요 없는 화면(보관함)은 add 를 넘기지 않는다.
 export type PlaceDetailProps = {
@@ -83,8 +86,13 @@ export function PlaceDetail({ place: p, alias, saved, onToggleSave, onClose, add
   const summaryKo = useKoText(rd?.summary ?? p.intro)
   const gistKo = useKoText(rd?.reviewSummary?.text)
   // OSM에서 확인된 값은 Google 상세가 없어도 표시한다. 없으면 항목 자체를 숨긴다.
+  // 공식 페이지에서 확인한 실용 정보는 OSM/Google 값이 없을 때만 보완한다.
+  const practical = practicalForPlace({ id: p.id, sourceUrl: p.sourceUrl })
   const website = rd?.website ?? p.website
-  const hours = rd?.hours ?? p.openingHours
+  const hours = rd?.hours ?? p.openingHours ?? practical?.hours
+  // 영업시간을 확인하지 못한 장소는 Google 의 openNow 만으로 ‘영업 중’을 표시하지 않는다.
+  const showOpen = canShowOpenStatus(hours, openNow)
+  const priceLabel = rd?.price ?? p.priceLabel ?? practical?.price
   const tabelog = tabelogLink(p, { name: rd?.nativeName ?? p.nativeName, area: rd?.nativeArea ?? p.area })
   // 카테고리 라벨
   const cat = catOf(p.cat)?.label ?? '장소'
@@ -123,13 +131,36 @@ export function PlaceDetail({ place: p, alias, saved, onToggleSave, onClose, add
   const [toast, setToast] = useState<{ id: number; text: string } | null>(null)
   const toastSeq = useRef(0)
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  // 다른 장소로 바뀌면 이전 안내와 Toast 예약을 정리한다.
+  // 주변 대체 장소: 사용자가 버튼을 누르기 전에는 요청하지 않는다(Google 호출도 없음).
+  const [alternatives, setAlternatives] = useState<NearbyAlternative[] | 'idle' | 'loading' | 'error'>('idle')
+  const altRequest = useRef<AbortController | null>(null)
+  // 다른 장소로 바뀌면 이전 안내·Toast·주변 결과를 정리한다.
   useEffect(() => {
-    setAsk(false); setShareMsg(''); setToast(null)
+    setAsk(false); setShareMsg(''); setToast(null); setAlternatives('idle')
+    altRequest.current?.abort()
     if (toastTimer.current) clearTimeout(toastTimer.current)
   }, [p.id])
   // 카드가 닫힌 뒤 늦게 온 복사 결과가 Toast 를 띄우지 않게 정리한다.
-  useEffect(() => () => { if (toastTimer.current) clearTimeout(toastTimer.current) }, [])
+  useEffect(() => () => {
+    if (toastTimer.current) clearTimeout(toastTimer.current)
+    altRequest.current?.abort()
+  }, [])
+
+  async function findAlternatives() {
+    altRequest.current?.abort()
+    const request = new AbortController()
+    altRequest.current = request
+    setAlternatives('loading')
+    try {
+      const found = await loadNearbyAlternatives(
+        { name: p.name, lat: p.lat, lng: p.lng, cat: p.cat, cuisine: p.cuisine, kind: practical?.kind },
+        { signal: request.signal },
+      )
+      if (!request.signal.aborted) setAlternatives(found)
+    } catch (e) {
+      if (!request.signal.aborted && (e as Error).name !== 'AbortError') setAlternatives('error')
+    }
+  }
 
   function notify(text: string) {
     setToast({ id: ++toastSeq.current, text })
@@ -173,7 +204,7 @@ export function PlaceDetail({ place: p, alias, saved, onToggleSave, onClose, add
             {p.rating != null
               ? <small className="rating"><span className="pd-star" aria-hidden="true">★</span> {p.rating.toFixed(1)} <span className="pd-count">({(p.ratingCount ?? 0).toLocaleString('ko-KR')}) · Google</span></small>
               : <small className="rating none">{ratingLabel(p)}</small>}
-            {(rd?.price ?? p.priceLabel) && <small className="pd-price">{rd?.price ?? p.priceLabel}</small>}
+            {priceLabel && <small className="pd-price">{priceLabel}</small>}
           </span>
         </div>
       </div>
@@ -267,7 +298,54 @@ export function PlaceDetail({ place: p, alias, saved, onToggleSave, onClose, add
       {summaryKo && <p className="pd-summary">{summaryKo}</p>}
       {rd?.type && rd.type !== cat && <p className="pd-type">{rd.type}</p>}
 
-      {/* ⑤ 기본정보 (회색 상자: 라벨 + 값) */}
+      {/* ⑤ 공식 페이지에서 확인한 실용 정보. 값이 없는 항목은 렌더하지 않는다. */}
+      {practical && (
+        <div className="pd-practical" aria-labelledby="pd-practical-title">
+          <div className="pd-practical-head">
+            <b id="pd-practical-title">실용 정보</b>
+            {showOpen && <em className={'pd-open ' + (openNow ? 'on' : 'off')}>{openNow ? '영업 중' : '영업 종료'}</em>}
+          </div>
+          <dl>
+            {hours && (
+              <div>
+                <dt>{practical.kind === 'sight' ? '관람 시간' : '영업시간'}</dt>
+                <dd>
+                  {hours}
+                  {rd?.hours ? <small> · Google</small> : p.openingHours ? <small> · OpenStreetMap</small> : null}
+                </dd>
+              </div>
+            )}
+            {practical.closed && <div><dt>휴무·휴관</dt><dd>{practical.closed}</dd></div>}
+            {practical.storeType && <div><dt>매장 종류</dt><dd>{practical.storeType}</dd></div>}
+            {practical.products && <div><dt>주요 상품</dt><dd>{practical.products}</dd></div>}
+            {practical.admission && <div><dt>입장료</dt><dd>{practical.admission}</dd></div>}
+            {practical.reservation && <div><dt>예약</dt><dd>{practical.reservation}</dd></div>}
+            {practical.payment && <div><dt>결제</dt><dd>{practical.payment}</dd></div>}
+            {practical.solo && <div><dt>혼밥</dt><dd>{practical.solo}</dd></div>}
+            {practical.station && <div><dt>가까운 역</dt><dd>{practical.station}</dd></div>}
+            {practical.access && <div><dt>찾아가기</dt><dd>{practical.access}</dd></div>}
+          </dl>
+          {!!practical.menu?.length && (
+            <div className="pd-practical-menu">
+              <b>대표 메뉴</b>
+              <ul>
+                {practical.menu.map(item => <li key={item}>{item}</li>)}
+              </ul>
+              {practical.menuUrl && <a href={practical.menuUrl} target="_blank" rel="noreferrer">메뉴·상품 안내</a>}
+            </div>
+          )}
+          <p className="pd-practical-source">
+            출처: <a href={practical.officialUrl} target="_blank" rel="noreferrer">{practical.sourceLabel}</a>
+            {practical.extraSources?.map(s => (
+              <span key={s.url}> · <a href={s.url} target="_blank" rel="noreferrer">{s.label}</a></span>
+            ))}
+            {' '}· {practical.checkedAt} 확인{freshnessSuffix({ kind: 'placeDetails', checkedAt: practical.checkedAt, sourceKind: 'official', sourceUrl: practical.officialUrl })}
+          </p>
+          <p className="pd-practical-note">공식 안내에서 확인된 값만 표시합니다. 확인되지 않은 항목은 비워 두었어요.</p>
+        </div>
+      )}
+
+      {/* ⑥ 기본정보 (회색 상자: 라벨 + 값) */}
       <dl className="pd-info">
         <div><dt>주소</dt><dd>{p.address}</dd></div>
         {website && <div><dt>홈페이지</dt><dd><a href={website} target="_blank" rel="noreferrer">{website.replace(/^https?:\/\//, '').replace(/\/$/, '')}</a></dd></div>}
@@ -296,17 +374,46 @@ export function PlaceDetail({ place: p, alias, saved, onToggleSave, onClose, add
         </div>
       )}
 
-      {/* ⑦ 이용 가능 시간 (오늘 기준, 영업 여부 배지) */}
-      {(openNow !== undefined || hours) && (
+      {/* ⑧ 주변 대체 장소: 기존 DB API 를 버튼을 눌렀을 때만 호출한다. */}
+      <details className="pd-alt">
+        <summary>방문이 어려울 때 · 주변 대체 장소</summary>
+        <p className="pd-alt-lead">같은 음식 종류나 카테고리의 장소를 실제 직선거리 순으로 찾습니다. 확인된 정보만 표시해요.</p>
+        <button type="button" className="btn" onClick={() => void findAlternatives()} disabled={alternatives === 'loading'}>
+          {alternatives === 'loading' ? '찾는 중…' : alternatives === 'idle' ? '주변에서 찾기' : '다시 찾기'}
+        </button>
+        {alternatives === 'error' && <p className="hint" role="status">주변 장소를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.</p>}
+        {Array.isArray(alternatives) && alternatives.length === 0 && (
+          <p className="hint">반경 약 2km 안에서 같은 음식·카테고리 장소를 찾지 못했어요.</p>
+        )}
+        {Array.isArray(alternatives) && alternatives.length > 0 && (
+          <ul className="pd-alt-list">
+            {alternatives.map(a => (
+              <li key={a.key}>
+                <a className="pd-alt-name" href={`https://www.google.com/maps/search/?api=1&query=${a.lat},${a.lng}`} target="_blank" rel="noreferrer">
+                  {a.name}
+                  {a.native && a.native !== a.name && <span lang={p.country === 'JP' ? 'ja' : undefined}> {a.native}</span>}
+                </a>
+                <small>{[a.tag ?? a.cuisine, formatDistance(a.distanceM), a.price].filter(Boolean).join(' · ')}</small>
+                {a.openingHours && <small>{a.openingHours}</small>}
+                {a.address && <small>{a.address}</small>}
+                {a.sourceUrl && <a className="pd-alt-src" href={a.sourceUrl} target="_blank" rel="noreferrer">{a.sourceLabel ?? '출처'}</a>}
+              </li>
+            ))}
+          </ul>
+        )}
+      </details>
+
+      {/* ⑨ 이용 가능 시간: 공식 실용 정보가 없는 장소만 기존 표시를 유지한다. */}
+      {!practical && (showOpen || hours) && (
         <div className="pd-hours-box">
           <span>이용 가능 시간</span>
-          {openNow !== undefined && <em className={'pd-open ' + (openNow ? 'on' : 'off')}>{openNow ? '영업 중' : '영업 종료'}</em>}
+          {showOpen && <em className={'pd-open ' + (openNow ? 'on' : 'off')}>{openNow ? '영업 중' : '영업 종료'}</em>}
           {hours && <b className="pd-hours">{hours}</b>}
           {!rd?.hours && p.openingHours && <small className="pd-hours-src">OpenStreetMap 원문</small>}
         </div>
       )}
 
-      {/* ⑧ 후기 요약·후기 원문 (최대 3개) */}
+      {/* ⑩ 후기 요약·후기 원문 (최대 3개, 접어서 상세 길이를 줄인다) */}
       {gistKo && (
         <div className="pd-gist">
           <p>{gistKo}</p>
@@ -314,14 +421,17 @@ export function PlaceDetail({ place: p, alias, saved, onToggleSave, onClose, add
         </div>
       )}
       {!!rd?.reviews.length && (
-        <ul className="pd-reviews">
-          {rd.reviews.slice(0, 3).map((r, i) => (
-            <li key={i}>
-              <span className="pd-review-head"><b>{r.author}</b>{r.rating != null && <em>★ {r.rating}</em>}{r.when && <small>{r.when}</small>}</span>
-              <p>{r.text}</p>
-            </li>
-          ))}
-        </ul>
+        <details className="pd-more">
+          <summary>후기 {rd.reviews.length}개 보기</summary>
+          <ul className="pd-reviews">
+            {rd.reviews.slice(0, 3).map((r, i) => (
+              <li key={i}>
+                <span className="pd-review-head"><b>{r.author}</b>{r.rating != null && <em>★ {r.rating}</em>}{r.when && <small>{r.when}</small>}</span>
+                <p>{r.text}</p>
+              </li>
+            ))}
+          </ul>
+        </details>
       )}
 
       {/* 복사 결과: 화면을 가리지 않는 짧은 Toast (1.8초) */}

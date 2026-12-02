@@ -1,7 +1,7 @@
 ---
 title: 여행 홈 (여행 선택 후 첫 화면)
 type: feature
-updated: 2026-11-30
+updated: 2026-12-01
 sources: [src/TripDiscovery.tsx, src/SnsTrend.tsx, src/discoverySocial.ts, supabase/migrations/20261130120000_discovery_social_integrity.sql, tests/e2e/sns-trend.spec.ts, src/discoveryEvidence.ts, src/discoveryPlaceIds.ts, src/discoveryPhotos.ts, src/trend.ts, tests/e2e/trip-discovery.spec.ts, src/TripHome.tsx, src/hotpepper.ts, src/hotpepper.test.ts, src/curation.ts, src/curation.test.ts, src/lib/curatedPlace.ts, src/lib/discovery.ts, src/app/api/v1/discovery/route.ts, supabase/migrations/20261129120000_discovery_pipeline.sql, supabase/migrations/20261129123000_discovery_rederive.sql, scripts/collect-discovery.mjs, scripts/curate-discovery.mjs, supabase/migrations/20261128120000_curated_place_ids.sql, src/App.tsx, src/Editor.tsx, src/Explore.tsx, src/Sheet.tsx, src/places.ts, src/googleUsage.ts, src/usageLimits.ts, src/cities.ts, src/styles.css, src/convini.ts, src/ConviniScreen.tsx, src/awards.ts, src/awards.test.ts, src/discoveryBuild.ts, src/discovery.test.ts, tests/e2e/award-filters.spec.ts, data/curation/sources/michelin-2026-ja.json, data/curation/verified-award-2026-11.json]
 ---
 
@@ -34,6 +34,11 @@ sources: [src/TripDiscovery.tsx, src/SnsTrend.tsx, src/discoverySocial.ts, supab
 - **반응형**: 모바일 1열 세로 스크롤. 600px 이상(폴더블 내부 690px 포함) 챕터 안 섹션 2열, 이미지 그리드 3열. 1100px 이상 그리드 4열. 힌지 2분할이면 섹션 2열 간격을 힌지 폭에 맞춘다(CSS만, 실기기 미검증).
 - **접근성·리뷰 반영**: 버튼 안 사진의 출처는 링크 없는 글자(`plain`)로 둔다(버튼 안 링크 금지). 상세 화면에는 링크가 있다. 제목 위계는 챕터 h2 → 섹션 h3 → 카드 h4. 순위 번호는 `aria-hidden` 이고 이름 앞에 `n번째` 를 숨김 글자로 둔다. 탭은 ←/→/Home/End. 저장 버튼은 고정 라벨 + `aria-pressed`. 바로가기를 누르면 모든 챕터를 강제 렌더한 뒤 다음 프레임에 스크롤한다(스크롤 앵커링이 없는 Safari에서 위치가 밀리지 않게). 내용이 없는 챕터는 렌더하지 않는다. 사진 출처는 줄바꿈으로 전부 보인다.
 - **디자인**: 흰 바탕, 1px 선, 글자 크기·굵기와 여백으로 위계. 그림자·그라데이션·장식 배지 없음, 모서리 2~4px.
+
+### 지역·코스 카테고리 (2026-12-01)
+
+- `HOME_CATS` 에 `areas`(`지역·코스`)를 추가했다. `src/AreaCourseGuide.tsx` 가 17개 지역 가이드와 8개 테마 코스를 보여주고, 코스에서 고른 장소만 `TripHome.addKeys()` 로 기존 일정 뒤에 붙인다. 이미 일정에 있는 장소는 선택지에서 빠지고 추가 단계에서도 건너뛴다.
+- 이동 시간은 추정 범위로만 표시하며 체류시간을 넘기지 않는다. 상세는 [지역별 여행 가이드와 테마 추천 코스](area-guides-and-courses.md).
 
 ### 지속 수집 피드 연결 (2026-11-29)
 
@@ -242,8 +247,35 @@ sources: [src/TripDiscovery.tsx, src/SnsTrend.tsx, src/discoverySocial.ts, supab
 - SNS NOW는 주제 칩 1줄 + 종류 칩 1줄로 분리하고, 카드 원본 링크·확인일·저장/일정 추가를 유지했다. 1024px+는 레일 내비, 1024px 미만은 하단 내비를 쓴다.
 - 전후 캡처: [디자인 v5](../artifacts/design-v5/README.md). 토큰·검증: [디자인 시스템](design-system.md).
 
+## 콘텐츠 유형별 밀도·중복 점검 (2026-12-01)
+
+실제 `오사카 2026`(D-8, discovery 36건)에서 390×844·771×900 홈과 가이드 탭을 측정했다. 새 토큰·컴포넌트를 만들지 않고 기존 표현이 유형에 맞는지만 확인했다.
+
+| 유형 | 쓰는 표현 | 판정 |
+| --- | --- | --- |
+| 장소 추천 | `DiscoveryCard` 그리드·레일 4:3, 랭킹 1:1 84px 행, 카테고리 `PlaceCard`/`PlaceList` 48px | 적합 · 유지 |
+| SNS | `SnsCard` 4:5, 사진 없으면 `.sns-card-art` 글 타일(대체 이미지 없음) | 적합 · 중복만 제거 |
+| 여행 매거진 | `magazine` 첫 카드만 16:9, 나머지는 사진 없는 글 행 | 적합 · 유지 |
+| 공항·교통 | `GuidePanel`의 `dl`(수단 이름 + 노선·소요 시간), 카드 아님 | 적합 · 유지 |
+| 긴급 안내 | `dl` + `tel:` 링크 7개 | **부적합** → 44px 행동 버튼 |
+| 준비물 | `Editor` 44px 도구 행 + 시트 체크리스트(`done/total`) | 적합 · 유지 |
+| 행사 | 데이터·화면 없음 | 해당 없음 · 추가하지 않음 |
+
+- **확인된 중복**: 상단 SNS NOW 4:5 카드 6장과 NOW 챕터의 `SNS에서 소개된 장소` 4:5 카드 6장이 같은 6곳(도톤보리·후쿠타로·신사이바시·오사카성·리쿠로오지상·리쿠로 카페 피카)을 연속 반복했다. 홈 카드 제목 39개 중 고유 30곳.
+- **조치**: `DiscoveryFeed`에 `hideSocial`을 두고 `TripHome`이 `discovery.sns`가 있을 때 `SNS에서 소개된 장소` 선반을 건너뛴다. SNS 원본·전체보기는 상단 섹션에 그대로 있고, discovery가 실패한 정적 폴백에서는 선반을 유지한다.
+- **긴급 연락처**: 21×32px·13px 텍스트 링크 → `<a class="btn">` 44px 높이, `전화 {번호}` + `aria-label="{기관} {번호}로 전화"`. 통역·유료 안내 문구는 유지.
+- **결과**: 390px `scrollHeight` 9,229→8,581(−648, −7.0%), 771px 7,606→6,975(−631, −8.3%). 가로 넘침 0(375/390, 756/771). 홈 카드 39→33. 가이드 1,818→1,902px(버튼 높이), 넘침 0.
+- **유지한 것**: 편의점 5개 선반은 각 1줄 가로 스크롤+`전체보기`라 세로로 카드를 쌓지 않아 밀도 문제로 보지 않았다. 매거진·랭킹·SNS·공항·준비물은 유형별 표현이 이미 분리되어 있어 바꾸지 않았다.
+- **한계**: 673·1280px는 이번에 재측정하지 않았고 실제 기기·스크린리더는 미검증이다. 새 UI 동작에 대한 E2E는 추가하지 않았다.
+
 ## 한계
 - 큐레이션은 손으로 갱신해야 한다. 폐업·이전을 감지하지 못한다. 1.5km 밖에 있는 같은 이름의 지점은 연결하지 않는다.
 - 허용된 key 에 틀린 place_id 를 먼저 기록하는 것은 서버가 막지 못한다. Places API 서버 검증이 필요하다. 틀린 행은 운영자가 지워야 한다.
 - 모달을 닫을 때 포커스 복귀는 브라우저 기본 동작에 맡긴다. 스크립트로 연 경우에는 복귀할 대상이 없다.
 - 확인한 화면은 데스크톱 1024px, 모바일 375px, 690px 이다. 실기기 폴더블 접기·펼치기는 확인하지 않았다. E2E 테스트는 추가하지 않았다.
+
+## 공항 이동·대중교통·교통패스 가이드 (2026-12-01)
+- 가이드 탭의 기존 공항 안내 블록을 `KansaiTransportGuide`로 대체했다. 오사카·교토·나라 세 도시 가이드에서 같은 내용을 공통 렌더한다(`GuidePanel`은 `cat==='guide'`일 때만 렌더).
+- 데이터는 `src/transport.ts`에만 둔다: 공항 루트 12개(목적지 5개), 시내 교통 8개, 판매 중 패스 6개, 판매 종료 안내 문단. 화면은 기존 `h3`·`dl`·토큰만 쓰고 840px 이상에서 2열로 바꾼다.
+- 계산기·실시간 경로 엔진·Google API 추가 호출은 없다. 링크는 공식 길찾기·구매 페이지뿐이다.
+- 자세한 근거·검증·한계: [공항 이동·대중교통·교통패스 가이드](transport-guide.md).

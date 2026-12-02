@@ -1,8 +1,8 @@
 ---
 title: Google Maps DB First 조회와 호출 예산
 type: concept
-updated: 2026-11-29
-sources: [src/places.ts, src/lib/placeHydration.ts, src/lib/placeSnapshot.ts, src/lib/placeSnapshotCache.ts, src/FreeMap.tsx, src/googleUsage.ts, src/usageLimits.ts, src/PlaceDetail.tsx, src/Editor.tsx, src/Vault.tsx, supabase/migrations/20261129170000_place_snapshots.sql, supabase/migrations/20261129140000_google_usage_monthly.sql, supabase/migrations/20261127134000_google_place_coords.sql, scripts/bench-google-db-first.mjs, https://developers.google.com/maps/documentation/places/web-service/policies, https://cloud.google.com/maps-platform/terms/maps-service-terms, https://developers.google.com/maps/billing-and-pricing/pricing, https://developers.google.com/maps/billing-and-pricing/manage-costs]
+updated: 2026-12-01
+sources: [src/places.ts, src/lib/placeHydration.ts, src/lib/placeSnapshot.ts, src/lib/placeSnapshotCache.ts, src/GoogleMap.tsx, src/googleUsage.ts, src/usageLimits.ts, src/PlaceDetail.tsx, src/Editor.tsx, src/Vault.tsx, supabase/migrations/20261129170000_place_snapshots.sql, supabase/migrations/20261129140000_google_usage_monthly.sql, supabase/migrations/20261127134000_google_place_coords.sql, scripts/bench-google-db-first.mjs, https://developers.google.com/maps/documentation/places/web-service/policies, https://cloud.google.com/maps-platform/terms/maps-service-terms, https://developers.google.com/maps/billing-and-pricing/pricing, https://developers.google.com/maps/billing-and-pricing/manage-costs]
 ---
 
 # Google Maps DB First 조회와 호출 예산
@@ -19,8 +19,7 @@ PINLOG의 Google 호출은 **Maps JavaScript 로드, Places Text Search, Nearby 
 
 | 기능/경로 | Google 호출 | 횟수·조건 | 중복 제어 | 앱 사용량 집계 |
 |---|---|---|---:|---|
-| 지도 화면 진입 | **FreeMap OSM 타일 0회** | 기본 지도는 Google SDK를 로드하지 않는다 | OSM 타일만 요청 | — |
-| Google 지도 렌더러(미사용) | Maps JavaScript | 사용 시 페이지당 1회 (`loadGoogle` Promise 캐시) | 모듈 Promise | `maps-js` 1 |
+| 지도 화면 진입·`GoogleMap` | Maps JavaScript 1 | 페이지당 1회 (`loadGoogle` Promise 캐시) | 모듈 Promise | `maps-js` 1 |
 | 지도 이동·확대·축소 | 없음 | 0 | 카메라만 갱신 | — |
 | 여행 홈 진입 | 없음 | 0 | 정적 추천·DB 발견 피드 | — |
 | 여행 홈 추천 카드 열기 | GetPlace **이제 0** | 자체 이름·좌표로 최소 카드. 버튼을 누를 때만 1회 | `seedPlaces` + `minimal` | `places-get-place` |

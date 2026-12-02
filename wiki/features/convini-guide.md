@@ -1,8 +1,8 @@
 ---
 title: 일본 편의점 도감과 사올 것 연동
 type: feature
-updated: 2026-11-28
-sources: [src/convini.ts, src/convini.test.ts, src/ConviniScreen.tsx, src/TripHome.tsx, src/App.tsx, src/Editor.tsx, src/Sheet.tsx, src/logic.ts, src/lib/db.ts, supabase/migrations/20261128200000_shopping_source.sql, public/convini/, package.json]
+updated: 2026-12-01
+sources: [src/convini.ts, src/convini.test.ts, src/ConviniScreen.tsx, src/TripHome.tsx, src/App.tsx, src/Editor.tsx, src/Sheet.tsx, src/logic.ts, src/lib/db.ts, src/styles.css, tests/e2e/shopping-list.spec.ts, supabase/migrations/20261128200000_shopping_source.sql, public/convini/, package.json]
 ---
 
 # 일본 편의점 도감과 사올 것 연동
@@ -67,6 +67,13 @@ sources: [src/convini.ts, src/convini.test.ts, src/ConviniScreen.tsx, src/TripHo
 - `일본어 상품명 복사`는 `src/copy.ts`의 `copyText()`를 쓴다. 성공·실패를 1.8초 안내로 보여 준다.
 - 판매 상태와 재고를 분리한다. `출시 예정`·`판매 중`만 표시하고 재고는 `매장별 재고는 확인하지 않음`으로 명시한다.
 - 사진 출처·라이선스와 `대표 사진` 여부를 사진 아래에 적는다.
+
+## 외부 도감 버튼 (2026-12-01)
+
+- 여행 홈의 `전체 상품 보기` 옆과 전체 도감 헤더에 `영맛살 편의점 도감` 새 탭 버튼을 추가했다. 기존 하단 출처 목록의 같은 URL도 `CONVINI_DOGAM_URL` 상수 하나를 공유한다.
+- iframe 대신 네이티브 `<a>`를 써서 새 탭, 키보드 Enter, 가운데 클릭·새 창 열기 동작을 보존했다. `target="_blank"`, `rel="noopener noreferrer"`를 사용하고 화살표는 `aria-hidden`으로 장식 처리했다.
+- 버튼은 기존 `.btn` 기본 스타일만 쓰고 새 색·새 토큰·새 컴포넌트를 만들지 않았다. 도감 헤더의 `.cv-guide-actions`는 데스크톱에서 오른쪽 정렬, 599px 이하에서 한 열 왼쪽 정렬이다.
+- E2E에서 버튼 표시, `href`·`target`·`rel`을 확인했고, 기존 390/673/1280px 가로 넘침 검사도 함께 통과했다. 실제 새 탭을 열어 외부 사이트를 조작하는 검증은 하지 않았다.
 
 ## 사올 것 리스트 연동
 

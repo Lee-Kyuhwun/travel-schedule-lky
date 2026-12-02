@@ -1,8 +1,8 @@
 ---
 title: 장소 상세 카드와 사진 갤러리
 type: feature
-updated: 2026-11-28
-sources: [src/PlaceDetail.tsx, src/copy.ts, src/TripHome.tsx, src/places.ts, src/styles.css, src/Editor.tsx, src/Explore.tsx, src/Vault.tsx, src/Sheet.tsx]
+updated: 2026-12-01
+sources: [src/PlaceDetail.tsx, src/placePractical.ts, src/lib/nearbyAlternatives.ts, src/discoveryPlaceIds.ts, src/app/api/v1/nearby-pois/route.ts, src/copy.ts, src/TripHome.tsx, src/places.ts, src/styles.css, src/Editor.tsx, src/Explore.tsx, src/Vault.tsx, src/Sheet.tsx]
 ---
 
 # 장소 상세 카드와 사진 갤러리
@@ -24,6 +24,44 @@ sources: [src/PlaceDetail.tsx, src/copy.ts, src/TripHome.tsx, src/places.ts, src
 - 평점·평가 수는 `ratingLabel()` 그대로(출처 Google). **없는 값을 만들지 않는다.**
 - 소개(editorialSummary)·후기 요약(Gemini)은 영어로 오므로 `useKoText` 로 한국어만 보여준다 → [가게 설명 한국어화](korean-translation.md).
 - 현지 원문 이름은 상세 조회에서 국가별 언어(JP=ja, CN/TW/HK=zh, TH=th, VN=vi)로 한 번 더 받아 `pd-native` 로 함께 보여준다 → [장소명 한국어 표시](../concepts/place-names-ko.md).
+
+## 실용 정보와 주변 대체 장소 (2026-12-01)
+
+### 문제
+- 기존 상세는 이름·주소·전화·OSM/Google 영업시간·평점만 보여줬다. 예약·결제·혼밥·대표 메뉴·입장료·가까운 역·공식 메뉴 링크가 없어 여행 중에 공식 페이지를 다시 찾아야 했다.
+- Google Places 상세가 한도(429)로 실패하면 영업시간·사진 등이 비고, 주변에서 같은 음식/카테고리 장소를 찾을 방법도 없었다.
+
+### 데이터: `src/placePractical.ts`
+- 공식 페이지에서 확인한 값만 정적 큐레이션한다. 확인하지 못한 필드는 **키 자체를 만들지 않고** 렌더도 하지 않는다.
+- 범위는 2026-12-01 확인한 9곳이다: 551 호라이 본점, 이치란 도톤보리 별관, 쿠시카츠 다루마 신세카이 총본점, 쿠쿠루 도톤보리 본점, 리쿠로 난바 본점, 오사카성, 구로몬 시장, 기요미즈데라, 도다이지. 전체 카탈로그가 아니다.
+- 필드: `hours`, `closed`, `price`, `menu`, `menuUrl`, `reservation`, `payment`, `solo`, `storeType`, `products`, `admission`, `station`, `access`, `officialUrl`, `sourceLabel`, `extraSources`, `checkedAt`.
+- 장소 연결은 ① `PlaceInfo.id` 직접 일치 ② `DISCOVERY_PLACE_IDS`의 Google Place ID 역조회 ③ `pinlog-<key>` 제거 ④ 공식 URL 정규화 일치 순서다. 여행 홈 카드는 Google Place ID로 열리므로 ②가 필요하다(브라우저 검증에서 ①만으로는 실용 정보가 비었음).
+- 공식 페이지에 없는 예약·결제 값은 타베로그·게이한 등 교차 출처를 `extraSources` 에 남기고 화면 출처 줄에 함께 표시한다. 예: 기요미즈데라 입장료는 게이한 관광 안내, 쿠쿠루 접근·예약은 타베로그.
+- 값이 공식 페이지와 다를 수 있는 현재 영업 여부는 저장하지 않는다. 영업 중/종료 배지는 `canShowOpenStatus(hours, openNow)` 로 **hours 가 있을 때만** 표시한다. OSM/Google hours 가 없으면 `openNow` 만으로 배지를 만들지 않는다.
+
+### UI
+- 요약 아래 `pd-practical` 블록: 관람/영업시간, 휴무·휴관, 매장 종류, 주요 상품, 입장료, 예약, 결제, 혼밥, 가까운 역, 찾아가기, 대표 메뉴와 메뉴 링크, 공식 출처·확인일. 음식점·쇼핑·관광의 라벨만 다르고 같은 컴포넌트를 쓴다.
+- 확인되지 않은 예약·결제·혼밥 안내를 필드마다 반복하지 않는다. 블록 하단에 “공식 안내에서 확인된 값만 표시합니다. 확인되지 않은 항목은 비워 두었어요.”를 한 번만 둔다.
+- 실용 정보가 없는 장소는 기존 `pd-hours-box`(OSM/Google)를 그대로 쓴다. 기존 상세를 깨지 않기 위한 분기다.
+- 후기 원문은 `<details class="pd-more">` 로 접어 상세 길이를 줄인다. 후기 요약은 그대로 위에 둔다.
+- 스타일은 기존 토큰(`--line`, `--r-md`, `--fs-*`, `--s-*`, `--surface`, `--accent-deep`)만 쓴다. 새 색·그림자 체계는 없다. `summary` 터치 높이는 44px 이상이다.
+
+### 주변 대체 장소: `src/lib/nearbyAlternatives.ts`
+- 데이터는 기존 `/api/v1/nearby-pois`(DB RPC `nearby_discovery_places`)만 쓴다. **Google 호출 0회**이고, 사용자가 `방문이 어려울 때 · 주변 대체 장소`를 열고 `주변에서 찾기`를 눌렀을 때만 요청한다.
+- bbox 는 위도 ±0.018, 경도 ±0.022(약 2km)이며 API 최대 300 안에서 200개 후보를 받는다.
+- Haversine 직선거리로 40m 이내(같은 가게·같은 건물)와 150m 이내 같은 이름을 제외한다. 같은 `cuisine`을 먼저, 없으면 같은 대분류(`food`/`shop`/`sight`)만 남기고 가까운 순으로 최대 6곳을 보여준다.
+- 표시값은 이름·현지명·확인된 tag/cuisine·거리·가격·영업시간·주소·OSM 출처뿐이다. 평점·리뷰 수·인기 순위는 만들지 않는다.
+- 최소 카드처럼 `cat` 이 없으면 실용 정보의 `kind`를 기준으로 삼는다. 이 보완이 없으면 여행 홈에서 연 장소의 주변 결과가 항상 비었다.
+
+### 검증 (2026-12-01)
+- `npm run check`: 디자인 11 passed, ECC 9 passed, `tsc` 0 errors, 단위 246/246.
+- `npm run build`: Next.js 16.4.6 프로덕션 빌드 성공(18 routes).
+- Playwright, 새 계정·새 여행, `localStorage` 한도 초과 흉내 + `maps.googleapis.com`/`maps.google.com` route abort:
+  - 551 호라이 상세에서 영업시간·휴무·예약·결제·난바역 11번 출구·대표 메뉴·공식 메뉴 링크·확인일 표시, ‘영업 중’ 배지 없음(openNow 미확인).
+  - `pd-practical` 390/841/1280px 가로 넘침 없음.
+  - 저장 → 2일차 일정 추가 → `.fm-pin` 1개 → 보관함 복원. Google 요청 0회, page/console error 0건.
+  - 주변 대체 장소 API 200, 6곳 표시(41~47m, OSM 출처).
+- 확인하지 못한 것: 9곳 외 장소의 실용 정보, 실제 Google 429 응답에서의 서버 동작, 로그인하지 않은 상태의 주변 API(401), 실기기 터치·스크린리더, 운영 DB.
 
 ## 이름 복사 (2026-11-28)
 - 머리의 한국어 제목(별칭이 있으면 별칭)과 현지 원문 각각에 작은 복사 아이콘을 둔다. `pd-name-row` 안에서 아이콘은 이름 바로 뒤에 붙고, 긴 이름은 줄바꿈하며 버튼은 잘리거나 겹치지 않는다. 현지 원문이 없거나 제목과 같으면 원문 행·버튼을 만들지 않는다.
@@ -48,7 +86,7 @@ sources: [src/PlaceDetail.tsx, src/copy.ts, src/TripHome.tsx, src/places.ts, src
 5. **한 줄 소개**와 세부 업종.
 6. **기본정보 회색 상자**(`dl`): 주소, 홈페이지, 더 보기(Google 지도·사진·후기·타베로그).
 7. **현지에서 길묻기 · 길찾기**: 길묻기를 누르면 `ここへ行きたいです。`(일본 장소만) + 현지어 이름 + 주소를 크게 보여 준다. 원어명이 없고 이름이 한글이면 이름 줄은 생략하고 주소만 보여 준다(현지인이 읽을 수 있는 정보만).
-8. **이용 가능 시간**: 영업 중/종료 배지 + 오늘 시간.
+8. **이용 가능 시간**: 공식 실용 정보가 있으면 `pd-practical` 안에서, 없으면 기존 `pd-hours-box` 에서 보여준다. 영업 중/종료 배지는 영업시간이 확인된 경우에만 표시한다(2026-12-01).
 9. **후기 요약·후기 원문**.
-- 만들지 않은 것(데이터 없음): 리뷰 수·저장 수(자체 커뮤니티), 대표메뉴, 이용 팁. 가짜 값은 넣지 않는다.
+- 만들지 않은 것(데이터 없음): 리뷰 수·저장 수(자체 커뮤니티), 이용 팁, 공식 확인이 없는 대표메뉴·예약·결제·혼밥. 가짜 값은 넣지 않는다. 대표메뉴는 2026-12-01 공식 확인 9곳에만 표시한다.
 - 검증 (브라우저, 2026-11-28): 여행 홈 모달과 Editor 지도 카드(`지도에서 위치 보기`)에서 같은 구조가 나오는 것을 확인했다. 이름 입력 전에는 저장·일정 추가가 꺼져 있다. 길묻기 패널 표시를 확인했다. 그날은 GetPlace 일일 한도 소진(429) 상태라 상세 필드(사진·원어명·홈페이지)는 비어 있었다. 보관함 화면과 모바일 폭은 미확인이다.

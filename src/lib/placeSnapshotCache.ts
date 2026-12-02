@@ -158,6 +158,25 @@ export function usePlaceSnapshots(): number {
   return useSyncExternalStore(subscribe, () => version, () => 0)
 }
 
+/** 오프라인 캐시에 저장할 현재 스냅샷 목록. Google 응답은 들어 있지 않다. */
+export function allSnapshots(): PlaceSnapshot[] {
+  return [...memory.values()]
+}
+
+/** IndexedDB 등에서 읽은 스냅샷을 L1 에 채운다. 구독 중인 화면도 다시 그린다. */
+export function hydrateSnapshots(list: readonly PlaceSnapshot[]): void {
+  for (const s of list) if (s?.id) memory.set(s.id, s)
+  if (list.length) { loaded = true; emit() }
+}
+
+/** 재연결 시 서버에서 다시 읽을 수 있게 L1 만 비운다(구독자는 유지). */
+export function resetPlaceSnapshots(): void {
+  memory.clear()
+  loaded = false
+  loading = null
+  emit()
+}
+
 /** 테스트에서 L1 상태를 초기화한다. */
 export function clearPlaceSnapshotMemory(): void {
   memory.clear()

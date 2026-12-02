@@ -1,8 +1,13 @@
-# 지도 POI·벡터 지도 운영 반영 절차
+# 지도 주변 대안·PostGIS 운영 반영 절차
+
+> **2026-12-01 갱신:** Google Maps 복구로 벡터 지도·자동 POI·`/api/v1/poi-lookup`은 삭제됐다.
+> 이 문서는 사용자 요청 기반 주변 대안(`/api/v1/nearby-pois`)과 PostGIS RPC를 운영 DB에
+> 반영할 때의 절차만 다룬다. 지도 Provider 변경 절차가 아니다. [MAP ARCHITECTURE LOCK](../AGENTS.md)을 따른다.
 
 이 문서는 `20261129180000_nearby_discovery_places.sql`과 후속
-`20261129210000_map_poi_lookup.sql`을 운영 Supabase에 적용할 때의 순서·검증·롤백을
-정리한다. **원격 DB 변경·배포는 이 문서를 검토하고 승인한 뒤에만 실행한다.**
+`20261129210000_map_poi_lookup.sql`의 DB 부분(PostGIS·상세 컬럼·RPC)을 운영 Supabase에
+적용할 때의 순서·검증·롤백을 정리한다. **원격 DB 변경·배포는 이 문서를 검토하고 승인한 뒤에만 실행한다.**
+현재 앱은 `poi-lookup` 라우트를 쓰지 않지만, `nearby-pois` RPC가 반환하는 상세 컬럼은 유지한다.
 
 ## 1. 적용 순서
 
@@ -15,9 +20,10 @@
    - 생성 컬럼 `geom geometry(Point,4326)` + GiST 인덱스
    - 반환 컬럼이 늘어난 RPC를 `DROP FUNCTION` 후 재생성(같은 시그니처)
    - `authenticated` 실행 권한만 부여, `public/anon` 회수
-3. 새 앱 코드(`/api/v1/poi-lookup`, `VectorMap`, `PlaceDetail`)를 배포한다.
+3. 새 앱 코드(`/api/v1/nearby-pois`, `PlaceDetail`의 주변 대안)를 배포한다.
    - 마이그레이션이 먼저다. 새 코드가 먼저 뜨면 이전 RPC가 `address` 등을 반환하지 않아도
-     앱은 생존하지만, PostGIS 조회·300 상한·상세 필드는 동작하지 않는다.
+     앱은 생존하지만, PostGIS 조회·상한·상세 필드는 동작하지 않는다.
+   - 지도는 GoogleMap 이며 이 기능은 지도 자동 레이어가 아니다. 사용자가 버튼을 눌렀을 때만 호출한다.
 4. Vercel Preview에서 아래 2번 환경변수를 확인하고, Preview URL에서 지도·POI를 검증한다.
 5. Production 배포 후 같은 검증을 반복한다.
 
@@ -28,7 +34,6 @@ npx supabase migration up --local
 npm run check
 npm run build
 E2E_BASE_URL=http://127.0.0.1:3010 npx playwright test
-npm run bench:map
 ```
 
 ### 운영 적용(승인 후에만)
@@ -56,9 +61,9 @@ npx supabase db push
 - Vercel Preview가 운영 Supabase를 바라보게 할 경우, **마이그레이션이 Preview 배포보다 먼저**
   적용돼야 한다. 그렇지 않으면 이전 RPC가 새 컬럼을 반환하지 않는다(앱은 생존).
 - Preview에서 `NEXT_PUBLIC_*`를 바꾸면 재빌드가 필요하다(빌드 시 인라인).
-- Google 키는 이번 기능에 필요하지 않다. POI 조회·상세·저장·일정 추가는 Google 호출 0회다.
-- Overpass는 공개 무료 endpoint라 rate limit·장애가 있을 수 있다. 라우트는 실패 시
-  클릭한 이름·좌표로 manual 폴백을 반환하므로 일정 추가 자체는 막히지 않는다.
+- 이 주변 대안 기능 자체는 Google 호출 0회다. 지도 렌더링에는 별도로 `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY`가 필요하다.
+- Overpass는 공개 무료 endpoint라 rate limit·장애가 있을 수 있다. 주변 대안은 실패 시
+  빈 결과·오류 안내로 끝나며, 다른 지도 Provider로 전환하지 않는다.
 
 ## 3. 적용 후 검증 SQL
 
@@ -90,12 +95,12 @@ select has_function_privilege('anon',
 
 브라우저 검증:
 
-- 로그인 후 지도에서 `.map-canvas.freemap`·`.fm-poi`가 보이고, DB POI 상세가 열린다.
-- 지도 기본 POI(캔버스 라벨)를 클릭하면 `/api/v1/poi-lookup`이 200으로 응답하고
-  DB→Overpass→manual 순서의 결과가 상세 카드로 이어진다.
-- Google 요청을 차단해도 상세·저장·일정 추가·새로고침이 된다.
-- 673×841·841×673 Fold viewport에서 마커가 유지된다.
-- 비로그인으로 `/api/v1/poi-lookup`·`/api/v1/nearby-pois`를 호출하면 proxy가 `/login`으로 307 리다이렉트한다(로컬 확인). 라우트 내부에서도 `getUser()`가 없으면 401을 반환한다.
+- 로그인 후 지도에서 Google 지도 타일과 일정·숙소 마커가 보인다. 자동 POI 라벨은 없어야 한다.
+- 장소 상세의 `방문이 어려울 때 · 주변 대체 장소`를 눌렀을 때만 `/api/v1/nearby-pois`가 호출되고 DB 결과가 나온다.
+- 지도 이동·확대만으로 `/api/v1/nearby-pois`가 호출되지 않는다.
+- Google 지도를 차단해도 일정 목록·저장 좌표는 남고, 다른 Provider로 전환하지 않는다.
+- 344·673·841 Fold viewport와 390 모바일에서 지도·마커가 유지된다.
+- 비로그인으로 `/api/v1/nearby-pois`를 호출하면 라우트 내부 `getUser()`가 401을 반환한다.
 - 다른 사용자의 여행 데이터는 RLS로 보이지 않는다. 로컬은 `npm run test:rls:local`(13/13), 또는 운영 계정 2개로 확인한다.
 
 ## 4. 롤백

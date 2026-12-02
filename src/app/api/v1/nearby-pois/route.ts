@@ -1,8 +1,9 @@
 /**
- * @file api/v1/nearby-pois/route.ts — 지도 클릭용 주변 POI (서버 전용)
+ * @file api/v1/nearby-pois/route.ts — 사용자 요청 기반 주변 대안 조회 (서버 전용)
  *
- * 역할: 지도 위에 클릭 가능한 장소 레이어를 그리기 위해, 현재 화면 영역의
- *       discovery_places 를 가까운 순서로 돌려준다. Google·Overpass 실시간 호출은 없다.
+ * 역할: 사용자가 명시적으로 요청한 주변 대안·추천 기능에만 discovery_places 를
+ *       가까운 순서로 돌려준다. 지도 이동만으로 자동 호출하지 않는다.
+ *       Google·Overpass 실시간 호출은 없다.
  * 의존성: `lib/supabase/server`(로그인 쿠키), `nearby_discovery_places` RPC.
  * 데이터 흐름: GET bounds + zoom별 limit → 로그인 확인 → 좌표 검증 → RPC → JSON.
  * 비용: DB 조회 1회. 장소 이름·좌표·소개는 이미 수집된 ODbL 데이터다.

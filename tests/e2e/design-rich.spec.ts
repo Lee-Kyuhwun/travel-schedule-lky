@@ -23,7 +23,6 @@ const MASK_CSS = 'tests/e2e/design-mask.css'
 // PWA 서비스 워커가 API route 가로채기를 우회하지 않게 하고, 시트/스크린샷 애니메이션을 고정한다.
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' })
 const DISCOVERY = JSON.parse(readFileSync(new URL('./fixtures/discovery-osaka.json', import.meta.url), 'utf8')) as unknown
-const POIS = JSON.parse(readFileSync(new URL('./fixtures/nearby-pois.json', import.meta.url), 'utf8')) as unknown
 const VIEWPORTS = [
   { width: 320, height: 720 },
   { width: 344, height: 882 }, // Galaxy Z Fold 외부 화면
@@ -44,8 +43,6 @@ async function installFixture(page: Page, state: unknown = DESIGN_STATE) {
   }, state)
   await page.route('**/api/v1/discovery*', route =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(DISCOVERY) }))
-  await page.route('**/api/v1/nearby-pois*', route =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(POIS) }))
 }
 
 async function openFixture(page: Page, route: string) {
@@ -192,8 +189,12 @@ test('rich fixture: Google 한도 초과 상태가 원문 429 대신 안내와 �
   expect(await overflowOf(page)).toBeLessThanOrEqual(0)
 })
 
-test('rich fixture: 사진은 실제로 로드되고 지도 캔버스·POI 레이어가 그려진다', async ({ page }) => {
+test('rich fixture: 사진은 실제로 로드되고 지도 컨테이너는 주변 POI 자동 조회 없이 그려진다', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 })
+  const forbidden: string[] = []
+  page.on('request', request => {
+    if (/openfreemap|maplibre|leaflet|tile\.openstreetmap|api\/v1\/nearby-pois/i.test(request.url())) forbidden.push(request.url())
+  })
   await openFixture(page, `/trip/${DESIGN_TRIP_ID}`)
   const discoveryPhoto = page.locator('.discover-photo img').first()
   await discoveryPhoto.scrollIntoViewIfNeeded()
@@ -207,16 +208,9 @@ test('rich fixture: 사진은 실제로 로드되고 지도 캔버스·POI 레�
   await expect.poll(() => shopPhoto.evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)
 
   await openFixture(page, `/trip/${DESIGN_TRIP_ID}/plan`)
-  await expect(page.locator('.maplibregl-canvas')).toBeVisible({ timeout: 30_000 })
-  expect(await page.locator('.fm-pin').count()).toBeGreaterThanOrEqual(20)
-  // 초기 fit 은 POI 레이어를 읽지 않는다. 지도 이동(idle) 시 주변 DB POI 를 실제로 읽는지 확인한다.
-  const poiResponse = page.waitForResponse(response => response.url().includes('/api/v1/nearby-pois'), { timeout: 30_000 })
-  // 초기 fit 은 11~12배율이라 POI 최소 배율(13)보다 낮다. 5회 확대해 실제 레이어 조회를 유도한다.
-  for (let i = 0; i < 5; i++) await page.getByRole('button', { name: '지도 확대' }).click()
-  expect((await poiResponse).ok()).toBe(true)
-  await expect(page.locator('.fm-poi').first()).toBeVisible({ timeout: 30_000 })
-  expect(await page.locator('.fm-poi').count()).toBeGreaterThan(0)
+  await expect(page.locator('.map-canvas')).toBeVisible({ timeout: 30_000 })
   expect(await page.locator('.map-canvas').evaluate(el => el.getBoundingClientRect().width)).toBeGreaterThan(0)
+  expect(forbidden, `금지 지도 Provider/자동 POI 요청: ${forbidden.join(', ')}`).toEqual([])
 })
 
 test('Fold 외부·내부·가로 전환과 연속 Resize에서 넘침·시트·지도 크기가 유지된다', async ({ page }) => {

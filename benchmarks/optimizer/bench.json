@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-29T08:07:57.035Z",
+  "generatedAt": "2026-11-30T13:17:10.169Z",
   "node": "v22.20.0",
   "assumptions": {
     "realApi": false,
@@ -42,8 +42,8 @@
       "exactRows": 9,
       "exactHitRate": 100,
       "noWorseRate": 100,
-      "p95": 0.1,
-      "maxDuration": 0.1,
+      "p95": 0.3,
+      "maxDuration": 0.3,
       "missingLegs": null,
       "duplicates": 0
     },
@@ -78,8 +78,8 @@
       "exactRows": 9,
       "exactHitRate": 100,
       "noWorseRate": 100,
-      "p95": 0.2,
-      "maxDuration": 0.2,
+      "p95": 0.1,
+      "maxDuration": 0.1,
       "missingLegs": null,
       "duplicates": 0
     },
@@ -114,8 +114,8 @@
       "exactRows": 9,
       "exactHitRate": 100,
       "noWorseRate": 100,
-      "p95": 10,
-      "maxDuration": 10,
+      "p95": 16,
+      "maxDuration": 16,
       "missingLegs": null,
       "duplicates": 0
     },
@@ -132,8 +132,8 @@
       "exactRows": 9,
       "exactHitRate": 88.9,
       "noWorseRate": 100,
-      "p95": 1.1,
-      "maxDuration": 1.1,
+      "p95": 3.2,
+      "maxDuration": 3.2,
       "missingLegs": null,
       "duplicates": 0
     },
@@ -150,8 +150,8 @@
       "exactRows": 9,
       "exactHitRate": 100,
       "noWorseRate": 100,
-      "p95": 10.2,
-      "maxDuration": 10.2,
+      "p95": 21,
+      "maxDuration": 21,
       "missingLegs": null,
       "duplicates": 0
     },
@@ -168,8 +168,8 @@
       "exactRows": 0,
       "exactHitRate": null,
       "noWorseRate": 100,
-      "p95": 1.8,
-      "maxDuration": 1.8,
+      "p95": 2,
+      "maxDuration": 2,
       "missingLegs": null,
       "duplicates": 0
     },
@@ -186,8 +186,8 @@
       "exactRows": 0,
       "exactHitRate": null,
       "noWorseRate": 100,
-      "p95": 1.7,
-      "maxDuration": 1.7,
+      "p95": 1.8,
+      "maxDuration": 1.8,
       "missingLegs": null,
       "duplicates": 0
     },
@@ -204,8 +204,8 @@
       "exactRows": 0,
       "exactHitRate": null,
       "noWorseRate": 100,
-      "p95": 5.9,
-      "maxDuration": 5.9,
+      "p95": 6.1,
+      "maxDuration": 6.1,
       "missingLegs": null,
       "duplicates": 0
     },
@@ -222,8 +222,8 @@
       "exactRows": 0,
       "exactHitRate": null,
       "noWorseRate": 100,
-      "p95": 6.1,
-      "maxDuration": 6.1,
+      "p95": 6.2,
+      "maxDuration": 6.2,
       "missingLegs": null,
       "duplicates": 0
     },
@@ -240,8 +240,8 @@
       "exactRows": 0,
       "exactHitRate": null,
       "noWorseRate": 100,
-      "p95": 22.8,
-      "maxDuration": 22.8,
+      "p95": 23.8,
+      "maxDuration": 23.8,
       "missingLegs": null,
       "duplicates": 0
     },
@@ -258,8 +258,8 @@
       "exactRows": 0,
       "exactHitRate": null,
       "noWorseRate": 100,
-      "p95": 23.2,
-      "maxDuration": 23.2,
+      "p95": 28.3,
+      "maxDuration": 28.3,
       "missingLegs": null,
       "duplicates": 0
     },
@@ -276,8 +276,8 @@
       "exactRows": 0,
       "exactHitRate": null,
       "noWorseRate": 100,
-      "p95": 34.9,
-      "maxDuration": 34.9,
+      "p95": 59.2,
+      "maxDuration": 59.2,
       "missingLegs": null,
       "duplicates": 0
     },
@@ -294,8 +294,8 @@
       "exactRows": 0,
       "exactHitRate": null,
       "noWorseRate": 100,
-      "p95": 35.4,
-      "maxDuration": 35.4,
+      "p95": 154.3,
+      "maxDuration": 154.3,
       "missingLegs": null,
       "duplicates": 0
     }
@@ -417,7 +417,7 @@
       "distanceImprovement": 68.9,
       "timeImprovement": 59.3,
       "noWorse": true,
-      "durationP95": 3,
+      "durationP95": 3.4,
       "missing": 0
     },
     {
@@ -453,7 +453,7 @@
       "distanceImprovement": 50.7,
       "timeImprovement": 43.7,
       "noWorse": true,
-      "durationP95": 0.6,
+      "durationP95": 0.7,
       "missing": 0
     },
     {
@@ -471,7 +471,7 @@
       "distanceImprovement": 82.7,
       "timeImprovement": 69.3,
       "noWorse": true,
-      "durationP95": 2.2,
+      "durationP95": 2.3,
       "missing": 0
     },
     {
@@ -489,7 +489,7 @@
       "distanceImprovement": 84.2,
       "timeImprovement": 72,
       "noWorse": true,
-      "durationP95": 2.4,
+      "durationP95": 2.6,
       "missing": 0
     },
     {
@@ -507,7 +507,7 @@
       "distanceImprovement": 60.8,
       "timeImprovement": 53.1,
       "noWorse": true,
-      "durationP95": 2,
+      "durationP95": 1.9,
       "missing": 0
     },
     {
@@ -525,7 +525,7 @@
       "distanceImprovement": 90.4,
       "timeImprovement": 79.2,
       "noWorse": true,
-      "durationP95": 21.5,
+      "durationP95": 21.6,
       "missing": 0
     },
     {
@@ -543,7 +543,7 @@
       "distanceImprovement": 89.3,
       "timeImprovement": 77.1,
       "noWorse": true,
-      "durationP95": 21.6,
+      "durationP95": 23.1,
       "missing": 0
     },
     {
@@ -561,7 +561,7 @@
       "distanceImprovement": 78.5,
       "timeImprovement": 72.4,
       "noWorse": true,
-      "durationP95": 22.4,
+      "durationP95": 22,
       "missing": 0
     },
     {
@@ -579,7 +579,7 @@
       "distanceImprovement": 93.4,
       "timeImprovement": 84.2,
       "noWorse": true,
-      "durationP95": 36.4,
+      "durationP95": 43.2,
       "missing": 0
     },
     {
@@ -597,7 +597,7 @@
       "distanceImprovement": 93.5,
       "timeImprovement": 84.5,
       "noWorse": true,
-      "durationP95": 36.2,
+      "durationP95": 70.4,
       "missing": 0
     },
     {
@@ -615,7 +615,7 @@
       "distanceImprovement": 85.8,
       "timeImprovement": 79,
       "noWorse": true,
-      "durationP95": 34.6,
+      "durationP95": 41.9,
       "missing": 0
     }
   ],
@@ -744,7 +744,7 @@
           "algorithm": "brute-force",
           "exact": true,
           "evaluations": 25,
-          "durationMs": 0,
+          "durationMs": 0.3,
           "route": "open",
           "matrixStats": {
             "places": 4,
@@ -771,18 +771,18 @@
         },
         "times": [
           0.1,
-          0,
           0.1,
           0,
-          0
+          0,
+          0.3
         ],
-        "p95": 0.1,
+        "p95": 0.3,
         "distance": 81846,
         "time": 182.7,
         "algorithm": "brute-force",
         "exact": true,
         "evaluations": 25,
-        "durationMs": 0,
+        "durationMs": 0.3,
         "warnings": [
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
         ],
@@ -802,11 +802,11 @@
         "distance": 81858,
         "time": 182.7,
         "times": [
-          1.1,
+          1.3,
           0.2,
           0.2
         ],
-        "p95": 1.1,
+        "p95": 1.3,
         "algorithm": "exact",
         "evaluations": 25,
         "missingLegs": 0
@@ -959,7 +959,7 @@
           "algorithm": "brute-force",
           "exact": true,
           "evaluations": 25,
-          "durationMs": 0,
+          "durationMs": 0.1,
           "route": "open",
           "matrixStats": {
             "places": 4,
@@ -988,8 +988,8 @@
           0.1,
           0,
           0,
-          0,
-          0
+          0.1,
+          0.1
         ],
         "p95": 0.1,
         "distance": 81846,
@@ -997,7 +997,7 @@
         "algorithm": "brute-force",
         "exact": true,
         "evaluations": 25,
-        "durationMs": 0,
+        "durationMs": 0.1,
         "warnings": [
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
         ],
@@ -1019,9 +1019,9 @@
         "times": [
           0.1,
           0.1,
-          0.1
+          0.2
         ],
-        "p95": 0.1,
+        "p95": 0.2,
         "algorithm": "exact",
         "evaluations": 25,
         "missingLegs": 0
@@ -1201,12 +1201,12 @@
         },
         "times": [
           0.1,
-          0,
-          0,
-          0,
+          0.1,
+          0.3,
+          0.1,
           0
         ],
-        "p95": 0.1,
+        "p95": 0.3,
         "distance": 81846,
         "time": 182.7,
         "algorithm": "brute-force",
@@ -1233,7 +1233,7 @@
         "time": 182.7,
         "times": [
           0.1,
-          0.2,
+          0.1,
           0.3
         ],
         "p95": 0.3,
@@ -1416,7 +1416,7 @@
         },
         "times": [
           0.1,
-          0.1,
+          0,
           0,
           0,
           0
@@ -1447,11 +1447,11 @@
         "distance": 81858,
         "time": 182.7,
         "times": [
-          0.1,
+          0.2,
           0.1,
           0.1
         ],
-        "p95": 0.1,
+        "p95": 0.2,
         "algorithm": "exact",
         "evaluations": 25,
         "missingLegs": 0
@@ -1604,7 +1604,7 @@
           "algorithm": "brute-force",
           "exact": true,
           "evaluations": 25,
-          "durationMs": 0,
+          "durationMs": 0.2,
           "route": "open",
           "matrixStats": {
             "places": 4,
@@ -1630,19 +1630,19 @@
           }
         },
         "times": [
-          0,
-          0,
-          0,
-          0,
-          0
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.2
         ],
-        "p95": 0,
+        "p95": 0.2,
         "distance": 81846,
         "time": 182.7,
         "algorithm": "brute-force",
         "exact": true,
         "evaluations": 25,
-        "durationMs": 0,
+        "durationMs": 0.2,
         "warnings": [
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
         ],
@@ -1662,11 +1662,11 @@
         "distance": 81858,
         "time": 182.7,
         "times": [
-          0.1,
+          0.2,
           0.1,
           0.1
         ],
-        "p95": 0.1,
+        "p95": 0.2,
         "algorithm": "exact",
         "evaluations": 25,
         "missingLegs": 0
@@ -2058,13 +2058,13 @@
           }
         },
         "times": [
-          0.1,
+          0,
           0,
           0,
           0,
           0
         ],
-        "p95": 0.1,
+        "p95": 0,
         "distance": 81846,
         "time": 182.7,
         "algorithm": "brute-force",
@@ -2089,10 +2089,10 @@
         "time": 182.7,
         "times": [
           0.1,
-          0.1,
+          0.2,
           0.1
         ],
-        "p95": 0.1,
+        "p95": 0.2,
         "algorithm": "exact",
         "evaluations": 25,
         "missingLegs": 0
@@ -2269,13 +2269,13 @@
           }
         },
         "times": [
-          0.1,
+          0,
           0,
           0,
           0,
           0
         ],
-        "p95": 0.1,
+        "p95": 0,
         "distance": 81846,
         "time": 182.7,
         "algorithm": "brute-force",
@@ -2514,9 +2514,9 @@
         "distance": 81858,
         "time": 182.7,
         "times": [
-          0.2,
           0.1,
-          0.1
+          0.1,
+          0.2
         ],
         "p95": 0.2,
         "algorithm": "exact",
@@ -2946,9 +2946,9 @@
         "times": [
           0.1,
           0.1,
-          0.2
+          0.1
         ],
-        "p95": 0.2,
+        "p95": 0.1,
         "algorithm": "exact",
         "evaluations": 25,
         "missingLegs": 0
@@ -3129,11 +3129,11 @@
         "times": [
           0,
           0,
-          0,
+          0.1,
           0,
           0
         ],
-        "p95": 0,
+        "p95": 0.1,
         "distance": 81846,
         "time": 182.7,
         "algorithm": "brute-force",
@@ -3160,10 +3160,10 @@
         "time": 182.7,
         "times": [
           0.1,
-          0.1,
+          0.2,
           0.1
         ],
-        "p95": 0.1,
+        "p95": 0.2,
         "algorithm": "exact",
         "evaluations": 25,
         "missingLegs": 0
@@ -3591,9 +3591,9 @@
         "times": [
           0.1,
           0.1,
-          0.2
+          0.1
         ],
-        "p95": 0.2,
+        "p95": 0.1,
         "algorithm": "exact",
         "evaluations": 25,
         "missingLegs": 0
@@ -4430,12 +4430,12 @@
         },
         "times": [
           0,
-          0.1,
+          0,
           0,
           0,
           0
         ],
-        "p95": 0.1,
+        "p95": 0,
         "distance": 129270,
         "time": 287.4,
         "algorithm": "brute-force",
@@ -4626,12 +4626,12 @@
         },
         "times": [
           0,
-          0.1,
+          0,
           0,
           0,
           0
         ],
-        "p95": 0.1,
+        "p95": 0,
         "distance": 81846,
         "time": 182.7,
         "algorithm": "brute-force",
@@ -5020,13 +5020,13 @@
           }
         },
         "times": [
+          0.1,
+          0.1,
           0,
           0,
-          0,
-          0,
-          0.2
+          0
         ],
-        "p95": 0.2,
+        "p95": 0.1,
         "distance": 36453,
         "time": 85.6,
         "algorithm": "brute-force",
@@ -5214,10 +5214,10 @@
           0,
           0,
           0,
-          0,
+          0.1,
           0
         ],
-        "p95": 0,
+        "p95": 0.1,
         "distance": 36453,
         "time": 85.6,
         "algorithm": "brute-force",
@@ -5462,11 +5462,11 @@
         "distance": 83020,
         "time": 198.4,
         "times": [
-          0.3,
           0.2,
+          0.5,
           0.2
         ],
-        "p95": 0.3,
+        "p95": 0.5,
         "algorithm": "exact",
         "evaluations": 121,
         "missingLegs": 0
@@ -5697,8 +5697,8 @@
         "distance": 83020,
         "time": 198.4,
         "times": [
-          0.3,
           0.2,
+          0.3,
           0.2
         ],
         "p95": 0.3,
@@ -5874,7 +5874,7 @@
           "algorithm": "brute-force",
           "exact": true,
           "evaluations": 121,
-          "durationMs": 0.1,
+          "durationMs": 0,
           "route": "open",
           "matrixStats": {
             "places": 5,
@@ -5904,15 +5904,15 @@
           0,
           0,
           0,
-          0.1
+          0
         ],
-        "p95": 0.1,
+        "p95": 0,
         "distance": 83020,
         "time": 198.4,
         "algorithm": "brute-force",
         "exact": true,
         "evaluations": 121,
-        "durationMs": 0.1,
+        "durationMs": 0,
         "warnings": [
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
         ],
@@ -5932,11 +5932,11 @@
         "distance": 83020,
         "time": 198.4,
         "times": [
-          0.2,
+          0.3,
           0.2,
           0.2
         ],
-        "p95": 0.2,
+        "p95": 0.3,
         "algorithm": "exact",
         "evaluations": 121,
         "missingLegs": 0
@@ -6167,8 +6167,8 @@
         "distance": 83020,
         "time": 198.4,
         "times": [
-          0.3,
           0.2,
+          0.3,
           0.2
         ],
         "p95": 0.3,
@@ -6372,11 +6372,11 @@
         "times": [
           0,
           0,
-          0.1,
+          0,
           0,
           0
         ],
-        "p95": 0.1,
+        "p95": 0,
         "distance": 83020,
         "time": 198.4,
         "algorithm": "brute-force",
@@ -6402,11 +6402,11 @@
         "distance": 83020,
         "time": 198.4,
         "times": [
-          0.2,
+          0.3,
           0.2,
           0.2
         ],
-        "p95": 0.2,
+        "p95": 0.3,
         "algorithm": "exact",
         "evaluations": 121,
         "missingLegs": 0
@@ -6637,11 +6637,11 @@
         "distance": 83020,
         "time": 198.4,
         "times": [
-          0.4,
           0.2,
+          0.3,
           0.2
         ],
-        "p95": 0.4,
+        "p95": 0.3,
         "algorithm": "exact",
         "evaluations": 121,
         "missingLegs": 0
@@ -6839,12 +6839,12 @@
         },
         "times": [
           0,
-          0.1,
+          0,
           0,
           0,
           0
         ],
-        "p95": 0.1,
+        "p95": 0,
         "distance": 83020,
         "time": 198.4,
         "algorithm": "brute-force",
@@ -6868,11 +6868,11 @@
         "distance": 83020,
         "time": 198.4,
         "times": [
-          0.2,
+          0.3,
           0.2,
           0.2
         ],
-        "p95": 0.2,
+        "p95": 0.3,
         "algorithm": "exact",
         "evaluations": 121,
         "missingLegs": 0
@@ -7099,11 +7099,11 @@
         "distance": 83020,
         "time": 198.4,
         "times": [
-          0.4,
+          0.3,
           0.1,
           0.1
         ],
-        "p95": 0.4,
+        "p95": 0.3,
         "algorithm": "exact",
         "evaluations": 121,
         "missingLegs": 0
@@ -7334,8 +7334,8 @@
         "distance": 83020,
         "time": 198.4,
         "times": [
-          0.2,
           0.1,
+          0.2,
           0.1
         ],
         "p95": 0.2,
@@ -7981,7 +7981,7 @@
           "algorithm": "brute-force",
           "exact": true,
           "evaluations": 121,
-          "durationMs": 0.1,
+          "durationMs": 0,
           "route": "open",
           "matrixStats": {
             "places": 5,
@@ -8011,15 +8011,15 @@
           0,
           0,
           0,
-          0.1
+          0
         ],
-        "p95": 0.1,
+        "p95": 0,
         "distance": 83020,
         "time": 198.4,
         "algorithm": "brute-force",
         "exact": true,
         "evaluations": 121,
-        "durationMs": 0.1,
+        "durationMs": 0,
         "warnings": [
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
         ],
@@ -8039,11 +8039,11 @@
         "distance": 83020,
         "time": 198.4,
         "times": [
-          0.1,
+          0.2,
           0.1,
           0.1
         ],
-        "p95": 0.1,
+        "p95": 0.2,
         "algorithm": "exact",
         "evaluations": 121,
         "missingLegs": 0
@@ -8274,11 +8274,11 @@
         "distance": 2583,
         "time": 34.4,
         "times": [
-          0.1,
+          0.2,
           0.1,
           0.1
         ],
-        "p95": 0.1,
+        "p95": 0.2,
         "algorithm": "exact",
         "evaluations": 121,
         "missingLegs": 0
@@ -8712,13 +8712,13 @@
           }
         },
         "times": [
-          0.1,
+          0,
           0,
           0,
           0,
           0
         ],
-        "p95": 0.1,
+        "p95": 0,
         "distance": 83020,
         "time": 198.4,
         "algorithm": "brute-force",
@@ -8744,11 +8744,11 @@
         "distance": 83032,
         "time": 198.4,
         "times": [
+          0.3,
           0.2,
-          0.2,
-          0.2
+          0.3
         ],
-        "p95": 0.2,
+        "p95": 0.3,
         "algorithm": "exact",
         "evaluations": 121,
         "missingLegs": 0
@@ -8947,13 +8947,13 @@
           }
         },
         "times": [
-          0,
+          0.1,
           0,
           0,
           0,
           0
         ],
-        "p95": 0,
+        "p95": 0.1,
         "distance": 83020,
         "time": 198.4,
         "algorithm": "brute-force",
@@ -9424,12 +9424,12 @@
         },
         "times": [
           0,
-          0,
-          0,
-          0,
+          0.1,
+          0.1,
+          0.1,
           0
         ],
-        "p95": 0,
+        "p95": 0.1,
         "distance": 135873,
         "time": 324.2,
         "algorithm": "brute-force",
@@ -9610,7 +9610,7 @@
           "algorithm": "brute-force",
           "exact": true,
           "evaluations": 121,
-          "durationMs": 0.2,
+          "durationMs": 0.1,
           "route": "open",
           "matrixStats": {
             "places": 5,
@@ -9640,15 +9640,15 @@
           0.1,
           0.1,
           0.1,
-          0.2
+          0.1
         ],
-        "p95": 0.2,
+        "p95": 0.1,
         "distance": 83020,
         "time": 198.4,
         "algorithm": "brute-force",
         "exact": true,
         "evaluations": 121,
-        "durationMs": 0.2,
+        "durationMs": 0.1,
         "warnings": [
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
         ],
@@ -9856,8 +9856,8 @@
         },
         "times": [
           0.1,
-          0.1,
           0.2,
+          0.1,
           0.1,
           0.1
         ],
@@ -10043,7 +10043,7 @@
           "algorithm": "brute-force",
           "exact": true,
           "evaluations": 121,
-          "durationMs": 0.1,
+          "durationMs": 0.2,
           "route": "open",
           "matrixStats": {
             "places": 5,
@@ -10073,15 +10073,15 @@
           0.1,
           0.1,
           0.1,
-          0.1
+          0.2
         ],
-        "p95": 0.1,
+        "p95": 0.2,
         "distance": 48147,
         "time": 121,
         "algorithm": "brute-force",
         "exact": true,
         "evaluations": 121,
-        "durationMs": 0.1,
+        "durationMs": 0.2,
         "warnings": [
           "경로 데이터가 없는 구간이 1개 있어 순서를 바꾸지 않았어요. 0으로 처리하지 않습니다."
         ],
@@ -10253,7 +10253,7 @@
           "algorithm": "brute-force",
           "exact": true,
           "evaluations": 121,
-          "durationMs": 0.1,
+          "durationMs": 0,
           "route": "open",
           "matrixStats": {
             "places": 5,
@@ -10281,17 +10281,17 @@
         "times": [
           0.1,
           0.1,
+          0.4,
           0.1,
-          0.1,
-          0.1
+          0
         ],
-        "p95": 0.1,
+        "p95": 0.4,
         "distance": 48147,
         "time": 121,
         "algorithm": "brute-force",
         "exact": true,
         "evaluations": 121,
-        "durationMs": 0.1,
+        "durationMs": 0,
         "warnings": [
           "경로 데이터가 없는 구간이 1개 있어 순서를 바꾸지 않았어요. 0으로 처리하지 않습니다."
         ],
@@ -10598,13 +10598,13 @@
           }
         },
         "times": [
-          1.8,
+          1.9,
           0.5,
           0.4,
           0.4,
           0.4
         ],
-        "p95": 1.8,
+        "p95": 1.9,
         "distance": 93483,
         "time": 275.1,
         "algorithm": "held-karp",
@@ -10630,11 +10630,11 @@
         "distance": 93713,
         "time": 272.6,
         "times": [
-          5.6,
-          2.2,
+          5.8,
+          2.5,
           1.8
         ],
-        "p95": 5.6,
+        "p95": 5.8,
         "algorithm": "heuristic",
         "evaluations": 1774,
         "missingLegs": 0
@@ -10907,7 +10907,7 @@
           "algorithm": "held-karp",
           "exact": true,
           "evaluations": 23041,
-          "durationMs": 0.3,
+          "durationMs": 0.4,
           "route": "open",
           "matrixStats": {
             "places": 10,
@@ -10937,7 +10937,7 @@
           0.4,
           0.4,
           0.4,
-          0.3
+          0.4
         ],
         "p95": 0.5,
         "distance": 93713,
@@ -10945,7 +10945,7 @@
         "algorithm": "held-karp",
         "exact": true,
         "evaluations": 23041,
-        "durationMs": 0.3,
+        "durationMs": 0.4,
         "warnings": [
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
         ],
@@ -10965,11 +10965,11 @@
         "distance": 93713,
         "time": 272.6,
         "times": [
-          1.7,
-          1.6,
-          1.6
+          1.9,
+          2,
+          1.9
         ],
-        "p95": 1.7,
+        "p95": 2,
         "algorithm": "heuristic",
         "evaluations": 1774,
         "missingLegs": 0
@@ -11243,7 +11243,7 @@
           "algorithm": "heuristic",
           "exact": false,
           "evaluations": 1170,
-          "durationMs": 0.6,
+          "durationMs": 0.7,
           "route": "open",
           "matrixStats": {
             "places": 10,
@@ -11270,19 +11270,19 @@
           }
         },
         "times": [
-          1.1,
+          1.3,
           0.8,
+          0.9,
           0.6,
-          0.5,
-          0.6
+          0.7
         ],
-        "p95": 1.1,
+        "p95": 1.3,
         "distance": 93483,
         "time": 275.1,
         "algorithm": "heuristic",
         "exact": false,
         "evaluations": 1170,
-        "durationMs": 0.6,
+        "durationMs": 0.7,
         "warnings": [
           "큰 일정이라 근사해를 계산했어요. 최적해를 보장하지 않습니다.",
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
@@ -11568,7 +11568,7 @@
           "algorithm": "held-karp",
           "exact": true,
           "evaluations": 23041,
-          "durationMs": 0.3,
+          "durationMs": 0.5,
           "route": "open",
           "matrixStats": {
             "places": 10,
@@ -11594,19 +11594,19 @@
           }
         },
         "times": [
+          0.8,
           0.4,
-          0.3,
-          0.3,
-          0.3,
-          0.3
+          0.6,
+          0.4,
+          0.5
         ],
-        "p95": 0.4,
+        "p95": 0.8,
         "distance": 93483,
         "time": 275.1,
         "algorithm": "held-karp",
         "exact": true,
         "evaluations": 23041,
-        "durationMs": 0.3,
+        "durationMs": 0.5,
         "warnings": [
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
         ],
@@ -11626,11 +11626,11 @@
         "distance": 93713,
         "time": 272.6,
         "times": [
-          2.8,
-          1.9,
-          1.8
+          2,
+          2,
+          2.1
         ],
-        "p95": 2.8,
+        "p95": 2.1,
         "algorithm": "heuristic",
         "evaluations": 1909,
         "missingLegs": 0
@@ -11930,7 +11930,7 @@
         },
         "times": [
           0.5,
-          0.4,
+          0.5,
           0.4,
           0.4,
           0.4
@@ -11961,11 +11961,11 @@
         "distance": 93713,
         "time": 272.6,
         "times": [
-          1.7,
-          1.8,
-          1.8
+          2.1,
+          5.4,
+          4.9
         ],
-        "p95": 1.8,
+        "p95": 5.4,
         "algorithm": "heuristic",
         "evaluations": 1909,
         "missingLegs": 0
@@ -12239,7 +12239,7 @@
           "algorithm": "heuristic",
           "exact": false,
           "evaluations": 1170,
-          "durationMs": 0.5,
+          "durationMs": 0.6,
           "route": "open",
           "matrixStats": {
             "places": 10,
@@ -12266,19 +12266,19 @@
           }
         },
         "times": [
-          1.1,
-          0.5,
-          0.7,
-          0.5,
-          0.5
+          0.6,
+          0.6,
+          0.6,
+          0.9,
+          0.6
         ],
-        "p95": 1.1,
+        "p95": 0.9,
         "distance": 93483,
         "time": 275.1,
         "algorithm": "heuristic",
         "exact": false,
         "evaluations": 1170,
-        "durationMs": 0.5,
+        "durationMs": 0.6,
         "warnings": [
           "큰 일정이라 근사해를 계산했어요. 최적해를 보장하지 않습니다.",
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
@@ -12591,12 +12591,12 @@
         },
         "times": [
           0.4,
-          0.6,
           0.4,
-          0.4,
+          0.3,
+          0.3,
           0.3
         ],
-        "p95": 0.6,
+        "p95": 0.4,
         "distance": 93483,
         "time": 275.1,
         "algorithm": "held-karp",
@@ -12622,11 +12622,11 @@
         "distance": 93713,
         "time": 272.6,
         "times": [
-          5.3,
-          2.8,
-          1.7
+          6.7,
+          3.5,
+          4.9
         ],
-        "p95": 5.3,
+        "p95": 6.7,
         "algorithm": "heuristic",
         "evaluations": 1909,
         "missingLegs": 0
@@ -12899,7 +12899,7 @@
           "algorithm": "held-karp",
           "exact": true,
           "evaluations": 23041,
-          "durationMs": 0.3,
+          "durationMs": 1.2,
           "route": "open",
           "matrixStats": {
             "places": 10,
@@ -12925,19 +12925,19 @@
           }
         },
         "times": [
+          0.5,
+          0.5,
           0.4,
           0.4,
-          0.4,
-          0.3,
-          0.3
+          1.2
         ],
-        "p95": 0.4,
+        "p95": 1.2,
         "distance": 93713,
         "time": 272.6,
         "algorithm": "held-karp",
         "exact": true,
         "evaluations": 23041,
-        "durationMs": 0.3,
+        "durationMs": 1.2,
         "warnings": [
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
         ],
@@ -12957,11 +12957,11 @@
         "distance": 93713,
         "time": 272.6,
         "times": [
-          1.8,
-          1.7,
-          1.6
+          4.1,
+          4.6,
+          9.6
         ],
-        "p95": 1.8,
+        "p95": 9.6,
         "algorithm": "heuristic",
         "evaluations": 1909,
         "missingLegs": 0
@@ -13235,7 +13235,7 @@
           "algorithm": "heuristic",
           "exact": false,
           "evaluations": 1170,
-          "durationMs": 0.5,
+          "durationMs": 0.8,
           "route": "open",
           "matrixStats": {
             "places": 10,
@@ -13262,19 +13262,19 @@
           }
         },
         "times": [
-          0.5,
-          0.5,
-          0.5,
+          3.2,
+          0.9,
+          1.1,
           0.6,
-          0.5
+          0.8
         ],
-        "p95": 0.6,
+        "p95": 3.2,
         "distance": 93483,
         "time": 275.1,
         "algorithm": "heuristic",
         "exact": false,
         "evaluations": 1170,
-        "durationMs": 0.5,
+        "durationMs": 0.8,
         "warnings": [
           "큰 일정이라 근사해를 계산했어요. 최적해를 보장하지 않습니다.",
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
@@ -13560,7 +13560,7 @@
           "algorithm": "held-karp",
           "exact": true,
           "evaluations": 23041,
-          "durationMs": 0.3,
+          "durationMs": 2.9,
           "route": "open",
           "matrixStats": {
             "places": 10,
@@ -13586,19 +13586,19 @@
           }
         },
         "times": [
-          0.3,
-          0.3,
-          0.3,
-          0.3,
-          0.3
+          0.7,
+          0.4,
+          0.4,
+          4.3,
+          3.3
         ],
-        "p95": 0.3,
+        "p95": 4.3,
         "distance": 93483,
         "time": 275.1,
         "algorithm": "held-karp",
         "exact": true,
         "evaluations": 23041,
-        "durationMs": 0.3,
+        "durationMs": 2.9,
         "warnings": [
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
         ],
@@ -13618,11 +13618,11 @@
         "distance": 93713,
         "time": 272.6,
         "times": [
-          1.8,
-          1.6,
-          1.5
+          5.6,
+          4.7,
+          7.6
         ],
-        "p95": 1.8,
+        "p95": 7.6,
         "algorithm": "heuristic",
         "evaluations": 1774,
         "missingLegs": 0
@@ -13895,7 +13895,7 @@
           "algorithm": "held-karp",
           "exact": true,
           "evaluations": 23041,
-          "durationMs": 0.4,
+          "durationMs": 0.5,
           "route": "open",
           "matrixStats": {
             "places": 10,
@@ -13921,19 +13921,19 @@
           }
         },
         "times": [
+          1,
+          0.5,
           0.5,
           0.4,
-          0.4,
-          0.4,
-          0.4
+          0.5
         ],
-        "p95": 0.5,
+        "p95": 1,
         "distance": 93713,
         "time": 272.6,
         "algorithm": "held-karp",
         "exact": true,
         "evaluations": 23041,
-        "durationMs": 0.4,
+        "durationMs": 0.5,
         "warnings": [
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
         ],
@@ -13953,11 +13953,11 @@
         "distance": 93713,
         "time": 272.6,
         "times": [
-          1.5,
-          1.6,
-          1.7
+          5,
+          4.3,
+          7.9
         ],
-        "p95": 1.7,
+        "p95": 7.9,
         "algorithm": "heuristic",
         "evaluations": 1774,
         "missingLegs": 0
@@ -14231,7 +14231,7 @@
           "algorithm": "heuristic",
           "exact": false,
           "evaluations": 1170,
-          "durationMs": 0.4,
+          "durationMs": 1.9,
           "route": "open",
           "matrixStats": {
             "places": 10,
@@ -14258,19 +14258,19 @@
           }
         },
         "times": [
+          0.6,
           0.4,
-          0.3,
-          0.3,
-          0.5,
-          0.4
+          0.4,
+          2.5,
+          1.9
         ],
-        "p95": 0.5,
+        "p95": 2.5,
         "distance": 93483,
         "time": 275.1,
         "algorithm": "heuristic",
         "exact": false,
         "evaluations": 1170,
-        "durationMs": 0.4,
+        "durationMs": 1.9,
         "warnings": [
           "큰 일정이라 근사해를 계산했어요. 최적해를 보장하지 않습니다.",
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
@@ -14556,7 +14556,7 @@
           "algorithm": "held-karp",
           "exact": true,
           "evaluations": 23041,
-          "durationMs": 0.3,
+          "durationMs": 0.7,
           "route": "open",
           "matrixStats": {
             "places": 10,
@@ -14582,19 +14582,19 @@
           }
         },
         "times": [
-          0.4,
-          0.3,
-          0.3,
-          0.3,
-          0.3
+          0.6,
+          0.6,
+          0.6,
+          0.8,
+          0.7
         ],
-        "p95": 0.4,
+        "p95": 0.8,
         "distance": 93483,
         "time": 275.1,
         "algorithm": "held-karp",
         "exact": true,
         "evaluations": 23041,
-        "durationMs": 0.3,
+        "durationMs": 0.7,
         "warnings": [
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
         ],
@@ -14614,11 +14614,11 @@
         "distance": 93713,
         "time": 272.6,
         "times": [
+          4.1,
           1.8,
-          2.4,
-          1.4
+          2.2
         ],
-        "p95": 2.4,
+        "p95": 4.1,
         "algorithm": "heuristic",
         "evaluations": 1909,
         "missingLegs": 0
@@ -14891,7 +14891,7 @@
           "algorithm": "held-karp",
           "exact": true,
           "evaluations": 23041,
-          "durationMs": 0.3,
+          "durationMs": 0.5,
           "route": "open",
           "matrixStats": {
             "places": 10,
@@ -14917,19 +14917,19 @@
           }
         },
         "times": [
-          0.4,
-          0.4,
-          0.4,
-          0.3,
-          0.3
+          0.6,
+          0.5,
+          0.5,
+          0.5,
+          0.5
         ],
-        "p95": 0.4,
+        "p95": 0.6,
         "distance": 93713,
         "time": 272.6,
         "algorithm": "held-karp",
         "exact": true,
         "evaluations": 23041,
-        "durationMs": 0.3,
+        "durationMs": 0.5,
         "warnings": [
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
         ],
@@ -14949,11 +14949,11 @@
         "distance": 93713,
         "time": 272.6,
         "times": [
-          1.5,
-          1.4,
-          1.4
+          2,
+          2.6,
+          2.4
         ],
-        "p95": 1.5,
+        "p95": 2.6,
         "algorithm": "heuristic",
         "evaluations": 1909,
         "missingLegs": 0
@@ -15227,7 +15227,7 @@
           "algorithm": "heuristic",
           "exact": false,
           "evaluations": 1170,
-          "durationMs": 0.3,
+          "durationMs": 0.7,
           "route": "open",
           "matrixStats": {
             "places": 10,
@@ -15255,18 +15255,18 @@
         },
         "times": [
           0.4,
-          0.4,
-          0.4,
-          0.3,
-          0.3
+          0.6,
+          0.5,
+          0.9,
+          0.7
         ],
-        "p95": 0.4,
+        "p95": 0.9,
         "distance": 93483,
         "time": 275.1,
         "algorithm": "heuristic",
         "exact": false,
         "evaluations": 1170,
-        "durationMs": 0.3,
+        "durationMs": 0.7,
         "warnings": [
           "큰 일정이라 근사해를 계산했어요. 최적해를 보장하지 않습니다.",
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
@@ -15552,7 +15552,7 @@
           "algorithm": "held-karp",
           "exact": true,
           "evaluations": 23041,
-          "durationMs": 0.3,
+          "durationMs": 0.6,
           "route": "open",
           "matrixStats": {
             "places": 10,
@@ -15578,19 +15578,19 @@
           }
         },
         "times": [
-          0.4,
-          0.3,
-          0.3,
-          0.3,
-          0.3
+          0.6,
+          0.5,
+          0.8,
+          1,
+          0.6
         ],
-        "p95": 0.4,
+        "p95": 1,
         "distance": 93483,
         "time": 275.1,
         "algorithm": "held-karp",
         "exact": true,
         "evaluations": 23041,
-        "durationMs": 0.3,
+        "durationMs": 0.6,
         "warnings": [
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
         ],
@@ -15610,11 +15610,11 @@
         "distance": 93713,
         "time": 272.6,
         "times": [
-          1.4,
-          1.5,
-          1.4
+          1.8,
+          1.7,
+          1.6
         ],
-        "p95": 1.5,
+        "p95": 1.8,
         "algorithm": "heuristic",
         "evaluations": 1909,
         "missingLegs": 0
@@ -15887,7 +15887,7 @@
           "algorithm": "held-karp",
           "exact": true,
           "evaluations": 23041,
-          "durationMs": 0.3,
+          "durationMs": 0.5,
           "route": "open",
           "matrixStats": {
             "places": 10,
@@ -15914,18 +15914,18 @@
         },
         "times": [
           0.5,
-          0.4,
-          0.4,
-          0.3,
-          0.3
+          0.6,
+          0.5,
+          0.5,
+          0.5
         ],
-        "p95": 0.5,
+        "p95": 0.6,
         "distance": 93713,
         "time": 272.6,
         "algorithm": "held-karp",
         "exact": true,
         "evaluations": 23041,
-        "durationMs": 0.3,
+        "durationMs": 0.5,
         "warnings": [
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
         ],
@@ -15945,11 +15945,11 @@
         "distance": 93713,
         "time": 272.6,
         "times": [
-          1.5,
-          1.4,
-          1.4
+          1.6,
+          1.7,
+          1.6
         ],
-        "p95": 1.5,
+        "p95": 1.7,
         "algorithm": "heuristic",
         "evaluations": 1909,
         "missingLegs": 0
@@ -16252,11 +16252,11 @@
         "times": [
           0.4,
           0.4,
-          0.4,
+          0.5,
           0.4,
           0.4
         ],
-        "p95": 0.4,
+        "p95": 0.5,
         "distance": 93483,
         "time": 275.1,
         "algorithm": "heuristic",
@@ -16548,7 +16548,7 @@
           "algorithm": "held-karp",
           "exact": true,
           "evaluations": 23041,
-          "durationMs": 0.3,
+          "durationMs": 0.4,
           "route": "open",
           "matrixStats": {
             "places": 10,
@@ -16574,19 +16574,19 @@
           }
         },
         "times": [
+          0.5,
           0.4,
+          0.5,
           0.4,
-          0.4,
-          0.3,
-          0.3
+          0.4
         ],
-        "p95": 0.4,
+        "p95": 0.5,
         "distance": 5017,
         "time": 66.9,
         "algorithm": "held-karp",
         "exact": true,
         "evaluations": 23041,
-        "durationMs": 0.3,
+        "durationMs": 0.4,
         "warnings": [
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
         ],
@@ -16606,11 +16606,11 @@
         "distance": 5974,
         "time": 62.9,
         "times": [
-          1.3,
-          1.2,
-          1.1
+          1.5,
+          1.6,
+          1.4
         ],
-        "p95": 1.3,
+        "p95": 1.6,
         "algorithm": "heuristic",
         "evaluations": 1774,
         "missingLegs": 0
@@ -16883,7 +16883,7 @@
           "algorithm": "held-karp",
           "exact": true,
           "evaluations": 23041,
-          "durationMs": 0.3,
+          "durationMs": 0.4,
           "route": "open",
           "matrixStats": {
             "places": 10,
@@ -16910,10 +16910,10 @@
         },
         "times": [
           0.5,
+          0.5,
           0.4,
           0.4,
-          0.4,
-          0.3
+          0.4
         ],
         "p95": 0.5,
         "distance": 5974,
@@ -16921,7 +16921,7 @@
         "algorithm": "held-karp",
         "exact": true,
         "evaluations": 23041,
-        "durationMs": 0.3,
+        "durationMs": 0.4,
         "warnings": [
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
         ],
@@ -16941,11 +16941,11 @@
         "distance": 5974,
         "time": 62.9,
         "times": [
-          1.2,
-          1.2,
-          1.1
+          1.3,
+          1.4,
+          1.4
         ],
-        "p95": 1.2,
+        "p95": 1.4,
         "algorithm": "heuristic",
         "evaluations": 1774,
         "missingLegs": 0
@@ -17219,7 +17219,7 @@
           "algorithm": "heuristic",
           "exact": false,
           "evaluations": 990,
-          "durationMs": 0.3,
+          "durationMs": 0.4,
           "route": "open",
           "matrixStats": {
             "places": 10,
@@ -17246,19 +17246,19 @@
           }
         },
         "times": [
+          0.4,
           0.3,
           0.3,
           0.3,
-          0.3,
-          0.3
+          0.4
         ],
-        "p95": 0.3,
+        "p95": 0.4,
         "distance": 5017,
         "time": 66.9,
         "algorithm": "heuristic",
         "exact": false,
         "evaluations": 990,
-        "durationMs": 0.3,
+        "durationMs": 0.4,
         "warnings": [
           "큰 일정이라 근사해를 계산했어요. 최적해를 보장하지 않습니다.",
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
@@ -17572,7 +17572,7 @@
         "times": [
           0.4,
           0.4,
-          0.3,
+          0.4,
           0.4,
           0.3
         ],
@@ -17602,11 +17602,11 @@
         "distance": 95186,
         "time": 275.4,
         "times": [
-          4.2,
-          3.2,
-          1.4
+          4.7,
+          3.7,
+          1.8
         ],
-        "p95": 4.2,
+        "p95": 4.7,
         "algorithm": "heuristic",
         "evaluations": 1774,
         "missingLegs": 0
@@ -17905,13 +17905,13 @@
           }
         },
         "times": [
-          0.4,
+          0.5,
           0.4,
           0.4,
           0.4,
           0.4
         ],
-        "p95": 0.4,
+        "p95": 0.5,
         "distance": 93713,
         "time": 272.6,
         "algorithm": "held-karp",
@@ -17937,11 +17937,11 @@
         "distance": 95186,
         "time": 275.4,
         "times": [
-          1.3,
-          1.3,
-          1.2
+          1.6,
+          1.6,
+          1.6
         ],
-        "p95": 1.3,
+        "p95": 1.6,
         "algorithm": "heuristic",
         "evaluations": 1774,
         "missingLegs": 0
@@ -18215,7 +18215,7 @@
           "algorithm": "heuristic",
           "exact": false,
           "evaluations": 1170,
-          "durationMs": 0.3,
+          "durationMs": 0.9,
           "route": "open",
           "matrixStats": {
             "places": 10,
@@ -18244,17 +18244,17 @@
         "times": [
           0.4,
           0.4,
-          0.3,
-          0.3,
-          0.3
+          0.4,
+          0.6,
+          0.9
         ],
-        "p95": 0.4,
+        "p95": 0.9,
         "distance": 93483,
         "time": 275.1,
         "algorithm": "heuristic",
         "exact": false,
         "evaluations": 1170,
-        "durationMs": 0.3,
+        "durationMs": 0.9,
         "warnings": [
           "큰 일정이라 근사해를 계산했어요. 최적해를 보장하지 않습니다.",
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
@@ -18546,7 +18546,7 @@
           "algorithm": "brute-force",
           "exact": true,
           "evaluations": 40321,
-          "durationMs": 10,
+          "durationMs": 16,
           "route": "open",
           "matrixStats": {
             "places": 10,
@@ -18580,19 +18580,19 @@
           }
         },
         "times": [
-          10,
-          9.9,
-          9.9,
-          9.9,
-          10
+          11.2,
+          10.8,
+          11.3,
+          12.2,
+          16
         ],
-        "p95": 10,
+        "p95": 16,
         "distance": 153252,
         "time": 418.7,
         "algorithm": "brute-force",
         "exact": true,
         "evaluations": 40321,
-        "durationMs": 10,
+        "durationMs": 16,
         "warnings": [
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
         ],
@@ -18879,7 +18879,7 @@
           "algorithm": "brute-force",
           "exact": true,
           "evaluations": 40321,
-          "durationMs": 10.1,
+          "durationMs": 21,
           "route": "open",
           "matrixStats": {
             "places": 10,
@@ -18913,19 +18913,19 @@
           }
         },
         "times": [
-          10,
-          10.1,
-          10.1,
-          10.2,
-          10.1
+          14.4,
+          12.6,
+          11.3,
+          12.5,
+          21
         ],
-        "p95": 10.2,
+        "p95": 21,
         "distance": 153258,
         "time": 413.2,
         "algorithm": "brute-force",
         "exact": true,
         "evaluations": 40321,
-        "durationMs": 10.1,
+        "durationMs": 21,
         "warnings": [
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
         ],
@@ -19223,13 +19223,13 @@
           }
         },
         "times": [
+          0.5,
           0.4,
-          0.4,
-          0.4,
+          0.5,
           0.4,
           0.4
         ],
-        "p95": 0.4,
+        "p95": 0.5,
         "distance": 93565,
         "time": 372.1,
         "algorithm": "held-karp",
@@ -19511,7 +19511,7 @@
           "algorithm": "held-karp",
           "exact": true,
           "evaluations": 23041,
-          "durationMs": 0.4,
+          "durationMs": 0.7,
           "route": "open",
           "matrixStats": {
             "places": 10,
@@ -19538,18 +19538,18 @@
         },
         "times": [
           0.5,
-          0.4,
-          0.4,
-          0.4,
-          0.4
+          0.6,
+          0.5,
+          0.7,
+          0.7
         ],
-        "p95": 0.5,
+        "p95": 0.7,
         "distance": 95820,
         "time": 286.6,
         "algorithm": "held-karp",
         "exact": true,
         "evaluations": 23041,
-        "durationMs": 0.4,
+        "durationMs": 0.7,
         "warnings": [
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
         ],
@@ -19826,7 +19826,7 @@
           "algorithm": "heuristic",
           "exact": false,
           "evaluations": 1170,
-          "durationMs": 0.7,
+          "durationMs": 0.5,
           "route": "open",
           "matrixStats": {
             "places": 10,
@@ -19853,19 +19853,19 @@
           }
         },
         "times": [
+          0.8,
+          0.6,
           0.7,
           0.6,
-          0.5,
-          0.6,
-          0.7
+          0.5
         ],
-        "p95": 0.7,
+        "p95": 0.8,
         "distance": 93795,
         "time": 369.6,
         "algorithm": "heuristic",
         "exact": false,
         "evaluations": 1170,
-        "durationMs": 0.7,
+        "durationMs": 0.5,
         "warnings": [
           "큰 일정이라 근사해를 계산했어요. 최적해를 보장하지 않습니다.",
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
@@ -20158,13 +20158,13 @@
           }
         },
         "times": [
-          0.4,
+          0.5,
           0.4,
           0.4,
           0.4,
           0.4
         ],
-        "p95": 0.4,
+        "p95": 0.5,
         "distance": 181562,
         "time": 430.1,
         "algorithm": "held-karp",
@@ -20432,7 +20432,7 @@
           "algorithm": "held-karp",
           "exact": true,
           "evaluations": 19771,
-          "durationMs": 0.4,
+          "durationMs": 0.5,
           "route": "open",
           "matrixStats": {
             "places": 10,
@@ -20461,8 +20461,8 @@
           0.5,
           0.4,
           0.4,
-          0.4,
-          0.4
+          0.5,
+          0.5
         ],
         "p95": 0.5,
         "distance": 181562,
@@ -20470,7 +20470,7 @@
         "algorithm": "held-karp",
         "exact": true,
         "evaluations": 19771,
-        "durationMs": 0.4,
+        "durationMs": 0.5,
         "warnings": [
           "경로 데이터가 없는 구간이 2개 있어 순서를 바꾸지 않았어요. 0으로 처리하지 않습니다."
         ],
@@ -20952,7 +20952,7 @@
           "algorithm": "heuristic",
           "exact": false,
           "evaluations": 2430,
-          "durationMs": 1.6,
+          "durationMs": 1.4,
           "route": "open",
           "matrixStats": {
             "places": 20,
@@ -20978,19 +20978,19 @@
           }
         },
         "times": [
-          1.4,
-          1.5,
           1.6,
-          1.4,
-          1.6
+          1.5,
+          1.5,
+          1.8,
+          1.4
         ],
-        "p95": 1.6,
+        "p95": 1.8,
         "distance": 107469,
         "time": 428.7,
         "algorithm": "heuristic",
         "exact": false,
         "evaluations": 2430,
-        "durationMs": 1.6,
+        "durationMs": 1.4,
         "warnings": [
           "큰 일정이라 근사해를 계산했어요. 최적해를 보장하지 않습니다.",
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
@@ -21011,11 +21011,11 @@
         "distance": 116388,
         "time": 440,
         "times": [
-          5.5,
-          5.3,
-          5.1
+          7.4,
+          6.4,
+          5.6
         ],
-        "p95": 5.5,
+        "p95": 7.4,
         "algorithm": "heuristic",
         "evaluations": 3314,
         "missingLegs": 0
@@ -21511,13 +21511,13 @@
           }
         },
         "times": [
+          1.6,
           1.4,
-          1.5,
-          1.4,
-          1.4,
+          1.6,
+          1.8,
           1.4
         ],
-        "p95": 1.5,
+        "p95": 1.8,
         "distance": 108106,
         "time": 428.3,
         "algorithm": "heuristic",
@@ -21544,11 +21544,11 @@
         "distance": 116388,
         "time": 440,
         "times": [
-          5.2,
-          5.2,
-          5.2
+          5.7,
+          5.4,
+          5.5
         ],
-        "p95": 5.2,
+        "p95": 5.7,
         "algorithm": "heuristic",
         "evaluations": 3314,
         "missingLegs": 0
@@ -22018,7 +22018,7 @@
           "algorithm": "heuristic",
           "exact": false,
           "evaluations": 2430,
-          "durationMs": 1.3,
+          "durationMs": 1.4,
           "route": "open",
           "matrixStats": {
             "places": 20,
@@ -22044,19 +22044,19 @@
           }
         },
         "times": [
+          1.6,
           1.4,
-          1.3,
+          1.4,
           1.5,
-          1.3,
-          1.3
+          1.4
         ],
-        "p95": 1.5,
+        "p95": 1.6,
         "distance": 107469,
         "time": 428.7,
         "algorithm": "heuristic",
         "exact": false,
         "evaluations": 2430,
-        "durationMs": 1.3,
+        "durationMs": 1.4,
         "warnings": [
           "큰 일정이라 근사해를 계산했어요. 최적해를 보장하지 않습니다.",
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
@@ -22077,11 +22077,11 @@
         "distance": 108009,
         "time": 428,
         "times": [
+          5.8,
           5.5,
-          5.2,
-          5.1
+          5.7
         ],
-        "p95": 5.5,
+        "p95": 5.8,
         "algorithm": "heuristic",
         "evaluations": 3314,
         "missingLegs": 0
@@ -22551,7 +22551,7 @@
           "algorithm": "heuristic",
           "exact": false,
           "evaluations": 2430,
-          "durationMs": 1.5,
+          "durationMs": 1.6,
           "route": "open",
           "matrixStats": {
             "places": 20,
@@ -22577,19 +22577,19 @@
           }
         },
         "times": [
+          1.6,
+          1.6,
           1.4,
-          1.5,
           1.4,
-          1.4,
-          1.5
+          1.6
         ],
-        "p95": 1.5,
+        "p95": 1.6,
         "distance": 108106,
         "time": 428.3,
         "algorithm": "heuristic",
         "exact": false,
         "evaluations": 2430,
-        "durationMs": 1.5,
+        "durationMs": 1.6,
         "warnings": [
           "큰 일정이라 근사해를 계산했어요. 최적해를 보장하지 않습니다.",
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
@@ -22610,11 +22610,11 @@
         "distance": 108009,
         "time": 428,
         "times": [
-          5.4,
-          5.2,
-          5.1
+          5.6,
+          6.2,
+          5.5
         ],
-        "p95": 5.4,
+        "p95": 6.2,
         "algorithm": "heuristic",
         "evaluations": 3314,
         "missingLegs": 0
@@ -23084,7 +23084,7 @@
           "algorithm": "heuristic",
           "exact": false,
           "evaluations": 2430,
-          "durationMs": 1.4,
+          "durationMs": 1.6,
           "route": "open",
           "matrixStats": {
             "places": 20,
@@ -23110,19 +23110,19 @@
           }
         },
         "times": [
+          1.5,
+          1.3,
+          1.6,
           1.4,
-          1.4,
-          1.4,
-          1.4,
-          1.4
+          1.6
         ],
-        "p95": 1.4,
+        "p95": 1.6,
         "distance": 107469,
         "time": 428.7,
         "algorithm": "heuristic",
         "exact": false,
         "evaluations": 2430,
-        "durationMs": 1.4,
+        "durationMs": 1.6,
         "warnings": [
           "큰 일정이라 근사해를 계산했어요. 최적해를 보장하지 않습니다.",
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
@@ -23143,11 +23143,11 @@
         "distance": 116388,
         "time": 440,
         "times": [
-          5.2,
-          5.2,
-          5
+          5.6,
+          5.5,
+          6.1
         ],
-        "p95": 5.2,
+        "p95": 6.1,
         "algorithm": "heuristic",
         "evaluations": 3314,
         "missingLegs": 0
@@ -23617,7 +23617,7 @@
           "algorithm": "heuristic",
           "exact": false,
           "evaluations": 2430,
-          "durationMs": 1.4,
+          "durationMs": 1.6,
           "route": "open",
           "matrixStats": {
             "places": 20,
@@ -23643,19 +23643,19 @@
           }
         },
         "times": [
+          1.4,
           1.5,
           1.4,
           1.4,
-          1.5,
-          1.4
+          1.6
         ],
-        "p95": 1.5,
+        "p95": 1.6,
         "distance": 108106,
         "time": 428.3,
         "algorithm": "heuristic",
         "exact": false,
         "evaluations": 2430,
-        "durationMs": 1.4,
+        "durationMs": 1.6,
         "warnings": [
           "큰 일정이라 근사해를 계산했어요. 최적해를 보장하지 않습니다.",
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
@@ -23676,11 +23676,11 @@
         "distance": 116388,
         "time": 440,
         "times": [
-          5.1,
-          5,
-          5.2
+          5.6,
+          6.2,
+          5.6
         ],
-        "p95": 5.2,
+        "p95": 6.2,
         "algorithm": "heuristic",
         "evaluations": 3314,
         "missingLegs": 0
@@ -24150,7 +24150,7 @@
           "algorithm": "heuristic",
           "exact": false,
           "evaluations": 2430,
-          "durationMs": 1.5,
+          "durationMs": 1.4,
           "route": "open",
           "matrixStats": {
             "places": 20,
@@ -24176,11 +24176,11 @@
           }
         },
         "times": [
-          1.4,
-          1.6,
           1.5,
           1.4,
-          1.5
+          1.6,
+          1.4,
+          1.4
         ],
         "p95": 1.6,
         "distance": 107469,
@@ -24188,7 +24188,7 @@
         "algorithm": "heuristic",
         "exact": false,
         "evaluations": 2430,
-        "durationMs": 1.5,
+        "durationMs": 1.4,
         "warnings": [
           "큰 일정이라 근사해를 계산했어요. 최적해를 보장하지 않습니다.",
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
@@ -24209,11 +24209,11 @@
         "distance": 108106,
         "time": 428.3,
         "times": [
-          5.5,
-          5.3,
-          5.3
+          6.1,
+          6.9,
+          6.2
         ],
-        "p95": 5.5,
+        "p95": 6.9,
         "algorithm": "heuristic",
         "evaluations": 3314,
         "missingLegs": 0
@@ -24683,7 +24683,7 @@
           "algorithm": "heuristic",
           "exact": false,
           "evaluations": 2430,
-          "durationMs": 1.6,
+          "durationMs": 1.5,
           "route": "open",
           "matrixStats": {
             "places": 20,
@@ -24709,11 +24709,11 @@
           }
         },
         "times": [
-          1.5,
-          1.5,
           1.4,
-          1.5,
-          1.6
+          1.4,
+          1.6,
+          1.4,
+          1.5
         ],
         "p95": 1.6,
         "distance": 108106,
@@ -24721,7 +24721,7 @@
         "algorithm": "heuristic",
         "exact": false,
         "evaluations": 2430,
-        "durationMs": 1.6,
+        "durationMs": 1.5,
         "warnings": [
           "큰 일정이라 근사해를 계산했어요. 최적해를 보장하지 않습니다.",
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
@@ -24742,11 +24742,11 @@
         "distance": 108106,
         "time": 428.3,
         "times": [
-          5.3,
-          5.4,
-          5.2
+          5.9,
+          5.7,
+          7.1
         ],
-        "p95": 5.4,
+        "p95": 7.1,
         "algorithm": "heuristic",
         "evaluations": 3314,
         "missingLegs": 0
@@ -25216,7 +25216,7 @@
           "algorithm": "heuristic",
           "exact": false,
           "evaluations": 2430,
-          "durationMs": 1.3,
+          "durationMs": 1.9,
           "route": "open",
           "matrixStats": {
             "places": 20,
@@ -25242,19 +25242,19 @@
           }
         },
         "times": [
+          1.6,
           1.5,
           1.4,
           1.5,
-          1.3,
-          1.4
+          1.9
         ],
-        "p95": 1.5,
+        "p95": 1.9,
         "distance": 107469,
         "time": 428.7,
         "algorithm": "heuristic",
         "exact": false,
         "evaluations": 2430,
-        "durationMs": 1.3,
+        "durationMs": 1.9,
         "warnings": [
           "큰 일정이라 근사해를 계산했어요. 최적해를 보장하지 않습니다.",
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
@@ -25275,11 +25275,11 @@
         "distance": 114633,
         "time": 440.3,
         "times": [
-          5.2,
-          5.2,
-          5.1
+          5.7,
+          5.5,
+          5.7
         ],
-        "p95": 5.2,
+        "p95": 5.7,
         "algorithm": "heuristic",
         "evaluations": 3314,
         "missingLegs": 0
@@ -25749,7 +25749,7 @@
           "algorithm": "heuristic",
           "exact": false,
           "evaluations": 2430,
-          "durationMs": 1.4,
+          "durationMs": 1.6,
           "route": "open",
           "matrixStats": {
             "places": 20,
@@ -25775,11 +25775,11 @@
           }
         },
         "times": [
+          1.5,
           1.6,
-          1.5,
-          1.5,
-          1.5,
-          1.4
+          1.3,
+          1.4,
+          1.6
         ],
         "p95": 1.6,
         "distance": 108106,
@@ -25787,7 +25787,7 @@
         "algorithm": "heuristic",
         "exact": false,
         "evaluations": 2430,
-        "durationMs": 1.4,
+        "durationMs": 1.6,
         "warnings": [
           "큰 일정이라 근사해를 계산했어요. 최적해를 보장하지 않습니다.",
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
@@ -25808,11 +25808,11 @@
         "distance": 114633,
         "time": 440.3,
         "times": [
-          5.3,
-          5.2,
-          5.1
+          5.9,
+          5.5,
+          5.5
         ],
-        "p95": 5.3,
+        "p95": 5.9,
         "algorithm": "heuristic",
         "evaluations": 3314,
         "missingLegs": 0
@@ -26282,7 +26282,7 @@
           "algorithm": "heuristic",
           "exact": false,
           "evaluations": 2430,
-          "durationMs": 1.6,
+          "durationMs": 1.4,
           "route": "open",
           "matrixStats": {
             "places": 20,
@@ -26308,19 +26308,19 @@
           }
         },
         "times": [
-          1.4,
+          1.5,
           1.4,
           1.5,
           1.4,
-          1.6
+          1.4
         ],
-        "p95": 1.6,
+        "p95": 1.5,
         "distance": 107469,
         "time": 428.7,
         "algorithm": "heuristic",
         "exact": false,
         "evaluations": 2430,
-        "durationMs": 1.6,
+        "durationMs": 1.4,
         "warnings": [
           "큰 일정이라 근사해를 계산했어요. 최적해를 보장하지 않습니다.",
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
@@ -26341,11 +26341,11 @@
         "distance": 116393,
         "time": 440,
         "times": [
-          4.5,
-          4.7,
-          4.7
+          5,
+          4.9,
+          4.9
         ],
-        "p95": 4.7,
+        "p95": 5,
         "algorithm": "heuristic",
         "evaluations": 2744,
         "missingLegs": 0
@@ -26815,7 +26815,7 @@
           "algorithm": "heuristic",
           "exact": false,
           "evaluations": 2430,
-          "durationMs": 1.4,
+          "durationMs": 1.6,
           "route": "open",
           "matrixStats": {
             "places": 20,
@@ -26841,11 +26841,11 @@
           }
         },
         "times": [
-          1.5,
-          1.5,
-          1.3,
+          1.4,
           1.6,
-          1.4
+          1.5,
+          1.4,
+          1.6
         ],
         "p95": 1.6,
         "distance": 108106,
@@ -26853,7 +26853,7 @@
         "algorithm": "heuristic",
         "exact": false,
         "evaluations": 2430,
-        "durationMs": 1.4,
+        "durationMs": 1.6,
         "warnings": [
           "큰 일정이라 근사해를 계산했어요. 최적해를 보장하지 않습니다.",
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
@@ -26874,11 +26874,11 @@
         "distance": 116393,
         "time": 440,
         "times": [
-          5.2,
-          5.3,
-          5.1
+          5.1,
+          4.8,
+          4.7
         ],
-        "p95": 5.3,
+        "p95": 5.1,
         "algorithm": "heuristic",
         "evaluations": 2744,
         "missingLegs": 0
@@ -27348,7 +27348,7 @@
           "algorithm": "heuristic",
           "exact": false,
           "evaluations": 2430,
-          "durationMs": 1.4,
+          "durationMs": 1.7,
           "route": "open",
           "matrixStats": {
             "places": 20,
@@ -27374,11 +27374,11 @@
           }
         },
         "times": [
-          1.7,
-          1.4,
+          1.5,
+          1.5,
           1.3,
           1.3,
-          1.4
+          1.7
         ],
         "p95": 1.7,
         "distance": 8805,
@@ -27386,7 +27386,7 @@
         "algorithm": "heuristic",
         "exact": false,
         "evaluations": 2430,
-        "durationMs": 1.4,
+        "durationMs": 1.7,
         "warnings": [
           "큰 일정이라 근사해를 계산했어요. 최적해를 보장하지 않습니다.",
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
@@ -27407,11 +27407,11 @@
         "distance": 9730,
         "time": 116.7,
         "times": [
-          5.1,
-          4.9,
-          4.6
+          6.3,
+          5.4,
+          5.3
         ],
-        "p95": 5.1,
+        "p95": 6.3,
         "algorithm": "heuristic",
         "evaluations": 3314,
         "missingLegs": 0
@@ -27907,10 +27907,10 @@
           }
         },
         "times": [
-          1.5,
           1.6,
           1.4,
-          1.4,
+          1.6,
+          1.5,
           1.5
         ],
         "p95": 1.6,
@@ -27940,11 +27940,11 @@
         "distance": 9730,
         "time": 116.7,
         "times": [
-          6.4,
-          5.3,
-          4.7
+          4.8,
+          4.8,
+          4.9
         ],
-        "p95": 6.4,
+        "p95": 4.9,
         "algorithm": "heuristic",
         "evaluations": 3314,
         "missingLegs": 0
@@ -28440,13 +28440,13 @@
           }
         },
         "times": [
-          1.4,
-          1.3,
-          1.4,
+          1.8,
+          1.5,
+          1.5,
           1.4,
           1.4
         ],
-        "p95": 1.4,
+        "p95": 1.8,
         "distance": 107469,
         "time": 428.7,
         "algorithm": "heuristic",
@@ -28473,11 +28473,11 @@
         "distance": 117587,
         "time": 445.5,
         "times": [
-          5.5,
-          5.3,
-          5.3
+          6.1,
+          5.7,
+          5.5
         ],
-        "p95": 5.5,
+        "p95": 6.1,
         "algorithm": "heuristic",
         "evaluations": 3314,
         "missingLegs": 0
@@ -28947,7 +28947,7 @@
           "algorithm": "heuristic",
           "exact": false,
           "evaluations": 2430,
-          "durationMs": 1.4,
+          "durationMs": 1.6,
           "route": "open",
           "matrixStats": {
             "places": 20,
@@ -28976,16 +28976,16 @@
           1.5,
           1.4,
           1.4,
-          1.5,
-          1.4
+          1.4,
+          1.6
         ],
-        "p95": 1.5,
+        "p95": 1.6,
         "distance": 108106,
         "time": 428.3,
         "algorithm": "heuristic",
         "exact": false,
         "evaluations": 2430,
-        "durationMs": 1.4,
+        "durationMs": 1.6,
         "warnings": [
           "큰 일정이라 근사해를 계산했어요. 최적해를 보장하지 않습니다.",
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
@@ -29006,8 +29006,8 @@
         "distance": 117587,
         "time": 445.5,
         "times": [
-          5.5,
-          5.4,
+          5.6,
+          5.7,
           5.7
         ],
         "p95": 5.7,
@@ -29486,7 +29486,7 @@
           "algorithm": "heuristic",
           "exact": false,
           "evaluations": 2037,
-          "durationMs": 1.6,
+          "durationMs": 2,
           "route": "open",
           "matrixStats": {
             "places": 20,
@@ -29520,19 +29520,19 @@
           }
         },
         "times": [
+          1.7,
           1.5,
-          1.6,
-          1.6,
-          1.8,
-          1.6
+          1.5,
+          1.4,
+          2
         ],
-        "p95": 1.8,
+        "p95": 2,
         "distance": 202868,
         "time": 642.8,
         "algorithm": "heuristic",
         "exact": false,
         "evaluations": 2037,
-        "durationMs": 1.6,
+        "durationMs": 2,
         "warnings": [
           "큰 일정이라 근사해를 계산했어요. 최적해를 보장하지 않습니다.",
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
@@ -30021,7 +30021,7 @@
           "algorithm": "heuristic",
           "exact": false,
           "evaluations": 2037,
-          "durationMs": 1.7,
+          "durationMs": 1.4,
           "route": "open",
           "matrixStats": {
             "places": 20,
@@ -30059,15 +30059,15 @@
           1.5,
           1.5,
           1.5,
-          1.7
+          1.4
         ],
-        "p95": 1.7,
+        "p95": 1.6,
         "distance": 204227,
         "time": 631.4,
         "algorithm": "heuristic",
         "exact": false,
         "evaluations": 2037,
-        "durationMs": 1.7,
+        "durationMs": 1.4,
         "warnings": [
           "큰 일정이라 근사해를 계산했어요. 최적해를 보장하지 않습니다.",
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
@@ -30531,7 +30531,7 @@
           "algorithm": "heuristic",
           "exact": false,
           "evaluations": 2430,
-          "durationMs": 1.4,
+          "durationMs": 1.5,
           "route": "open",
           "matrixStats": {
             "places": 20,
@@ -30557,19 +30557,19 @@
           }
         },
         "times": [
+          1.6,
+          1.5,
           1.4,
-          1.4,
-          1.4,
-          1.4,
-          1.4
+          1.5,
+          1.6
         ],
-        "p95": 1.4,
+        "p95": 1.6,
         "distance": 107740,
         "time": 535.3,
         "algorithm": "heuristic",
         "exact": false,
         "evaluations": 2430,
-        "durationMs": 1.4,
+        "durationMs": 1.5,
         "warnings": [
           "큰 일정이라 근사해를 계산했어요. 최적해를 보장하지 않습니다.",
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
@@ -31033,7 +31033,7 @@
           "algorithm": "heuristic",
           "exact": false,
           "evaluations": 2430,
-          "durationMs": 1.5,
+          "durationMs": 1.4,
           "route": "open",
           "matrixStats": {
             "places": 20,
@@ -31061,9 +31061,9 @@
         "times": [
           1.6,
           1.5,
-          1.5,
-          1.5,
-          1.5
+          1.4,
+          1.6,
+          1.4
         ],
         "p95": 1.6,
         "distance": 128939,
@@ -31071,7 +31071,7 @@
         "algorithm": "heuristic",
         "exact": false,
         "evaluations": 2430,
-        "durationMs": 1.5,
+        "durationMs": 1.4,
         "warnings": [
           "큰 일정이라 근사해를 계산했어요. 최적해를 보장하지 않습니다.",
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
@@ -31546,12 +31546,12 @@
         },
         "times": [
           1.5,
-          1.6,
-          1.5,
+          1.4,
+          1.7,
           1.4,
           1.4
         ],
-        "p95": 1.6,
+        "p95": 1.7,
         "distance": 558578,
         "time": 1246,
         "algorithm": "heuristic",
@@ -32004,7 +32004,7 @@
           "algorithm": "heuristic",
           "exact": false,
           "evaluations": 2430,
-          "durationMs": 1.4,
+          "durationMs": 1.5,
           "route": "open",
           "matrixStats": {
             "places": 20,
@@ -32030,11 +32030,11 @@
           }
         },
         "times": [
-          1.5,
-          1.5,
-          1.6,
           1.4,
-          1.4
+          1.4,
+          1.6,
+          1.5,
+          1.5
         ],
         "p95": 1.6,
         "distance": 558578,
@@ -32042,7 +32042,7 @@
         "algorithm": "heuristic",
         "exact": false,
         "evaluations": 2430,
-        "durationMs": 1.4,
+        "durationMs": 1.5,
         "warnings": [
           "경로 데이터가 없는 구간이 3개 있어 순서를 바꾸지 않았어요. 0으로 처리하지 않습니다."
         ],
@@ -32724,7 +32724,7 @@
           "algorithm": "heuristic",
           "exact": false,
           "evaluations": 4840,
-          "durationMs": 4.4,
+          "durationMs": 4.6,
           "route": "open",
           "matrixStats": {
             "places": 30,
@@ -32750,19 +32750,19 @@
           }
         },
         "times": [
-          4.3,
-          4.4,
-          4.1,
           4.2,
-          4.5
+          4.2,
+          4.6,
+          4.1,
+          4.6
         ],
-        "p95": 4.5,
+        "p95": 4.6,
         "distance": 123919,
         "time": 551.2,
         "algorithm": "heuristic",
         "exact": false,
         "evaluations": 4840,
-        "durationMs": 4.4,
+        "durationMs": 4.6,
         "warnings": [
           "큰 일정이라 근사해를 계산했어요. 최적해를 보장하지 않습니다.",
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
@@ -32783,11 +32783,11 @@
         "distance": 126656,
         "time": 562.2,
         "times": [
-          19.9,
-          14.9,
-          14.8
+          20.4,
+          15.4,
+          15.6
         ],
-        "p95": 19.9,
+        "p95": 20.4,
         "algorithm": "heuristic",
         "evaluations": 6319,
         "missingLegs": 0
@@ -33457,7 +33457,7 @@
           "algorithm": "heuristic",
           "exact": false,
           "evaluations": 4840,
-          "durationMs": 4.3,
+          "durationMs": 4.5,
           "route": "open",
           "matrixStats": {
             "places": 30,
@@ -33483,19 +33483,19 @@
           }
         },
         "times": [
+          5.7,
+          4.6,
           4.3,
           4.4,
-          4.2,
-          4.6,
-          4.3
+          4.5
         ],
-        "p95": 4.6,
+        "p95": 5.7,
         "distance": 124519,
         "time": 550.7,
         "algorithm": "heuristic",
         "exact": false,
         "evaluations": 4840,
-        "durationMs": 4.3,
+        "durationMs": 4.5,
         "warnings": [
           "큰 일정이라 근사해를 계산했어요. 최적해를 보장하지 않습니다.",
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
@@ -33516,11 +33516,11 @@
         "distance": 126656,
         "time": 562.2,
         "times": [
-          15,
-          14.8,
-          14.5
+          15.5,
+          15.3,
+          15.3
         ],
-        "p95": 15,
+        "p95": 15.5,
         "algorithm": "heuristic",
         "evaluations": 6319,
         "missingLegs": 0
@@ -34216,10 +34216,10 @@
           }
         },
         "times": [
-          4.1,
+          4.5,
           4.2,
           4.6,
-          4.2,
+          4.3,
           4.3
         ],
         "p95": 4.6,
@@ -34249,11 +34249,11 @@
         "distance": 124519,
         "time": 550.7,
         "times": [
-          15.5,
-          15,
-          15.6
+          15.4,
+          16.1,
+          15.8
         ],
-        "p95": 15.6,
+        "p95": 16.1,
         "algorithm": "heuristic",
         "evaluations": 6319,
         "missingLegs": 0
@@ -34923,7 +34923,7 @@
           "algorithm": "heuristic",
           "exact": false,
           "evaluations": 4840,
-          "durationMs": 4.8,
+          "durationMs": 4.5,
           "route": "open",
           "matrixStats": {
             "places": 30,
@@ -34949,19 +34949,19 @@
           }
         },
         "times": [
-          4.4,
-          4.6,
-          4.4,
-          4.2,
-          4.8
+          4.3,
+          4.3,
+          4.5,
+          4.3,
+          4.5
         ],
-        "p95": 4.8,
+        "p95": 4.5,
         "distance": 124519,
         "time": 550.7,
         "algorithm": "heuristic",
         "exact": false,
         "evaluations": 4840,
-        "durationMs": 4.8,
+        "durationMs": 4.5,
         "warnings": [
           "큰 일정이라 근사해를 계산했어요. 최적해를 보장하지 않습니다.",
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
@@ -34982,11 +34982,11 @@
         "distance": 124519,
         "time": 550.7,
         "times": [
+          16.8,
           15.2,
-          14.9,
           15.5
         ],
-        "p95": 15.5,
+        "p95": 16.8,
         "algorithm": "heuristic",
         "evaluations": 6319,
         "missingLegs": 0
@@ -35682,13 +35682,13 @@
           }
         },
         "times": [
-          4.4,
-          4.3,
-          4.4,
+          4.8,
           4.2,
+          4.3,
+          4.5,
           4.2
         ],
-        "p95": 4.4,
+        "p95": 4.8,
         "distance": 123919,
         "time": 551.2,
         "algorithm": "heuristic",
@@ -35715,11 +35715,11 @@
         "distance": 131347,
         "time": 561.4,
         "times": [
-          15.5,
-          14.7,
-          14.9
+          15.9,
+          16.5,
+          16
         ],
-        "p95": 15.5,
+        "p95": 16.5,
         "algorithm": "heuristic",
         "evaluations": 6319,
         "missingLegs": 0
@@ -36389,7 +36389,7 @@
           "algorithm": "heuristic",
           "exact": false,
           "evaluations": 4840,
-          "durationMs": 4.3,
+          "durationMs": 4.9,
           "route": "open",
           "matrixStats": {
             "places": 30,
@@ -36415,19 +36415,19 @@
           }
         },
         "times": [
-          4.3,
           4.4,
-          4.1,
-          4.5,
-          4.3
+          5,
+          4.4,
+          4.2,
+          4.9
         ],
-        "p95": 4.5,
+        "p95": 5,
         "distance": 124519,
         "time": 550.7,
         "algorithm": "heuristic",
         "exact": false,
         "evaluations": 4840,
-        "durationMs": 4.3,
+        "durationMs": 4.9,
         "warnings": [
           "큰 일정이라 근사해를 계산했어요. 최적해를 보장하지 않습니다.",
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
@@ -36448,11 +36448,11 @@
         "distance": 131347,
         "time": 561.4,
         "times": [
-          15.5,
-          37.3,
-          15.5
+          18.1,
+          15.7,
+          15.6
         ],
-        "p95": 37.3,
+        "p95": 18.1,
         "algorithm": "heuristic",
         "evaluations": 6319,
         "missingLegs": 0
@@ -37122,7 +37122,7 @@
           "algorithm": "heuristic",
           "exact": false,
           "evaluations": 4840,
-          "durationMs": 4.3,
+          "durationMs": 4.1,
           "route": "open",
           "matrixStats": {
             "places": 30,
@@ -37148,19 +37148,19 @@
           }
         },
         "times": [
-          4.2,
-          4.1,
-          4.5,
-          4.2,
-          4.3
+          4.6,
+          4.3,
+          4.6,
+          4.4,
+          4.1
         ],
-        "p95": 4.5,
+        "p95": 4.6,
         "distance": 123919,
         "time": 551.2,
         "algorithm": "heuristic",
         "exact": false,
         "evaluations": 4840,
-        "durationMs": 4.3,
+        "durationMs": 4.1,
         "warnings": [
           "큰 일정이라 근사해를 계산했어요. 최적해를 보장하지 않습니다.",
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
@@ -37181,11 +37181,11 @@
         "distance": 124519,
         "time": 550.7,
         "times": [
+          12.4,
           12.3,
-          12.2,
-          12.6
+          12.3
         ],
-        "p95": 12.6,
+        "p95": 12.4,
         "algorithm": "heuristic",
         "evaluations": 5014,
         "missingLegs": 0
@@ -37855,7 +37855,7 @@
           "algorithm": "heuristic",
           "exact": false,
           "evaluations": 4840,
-          "durationMs": 4.4,
+          "durationMs": 4.2,
           "route": "open",
           "matrixStats": {
             "places": 30,
@@ -37881,19 +37881,19 @@
           }
         },
         "times": [
-          4.3,
-          4.2,
+          4.9,
+          4.4,
           4.7,
-          4.3,
-          4.4
+          4.8,
+          4.2
         ],
-        "p95": 4.7,
+        "p95": 4.9,
         "distance": 124519,
         "time": 550.7,
         "algorithm": "heuristic",
         "exact": false,
         "evaluations": 4840,
-        "durationMs": 4.4,
+        "durationMs": 4.2,
         "warnings": [
           "큰 일정이라 근사해를 계산했어요. 최적해를 보장하지 않습니다.",
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
@@ -37914,11 +37914,11 @@
         "distance": 124519,
         "time": 550.7,
         "times": [
-          12.3,
-          11.7,
-          11.8
+          13.6,
+          12.5,
+          12.7
         ],
-        "p95": 12.3,
+        "p95": 13.6,
         "algorithm": "heuristic",
         "evaluations": 5014,
         "missingLegs": 0
@@ -38588,7 +38588,7 @@
           "algorithm": "heuristic",
           "exact": false,
           "evaluations": 4840,
-          "durationMs": 4.1,
+          "durationMs": 4.2,
           "route": "open",
           "matrixStats": {
             "places": 30,
@@ -38614,19 +38614,19 @@
           }
         },
         "times": [
-          4.4,
+          4.7,
+          4.1,
           4.2,
-          4.3,
-          4.2,
-          4.1
+          4.6,
+          4.2
         ],
-        "p95": 4.4,
+        "p95": 4.7,
         "distance": 123919,
         "time": 551.2,
         "algorithm": "heuristic",
         "exact": false,
         "evaluations": 4840,
-        "durationMs": 4.1,
+        "durationMs": 4.2,
         "warnings": [
           "큰 일정이라 근사해를 계산했어요. 최적해를 보장하지 않습니다.",
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
@@ -38647,11 +38647,11 @@
         "distance": 126564,
         "time": 550.7,
         "times": [
-          14.6,
-          14.5,
-          14.4
+          15.4,
+          15.3,
+          15.1
         ],
-        "p95": 14.6,
+        "p95": 15.4,
         "algorithm": "heuristic",
         "evaluations": 6319,
         "missingLegs": 0
@@ -39321,7 +39321,7 @@
           "algorithm": "heuristic",
           "exact": false,
           "evaluations": 4840,
-          "durationMs": 4.5,
+          "durationMs": 4.2,
           "route": "open",
           "matrixStats": {
             "places": 30,
@@ -39347,19 +39347,19 @@
           }
         },
         "times": [
+          4.6,
           4.2,
-          4.2,
+          4.7,
           4.4,
-          4.3,
-          4.5
+          4.2
         ],
-        "p95": 4.5,
+        "p95": 4.7,
         "distance": 124519,
         "time": 550.7,
         "algorithm": "heuristic",
         "exact": false,
         "evaluations": 4840,
-        "durationMs": 4.5,
+        "durationMs": 4.2,
         "warnings": [
           "큰 일정이라 근사해를 계산했어요. 최적해를 보장하지 않습니다.",
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
@@ -39380,11 +39380,11 @@
         "distance": 126564,
         "time": 550.7,
         "times": [
-          15.1,
+          15.5,
           15.2,
-          14.7
+          15.1
         ],
-        "p95": 15.2,
+        "p95": 15.5,
         "algorithm": "heuristic",
         "evaluations": 6319,
         "missingLegs": 0
@@ -40054,7 +40054,7 @@
           "algorithm": "heuristic",
           "exact": false,
           "evaluations": 4840,
-          "durationMs": 4.7,
+          "durationMs": 4.1,
           "route": "open",
           "matrixStats": {
             "places": 30,
@@ -40080,11 +40080,11 @@
           }
         },
         "times": [
-          4.2,
-          4.1,
+          4.6,
           4.3,
+          4.7,
           4.1,
-          4.7
+          4.1
         ],
         "p95": 4.7,
         "distance": 123919,
@@ -40092,7 +40092,7 @@
         "algorithm": "heuristic",
         "exact": false,
         "evaluations": 4840,
-        "durationMs": 4.7,
+        "durationMs": 4.1,
         "warnings": [
           "큰 일정이라 근사해를 계산했어요. 최적해를 보장하지 않습니다.",
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
@@ -40113,11 +40113,11 @@
         "distance": 124519,
         "time": 550.7,
         "times": [
-          15.3,
-          14.8,
-          14.5
+          15.7,
+          15.6,
+          15.4
         ],
-        "p95": 15.3,
+        "p95": 15.7,
         "algorithm": "heuristic",
         "evaluations": 6319,
         "missingLegs": 0
@@ -40787,7 +40787,7 @@
           "algorithm": "heuristic",
           "exact": false,
           "evaluations": 4840,
-          "durationMs": 4.3,
+          "durationMs": 4.8,
           "route": "open",
           "matrixStats": {
             "places": 30,
@@ -40813,19 +40813,19 @@
           }
         },
         "times": [
+          5.7,
           4.3,
           4.5,
-          4.2,
-          4.2,
-          4.3
+          4.4,
+          4.8
         ],
-        "p95": 4.5,
+        "p95": 5.7,
         "distance": 124519,
         "time": 550.7,
         "algorithm": "heuristic",
         "exact": false,
         "evaluations": 4840,
-        "durationMs": 4.3,
+        "durationMs": 4.8,
         "warnings": [
           "큰 일정이라 근사해를 계산했어요. 최적해를 보장하지 않습니다.",
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
@@ -40846,11 +40846,11 @@
         "distance": 124519,
         "time": 550.7,
         "times": [
-          14.6,
-          14.6,
-          14.4
+          15,
+          15.3,
+          15.2
         ],
-        "p95": 14.6,
+        "p95": 15.3,
         "algorithm": "heuristic",
         "evaluations": 6319,
         "missingLegs": 0
@@ -41520,7 +41520,7 @@
           "algorithm": "heuristic",
           "exact": false,
           "evaluations": 4840,
-          "durationMs": 4.2,
+          "durationMs": 4.5,
           "route": "open",
           "matrixStats": {
             "places": 30,
@@ -41547,18 +41547,18 @@
         },
         "times": [
           4.1,
+          4.7,
+          4.3,
           4.2,
-          4.2,
-          4,
-          4.2
+          4.6
         ],
-        "p95": 4.2,
+        "p95": 4.7,
         "distance": 10410,
         "time": 138.9,
         "algorithm": "heuristic",
         "exact": false,
         "evaluations": 4840,
-        "durationMs": 4.2,
+        "durationMs": 4.5,
         "warnings": [
           "큰 일정이라 근사해를 계산했어요. 최적해를 보장하지 않습니다.",
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
@@ -41579,11 +41579,11 @@
         "distance": 10834,
         "time": 144.5,
         "times": [
-          12.7,
           13.4,
-          12.3
+          13.6,
+          13
         ],
-        "p95": 13.4,
+        "p95": 13.6,
         "algorithm": "heuristic",
         "evaluations": 6319,
         "missingLegs": 0
@@ -42253,7 +42253,7 @@
           "algorithm": "heuristic",
           "exact": false,
           "evaluations": 4840,
-          "durationMs": 4.2,
+          "durationMs": 4.5,
           "route": "open",
           "matrixStats": {
             "places": 30,
@@ -42279,19 +42279,19 @@
           }
         },
         "times": [
-          4.3,
-          4.4,
           4.2,
-          4.4,
-          4.2
+          4.6,
+          4.1,
+          4.1,
+          4.5
         ],
-        "p95": 4.4,
+        "p95": 4.6,
         "distance": 11447,
         "time": 143.5,
         "algorithm": "heuristic",
         "exact": false,
         "evaluations": 4840,
-        "durationMs": 4.2,
+        "durationMs": 4.5,
         "warnings": [
           "큰 일정이라 근사해를 계산했어요. 최적해를 보장하지 않습니다.",
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
@@ -42312,11 +42312,11 @@
         "distance": 10834,
         "time": 144.5,
         "times": [
-          12.4,
-          12.1,
-          12.5
+          13.3,
+          13,
+          12.9
         ],
-        "p95": 12.5,
+        "p95": 13.3,
         "algorithm": "heuristic",
         "evaluations": 6319,
         "missingLegs": 0
@@ -42986,7 +42986,7 @@
           "algorithm": "heuristic",
           "exact": false,
           "evaluations": 4840,
-          "durationMs": 4.7,
+          "durationMs": 4.3,
           "route": "open",
           "matrixStats": {
             "places": 30,
@@ -43012,19 +43012,19 @@
           }
         },
         "times": [
+          4.8,
+          4.4,
+          4.7,
           4.2,
-          4.3,
-          4.5,
-          4.1,
-          4.7
+          4.3
         ],
-        "p95": 4.7,
+        "p95": 4.8,
         "distance": 123919,
         "time": 551.2,
         "algorithm": "heuristic",
         "exact": false,
         "evaluations": 4840,
-        "durationMs": 4.7,
+        "durationMs": 4.3,
         "warnings": [
           "큰 일정이라 근사해를 계산했어요. 최적해를 보장하지 않습니다.",
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
@@ -43045,11 +43045,11 @@
         "distance": 126564,
         "time": 550.7,
         "times": [
-          15.7,
-          16,
-          14.9
+          15.6,
+          15.3,
+          15.2
         ],
-        "p95": 16,
+        "p95": 15.6,
         "algorithm": "heuristic",
         "evaluations": 6319,
         "missingLegs": 0
@@ -43719,7 +43719,7 @@
           "algorithm": "heuristic",
           "exact": false,
           "evaluations": 4840,
-          "durationMs": 4.4,
+          "durationMs": 4.5,
           "route": "open",
           "matrixStats": {
             "places": 30,
@@ -43745,11 +43745,11 @@
           }
         },
         "times": [
+          4.5,
           4.4,
           4.5,
-          4.3,
           4.4,
-          4.4
+          4.5
         ],
         "p95": 4.5,
         "distance": 124519,
@@ -43757,7 +43757,7 @@
         "algorithm": "heuristic",
         "exact": false,
         "evaluations": 4840,
-        "durationMs": 4.4,
+        "durationMs": 4.5,
         "warnings": [
           "큰 일정이라 근사해를 계산했어요. 최적해를 보장하지 않습니다.",
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
@@ -43778,11 +43778,11 @@
         "distance": 126564,
         "time": 550.7,
         "times": [
-          15,
-          14.8,
-          14.6
+          15.4,
+          15.5,
+          15.3
         ],
-        "p95": 15,
+        "p95": 15.5,
         "algorithm": "heuristic",
         "evaluations": 6319,
         "missingLegs": 0
@@ -44458,7 +44458,7 @@
           "algorithm": "heuristic",
           "exact": false,
           "evaluations": 5799,
-          "durationMs": 5,
+          "durationMs": 5.1,
           "route": "open",
           "matrixStats": {
             "places": 30,
@@ -44492,19 +44492,19 @@
           }
         },
         "times": [
-          5,
+          4.9,
+          5.2,
           5.1,
           5,
-          5.1,
-          5
+          5.1
         ],
-        "p95": 5.1,
+        "p95": 5.2,
         "distance": 228403,
         "time": 803.9,
         "algorithm": "heuristic",
         "exact": false,
         "evaluations": 5799,
-        "durationMs": 5,
+        "durationMs": 5.1,
         "warnings": [
           "큰 일정이라 근사해를 계산했어요. 최적해를 보장하지 않습니다.",
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
@@ -45193,7 +45193,7 @@
           "algorithm": "heuristic",
           "exact": false,
           "evaluations": 5799,
-          "durationMs": 5,
+          "durationMs": 5.1,
           "route": "open",
           "matrixStats": {
             "places": 30,
@@ -45228,18 +45228,18 @@
         },
         "times": [
           5.3,
-          5,
+          5.7,
           5.1,
-          5.1,
-          5
+          5.6,
+          5.1
         ],
-        "p95": 5.3,
+        "p95": 5.7,
         "distance": 230973,
         "time": 788.6,
         "algorithm": "heuristic",
         "exact": false,
         "evaluations": 5799,
-        "durationMs": 5,
+        "durationMs": 5.1,
         "warnings": [
           "큰 일정이라 근사해를 계산했어요. 최적해를 보장하지 않습니다.",
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
@@ -45893,7 +45893,7 @@
           "algorithm": "heuristic",
           "exact": false,
           "evaluations": 6580,
-          "durationMs": 5.7,
+          "durationMs": 6.1,
           "route": "open",
           "matrixStats": {
             "places": 30,
@@ -45919,19 +45919,19 @@
           }
         },
         "times": [
+          6,
           5.6,
-          5.7,
           5.9,
-          5.9,
-          5.7
+          5.6,
+          6.1
         ],
-        "p95": 5.9,
+        "p95": 6.1,
         "distance": 123956,
         "time": 628.7,
         "algorithm": "heuristic",
         "exact": false,
         "evaluations": 6580,
-        "durationMs": 5.7,
+        "durationMs": 6.1,
         "warnings": [
           "큰 일정이라 근사해를 계산했어요. 최적해를 보장하지 않습니다.",
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
@@ -46585,7 +46585,7 @@
           "algorithm": "heuristic",
           "exact": false,
           "evaluations": 6580,
-          "durationMs": 6.1,
+          "durationMs": 6,
           "route": "open",
           "matrixStats": {
             "places": 30,
@@ -46611,19 +46611,19 @@
           }
         },
         "times": [
-          6.1,
+          6.2,
           5.7,
-          6,
-          5.6,
-          6.1
+          6.1,
+          5.9,
+          6
         ],
-        "p95": 6.1,
+        "p95": 6.2,
         "distance": 129161,
         "time": 563,
         "algorithm": "heuristic",
         "exact": false,
         "evaluations": 6580,
-        "durationMs": 6.1,
+        "durationMs": 6,
         "warnings": [
           "큰 일정이라 근사해를 계산했어요. 최적해를 보장하지 않습니다.",
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
@@ -47251,7 +47251,7 @@
           "algorithm": "heuristic",
           "exact": false,
           "evaluations": 6580,
-          "durationMs": 5.8,
+          "durationMs": 6,
           "route": "open",
           "matrixStats": {
             "places": 30,
@@ -47277,19 +47277,19 @@
           }
         },
         "times": [
+          6.2,
           6,
-          5.6,
-          5.7,
-          5.6,
-          5.8
+          6.6,
+          6.1,
+          6
         ],
-        "p95": 6,
+        "p95": 6.6,
         "distance": 603396,
         "time": 1467.3,
         "algorithm": "heuristic",
         "exact": false,
         "evaluations": 6580,
-        "durationMs": 5.8,
+        "durationMs": 6,
         "warnings": [
           "경로 데이터가 없는 구간이 5개 있어 순서를 바꾸지 않았어요. 0으로 처리하지 않습니다."
         ],
@@ -47916,7 +47916,7 @@
           "algorithm": "heuristic",
           "exact": false,
           "evaluations": 4840,
-          "durationMs": 4.6,
+          "durationMs": 4.5,
           "route": "open",
           "matrixStats": {
             "places": 30,
@@ -47942,19 +47942,19 @@
           }
         },
         "times": [
-          4.6,
-          4.6,
-          5,
-          4.4,
-          4.6
+          4.9,
+          4.5,
+          5.3,
+          4.3,
+          4.5
         ],
-        "p95": 5,
+        "p95": 5.3,
         "distance": 603396,
         "time": 1467.3,
         "algorithm": "heuristic",
         "exact": false,
         "evaluations": 4840,
-        "durationMs": 4.6,
+        "durationMs": 4.5,
         "warnings": [
           "경로 데이터가 없는 구간이 5개 있어 순서를 바꾸지 않았어요. 0으로 처리하지 않습니다."
         ],
@@ -49036,7 +49036,7 @@
           "algorithm": "heuristic",
           "exact": false,
           "evaluations": 12060,
-          "durationMs": 17.3,
+          "durationMs": 15.8,
           "route": "open",
           "matrixStats": {
             "places": 50,
@@ -49062,19 +49062,19 @@
           }
         },
         "times": [
-          16.5,
-          16.8,
-          16.2,
-          16.5,
-          17.4
+          16.4,
+          16.4,
+          16.3,
+          16.4,
+          15.9
         ],
-        "p95": 17.4,
+        "p95": 16.4,
         "distance": 161180,
         "time": 807.5,
         "algorithm": "heuristic",
         "exact": false,
         "evaluations": 12060,
-        "durationMs": 17.3,
+        "durationMs": 15.8,
         "warnings": [
           "큰 일정이라 근사해를 계산했어요. 최적해를 보장하지 않습니다.",
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
@@ -49095,11 +49095,11 @@
         "distance": 165936,
         "time": 782.3,
         "times": [
-          57.4,
-          56.8,
-          57.5
+          65,
+          60.8,
+          59.6
         ],
-        "p95": 57.5,
+        "p95": 65,
         "algorithm": "heuristic",
         "evaluations": 15000,
         "missingLegs": 0
@@ -50169,7 +50169,7 @@
           "algorithm": "heuristic",
           "exact": false,
           "evaluations": 12060,
-          "durationMs": 17.4,
+          "durationMs": 16.7,
           "route": "open",
           "matrixStats": {
             "places": 50,
@@ -50195,19 +50195,19 @@
           }
         },
         "times": [
-          17.4,
-          17.8,
-          17.5,
-          17.2,
-          17.5
+          16.4,
+          16.7,
+          16.2,
+          16.5,
+          16.7
         ],
-        "p95": 17.8,
+        "p95": 16.7,
         "distance": 155131,
         "time": 766,
         "algorithm": "heuristic",
         "exact": false,
         "evaluations": 12060,
-        "durationMs": 17.4,
+        "durationMs": 16.7,
         "warnings": [
           "큰 일정이라 근사해를 계산했어요. 최적해를 보장하지 않습니다.",
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
@@ -50228,11 +50228,11 @@
         "distance": 165936,
         "time": 782.3,
         "times": [
-          57,
-          56.5,
-          56.2
+          58.3,
+          57.8,
+          59.6
         ],
-        "p95": 57,
+        "p95": 59.6,
         "algorithm": "heuristic",
         "evaluations": 15000,
         "missingLegs": 0
@@ -51302,7 +51302,7 @@
           "algorithm": "heuristic",
           "exact": false,
           "evaluations": 12060,
-          "durationMs": 16.8,
+          "durationMs": 16.4,
           "route": "open",
           "matrixStats": {
             "places": 50,
@@ -51328,19 +51328,19 @@
           }
         },
         "times": [
-          17,
           16.3,
-          16.5,
-          16.4,
-          16.8
+          16.1,
+          16.3,
+          15.8,
+          16.4
         ],
-        "p95": 17,
+        "p95": 16.4,
         "distance": 152321,
         "time": 785.7,
         "algorithm": "heuristic",
         "exact": false,
         "evaluations": 12060,
-        "durationMs": 16.8,
+        "durationMs": 16.4,
         "warnings": [
           "큰 일정이라 근사해를 계산했어요. 최적해를 보장하지 않습니다.",
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
@@ -51361,11 +51361,11 @@
         "distance": 158354,
         "time": 775,
         "times": [
-          56.3,
-          55.8,
-          56.3
+          80.5,
+          64.5,
+          100.8
         ],
-        "p95": 56.3,
+        "p95": 100.8,
         "algorithm": "heuristic",
         "evaluations": 15000,
         "missingLegs": 0
@@ -52435,7 +52435,7 @@
           "algorithm": "heuristic",
           "exact": false,
           "evaluations": 12060,
-          "durationMs": 16.5,
+          "durationMs": 16.6,
           "route": "open",
           "matrixStats": {
             "places": 50,
@@ -52461,11 +52461,11 @@
           }
         },
         "times": [
+          16.8,
+          16.3,
           16.9,
           16.6,
-          16.6,
-          16.8,
-          16.5
+          16.6
         ],
         "p95": 16.9,
         "distance": 153296,
@@ -52473,7 +52473,7 @@
         "algorithm": "heuristic",
         "exact": false,
         "evaluations": 12060,
-        "durationMs": 16.5,
+        "durationMs": 16.6,
         "warnings": [
           "큰 일정이라 근사해를 계산했어요. 최적해를 보장하지 않습니다.",
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
@@ -52494,11 +52494,11 @@
         "distance": 158354,
         "time": 775,
         "times": [
-          56.2,
-          55.9,
-          60
+          65.9,
+          64.2,
+          60.9
         ],
-        "p95": 60,
+        "p95": 65.9,
         "algorithm": "heuristic",
         "evaluations": 15000,
         "missingLegs": 0
@@ -53568,7 +53568,7 @@
           "algorithm": "heuristic",
           "exact": false,
           "evaluations": 12060,
-          "durationMs": 16.9,
+          "durationMs": 17,
           "route": "open",
           "matrixStats": {
             "places": 50,
@@ -53594,19 +53594,19 @@
           }
         },
         "times": [
-          17,
-          16.7,
           16.6,
-          17.4,
-          16.9
+          16.6,
+          18.3,
+          16.6,
+          17
         ],
-        "p95": 17.4,
+        "p95": 18.3,
         "distance": 152766,
         "time": 792.4,
         "algorithm": "heuristic",
         "exact": false,
         "evaluations": 12060,
-        "durationMs": 16.9,
+        "durationMs": 17,
         "warnings": [
           "큰 일정이라 근사해를 계산했어요. 최적해를 보장하지 않습니다.",
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
@@ -53627,11 +53627,11 @@
         "distance": 165125,
         "time": 786.3,
         "times": [
-          57,
-          56.7,
-          56.2
+          59.3,
+          69.9,
+          100.6
         ],
-        "p95": 57,
+        "p95": 100.6,
         "algorithm": "heuristic",
         "evaluations": 15000,
         "missingLegs": 0
@@ -54701,7 +54701,7 @@
           "algorithm": "heuristic",
           "exact": false,
           "evaluations": 16960,
-          "durationMs": 22.9,
+          "durationMs": 22.8,
           "route": "open",
           "matrixStats": {
             "places": 50,
@@ -54727,19 +54727,19 @@
           }
         },
         "times": [
-          23.2,
-          23.2,
+          24.7,
+          24.9,
           22.8,
-          23,
-          22.9
+          22.9,
+          22.8
         ],
-        "p95": 23.2,
+        "p95": 24.9,
         "distance": 153880,
         "time": 770,
         "algorithm": "heuristic",
         "exact": false,
         "evaluations": 16960,
-        "durationMs": 22.9,
+        "durationMs": 22.8,
         "warnings": [
           "큰 일정이라 근사해를 계산했어요. 최적해를 보장하지 않습니다.",
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
@@ -54760,11 +54760,11 @@
         "distance": 165125,
         "time": 786.3,
         "times": [
-          56.5,
-          56.7,
-          56.3
+          59.9,
+          59.7,
+          60.7
         ],
-        "p95": 56.7,
+        "p95": 60.7,
         "algorithm": "heuristic",
         "evaluations": 15000,
         "missingLegs": 0
@@ -55834,7 +55834,7 @@
           "algorithm": "heuristic",
           "exact": false,
           "evaluations": 12060,
-          "durationMs": 16.5,
+          "durationMs": 16.2,
           "route": "open",
           "matrixStats": {
             "places": 50,
@@ -55860,19 +55860,19 @@
           }
         },
         "times": [
-          16.9,
-          16.8,
-          16.9,
-          16.6,
-          16.5
+          17.3,
+          16.1,
+          15.9,
+          16.4,
+          16.2
         ],
-        "p95": 16.9,
+        "p95": 17.3,
         "distance": 154156,
         "time": 781.4,
         "algorithm": "heuristic",
         "exact": false,
         "evaluations": 12060,
-        "durationMs": 16.5,
+        "durationMs": 16.2,
         "warnings": [
           "큰 일정이라 근사해를 계산했어요. 최적해를 보장하지 않습니다.",
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
@@ -55893,11 +55893,11 @@
         "distance": 158123,
         "time": 770.7,
         "times": [
-          56.6,
-          57.9,
-          57.1
+          58.9,
+          57.8,
+          59.1
         ],
-        "p95": 57.9,
+        "p95": 59.1,
         "algorithm": "heuristic",
         "evaluations": 15000,
         "missingLegs": 0
@@ -56967,7 +56967,7 @@
           "algorithm": "heuristic",
           "exact": false,
           "evaluations": 12060,
-          "durationMs": 16.8,
+          "durationMs": 18.1,
           "route": "open",
           "matrixStats": {
             "places": 50,
@@ -56993,19 +56993,19 @@
           }
         },
         "times": [
-          17.2,
-          16.8,
-          16.9,
-          16.9,
-          16.8
+          16.7,
+          16.5,
+          16.6,
+          16.4,
+          18.1
         ],
-        "p95": 17.2,
+        "p95": 18.1,
         "distance": 155131,
         "time": 766,
         "algorithm": "heuristic",
         "exact": false,
         "evaluations": 12060,
-        "durationMs": 16.8,
+        "durationMs": 18.1,
         "warnings": [
           "큰 일정이라 근사해를 계산했어요. 최적해를 보장하지 않습니다.",
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
@@ -57026,11 +57026,11 @@
         "distance": 158123,
         "time": 770.7,
         "times": [
-          56,
-          56.9,
-          57.4
+          59.2,
+          59.6,
+          58.9
         ],
-        "p95": 57.4,
+        "p95": 59.6,
         "algorithm": "heuristic",
         "evaluations": 15000,
         "missingLegs": 0
@@ -58100,7 +58100,7 @@
           "algorithm": "heuristic",
           "exact": false,
           "evaluations": 12060,
-          "durationMs": 16.4,
+          "durationMs": 16.6,
           "route": "open",
           "matrixStats": {
             "places": 50,
@@ -58126,19 +58126,19 @@
           }
         },
         "times": [
-          16.7,
-          16.6,
-          16.7,
+          17,
           16.5,
-          16.4
+          16.8,
+          16,
+          16.6
         ],
-        "p95": 16.7,
+        "p95": 17,
         "distance": 154156,
         "time": 781.4,
         "algorithm": "heuristic",
         "exact": false,
         "evaluations": 12060,
-        "durationMs": 16.4,
+        "durationMs": 16.6,
         "warnings": [
           "큰 일정이라 근사해를 계산했어요. 최적해를 보장하지 않습니다.",
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
@@ -58159,11 +58159,11 @@
         "distance": 159827,
         "time": 772.4,
         "times": [
-          57.2,
-          56.6,
-          56
+          59.1,
+          57.8,
+          57.7
         ],
-        "p95": 57.2,
+        "p95": 59.1,
         "algorithm": "heuristic",
         "evaluations": 15000,
         "missingLegs": 0
@@ -59233,7 +59233,7 @@
           "algorithm": "heuristic",
           "exact": false,
           "evaluations": 12060,
-          "durationMs": 16.5,
+          "durationMs": 16.3,
           "route": "open",
           "matrixStats": {
             "places": 50,
@@ -59259,19 +59259,19 @@
           }
         },
         "times": [
-          17.1,
-          16.7,
-          17,
-          17.1,
-          16.5
+          16.2,
+          16.3,
+          16.3,
+          15.9,
+          16.3
         ],
-        "p95": 17.1,
+        "p95": 16.3,
         "distance": 155131,
         "time": 766,
         "algorithm": "heuristic",
         "exact": false,
         "evaluations": 12060,
-        "durationMs": 16.5,
+        "durationMs": 16.3,
         "warnings": [
           "큰 일정이라 근사해를 계산했어요. 최적해를 보장하지 않습니다.",
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
@@ -59292,11 +59292,11 @@
         "distance": 159827,
         "time": 772.4,
         "times": [
-          56.9,
           57.1,
-          56.1
+          60,
+          63.1
         ],
-        "p95": 57.1,
+        "p95": 63.1,
         "algorithm": "heuristic",
         "evaluations": 15000,
         "missingLegs": 0
@@ -60366,7 +60366,7 @@
           "algorithm": "heuristic",
           "exact": false,
           "evaluations": 12060,
-          "durationMs": 16.4,
+          "durationMs": 15.8,
           "route": "open",
           "matrixStats": {
             "places": 50,
@@ -60392,19 +60392,19 @@
           }
         },
         "times": [
-          16.9,
-          16.4,
-          16.8,
-          16.5,
-          16.4
+          16.3,
+          16,
+          16.2,
+          15.9,
+          15.8
         ],
-        "p95": 16.9,
+        "p95": 16.3,
         "distance": 161180,
         "time": 807.5,
         "algorithm": "heuristic",
         "exact": false,
         "evaluations": 12060,
-        "durationMs": 16.4,
+        "durationMs": 15.8,
         "warnings": [
           "큰 일정이라 근사해를 계산했어요. 최적해를 보장하지 않습니다.",
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
@@ -60425,11 +60425,11 @@
         "distance": 160700,
         "time": 780.6,
         "times": [
-          56.7,
-          56.1,
-          56.5
+          57.7,
+          58.3,
+          58.2
         ],
-        "p95": 56.7,
+        "p95": 58.3,
         "algorithm": "heuristic",
         "evaluations": 15000,
         "missingLegs": 0
@@ -61499,7 +61499,7 @@
           "algorithm": "heuristic",
           "exact": false,
           "evaluations": 12060,
-          "durationMs": 16.8,
+          "durationMs": 16.7,
           "route": "open",
           "matrixStats": {
             "places": 50,
@@ -61525,19 +61525,19 @@
           }
         },
         "times": [
-          16.8,
-          16.8,
+          16.5,
           16.9,
-          16.7,
+          16,
+          17.1,
           16.8
         ],
-        "p95": 16.9,
+        "p95": 17.1,
         "distance": 155131,
         "time": 766,
         "algorithm": "heuristic",
         "exact": false,
         "evaluations": 12060,
-        "durationMs": 16.8,
+        "durationMs": 16.7,
         "warnings": [
           "큰 일정이라 근사해를 계산했어요. 최적해를 보장하지 않습니다.",
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
@@ -61558,11 +61558,11 @@
         "distance": 160700,
         "time": 780.6,
         "times": [
-          57.3,
-          56.7,
-          56.1
+          62.2,
+          60.8,
+          59.4
         ],
-        "p95": 57.3,
+        "p95": 62.2,
         "algorithm": "heuristic",
         "evaluations": 15000,
         "missingLegs": 0
@@ -62632,7 +62632,7 @@
           "algorithm": "heuristic",
           "exact": false,
           "evaluations": 12060,
-          "durationMs": 17.4,
+          "durationMs": 16.3,
           "route": "open",
           "matrixStats": {
             "places": 50,
@@ -62658,19 +62658,19 @@
           }
         },
         "times": [
+          16,
           16.7,
-          16.8,
-          16.6,
-          16.5,
-          17.4
+          16.2,
+          16.2,
+          16.3
         ],
-        "p95": 17.4,
+        "p95": 16.7,
         "distance": 13180,
         "time": 175.9,
         "algorithm": "heuristic",
         "exact": false,
         "evaluations": 12060,
-        "durationMs": 17.4,
+        "durationMs": 16.3,
         "warnings": [
           "큰 일정이라 근사해를 계산했어요. 최적해를 보장하지 않습니다.",
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
@@ -62691,11 +62691,11 @@
         "distance": 13052,
         "time": 173.9,
         "times": [
-          48.8,
-          48.3,
-          48.2
+          49.4,
+          50,
+          49.9
         ],
-        "p95": 48.8,
+        "p95": 50,
         "algorithm": "heuristic",
         "evaluations": 15000,
         "missingLegs": 0
@@ -63765,7 +63765,7 @@
           "algorithm": "heuristic",
           "exact": false,
           "evaluations": 12060,
-          "durationMs": 17.1,
+          "durationMs": 15.9,
           "route": "open",
           "matrixStats": {
             "places": 50,
@@ -63791,19 +63791,19 @@
           }
         },
         "times": [
-          17.2,
-          17.2,
+          16.4,
+          16.3,
           16.9,
-          17.1,
-          17.1
+          19,
+          15.9
         ],
-        "p95": 17.2,
+        "p95": 19,
         "distance": 13180,
         "time": 175.9,
         "algorithm": "heuristic",
         "exact": false,
         "evaluations": 12060,
-        "durationMs": 17.1,
+        "durationMs": 15.9,
         "warnings": [
           "큰 일정이라 근사해를 계산했어요. 최적해를 보장하지 않습니다.",
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
@@ -63824,11 +63824,11 @@
         "distance": 13052,
         "time": 173.9,
         "times": [
-          49.1,
-          47.8,
-          47.6
+          50.4,
+          49.4,
+          54.6
         ],
-        "p95": 49.1,
+        "p95": 54.6,
         "algorithm": "heuristic",
         "evaluations": 15000,
         "missingLegs": 0
@@ -64898,7 +64898,7 @@
           "algorithm": "heuristic",
           "exact": false,
           "evaluations": 16960,
-          "durationMs": 22.6,
+          "durationMs": 21.8,
           "route": "open",
           "matrixStats": {
             "places": 50,
@@ -64924,19 +64924,19 @@
           }
         },
         "times": [
-          22.6,
-          22.6,
-          22.6,
-          22.8,
-          22.6
+          23,
+          21.8,
+          22,
+          22,
+          21.8
         ],
-        "p95": 22.8,
+        "p95": 23,
         "distance": 154588,
         "time": 785.2,
         "algorithm": "heuristic",
         "exact": false,
         "evaluations": 16960,
-        "durationMs": 22.6,
+        "durationMs": 21.8,
         "warnings": [
           "큰 일정이라 근사해를 계산했어요. 최적해를 보장하지 않습니다.",
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
@@ -64957,11 +64957,11 @@
         "distance": 156426,
         "time": 766.6,
         "times": [
-          57.8,
-          57.8,
-          57.9
+          62,
+          61,
+          86.3
         ],
-        "p95": 57.9,
+        "p95": 86.3,
         "algorithm": "heuristic",
         "evaluations": 15000,
         "missingLegs": 0
@@ -66031,7 +66031,7 @@
           "algorithm": "heuristic",
           "exact": false,
           "evaluations": 12060,
-          "durationMs": 16.7,
+          "durationMs": 16.9,
           "route": "open",
           "matrixStats": {
             "places": 50,
@@ -66057,19 +66057,19 @@
           }
         },
         "times": [
-          16.6,
-          16.8,
-          17.1,
-          16.7,
-          16.7
+          28.3,
+          17.2,
+          16.3,
+          18.9,
+          16.9
         ],
-        "p95": 17.1,
+        "p95": 28.3,
         "distance": 156214,
         "time": 767.1,
         "algorithm": "heuristic",
         "exact": false,
         "evaluations": 12060,
-        "durationMs": 16.7,
+        "durationMs": 16.9,
         "warnings": [
           "큰 일정이라 근사해를 계산했어요. 최적해를 보장하지 않습니다.",
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
@@ -66090,11 +66090,11 @@
         "distance": 156426,
         "time": 766.6,
         "times": [
-          58,
-          58.8,
-          58.3
+          63.8,
+          61.7,
+          61.4
         ],
-        "p95": 58.8,
+        "p95": 63.8,
         "algorithm": "heuristic",
         "evaluations": 15000,
         "missingLegs": 0
@@ -67170,7 +67170,7 @@
           "algorithm": "heuristic",
           "exact": false,
           "evaluations": 15699,
-          "durationMs": 21.4,
+          "durationMs": 20.4,
           "route": "open",
           "matrixStats": {
             "places": 50,
@@ -67204,19 +67204,19 @@
           }
         },
         "times": [
-          21.3,
-          21.2,
-          21.3,
-          21.3,
-          21.4
+          23.8,
+          21.4,
+          21.1,
+          20.9,
+          20.4
         ],
-        "p95": 21.4,
+        "p95": 23.8,
         "distance": 250378,
         "time": 998.3,
         "algorithm": "heuristic",
         "exact": false,
         "evaluations": 15699,
-        "durationMs": 21.4,
+        "durationMs": 20.4,
         "warnings": [
           "큰 일정이라 근사해를 계산했어요. 최적해를 보장하지 않습니다.",
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
@@ -68305,7 +68305,7 @@
           "algorithm": "heuristic",
           "exact": false,
           "evaluations": 15699,
-          "durationMs": 21.2,
+          "durationMs": 22.3,
           "route": "open",
           "matrixStats": {
             "places": 50,
@@ -68339,19 +68339,19 @@
           }
         },
         "times": [
-          21.4,
+          21.3,
+          21,
           21.6,
-          21.6,
-          21.4,
-          21.2
+          24.2,
+          22.3
         ],
-        "p95": 21.6,
+        "p95": 24.2,
         "distance": 253915,
         "time": 976.2,
         "algorithm": "heuristic",
         "exact": false,
         "evaluations": 15699,
-        "durationMs": 21.2,
+        "durationMs": 22.3,
         "warnings": [
           "큰 일정이라 근사해를 계산했어요. 최적해를 보장하지 않습니다.",
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
@@ -69385,7 +69385,7 @@
           "algorithm": "heuristic",
           "exact": false,
           "evaluations": 12060,
-          "durationMs": 16.6,
+          "durationMs": 16.8,
           "route": "open",
           "matrixStats": {
             "places": 50,
@@ -69412,18 +69412,18 @@
         },
         "times": [
           17,
+          17.2,
           16.9,
-          17.1,
-          17,
-          16.6
+          16.3,
+          16.8
         ],
-        "p95": 17.1,
+        "p95": 17.2,
         "distance": 153541,
         "time": 1152.4,
         "algorithm": "heuristic",
         "exact": false,
         "evaluations": 12060,
-        "durationMs": 16.6,
+        "durationMs": 16.8,
         "warnings": [
           "큰 일정이라 근사해를 계산했어요. 최적해를 보장하지 않습니다.",
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
@@ -70457,7 +70457,7 @@
           "algorithm": "heuristic",
           "exact": false,
           "evaluations": 12060,
-          "durationMs": 17.3,
+          "durationMs": 16.8,
           "route": "open",
           "matrixStats": {
             "places": 50,
@@ -70484,18 +70484,18 @@
         },
         "times": [
           17.4,
+          17.4,
           17.1,
-          16.7,
-          17.2,
-          17.3
+          17.7,
+          16.8
         ],
-        "p95": 17.4,
+        "p95": 17.7,
         "distance": 171745,
         "time": 812.3,
         "algorithm": "heuristic",
         "exact": false,
         "evaluations": 12060,
-        "durationMs": 17.3,
+        "durationMs": 16.8,
         "warnings": [
           "큰 일정이라 근사해를 계산했어요. 최적해를 보장하지 않습니다.",
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
@@ -71493,7 +71493,7 @@
           "algorithm": "heuristic",
           "exact": false,
           "evaluations": 12060,
-          "durationMs": 17.8,
+          "durationMs": 16.8,
           "route": "open",
           "matrixStats": {
             "places": 50,
@@ -71519,19 +71519,19 @@
           }
         },
         "times": [
-          17.2,
-          17.5,
-          17.4,
-          17.8,
-          17.8
+          17.6,
+          16.9,
+          16.9,
+          16.4,
+          16.8
         ],
-        "p95": 17.8,
+        "p95": 17.6,
         "distance": 1298219,
         "time": 2989.1,
         "algorithm": "heuristic",
         "exact": false,
         "evaluations": 12060,
-        "durationMs": 17.8,
+        "durationMs": 16.8,
         "warnings": [
           "경로 데이터가 없는 구간이 7개 있어 순서를 바꾸지 않았어요. 0으로 처리하지 않습니다."
         ],
@@ -72528,7 +72528,7 @@
           "algorithm": "heuristic",
           "exact": false,
           "evaluations": 12060,
-          "durationMs": 17.1,
+          "durationMs": 16.9,
           "route": "open",
           "matrixStats": {
             "places": 50,
@@ -72554,19 +72554,19 @@
           }
         },
         "times": [
-          19,
-          17.6,
-          17.8,
-          17.6,
-          17.1
+          16.9,
+          17,
+          16.9,
+          17.7,
+          16.9
         ],
-        "p95": 19,
+        "p95": 17.7,
         "distance": 1298219,
         "time": 2989.1,
         "algorithm": "heuristic",
         "exact": false,
         "evaluations": 12060,
-        "durationMs": 17.1,
+        "durationMs": 16.9,
         "warnings": [
           "경로 데이터가 없는 구간이 7개 있어 순서를 바꾸지 않았어요. 0으로 처리하지 않습니다."
         ],
@@ -74648,7 +74648,7 @@
           "algorithm": "heuristic",
           "exact": false,
           "evaluations": 9001,
-          "durationMs": 28.4,
+          "durationMs": 30.3,
           "route": "open",
           "matrixStats": {
             "places": 100,
@@ -74674,19 +74674,19 @@
           }
         },
         "times": [
-          28.5,
-          28.3,
-          28.6,
-          28.7,
-          28.4
+          29.1,
+          29.9,
+          30.3,
+          29,
+          30.3
         ],
-        "p95": 28.7,
+        "p95": 30.3,
         "distance": 178072,
         "time": 1066.9,
         "algorithm": "heuristic",
         "exact": false,
         "evaluations": 9001,
-        "durationMs": 28.4,
+        "durationMs": 30.3,
         "warnings": [
           "큰 일정이라 근사해를 계산했어요. 최적해를 보장하지 않습니다.",
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
@@ -74707,11 +74707,11 @@
         "distance": 195261,
         "time": 1093.9,
         "times": [
-          57.7,
-          54.7,
-          53.2
+          59.3,
+          57.3,
+          56.6
         ],
-        "p95": 57.7,
+        "p95": 59.3,
         "algorithm": "heuristic",
         "evaluations": 6000,
         "missingLegs": 0
@@ -76781,7 +76781,7 @@
           "algorithm": "heuristic",
           "exact": false,
           "evaluations": 9001,
-          "durationMs": 28.4,
+          "durationMs": 154.3,
           "route": "open",
           "matrixStats": {
             "places": 100,
@@ -76807,19 +76807,19 @@
           }
         },
         "times": [
-          29.7,
-          28.8,
-          28.8,
-          28.4,
-          28.4
+          32.1,
+          32.3,
+          31,
+          33,
+          154.3
         ],
-        "p95": 29.7,
+        "p95": 154.3,
         "distance": 183097,
         "time": 1032.9,
         "algorithm": "heuristic",
         "exact": false,
         "evaluations": 9001,
-        "durationMs": 28.4,
+        "durationMs": 154.3,
         "warnings": [
           "큰 일정이라 근사해를 계산했어요. 최적해를 보장하지 않습니다.",
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
@@ -76840,11 +76840,11 @@
         "distance": 198545,
         "time": 1099.1,
         "times": [
-          52.8,
-          52.7,
-          52.8
+          100.2,
+          64.4,
+          63
         ],
-        "p95": 52.8,
+        "p95": 100.2,
         "algorithm": "heuristic",
         "evaluations": 6000,
         "missingLegs": 0
@@ -78940,13 +78940,13 @@
           }
         },
         "times": [
-          30,
-          28.8,
-          28.3,
-          34.9,
+          30.2,
+          30.6,
+          31.2,
+          30.4,
           30.8
         ],
-        "p95": 34.9,
+        "p95": 31.2,
         "distance": 173459,
         "time": 1034,
         "algorithm": "heuristic",
@@ -78973,11 +78973,11 @@
         "distance": 203946,
         "time": 1115.8,
         "times": [
-          61.7,
-          59,
-          58
+          61.9,
+          59.2,
+          57.5
         ],
-        "p95": 61.7,
+        "p95": 61.9,
         "algorithm": "heuristic",
         "evaluations": 6000,
         "missingLegs": 0
@@ -81047,7 +81047,7 @@
           "algorithm": "heuristic",
           "exact": false,
           "evaluations": 9001,
-          "durationMs": 29.6,
+          "durationMs": 31.1,
           "route": "open",
           "matrixStats": {
             "places": 100,
@@ -81073,19 +81073,19 @@
           }
         },
         "times": [
-          33.5,
-          30.7,
-          31.6,
-          30.1,
-          29.6
+          31.9,
+          34.3,
+          34.4,
+          36.3,
+          31.1
         ],
-        "p95": 33.5,
+        "p95": 36.3,
         "distance": 174152,
         "time": 995.1,
         "algorithm": "heuristic",
         "exact": false,
         "evaluations": 9001,
-        "durationMs": 29.6,
+        "durationMs": 31.1,
         "warnings": [
           "큰 일정이라 근사해를 계산했어요. 최적해를 보장하지 않습니다.",
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
@@ -81106,11 +81106,11 @@
         "distance": 203946,
         "time": 1115.8,
         "times": [
-          55.1,
-          55,
-          55.8
+          58.7,
+          61.2,
+          59.7
         ],
-        "p95": 55.8,
+        "p95": 61.2,
         "algorithm": "heuristic",
         "evaluations": 6000,
         "missingLegs": 0
@@ -83180,7 +83180,7 @@
           "algorithm": "heuristic",
           "exact": false,
           "evaluations": 9001,
-          "durationMs": 29.3,
+          "durationMs": 30.2,
           "route": "open",
           "matrixStats": {
             "places": 100,
@@ -83206,19 +83206,19 @@
           }
         },
         "times": [
-          29.5,
-          28.8,
-          32.5,
-          31.8,
-          29.3
+          30.6,
+          29.9,
+          30.4,
+          30.6,
+          30.2
         ],
-        "p95": 32.5,
+        "p95": 30.6,
         "distance": 168734,
         "time": 994.6,
         "algorithm": "heuristic",
         "exact": false,
         "evaluations": 9001,
-        "durationMs": 29.3,
+        "durationMs": 30.2,
         "warnings": [
           "큰 일정이라 근사해를 계산했어요. 최적해를 보장하지 않습니다.",
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
@@ -83239,11 +83239,11 @@
         "distance": 203183,
         "time": 1098.1,
         "times": [
-          56.6,
-          55,
-          54.2
+          59.5,
+          56.9,
+          57.9
         ],
-        "p95": 56.6,
+        "p95": 59.5,
         "algorithm": "heuristic",
         "evaluations": 6000,
         "missingLegs": 0
@@ -85313,7 +85313,7 @@
           "algorithm": "heuristic",
           "exact": false,
           "evaluations": 9001,
-          "durationMs": 29.3,
+          "durationMs": 31,
           "route": "open",
           "matrixStats": {
             "places": 100,
@@ -85339,19 +85339,19 @@
           }
         },
         "times": [
-          29.1,
-          29,
-          35.4,
-          30.2,
-          29.3
+          31.3,
+          34.9,
+          73.7,
+          33.4,
+          31
         ],
-        "p95": 35.4,
+        "p95": 73.7,
         "distance": 173132,
         "time": 990.6,
         "algorithm": "heuristic",
         "exact": false,
         "evaluations": 9001,
-        "durationMs": 29.3,
+        "durationMs": 31,
         "warnings": [
           "큰 일정이라 근사해를 계산했어요. 최적해를 보장하지 않습니다.",
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
@@ -85372,11 +85372,11 @@
         "distance": 203183,
         "time": 1098.1,
         "times": [
-          54.4,
-          54.1,
-          53.7
+          59.3,
+          58.9,
+          57.9
         ],
-        "p95": 54.4,
+        "p95": 59.3,
         "algorithm": "heuristic",
         "evaluations": 6000,
         "missingLegs": 0
@@ -87446,7 +87446,7 @@
           "algorithm": "heuristic",
           "exact": false,
           "evaluations": 9001,
-          "durationMs": 29.3,
+          "durationMs": 59.1,
           "route": "open",
           "matrixStats": {
             "places": 100,
@@ -87472,19 +87472,19 @@
           }
         },
         "times": [
-          28.5,
-          29,
-          28.8,
-          28.9,
-          29.3
+          30.5,
+          31.1,
+          31.2,
+          30.8,
+          59.2
         ],
-        "p95": 29.3,
+        "p95": 59.2,
         "distance": 179599,
         "time": 1066.4,
         "algorithm": "heuristic",
         "exact": false,
         "evaluations": 9001,
-        "durationMs": 29.3,
+        "durationMs": 59.1,
         "warnings": [
           "큰 일정이라 근사해를 계산했어요. 최적해를 보장하지 않습니다.",
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
@@ -87505,11 +87505,11 @@
         "distance": 184327,
         "time": 1041.1,
         "times": [
-          49.2,
-          50,
-          50.6
+          61.4,
+          55.8,
+          53.2
         ],
-        "p95": 50.6,
+        "p95": 61.4,
         "algorithm": "heuristic",
         "evaluations": 6000,
         "missingLegs": 0
@@ -89579,7 +89579,7 @@
           "algorithm": "heuristic",
           "exact": false,
           "evaluations": 9001,
-          "durationMs": 29.9,
+          "durationMs": 43.6,
           "route": "open",
           "matrixStats": {
             "places": 100,
@@ -89605,19 +89605,19 @@
           }
         },
         "times": [
-          30.2,
-          29.4,
-          30,
-          30.1,
-          29.9
+          31.1,
+          31.9,
+          32.3,
+          82.5,
+          43.6
         ],
-        "p95": 30.2,
+        "p95": 82.5,
         "distance": 183608,
         "time": 1041.4,
         "algorithm": "heuristic",
         "exact": false,
         "evaluations": 9001,
-        "durationMs": 29.9,
+        "durationMs": 43.6,
         "warnings": [
           "큰 일정이라 근사해를 계산했어요. 최적해를 보장하지 않습니다.",
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
@@ -89638,11 +89638,11 @@
         "distance": 184327,
         "time": 1041.1,
         "times": [
-          50.2,
-          49.9,
-          53
+          60.2,
+          61.2,
+          62.6
         ],
-        "p95": 53,
+        "p95": 62.6,
         "algorithm": "heuristic",
         "evaluations": 6000,
         "missingLegs": 0
@@ -91712,7 +91712,7 @@
           "algorithm": "heuristic",
           "exact": false,
           "evaluations": 9001,
-          "durationMs": 30.2,
+          "durationMs": 32,
           "route": "open",
           "matrixStats": {
             "places": 100,
@@ -91738,19 +91738,19 @@
           }
         },
         "times": [
-          33.6,
-          30.1,
-          29.8,
-          29.8,
-          30.2
+          31.7,
+          33.9,
+          31,
+          32,
+          32
         ],
-        "p95": 33.6,
+        "p95": 33.9,
         "distance": 175475,
         "time": 1046.5,
         "algorithm": "heuristic",
         "exact": false,
         "evaluations": 9001,
-        "durationMs": 30.2,
+        "durationMs": 32,
         "warnings": [
           "큰 일정이라 근사해를 계산했어요. 최적해를 보장하지 않습니다.",
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
@@ -91771,11 +91771,11 @@
         "distance": 186646,
         "time": 1091.7,
         "times": [
-          55.8,
-          54.6,
-          55.1
+          59.5,
+          61.5,
+          58
         ],
-        "p95": 55.8,
+        "p95": 61.5,
         "algorithm": "heuristic",
         "evaluations": 6000,
         "missingLegs": 0
@@ -93845,7 +93845,7 @@
           "algorithm": "heuristic",
           "exact": false,
           "evaluations": 9001,
-          "durationMs": 29.3,
+          "durationMs": 31.8,
           "route": "open",
           "matrixStats": {
             "places": 100,
@@ -93871,19 +93871,19 @@
           }
         },
         "times": [
-          29.3,
-          30.1,
-          30.9,
-          29.8,
-          29.3
+          31.7,
+          32,
+          32,
+          32.6,
+          31.8
         ],
-        "p95": 30.9,
+        "p95": 32.6,
         "distance": 182989,
         "time": 1033.8,
         "algorithm": "heuristic",
         "exact": false,
         "evaluations": 9001,
-        "durationMs": 29.3,
+        "durationMs": 31.8,
         "warnings": [
           "큰 일정이라 근사해를 계산했어요. 최적해를 보장하지 않습니다.",
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
@@ -93904,11 +93904,11 @@
         "distance": 186646,
         "time": 1091.7,
         "times": [
-          54.3,
-          54.4,
-          54.8
+          59.7,
+          59.3,
+          60.2
         ],
-        "p95": 54.8,
+        "p95": 60.2,
         "algorithm": "heuristic",
         "evaluations": 6000,
         "missingLegs": 0
@@ -95978,7 +95978,7 @@
           "algorithm": "heuristic",
           "exact": false,
           "evaluations": 9001,
-          "durationMs": 30.9,
+          "durationMs": 31.3,
           "route": "open",
           "matrixStats": {
             "places": 100,
@@ -96004,19 +96004,19 @@
           }
         },
         "times": [
-          30.6,
-          29.8,
-          29.5,
-          30.6,
-          30.9
+          32.1,
+          31.3,
+          30.9,
+          31.1,
+          31.3
         ],
-        "p95": 30.9,
+        "p95": 32.1,
         "distance": 178072,
         "time": 1066.9,
         "algorithm": "heuristic",
         "exact": false,
         "evaluations": 9001,
-        "durationMs": 30.9,
+        "durationMs": 31.3,
         "warnings": [
           "큰 일정이라 근사해를 계산했어요. 최적해를 보장하지 않습니다.",
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
@@ -96037,11 +96037,11 @@
         "distance": 187655,
         "time": 1091.5,
         "times": [
-          55.5,
-          54.9,
-          54.7
+          65.5,
+          60.3,
+          60.2
         ],
-        "p95": 55.5,
+        "p95": 65.5,
         "algorithm": "heuristic",
         "evaluations": 6000,
         "missingLegs": 0
@@ -98111,7 +98111,7 @@
           "algorithm": "heuristic",
           "exact": false,
           "evaluations": 9001,
-          "durationMs": 29.3,
+          "durationMs": 30.7,
           "route": "open",
           "matrixStats": {
             "places": 100,
@@ -98137,19 +98137,19 @@
           }
         },
         "times": [
-          29.7,
-          29.7,
-          29.4,
-          29.5,
-          29.3
+          32.3,
+          31.8,
+          32.9,
+          32.6,
+          30.7
         ],
-        "p95": 29.7,
+        "p95": 32.9,
         "distance": 180869,
         "time": 1025.6,
         "algorithm": "heuristic",
         "exact": false,
         "evaluations": 9001,
-        "durationMs": 29.3,
+        "durationMs": 30.7,
         "warnings": [
           "큰 일정이라 근사해를 계산했어요. 최적해를 보장하지 않습니다.",
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
@@ -98170,11 +98170,11 @@
         "distance": 187655,
         "time": 1091.5,
         "times": [
-          55,
-          54,
-          54.5
+          59.3,
+          58.6,
+          57.4
         ],
-        "p95": 55,
+        "p95": 59.3,
         "algorithm": "heuristic",
         "evaluations": 6000,
         "missingLegs": 0
@@ -100244,7 +100244,7 @@
           "algorithm": "heuristic",
           "exact": false,
           "evaluations": 9001,
-          "durationMs": 29.3,
+          "durationMs": 29.4,
           "route": "open",
           "matrixStats": {
             "places": 100,
@@ -100270,19 +100270,19 @@
           }
         },
         "times": [
-          28,
-          28.4,
-          28.9,
-          33.5,
-          29.3
+          29.3,
+          29.6,
+          29.4,
+          28.7,
+          29.5
         ],
-        "p95": 33.5,
+        "p95": 29.6,
         "distance": 21557,
         "time": 287.3,
         "algorithm": "heuristic",
         "exact": false,
         "evaluations": 9001,
-        "durationMs": 29.3,
+        "durationMs": 29.4,
         "warnings": [
           "큰 일정이라 근사해를 계산했어요. 최적해를 보장하지 않습니다.",
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
@@ -100303,11 +100303,11 @@
         "distance": 24179,
         "time": 313.6,
         "times": [
-          55,
-          49.9,
-          48.2
+          57.1,
+          51.7,
+          51.8
         ],
-        "p95": 55,
+        "p95": 57.1,
         "algorithm": "heuristic",
         "evaluations": 6000,
         "missingLegs": 0
@@ -102377,7 +102377,7 @@
           "algorithm": "heuristic",
           "exact": false,
           "evaluations": 9001,
-          "durationMs": 28.7,
+          "durationMs": 30.5,
           "route": "open",
           "matrixStats": {
             "places": 100,
@@ -102403,19 +102403,19 @@
           }
         },
         "times": [
+          29.9,
           30,
           30.7,
-          29.7,
-          29.7,
-          28.7
+          31.4,
+          30.5
         ],
-        "p95": 30.7,
+        "p95": 31.4,
         "distance": 23136,
         "time": 290.7,
         "algorithm": "heuristic",
         "exact": false,
         "evaluations": 9001,
-        "durationMs": 28.7,
+        "durationMs": 30.5,
         "warnings": [
           "큰 일정이라 근사해를 계산했어요. 최적해를 보장하지 않습니다.",
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
@@ -102436,11 +102436,11 @@
         "distance": 24179,
         "time": 313.6,
         "times": [
-          47.4,
-          48.4,
-          49.8
+          53.7,
+          52,
+          52.9
         ],
-        "p95": 49.8,
+        "p95": 53.7,
         "algorithm": "heuristic",
         "evaluations": 6000,
         "missingLegs": 0
@@ -104510,7 +104510,7 @@
           "algorithm": "heuristic",
           "exact": false,
           "evaluations": 9001,
-          "durationMs": 29,
+          "durationMs": 33.6,
           "route": "open",
           "matrixStats": {
             "places": 100,
@@ -104536,19 +104536,19 @@
           }
         },
         "times": [
-          29.2,
-          29,
-          28.9,
-          28.7,
-          29
+          33.6,
+          38.1,
+          31.7,
+          32.5,
+          33.6
         ],
-        "p95": 29.2,
+        "p95": 38.1,
         "distance": 178307,
         "time": 1070.1,
         "algorithm": "heuristic",
         "exact": false,
         "evaluations": 9001,
-        "durationMs": 29,
+        "durationMs": 33.6,
         "warnings": [
           "큰 일정이라 근사해를 계산했어요. 최적해를 보장하지 않습니다.",
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
@@ -104569,11 +104569,11 @@
         "distance": 201106,
         "time": 1111.1,
         "times": [
-          54.5,
-          55.1,
-          54.7
+          59.9,
+          57.2,
+          56.7
         ],
-        "p95": 55.1,
+        "p95": 59.9,
         "algorithm": "heuristic",
         "evaluations": 6000,
         "missingLegs": 0
@@ -106643,7 +106643,7 @@
           "algorithm": "heuristic",
           "exact": false,
           "evaluations": 9001,
-          "durationMs": 29.5,
+          "durationMs": 32.2,
           "route": "open",
           "matrixStats": {
             "places": 100,
@@ -106669,19 +106669,19 @@
           }
         },
         "times": [
-          30.3,
-          29.9,
-          29.5,
-          29.8,
-          29.5
+          30.8,
+          30.4,
+          30,
+          31,
+          32.2
         ],
-        "p95": 30.3,
+        "p95": 32.2,
         "distance": 185153,
         "time": 1037.6,
         "algorithm": "heuristic",
         "exact": false,
         "evaluations": 9001,
-        "durationMs": 29.5,
+        "durationMs": 32.2,
         "warnings": [
           "큰 일정이라 근사해를 계산했어요. 최적해를 보장하지 않습니다.",
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
@@ -106702,11 +106702,11 @@
         "distance": 201106,
         "time": 1111.1,
         "times": [
-          54.8,
-          59,
-          57.2
+          58.5,
+          56.6,
+          61.5
         ],
-        "p95": 59,
+        "p95": 61.5,
         "algorithm": "heuristic",
         "evaluations": 6000,
         "missingLegs": 0
@@ -108782,7 +108782,7 @@
           "algorithm": "heuristic",
           "exact": false,
           "evaluations": 9001,
-          "durationMs": 29.2,
+          "durationMs": 31.2,
           "route": "open",
           "matrixStats": {
             "places": 100,
@@ -108816,19 +108816,19 @@
           }
         },
         "times": [
-          29.6,
-          30,
-          29.6,
-          29.2,
-          29.2
+          30.4,
+          31.1,
+          30.1,
+          30.5,
+          31.2
         ],
-        "p95": 30,
+        "p95": 31.2,
         "distance": 305793,
         "time": 1353.7,
         "algorithm": "heuristic",
         "exact": false,
         "evaluations": 9001,
-        "durationMs": 29.2,
+        "durationMs": 31.2,
         "warnings": [
           "큰 일정이라 근사해를 계산했어요. 최적해를 보장하지 않습니다.",
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
@@ -110917,7 +110917,7 @@
           "algorithm": "heuristic",
           "exact": false,
           "evaluations": 9001,
-          "durationMs": 29.8,
+          "durationMs": 35.6,
           "route": "open",
           "matrixStats": {
             "places": 100,
@@ -110951,19 +110951,19 @@
           }
         },
         "times": [
-          30.7,
-          29.5,
-          29.7,
-          29.7,
-          29.8
+          32.8,
+          32.2,
+          32.7,
+          31.7,
+          35.6
         ],
-        "p95": 30.7,
+        "p95": 35.6,
         "distance": 313074,
         "time": 1329.2,
         "algorithm": "heuristic",
         "exact": false,
         "evaluations": 9001,
-        "durationMs": 29.8,
+        "durationMs": 35.6,
         "warnings": [
           "큰 일정이라 근사해를 계산했어요. 최적해를 보장하지 않습니다.",
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
@@ -112947,7 +112947,7 @@
           "algorithm": "heuristic",
           "exact": false,
           "evaluations": 9001,
-          "durationMs": 30.6,
+          "durationMs": 32.5,
           "route": "open",
           "matrixStats": {
             "places": 100,
@@ -112973,19 +112973,19 @@
           }
         },
         "times": [
-          30.4,
-          30,
-          30.4,
-          30.5,
-          30.6
+          31.8,
+          33.5,
+          34.8,
+          33,
+          32.5
         ],
-        "p95": 30.6,
+        "p95": 34.8,
         "distance": 176230,
         "time": 1396.7,
         "algorithm": "heuristic",
         "exact": false,
         "evaluations": 9001,
-        "durationMs": 30.6,
+        "durationMs": 32.5,
         "warnings": [
           "큰 일정이라 근사해를 계산했어요. 최적해를 보장하지 않습니다.",
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
@@ -114969,7 +114969,7 @@
           "algorithm": "heuristic",
           "exact": false,
           "evaluations": 9001,
-          "durationMs": 31,
+          "durationMs": 33.4,
           "route": "open",
           "matrixStats": {
             "places": 100,
@@ -114995,19 +114995,19 @@
           }
         },
         "times": [
-          30.9,
-          30.7,
-          31,
-          31.2,
-          31.1
+          32.8,
+          32.7,
+          32.9,
+          39.4,
+          33.4
         ],
-        "p95": 31.2,
+        "p95": 39.4,
         "distance": 217472,
         "time": 1192.1,
         "algorithm": "heuristic",
         "exact": false,
         "evaluations": 9001,
-        "durationMs": 31,
+        "durationMs": 33.4,
         "warnings": [
           "큰 일정이라 근사해를 계산했어요. 최적해를 보장하지 않습니다.",
           "장소의 개수와 일차는 그대로 두고 순서만 바꿨어요."
@@ -116925,7 +116925,7 @@
           "algorithm": "heuristic",
           "exact": false,
           "evaluations": 9001,
-          "durationMs": 31,
+          "durationMs": 33.6,
           "route": "open",
           "matrixStats": {
             "places": 100,
@@ -116951,19 +116951,19 @@
           }
         },
         "times": [
-          30.6,
-          30.6,
-          31.6,
-          30.9,
-          31
+          33,
+          32.4,
+          31.8,
+          32.9,
+          33.6
         ],
-        "p95": 31.6,
+        "p95": 33.6,
         "distance": 2740114,
         "time": 6274.2,
         "algorithm": "heuristic",
         "exact": false,
         "evaluations": 9001,
-        "durationMs": 31,
+        "durationMs": 33.6,
         "warnings": [
           "경로 데이터가 없는 구간이 13개 있어 순서를 바꾸지 않았어요. 0으로 처리하지 않습니다."
         ],
@@ -118880,7 +118880,7 @@
           "algorithm": "heuristic",
           "exact": false,
           "evaluations": 9001,
-          "durationMs": 30.6,
+          "durationMs": 32.6,
           "route": "open",
           "matrixStats": {
             "places": 100,
@@ -118906,19 +118906,19 @@
           }
         },
         "times": [
-          30.6,
-          30.7,
-          30.7,
-          30.5,
-          30.6
+          33.1,
+          33.6,
+          33.4,
+          33.5,
+          32.6
         ],
-        "p95": 30.7,
+        "p95": 33.6,
         "distance": 2740114,
         "time": 6274.2,
         "algorithm": "heuristic",
         "exact": false,
         "evaluations": 9001,
-        "durationMs": 30.6,
+        "durationMs": 32.6,
         "warnings": [
           "경로 데이터가 없는 구간이 13개 있어 순서를 바꾸지 않았어요. 0으로 처리하지 않습니다."
         ],

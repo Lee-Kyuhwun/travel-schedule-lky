@@ -16,6 +16,7 @@ import { buildSnsTrendFeed, type SnsSourceStatus, type SocialPlatform } from '..
 import type { CityId } from '../../../../discoveryOsm'
 import { instagramPostsFromEvidence } from '../../../../instagram'
 import { AWARD_FILTERS, type AwardFilter } from '../../../../awards'
+import { isCurrentEvidence } from '../../../../freshness'
 
 const CITY_IDS: readonly CityId[] = ['osaka', 'kyoto', 'nara']
 const CATEGORY_IDS: readonly DiscoveryCategory[] = ['local', 'korean', 'queue', 'award', 'budget', 'table', 'sns', 'trending', 'new']
@@ -130,11 +131,14 @@ export async function GET(req: Request) {
     }
 
     const today = new Date().toISOString().slice(0, 10)
+    // 최신성 정책을 통과한 근거만 현재 피드·추천 수·Instagram 카드에 쓴다.
+    // 만료 행은 DB에서 삭제하지 않으므로 수집 실패 뒤에도 마지막 정상 데이터는 남는다.
+    const currentEvidence = evidence.filter(row => isCurrentEvidence(row, today))
     // 커서 페이지네이션: 오프셋은 데이터가 추가·삭제되면 중복·누락이 생겨 커서를 쓴다.
     // 정렬 키(발행처 수 → 출처 종류 → 최신성 → 근거 수 → key)를 커서에 담아 전체 순서와 일치시킨다.
     const feed = buildDiscoveryFeed({
       city, cityName: city === 'osaka' ? '오사카' : city === 'kyoto' ? '교토' : '나라',
-      places, evidence, today, limit: pageSize, pageSize, pageSizes: { table: 12 }, cursors,
+      places, evidence: currentEvidence, today, limit: pageSize, pageSize, pageSizes: { table: 12 }, cursors,
       ...(requestedCategory === 'award'
         ? { awardFilter: requestedAward ? requestedAward as AwardFilter : 'all', awardPrice, awardTag, awardArea }
         : {}),
@@ -184,13 +188,13 @@ export async function GET(req: Request) {
     // SNS·매체는 전체 후보 total 을 유지하되, 초기 응답에는 social/media 각 30장만 담는다.
     // 주제 칩은 6장 미리보기라 모바일 첫 응답이 커지지 않는다. '전체보기'는 최대 60장이 된다.
     const sns = buildSnsTrendFeed({
-      city, places, evidence, today,
+      city, places, evidence: currentEvidence, today,
       limits: { social: 30, media: 30, topic: 6 }, sources: snsSources,
     })
 
     // 사람이 고른 Instagram 게시물(큐 스크립트가 oEmbed 로 임베드 가능을 확인해 쌓은 근거). 최근 3주 안에 재확인된 것만 내려간다.
     const placeById = new Map(places.map(place => [place.place_key, place]))
-    const instagram = instagramPostsFromEvidence(evidence, key => {
+    const instagram = instagramPostsFromEvidence(currentEvidence, key => {
       const place = placeById.get(key)
       return place && place.city === city && place.active ? (place.name_ko || place.name_ja) : null
     }, today)
@@ -221,7 +225,7 @@ export async function GET(req: Request) {
 
     // 추천 장소 수는 페이지 크기와 무관한 '근거가 있는 활성 장소' 전체 수다.
     const placeKeys = new Set(places.map(place => place.place_key))
-    const recommendedCount = new Set(evidence.filter(row => placeKeys.has(row.place_key)).map(row => row.place_key)).size
+    const recommendedCount = new Set(currentEvidence.filter(row => placeKeys.has(row.place_key)).map(row => row.place_key)).size
     return noStore({
       ...feed,
       catalogCount: countResult.count ?? feed.catalogCount,

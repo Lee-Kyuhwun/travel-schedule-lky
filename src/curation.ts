@@ -51,6 +51,29 @@ export type SpotEvidenceView = {
 /** 편집 데이터 확인일. 화면과 위키가 같은 날짜를 쓰도록 한 곳에 둔다. */
 export const CURATION_CHECKED_AT = '2026-11-28'
 
+/**
+ * 방송·유튜브에서 실제로 방문한 장소의 표시용 근거.
+ * 방송 출연과 단순 추천을 구분하고, 확인하지 못한 광고·협찬 여부를 'unknown'으로 남긴다.
+ */
+export type BroadcastInfo = {
+  programId: string
+  program: string
+  episode: string
+  airedAt: string
+  sourceUrl: string
+  /** 원본 영상에 공개된 타임스탬프. 없으면 넣지 않는다. */
+  timestamp?: string
+  visit: 'meal' | 'visit'
+  adDisclosure: 'unknown' | 'none' | 'ad'
+  status: string
+  checkedAt: string
+  address: string
+  /** exact: 지번 좌표, block: 시장·건물 블록 단위, secondary: 2차 자료에서 확인 */
+  coordPrecision: 'exact' | 'block' | 'secondary'
+  /** 방송 페이지에 적힌 방송 당시 가격. 현재 가격과 구분해 표시한다. */
+  priceNote?: string
+}
+
 /** 편집 추천 장소 한 곳. */
 export type Spot = {
   /** `도시:슬러그` (Supabase place_id 캐시 키로도 쓴다) */
@@ -82,6 +105,8 @@ export type Spot = {
   award?: AwardInfo
   /** 한 장소가 여러 선정 이력을 가질 때 모두 보존한다. */
   awards?: AwardInfo[]
+  /** 방송·유튜브 원문과 실제 방문 근거. 없으면 일반 추천이다. */
+  broadcast?: BroadcastInfo
 }
 
 /** 여행지 대표 음식. 누르면 그 음식으로 도시 안을 검색한다. */
@@ -97,6 +122,34 @@ export type CityGuide = {
   tips: string[]
   dishes: Dish[]
   official: Source
+  /** 공항에서 시내로 오는 방법. 확인한 노선과 소요 시간만 적는다(가격·운행 시각은 변동이 커 넣지 않음). */
+  airport?: { from: string; ways: { name: string; detail: string }[] }
+}
+
+/**
+ * 일본 전역 공통 긴급 연락처. 2026-12-01 주오사카 대한민국 총영사관·JNTO 공식 페이지에서 확인했다.
+ * 번호는 공식 공개 값이며, 영업시간·가격처럼 자주 바뀌는 데이터가 아니므로 정적 상수로 둔다.
+ * 여행 도구의 긴급·안전 정보(src/jpSafety.ts)도 이 목록을 전화번호 단일 소스로 쓴다.
+ */
+export const JP_EMERGENCY: {
+  checkedAt: string
+  items: { label: string; value: string; note?: string }[]
+  sources: Source[]
+} = {
+  checkedAt: '2026-12-01',
+  items: [
+    { label: '경찰', value: '110', note: '분실·도난·사고 신고' },
+    { label: '화재·구급', value: '119', note: '24시간 한국어 통역 무료' },
+    { label: '해상 구조', value: '118', note: '바다·항만 사고' },
+    { label: 'JNTO 관광 안내(24시간)', value: '050-3816-2787', note: '24시간·365일 · 한국어 상담 · 해외 발신 +81-50-3816-2787' },
+    { label: '주오사카 대한민국 총영사관', value: '+81-6-4256-2345', note: '민원 평일 09:00~16:00' },
+    { label: '영사안전콜센터(24시간)', value: '+82-2-3210-0404', note: '유료' },
+    { label: '영사 긴급(근무시간 외)', value: '+81-90-3050-0746', note: '사건·사고만' },
+  ],
+  sources: [
+    { label: '주오사카 대한민국 총영사관', url: 'https://overseas.mofa.go.kr/jp-osaka-ko/index.do' },
+    { label: 'JNTO 일본 관광 안내', url: 'https://www.jnto.go.jp/' },
+  ],
 }
 
 /**
@@ -122,6 +175,13 @@ export const GUIDES: CityGuide[] = [
   {
     city: 'osaka',
     official: { label: 'Osaka Info (오사카 관광국)', url: 'https://osaka-info.jp/' },
+    airport: {
+      from: '간사이 국제공항(KIX)',
+      ways: [
+        { name: '난카이 전철', detail: '난바까지 공항급행 약 45분, 특급 라피트 약 38분.' },
+        { name: 'JR 하루카', detail: '신오사카·오사카역 방면 특급. 난바로는 가지 않는다.' },
+      ],
+    },
     areas: [
       { name: '미나미', intro: '난바·도톤보리·신사이바시. 먹거리와 쇼핑이 몰린 밤의 중심.' },
       { name: '키타', intro: '우메다역 일대. 백화점과 전망대, 교토·고베 가는 열차의 출발점.' },
@@ -144,6 +204,13 @@ export const GUIDES: CityGuide[] = [
   {
     city: 'kyoto',
     official: { label: 'Kyoto City Official Travel Guide', url: 'https://ja.kyoto.travel/' },
+    airport: {
+      from: '간사이 국제공항(KIX)',
+      ways: [
+        { name: 'JR 하루카', detail: '교토역까지 직통 약 75~80분.' },
+        { name: '공항 리무진 버스', detail: '교토역 방면으로 운행한다. 짐이 많을 때 편하다.' },
+      ],
+    },
     areas: [
       { name: '히가시야마', intro: '기요미즈데라에서 기온까지 이어지는 돌계단과 찻집 골목.' },
       { name: '가와라마치', intro: '니시키 시장과 상점가가 있는 시내 중심. 버스·전철 환승이 쉽다.' },
@@ -165,6 +232,13 @@ export const GUIDES: CityGuide[] = [
   {
     city: 'nara',
     official: { label: 'Visit Nara (나라현 관광 공식)', url: 'https://www.visitnara.jp/' },
+    airport: {
+      from: '간사이 국제공항(KIX)',
+      ways: [
+        { name: '난바 경유', detail: '난바에서 긴테쓰 나라선으로 갈아타 나라역까지 약 40분.' },
+        { name: '공항 리무진 버스', detail: '나라 방면 직행 버스가 운행한다.' },
+      ],
+    },
     areas: [
       { name: '나라 공원', intro: '사슴이 다니는 공원 안에 도다이지·가스가타이샤·고후쿠지가 모여 있다.' },
       { name: '나라마치', intro: '옛 상가 건물이 남은 골목. 카페와 기념품 가게가 많다.' },
@@ -266,9 +340,12 @@ export const foodKindOf = (id?: string) => FOOD_KINDS.find(k => k.id === id)
 export const HOME_CATS = [
   { id: 'all', label: '전체' },
   { id: 'guide', label: '가이드' },
+  { id: 'areas', label: '지역·코스' },
+  { id: 'themes', label: '음식·쇼핑' },
   { id: 'food', label: '맛집' },
   { id: 'cafe', label: '카페·디저트' },
   { id: 'sight', label: '관광' },
+  { id: 'events', label: '행사' },
   { id: 'shopping', label: '쇼핑' },
   { id: 'lodging', label: '숙소' },
 ] as const

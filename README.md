@@ -7,17 +7,24 @@ Next.js 16 (App Router, Turbopack) + React + TypeScript + Supabase (Postgres · 
 
 ```bash
 npm install
-cp .env.example .env.local   # 키 입력
-npm run db:start             # 로컬 Supabase (Docker 필요). 마이그레이션이 자동 적용됨
-npx supabase status          # API URL / publishable key 확인 → .env.local 에 입력
-npm run dev                  # http://localhost:3000
+cp .env.example .env.local   # 운영 Supabase URL / publishable key 입력
+npm run dev                  # http://127.0.0.1:3010 (포트 고정)
 ```
+
+개발 서버 포트는 **3010**으로 고정되어 있다. `npm run dev` = `next dev -p 3010`이고,
+Playwright 기본 주소도 `http://127.0.0.1:3010`이다. 다른 포트를 쓰려면 `E2E_BASE_URL`로만 바꾼다.
+
+**HMR**: Next.js 16 dev 서버는 자기 오리진과 다른 호스트의 개발 요청을 막는다.
+`next.config.ts`의 `allowedDevOrigins`에 `127.0.0.1`·`localhost`가 없으면 브라우저 콘솔에
+`WebSocket connection to 'ws://127.0.0.1:3010/_next/hmr' failed`가 반복되고 코드 변경이 자동 반영되지 않는다.
+현재 설정은 두 호스트를 허용하며, WebSocket Upgrade가 `101 Switching Protocols`로 연결되는지 확인할 수 있다.
 
 | 명령 | 내용 |
 |---|---|
 | `npm run check` | 타입 검사 + 단위 테스트 |
-| `npm run test:rls` | 실제 DB 에 사용자 A·B 를 만들어 RLS 를 검증 |
-| `npm run test:e2e` | Playwright (데스크톱 + 모바일). 포트가 다르면 `E2E_BASE_URL=http://localhost:3001` |
+| `npm run test:rls` | 로컬 테스트 DB에 사용자 A·B 를 만들어 RLS 를 검증 (운영 DB면 실행 차단) |
+| `npm run test:rls:local` | `supabase status`의 로컬 API·anon 키를 주입해 RLS 14개를 검증 |
+| `npm run test:e2e` | Playwright (데스크톱 + 모바일). 운영 DB면 실행 차단, 포트 변경은 `E2E_BASE_URL` |
 | `npm run design:check` | 디자인 토큰·임의 색상·공통 컴포넌트·문서 거버넌스 검사 |
 | `npm run design:visual` | Playwright 디자인 Visual Regression (로그인 8개 뷰포트) |
 | `npm run db:reset` | 로컬 DB 를 비우고 마이그레이션 재적용 |
@@ -27,6 +34,24 @@ npm run dev                  # http://localhost:3000
 | `npm run discovery:derive` | DB 기반 table/budget 공개 근거 재계산 |
 | `npm run discovery:curate -- --file <json> [--apply]` | 수동 근거 URL 검증·등록 |
 | `npm run discovery:report` | 도시·카테고리·중복·빌드 시간·payload 리포트 |
+
+## 환경변수와 DB 구성 (로컬·운영 동일 DB)
+
+개인 프로젝트이므로 **로컬 개발·Vercel Preview·Production 모두 같은 운영 Supabase 프로젝트**를 쓴다.
+DB를 나누지 않는 대신, 데이터를 쓰는 테스트는 로컬 DB로 격리한다.
+
+| 환경 | Supabase | 비고 |
+| --- | --- | --- |
+| 로컬 `npm run dev` | 운영 프로젝트 | `.env.local`의 `NEXT_PUBLIC_SUPABASE_URL`·`_PUBLISHABLE_KEY` |
+| Vercel Preview | 운영 프로젝트 | 같은 두 변수를 Preview 환경에도 등록 |
+| Vercel Production | 운영 프로젝트 | 동일 |
+| 테스트(RLS·E2E) | **로컬 Supabase** | `npm run db:start` 후 `scripts/assert-test-db.mjs`가 운영 host를 차단 |
+
+- 키 값은 저장소·로그·Wiki에 쓰지 않는다. `SUPABASE_SERVICE_ROLE_KEY`는 수집·큐레이션 스크립트와 CI 전용이고 앱 런타임에는 넣지 않는다.
+- URL과 publishable key가 같은 프로젝트인지 확인하려면 `GET {URL}/auth/v1/health`에 `apikey` 헤더를 붙여 200이 나오는지 본다(401이면 다른 프로젝트의 키).
+- `401 42501`(insufficient_privilege)은 키 오류가 아니라 **스키마·GRANT 누락**이다. 절차는 [`docs/supabase-remote-apply.md`](docs/supabase-remote-apply.md).
+- 테스트 안전장치: `npm run test:rls`·`npm run test:e2e`는 `.env.local`(또는 `TEST_ENV_FILE`)의 URL host가 `localhost`/`127.0.0.1`/`54321`이 아니면 **실행을 차단**한다. 의도적으로 운영에 테스트 데이터를 남기려면 `ALLOW_PRODUCTION_TESTS=1`을 명시한다(권장하지 않음).
+- Supabase Authentication > URL Configuration에는 `http://127.0.0.1:3010`, `http://localhost:3010`, 운영 도메인의 `/auth/confirm`·`/auth/reset-password`가 필요하다. 대시보드 설정은 저장소에서 바꿀 수 없다.
 
 ## 맛집 발견 데이터
 

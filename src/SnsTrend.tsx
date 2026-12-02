@@ -18,6 +18,7 @@ import { toSpot } from './lib/discovery'
 import { openingLabel } from './trend'
 import { SpotPhoto, type PlaceActions } from './TripDiscovery'
 import { EmptyState, FilterChip } from './ui'
+import { freshnessSuffix } from './freshness'
 
 const KIND_LABEL: Readonly<Record<PlaceRow['kind'], string>> = {
   food: '맛집', cafe: '카페', dessert: '디저트', shopping: '쇼핑', sight: '관광',
@@ -166,6 +167,10 @@ function SnsCard({ item, actions, today, cityName }: {
   const photo = Boolean(item.wiki || DISCOVERY_PHOTOS[item.key])
   const first = item.evidence[0]
   const opened = item.openedAt ? openingLabel(item.openedAt, today) : ''
+  const fresh = freshnessSuffix({
+    kind: 'snsTrend', checkedAt: first?.checkedAt ?? item.checkedAt, publishedAt: first?.publishedAt ?? null,
+    sourceUrl: first?.url ?? null, sourceKind: first?.kind ?? null, today,
+  })
   return (
     <article className={'sns-card' + (photo ? '' : ' is-text')}>
       {photo
@@ -181,7 +186,7 @@ function SnsCard({ item, actions, today, cityName }: {
             {PLATFORM_LABELS[first.platform]} 원본 보기 ↗
           </a>
         )}
-        <p className="sns-card-checked">{first?.checkedAt ?? item.checkedAt} 확인{item.evidence.length > 1 ? ` · 출처 ${item.evidence.length}곳` : ''}</p>
+        <p className="sns-card-checked">{first?.checkedAt ?? item.checkedAt} 확인{item.evidence.length > 1 ? ` · 출처 ${item.evidence.length}곳` : ''}{fresh}</p>
         <div className="discover-actions">
           <button type="button" aria-label={item.ko + ' 저장'} aria-pressed={saved} onClick={() => actions.onSave(spot)}>
             <Icon d={I.bookmark} size={16} />

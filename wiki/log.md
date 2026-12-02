@@ -843,3 +843,11 @@ append-only. 항상 맨 아래에 추가한다. 형식은 [SCHEMA](SCHEMA.md#log
 - `iframe` 대신 네이티브 앵커(`target="_blank" rel="noopener noreferrer"`)를 써서 새 탭·키보드·새 창 열기 동작을 보존했고, 기존 `.btn` 스타일만 사용했다. 599px 이하에서는 `.cv-guide-actions`를 한 열로 왼쪽 정렬한다.
 - 검증: `npm run check` — design 11/0/0, map 10, ECC 9/0/0, tsc 0, unit 279/279. `npx playwright test tests/e2e/shopping-list.spec.ts --project=desktop --project=mobile` 2/2 — 버튼 표시, URL, `target`, `rel`, 390/673/1280px 가로 넘침 0.
 - 한계: 실제 새 탭에서 외부 사이트를 열어 조작하는 검증은 하지 않았고, 운영 배포도 하지 않았다. 갱신: `wiki/features/convini-guide.md`, `wiki/index.md`.
+
+## [2026-12-02] ingest | 첨부 일본 쇼핑 목록 이식
+- HTML 상품 703개를 별도 목록으로 이식하고 검색·필터·상세·사올 것 연결. 가격·출처는 미검증, 이미지 재사용 권리 미확인.
+- 근거: src/japanShopping.json, src/JapanShopping.tsx, wiki/features/japan-shopping-list.md
+
+## [2026-12-02] ingest | 첨부 쇼핑 사진 이식
+- 사용자 요청으로 상품 사진 703개를 추출해 목록·상세·사올 것에 연결. 원본 바이트 대조 및 이미지 경로 검증 추가. 권리·운영 DB는 미확인.
+- 근거: public/convini/trend-*.jpg, src/JapanShopping.tsx, wiki/features/japan-shopping-list.md

@@ -8,7 +8,7 @@
 
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import {
   CONVINI_BRANDS, CONVINI_CATEGORIES, CONVINI_CHECKED_AT, CONVINI_PRODUCTS, CONVINI_THEMES,
   appendProduct, brandCount, filterProducts, hasPopularRanking, isProductInShopping,
@@ -121,4 +121,14 @@ test('가격·환율·출시일 표시는 확인된 값만 계산한다', () => 
   assert.equal(krwOf(214, '900'), 1926)
   assert.equal(krwOf(214, ''), null)
   assert.equal(krwOf(214, '0'), null)
+})
+
+test('첨부 쇼핑 상품마다 JPEG 사진이 있다', () => {
+  const products: { no: number }[] = JSON.parse(readFileSync(new URL('./japanShopping.json', import.meta.url), 'utf8'))
+  assert.equal(products.length, 703)
+  for (const product of products) {
+    const image = readFileSync(`public/convini/trend-${product.no}.jpg`)
+    assert.equal(image.subarray(0, 3).toString('hex'), 'ffd8ff')
+    assert.equal(image.subarray(-2).toString('hex'), 'ffd9')
+  }
 })

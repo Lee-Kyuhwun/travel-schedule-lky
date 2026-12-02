@@ -19,6 +19,8 @@ import { Editor } from './Editor'
 // 여행 홈 (여행을 고르면 지도보다 먼저 보이는 콘텐츠 화면)
 import { TripHome, type MapScreen } from './TripHome'
 import { ConviniGuide } from './ConviniScreen'
+import dynamic from 'next/dynamic'
+const JapanShopping = dynamic(() => import('./JapanShopping').then(m => m.JapanShopping))
 import { CONVINI_BRANDS, CONVINI_THEMES, type ConviniBrand, type ConviniTheme } from './convini'
 // 삭제 버튼 컴포넌트
 import { Del } from './Sheet'
@@ -90,6 +92,7 @@ export default function App() {
     ? CONVINI_THEMES.find(t => t.id === conviniMatch[3])?.id : undefined
   const conviniBrand: ConviniBrand | undefined = conviniMatch?.[2] === 'brand'
     ? CONVINI_BRANDS.find(b => b.id === conviniMatch[3])?.id : undefined
+  const shoppingCatalogTrip = state.trips.find(t => t.id === hash.match(/^#\/trip\/([^/]+)\/japan-shopping$/)?.[1])
   // 도시 상세 (#/city/osaka)
   const city = cityOf(hash.match(/^#\/city\/(.+)$/)?.[1] ?? '')
   // 여행 탐색 홈 / 보관함
@@ -180,6 +183,8 @@ export default function App() {
         // 여행 탐색 홈
         ? <ExploreHome state={state} update={update} onOpenCity={id => { location.hash = '#/city/' + id }} onOpenTrip={open}
             onOpenVault={() => { location.hash = '#/vault' }} onBack={() => { location.hash = '' }} />
+        : shoppingCatalogTrip
+        ? <JapanShopping trip={shoppingCatalogTrip} update={update} onBack={() => { location.hash = '#/trip/' + shoppingCatalogTrip.id }} onOpenShopping={() => { location.hash = `#/trip/${shoppingCatalogTrip.id}/shopping` }} />
         : conviniTrip
         ? <ConviniGuide key={conviniTrip.id + ':' + (conviniTheme ?? '') + ':' + (conviniBrand ?? '')}
             trip={conviniTrip} update={update} initialTheme={conviniTheme} initialBrand={conviniBrand}

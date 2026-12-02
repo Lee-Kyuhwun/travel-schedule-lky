@@ -92,7 +92,8 @@ export default function App() {
     ? CONVINI_THEMES.find(t => t.id === conviniMatch[3])?.id : undefined
   const conviniBrand: ConviniBrand | undefined = conviniMatch?.[2] === 'brand'
     ? CONVINI_BRANDS.find(b => b.id === conviniMatch[3])?.id : undefined
-  const shoppingCatalogTrip = state.trips.find(t => t.id === hash.match(/^#\/trip\/([^/]+)\/japan-shopping$/)?.[1])
+  const shoppingCatalogMatch = hash.match(/^#\/trip\/([^/]+)\/japan-shopping(?:\/(convenience))?$/)
+  const shoppingCatalogTrip = state.trips.find(t => t.id === shoppingCatalogMatch?.[1])
   // 도시 상세 (#/city/osaka)
   const city = cityOf(hash.match(/^#\/city\/(.+)$/)?.[1] ?? '')
   // 여행 탐색 홈 / 보관함
@@ -184,7 +185,7 @@ export default function App() {
         ? <ExploreHome state={state} update={update} onOpenCity={id => { location.hash = '#/city/' + id }} onOpenTrip={open}
             onOpenVault={() => { location.hash = '#/vault' }} onBack={() => { location.hash = '' }} />
         : shoppingCatalogTrip
-        ? <JapanShopping trip={shoppingCatalogTrip} update={update} onBack={() => { location.hash = '#/trip/' + shoppingCatalogTrip.id }} onOpenShopping={() => { location.hash = `#/trip/${shoppingCatalogTrip.id}/shopping` }} />
+        ? <JapanShopping key={shoppingCatalogMatch?.[2] ?? 'all'} trip={shoppingCatalogTrip} convenienceOnly={shoppingCatalogMatch?.[2] === 'convenience'} update={update} onBack={() => { location.hash = '#/trip/' + shoppingCatalogTrip.id }} onOpenShopping={() => { location.hash = `#/trip/${shoppingCatalogTrip.id}/shopping` }} />
         : conviniTrip
         ? <ConviniGuide key={conviniTrip.id + ':' + (conviniTheme ?? '') + ':' + (conviniBrand ?? '')}
             trip={conviniTrip} update={update} initialTheme={conviniTheme} initialBrand={conviniBrand}

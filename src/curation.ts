@@ -199,6 +199,9 @@ export const GUIDES: CityGuide[] = [
       { name: '쿠시카츠', ja: '串カツ', intro: '꼬치에 끼운 재료를 튀겨 소스에 한 번만 찍어 먹는다', wiki: '쿠시카츠', kind: 'kushikatsu' },
       { name: '규카츠', ja: '牛カツ', intro: '겉만 튀긴 소고기 커틀릿을 작은 화로에 직접 익혀 먹는다', wiki: '규카츠', kind: 'gyukatsu' },
       { name: '돈코쓰 라멘', ja: '豚骨ラーメン', intro: '돼지뼈를 오래 끓인 진한 국물의 라멘', wiki: '돈코쓰 라멘', kind: 'ramen' },
+      { name: '우동', ja: 'うどん', intro: '밀가루 면을 따뜻한 국물이나 차가운 소스와 함께 먹는 음식', wiki: '우동', kind: 'udon' },
+      { name: '카레', ja: 'カレー', intro: '밥과 함께 먹는 일본식 카레', wiki: '일본식 카레', kind: 'curry' },
+      { name: '화과자·디저트', ja: '和菓子', intro: '떡과 팥 등을 이용한 일본식 디저트', wiki: '와가시', kind: 'dessert' },
     ],
   },
   {

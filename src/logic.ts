@@ -344,6 +344,15 @@ export function sortResults(list: PlaceInfo[], cat: Cat): PlaceInfo[] {
     // Comparator.comparing().thenComparing() 대용: 평점 없음은 -1로 취급해 뒤로, || 로 동률이면 다음 기준
     (b.rating ?? -1) - (a.rating ?? -1) || (b.ratingCount ?? 0) - (a.ratingCount ?? 0))
 }
+/** 도시 탐색은 평점·평가 수가 모두 확인된 장소만 남기고 중복 장소를 합친다. */
+export function cityTravelResults(list: PlaceInfo[]): PlaceInfo[] {
+  const seen = new Set<string>()
+  return list.filter(p => {
+    if (p.rating == null || !Number.isFinite(p.rating) || p.rating < 3.8 || p.ratingCount == null || !Number.isFinite(p.ratingCount) || p.ratingCount < 50 || seen.has(p.id)) return false
+    seen.add(p.id)
+    return true
+  })
+}
 /** 항상 출처(Google)를 표기. */
 // ratingLabel: 평점 표시 문자열 ("평점 없음" 또는 "Google ★ 4.5 · 평가 N개")
 export const ratingLabel = (p: PlaceInfo) =>

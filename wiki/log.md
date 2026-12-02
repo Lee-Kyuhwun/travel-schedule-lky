@@ -863,3 +863,12 @@ append-only. 항상 맨 아래에 추가한다. 형식은 [SCHEMA](SCHEMA.md#log
 ## [2026-12-02] fix | 기존 로그인 주소의 비로그인 홈 이동
 - 운영 `/`는 비로그인 진입이 가능하나 `/login`은 로그인 화면이던 원인을 확인. 기존 URL을 홈으로 보내고 선택적 계정 진입과 기기 저장 안내를 추가했다.
 - 근거: src/proxy.ts, src/store.ts, src/App.tsx, tests/e2e/japan-shopping.spec.ts, wiki/features/japan-shopping-list.md
+
+## [2026-12-02] ingest | 769개 쇼핑과 맛집 후보·도시 검색 개선
+- 769개 원본(기존 703개 불변·66개 추가), 13개 분류·편의점 보기·마스코트 제외, 후보 36곳과 명시적 실시간 검색, 오사카 3권역·평점/평가 필터 반영.
+- 읽기 전용 공유는 사용자 선호만 확인했고 미구현, 운영 DB 신규 66건 미적용.
+- 근거: src/JapanShopping.tsx, src/Explore.tsx, src/TripHome.tsx, src/restaurantCandidates.json, supabase/manual/japan_shopping_catalog_704_769.sql
+
+## [2026-12-02] ingest | 쇼핑 769개 운영 DB 확인
+- 사용자 승인 후 운영 DB를 조회해 769개 중 704~769번 66개와 번호 불일치 0건을 확인했다. 데이터가 이미 반영되어 SQL을 중복 실행하지 않았다.
+- 근거: Supabase SQL Editor, supabase/manual/japan_shopping_catalog_704_769.sql, wiki/features/japan-shopping-list.md

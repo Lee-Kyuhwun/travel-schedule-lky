@@ -39,6 +39,7 @@ import { appendDiscoveryPage, loadDiscovery, toSpot, type DiscoveryFeedData } fr
 import type { MapPlaceTarget } from './lib/mapFocus'
 import { cachedPlaceCoord, loadPlaceCoords } from './lib/placeCoordCache'
 import { ConviniHome } from './ConviniScreen'
+import restaurantCandidates from './restaurantCandidates.json'
 import { JapanThemes } from './JapanThemes'
 import { broadcastSpotsOf } from './broadcastGuide'
 import { AreaCourseGuide } from './AreaCourseGuide'
@@ -76,6 +77,7 @@ const KINDS: Partial<Record<HomeCat, Kind[]>> = { food: ['food'], cafe: ['cafe',
 const LIVE_CAT: Partial<Record<HomeCat, Cat>> = { food: 'restaurant', cafe: 'cafe', sight: 'sight', shopping: 'shopping', lodging: 'lodging' }
 // Nearby 최대치. 음식 칩은 호텔·백화점 안 식당을 걸러 내므로(fitsFoodCat) 적게 받으면 목록이 거의 비고, 호출 비용은 개수와 무관하게 1회다.
 const LIVE_MAX = 20
+const DISH_CATEGORIES: Record<string, string> = { takoyaki: '타코야키', okonomiyaki: '오코노미야키', kushikatsu: '쿠시카츠', ramen: '라멘', udon: '우동', curry: '카레', dessert: '디저트' }
 
 // 상세 모달에 띄울 대상: 편집 추천(spot) 또는 Google 결과(place)
 type Pick = { spot?: Spot; hp?: HotPepperShop; placeId?: string; status: 'loading' | 'ok' | 'notfound' | 'error'; message?: string }
@@ -93,6 +95,7 @@ export function TripHome({ trip, state, update, onBack, onOpenMap, onOpenVault, 
   const [cityId, setCityId] = useState(cities[0]?.id ?? '')
   const city = cities.find(c => c.id === cityId) ?? cities[0]
   const [query, setQuery] = useState('')
+  const [dishGuide, setDishGuide] = useState<Dish | 'all' | null>(null)
   const [cat, setCat] = useState<HomeCat>('all')
   const [pick, setPick] = useState<Pick | null>(null)
   const [live, setLive] = useState<Live | null>(null)
@@ -494,7 +497,7 @@ export function TripHome({ trip, state, update, onBack, onOpenMap, onOpenVault, 
             <DiscoveryFeed key={city.id + '-feed'} city={city} today={today} rating={rating} actions={actions} live={discovery ?? undefined}
               hideSocial={!!discovery?.sns}
               onPage={page => setDiscovery(previous => previous ? appendDiscoveryPage(previous, page) : previous)}
-              dishes={guide?.dishes ?? []} onDish={searchDish} nearby={nearby} plannedCount={planned.length}
+              dishes={guide?.dishes ?? []} onDish={setDishGuide} restaurantGuide={<button type="button" className="btn" onClick={() => setDishGuide('all')}>전달받은 맛집 목록 보기</button>} nearby={nearby} plannedCount={planned.length}
               courses={courses.map(c => <CourseCard key={c.id} course={c} options={dayOptions} busy={!!courseBusy} onAdd={d => void addCourse(c, d)} onSpot={k => { const s = spotOf(k); if (s) void openSpot(s) }} />)}
               areas={guide && <AreaSection guide={guide} spots={spots} onSpot={actions.onOpen} />} />
             <ConviniHome trip={trip} update={update} onOpenGuide={onOpenConvini} onOpenShopping={onOpenShopping} />
@@ -536,6 +539,20 @@ export function TripHome({ trip, state, update, onBack, onOpenMap, onOpenVault, 
         { id: 'vault', label: '저장', icon: I.bookmark, onClick: onOpenVault },
       ]} />
 
+      {dishGuide && city && <UiModal label={dishGuide === 'all' ? '전달받은 맛집 목록' : `${dishGuide.name} 가게 목록`} onClose={() => setDishGuide(null)}>
+        <h2>{dishGuide === 'all' ? `${city.name} 맛집 목록` : `${dishGuide.name} 가게 목록`}</h2>
+        <p>제공받은 후보 목록입니다. 영업 여부와 상세 정보는 방문 전에 확인해 주세요.</p>
+        {restaurantCandidates.filter(p => p.city === city.name && (dishGuide === 'all' || p.foodCategory.includes((DISH_CATEGORIES[dishGuide.kind ?? ''] ?? dishGuide.name)))).map(p => (
+          <div key={p.id} className="cv-filter-line">
+            <span><b>{p.nameKr}</b> <span lang="ja">{p.nameJp}</span> · {p.foodCategory}</span>
+            <a href={p.tabelogUrl} target="_blank" rel="noopener noreferrer">타베로그에서 확인 ↗</a>
+            {p.snsSource && <a href={p.snsSource} target="_blank" rel="noopener noreferrer">첨부 SNS 링크 (미검증) ↗</a>}
+            <button type="button" className="btn" aria-label={`${p.nameKr} 장소 검색`} onClick={() => { setDishGuide(null); searchTheme(p.nameJp, p.nameKr, 'food') }}>장소 검색</button>
+          </div>
+        ))}
+        {dishGuide !== 'all' && <button type="button" className="btn" onClick={() => { setDishGuide(null); searchDish(dishGuide) }}>실시간 맛집 더 찾기</button>}
+        <button type="button" className="btn" onClick={() => setDishGuide(null)}>닫기</button>
+      </UiModal>}
       {pick && (
         <UiModal label="장소 상세" onClose={closePick}>
             {pick.spot && <SpotEvidence spot={pick.spot} today={today}

@@ -4,17 +4,24 @@ import type { Json } from './lib/database.types'
 import { uid, type AppState, type Trip } from './logic'
 import { Button, EmptyState, Modal, PlaceCard, PlaceList, SearchInput, Toast } from './ui'
 
-type Product = { no: number; kr: string; jp: string; store: string; badge: string; price: string; desc: string; region: string[]; cat?: string; brand?: string; avail?: string; storage?: string; serve?: string; korea?: string; why?: string; pros?: string; cons?: string; src?: string }
+type Product = { no: number; kr: string; jp: string; store: string; badge: string; group: string; price: string; desc: string; region: string[]; cat?: string; brand?: string; avail?: string; storage?: string; serve?: string; korea?: string; why?: string; pros?: string; cons?: string; src?: string }
 function isProduct(value: Json): value is Product & { [key: string]: Json | undefined } {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false
-  return typeof value.no === 'number' && ['kr', 'jp', 'store', 'badge', 'price', 'desc'].every(k => typeof value[k] === 'string') &&
+  return typeof value.no === 'number' && ['kr', 'jp', 'store', 'badge', 'group', 'price', 'desc'].every(k => typeof value[k] === 'string') &&
     Array.isArray(value.region) && value.region.every(r => typeof r === 'string') &&
     ['cat', 'brand', 'avail', 'storage', 'serve', 'korea', 'why', 'pros', 'cons', 'src'].every(k => value[k] === undefined || typeof value[k] === 'string')
 }
+const GROUPS = [
+  ['classic', '클래식'], ['hokkaido', '홋카이도·삿포로'], ['kansai', '오사카·교토·나라'],
+  ['seven', '세븐일레븐'], ['lawson', '로손'], ['family', '패밀리마트'], ['other_cvs', '기타 편의점'],
+  ['super', '마트·슈퍼·식품'], ['donki', '돈키호테·드럭'], ['kaldi', 'KALDI'], ['muji', '무인양품'],
+  ['loft3', 'LOFT·생활잡화'], ['dept', '백화점·지역한정'],
+] as const
+const excludedGoods = (p: Product) => /(캐릭터.{0,6}굿즈|피규어|봉제 마스코트|의류|티셔츠|전자제품|ぬいぐるみ|ティーシャツ|Ｔシャツ)/i.test(p.kr + ' ' + (p.cat ?? '') + ' ' + p.jp)
 const photoOf = (p: Product) => `/convini/trend-${p.no}.jpg`
 
-export function JapanShopping({ trip, update, onBack, onOpenShopping }: {
-  trip: Trip; update: (fn: (s: AppState) => void) => void; onBack: () => void; onOpenShopping: () => void
+export function JapanShopping({ trip, update, onBack, onOpenShopping, convenienceOnly = false }: {
+  trip: Trip; convenienceOnly?: boolean; update: (fn: (s: AppState) => void) => void; onBack: () => void; onOpenShopping: () => void
 }) {
   const [data, setData] = useState<Product[]>([])
   const [loadStatus, setLoadStatus] = useState<'loading' | 'ready' | 'error'>('loading')
@@ -32,7 +39,6 @@ export function JapanShopping({ trip, update, onBack, onOpenShopping }: {
     return () => { active = false }
   }, [retry])
   const regions = useMemo(() => [...new Set(data.flatMap(p => p.region))], [data])
-  const groups = useMemo(() => [...new Set(data.map(p => p.badge))], [data])
   const [query, setQuery] = useState('')
   const [region, setRegion] = useState('전체')
   const [group, setGroup] = useState('전체')
@@ -41,9 +47,9 @@ export function JapanShopping({ trip, update, onBack, onOpenShopping }: {
   const [notice, setNotice] = useState('')
   const results = useMemo(() => {
     const term = query.toLowerCase().replace(/\s/g, '')
-    return data.filter(p => (region === '전체' || p.region.includes(region)) && (group === '전체' || p.badge === group) &&
+    return data.filter(p => (!convenienceOnly || (['seven', 'lawson', 'family', 'other_cvs'].includes(p.group) || p.store.includes('세이코마트'))) && !excludedGoods(p) && (region === '전체' || p.region.includes(region)) && (group === '전체' || p.group === group) &&
       [p.kr, p.jp, p.store, p.badge, p.cat ?? '', p.brand ?? ''].some(v => v.toLowerCase().replace(/\s/g, '').includes(term)))
-  }, [data, query, region, group])
+  }, [data, query, region, group, convenienceOnly])
   const add = (p: Product) => {
     if (trip.shopping.some(x => x.text === p.kr)) { setNotice('이미 사올 것에 담긴 상품이에요.'); return }
     update(s => {
@@ -56,15 +62,15 @@ export function JapanShopping({ trip, update, onBack, onOpenShopping }: {
   return <div className="cv-guide">
     <header className="cv-guide-head">
       <button type="button" className="link cv-back" onClick={onBack}>← 여행 홈</button>
-      <div className="cv-guide-title"><h1>일본 쇼핑 목록</h1><p>첨부 자료의 {data.length}개 상품 · 가격과 판매 여부는 미확인</p></div>
+      <div className="cv-guide-title"><h1>{convenienceOnly ? '편의점 상품' : '일본 쇼핑 목록'}</h1><p>첨부 자료의 {data.length}개 상품 · 가격과 판매 여부는 미확인</p></div>
       <Button onClick={onOpenShopping}>내 사올 것 {trip.shopping.length}</Button>
     </header>
-    <p>첨부 자료의 내용은 독립적으로 확인하지 않았어요. 가격·재고·한국 반입 가능 여부는 구매 전 직접 확인해 주세요.</p>
+    <p>첨부 자료의 내용은 독립적으로 확인하지 않았어요. 의류·전자제품·캐릭터 굿즈는 목록에서 제외하며, 가격·재고·한국 반입 가능 여부는 구매 전 직접 확인해 주세요.</p>
     {notice && <Toast onClose={() => setNotice('')}>{notice}</Toast>}
     <div className="cv-toolbar"><SearchInput label="쇼핑 상품 검색" value={query} onChange={e => { setQuery(e.target.value); setLimit(30) }} onClear={() => { setQuery(''); setLimit(30) }} placeholder="상품명이나 매장 검색" /></div>
     <div className="cv-filter-block"><div className="cv-filter-line">
       <label htmlFor="shopping-region">지역</label><select id="shopping-region" value={region} onChange={e => { setRegion(e.target.value); setLimit(30) }}><option>전체</option>{regions.map(r => <option key={r}>{r}</option>)}</select>
-      <label htmlFor="shopping-group">매장·종류</label><select id="shopping-group" value={group} onChange={e => { setGroup(e.target.value); setLimit(30) }}><option>전체</option>{groups.map(g => <option key={g}>{g}</option>)}</select>
+      <label htmlFor="shopping-group">매장·종류</label><select id="shopping-group" value={group} onChange={e => { setGroup(e.target.value); setLimit(30) }}><option>전체</option>{GROUPS.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select>
     </div></div>
     {loadStatus === 'loading' && <p role="status">상품을 불러오는 중…</p>}
     {loadStatus === 'error' && <EmptyState title="상품을 불러오지 못했어요." description="잠시 후 다시 시도해 주세요." action={<Button onClick={() => setRetry(n => n + 1)}>다시 시도</Button>} />}

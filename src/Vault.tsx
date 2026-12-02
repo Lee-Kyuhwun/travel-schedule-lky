@@ -249,7 +249,7 @@ export function VaultScreen({ vault, collections, update, onBack, onExplore }: P
 
           {/* 목록 */}
           {!vault.length
-            ? <EmptyState title={<>보관함이 비어 있어요. 장소를 찾아 <b>보관함에 저장</b>을 눌러보세요.</>} />
+            ? <EmptyState title={<>저장한 장소가 아직 없어요. 장소를 찾아 <b>저장</b>을 눌러보세요.</>} />
             : !list.length
               ? <EmptyState title="조건에 맞는 저장 장소가 없어요." />
               : (

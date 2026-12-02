@@ -872,3 +872,17 @@ append-only. 항상 맨 아래에 추가한다. 형식은 [SCHEMA](SCHEMA.md#log
 ## [2026-12-02] ingest | 쇼핑 769개 운영 DB 확인
 - 사용자 승인 후 운영 DB를 조회해 769개 중 704~769번 66개와 번호 불일치 0건을 확인했다. 데이터가 이미 반영되어 SQL을 중복 실행하지 않았다.
 - 근거: Supabase SQL Editor, supabase/manual/japan_shopping_catalog_704_769.sql, wiki/features/japan-shopping-list.md
+
+## [2026-12-02] ingest | 여행 앱 UI/UX 7개 문제점 리팩토링
+- 내비게이션 단순화: `HOME_CATS` 6개, 하단 여행 메뉴 `여행 홈 / 일정 / 탐색 / 저장 / 여행 도구`, 중복 CTA를 `일정`으로 통일.
+- 발견 홈 피드: 가로 스크롤 카로셀 + `SpotDeduper` 1회 노출, 맛집·장소 카드 3줄 실용 정보, `CRITERIA.social` 내부 문구 정리.
+- 액션 라벨: 장소 `저장` + `+ 일정 추가`, 편의점·쇼핑 `사올 것 담기`, 일정 추가 모달 `내가 저장한 장소` 탭 우선.
+- 일본 쇼핑: 13개 대분류 유지, sticky 필터, `savedOnly` 토글.
+- City Google Places: `rating >= 3.8` AND `userRatingCount >= 50`, 음식 카드 큐레이션 우선 + 실시간 더 찾기.
+- 여행 중 1일차 타임라인 요약 카드와 `#/trip/:id?s=...` URL 공유 복원 연동.
+- 검증: `npm run check` (design 11/0/0, map 10/0/0, ECC 9/0/0, tsc 0, tests 291/291), `npm run build` 통과. 브라우저 실기기 확인은 미실시.
+- 근거: src/TripDiscovery.tsx, src/discoveryDedup.ts, src/JapanShopping.tsx, src/ConviniScreen.tsx, src/Explore.tsx, src/placePractical.ts, src/TripStatusPanel.tsx, src/TripHome.tsx, src/App.tsx, src/lib/tripShare.ts, src/Sheet.tsx, src/PlaceDetail.tsx, src/curation.ts, src/styles.css
+
+## [2026-12-02] ingest | 일정 추가 이름 입력 선택화
+- 장소 추가·수정에서 별칭 없이 진행하고 조회한 장소 이름을 표시한다. Google 이름 영구 저장은 하지 않는다.
+- 근거: `src/Sheet.tsx`, `src/PlaceDetail.tsx`, `src/Explore.tsx`, `src/Editor.tsx`, `tests/e2e/design-rich.spec.ts`.

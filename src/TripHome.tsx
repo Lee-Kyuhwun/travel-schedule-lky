@@ -27,6 +27,7 @@ import { useKoName } from './placeName'
 import { dailyDiverseOrder, displayShop, diversifyMixed, isFoodVenue } from './jaKo'
 import { readRecentFoodKeys, rememberRecentFoodKeys } from './recentFoods'
 import { copyText } from './copy'
+import { buildTripShareUrl, encodeTripShare } from './lib/tripShare'
 import { I, Icon, iconOf } from './Cover'
 import { PlaceDetail } from './PlaceDetail'
 import { addPlace, toggleSave } from './Explore'
@@ -105,6 +106,16 @@ export function TripHome({ trip, state, update, onBack, onOpenMap, onOpenVault, 
   // 이미 보이던 피드가 아래로 밀린다(CLS). 성공·실패가 확정된 뒤 한 번만 그린다.
   const [discoveryReady, setDiscoveryReady] = useState(false)
   const [done, setDone] = useState<{ text: string; place?: MapPlaceTarget; plan?: boolean } | null>(null)
+  const shareTrip = async () => {
+    try {
+      const token = await encodeTripShare(trip, state.vault)
+      const url = buildTripShareUrl(window.location.origin, window.location.pathname, trip.id, token)
+      const ok = await copyText(url)
+      setDone({ text: ok ? '공유 링크를 복사했어요. 다른 기기에서 열면 일정이 복원돼요.' : '공유 링크를 만들었지만 복사하지 못했어요. 주소창의 링크를 이용해 주세요.' })
+    } catch {
+      setDone({ text: '공유 링크를 만들지 못했어요.' })
+    }
+  }
   const req = useRef(0)
   // 상세 모달 요청 번호: 닫거나 다른 카드·도시로 바꾼 뒤 늦게 온 응답을 버린다
   const pickReq = useRef(0)
@@ -275,7 +286,7 @@ export function TripHome({ trip, state, update, onBack, onOpenMap, onOpenVault, 
     const d = Math.min(day, trip.days.length - 1)
     if (d < 0) return
     addPlace(update, trip.id, d, placeId, alias)
-    setDone({ text: `${d + 1}일차에 ‘${alias}’을(를) 추가했어요.`, place: mapTarget(placeId, spot) })
+    setDone({ text: `${d + 1}일차에 ‘${alias || spot?.ko || '장소'}’을(를) 추가했어요.`, place: mapTarget(placeId, spot) })
   }
   const saveSpot = async (spot: Spot) => {
     const id = curatedIdOf(spot.key) ?? (spot.broadcast ? fallbackSpotId(spot) : await resolveSpot(spot).catch(() => null)) ?? fallbackSpotId(spot)
@@ -482,6 +493,7 @@ export function TripHome({ trip, state, update, onBack, onOpenMap, onOpenVault, 
             onGuide={() => { pickCat('guide'); scrollTo(0, 0) }}
             onFood={() => { pickCat('food'); scrollTo(0, 0) }}
             onSight={() => { pickCat('sight'); scrollTo(0, 0) }}
+            onShare={() => void shareTrip()}
           />
         )}
         {/* 여행 후 기록: 기존 데이터를 한눈에 보는 읽기 전용 카드. 일정 관리에는 관여하지 않는다. */}
@@ -535,8 +547,8 @@ export function TripHome({ trip, state, update, onBack, onOpenMap, onOpenVault, 
         { id: 'home', label: '여행 홈', icon: I.home, active: true },
         { id: 'plan', label: '일정', icon: I.cal, onClick: () => onOpenMap('plan') },
         { id: 'explore', label: '탐색', icon: I.search, onClick: () => onOpenMap('explore') },
-        { id: 'tools', label: '여행 도구', icon: I.check, onClick: () => onOpenMap('tools') },
         { id: 'vault', label: '저장', icon: I.bookmark, onClick: onOpenVault },
+        { id: 'tools', label: '여행 도구', icon: I.check, onClick: () => onOpenMap('tools') },
       ]} />
 
       {dishGuide && city && <UiModal label={dishGuide === 'all' ? '전달받은 맛집 목록' : `${dishGuide.name} 가게 목록`} onClose={() => setDishGuide(null)}>

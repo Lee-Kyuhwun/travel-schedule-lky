@@ -37,6 +37,7 @@ import { UsageScreen } from './Usage'
 import { cityOf } from './cities'
 // 모바일 공유로 받은 URL을 로그인 전후에 이어 주는 저장소
 import { takeShareUrl } from './lib/share'
+import { decodeTripShare } from './lib/tripShare'
 import type { MapPlaceTarget } from './lib/mapFocus'
 
 // 여행 생성/수정 폼 데이터 타입 (DTO 클래스 역할)
@@ -57,6 +58,7 @@ export default function App() {
   // 공유 링크: 로그인 후 한 번 읽어 여행·일차를 고르게 한다.
   const [share, setShare] = useState<{ url: string } | null>(null)
   const shareRead = useRef(false)
+  const shareRestoreRead = useRef(new Set<string>())
   // 여행 선택 후 편집 화면에 넘길 공유 링크와 기본 일차
   const [shareTarget, setShareTarget] = useState<{ url: string; tripId: string; day: number; at: number } | null>(null)
 
@@ -80,11 +82,33 @@ export default function App() {
 
   // 해시 라우팅: #/trip/<id> · #/explore · #/city/<id> · #/vault · #/usage · 그 외는 내 여행 홈
   // #/trip/<id> = 여행 홈, #/trip/<id>/plan|explore|tools = 지도 화면(Editor)의 하위 화면
-  const tripMatch = hash.match(/^#\/trip\/([^/]+)(?:\/(plan|explore|tools|shopping))?$/)
+  const tripMatch = hash.match(/^#\/trip\/([^/?]+)(?:\/(plan|explore|tools|shopping))?/)
   const trip = state.trips.find(t => t.id === tripMatch?.[1])
   const tripScreen = tripMatch?.[2]
   const mapScreen: MapScreen | undefined = tripScreen === 'plan' || tripScreen === 'explore' || tripScreen === 'tools' ? tripScreen : undefined
   const openShopping = tripScreen === 'shopping'
+  const shareTokenMatch = hash.match(/[?&]s=([^&]+)/)
+  const shareToken = shareTokenMatch ? decodeURIComponent(shareTokenMatch[1]) : ''
+
+  // #/trip/<id>?s=... 로 공유된 여행을 다른 기기에서 열면 상태에 복원한다.
+  useEffect(() => {
+    if (status === 'loading' || !shareToken) return
+    const tripId = tripMatch?.[1]
+    if (!tripId) return
+    if (state.trips.some(t => t.id === tripId)) return
+    if (shareRestoreRead.current.has(shareToken)) return
+    shareRestoreRead.current.add(shareToken)
+    let cancelled = false
+    void decodeTripShare(shareToken).then(result => {
+      if (cancelled || !result) return
+      update(s => {
+        if (!s.trips.some(t => t.id === result.trip.id)) s.trips.push(result.trip)
+        for (const v of result.vault) if (!s.vault.some(x => x.placeId === v.placeId)) s.vault.push(v)
+      })
+      location.hash = '#/trip/' + result.trip.id
+    })
+    return () => { cancelled = true }
+  }, [status, shareToken, state.trips])
   // 편의점 도감: #/trip/<id>/convini/theme/<theme> 또는 /brand/<brand>
   const conviniMatch = hash.match(/^#\/trip\/([^/]+)\/convini(?:\/(theme|brand)\/([a-z-]+))?$/)
   const conviniTrip = state.trips.find(t => t.id === conviniMatch?.[1])

@@ -339,20 +339,16 @@ export const FOOD_KINDS = [
 export type FoodKindId = (typeof FOOD_KINDS)[number]['id']
 export const foodKindOf = (id?: string) => FOOD_KINDS.find(k => k.id === id)
 
-/** 카테고리 칩. 숙소는 큐레이션 없이 Google 실시간 결과만 보여준다. */
+/** 상단 카테고리 탭(1줄 6개). 가이드·지역·테마·행사·숙소는 상태 패널과 보조 링크로 연다. */
 export const HOME_CATS = [
   { id: 'all', label: '전체' },
-  { id: 'guide', label: '가이드' },
-  { id: 'areas', label: '지역·코스' },
-  { id: 'themes', label: '음식·쇼핑' },
   { id: 'food', label: '맛집' },
-  { id: 'cafe', label: '카페·디저트' },
+  { id: 'cafe', label: '카페' },
   { id: 'sight', label: '관광' },
-  { id: 'events', label: '행사' },
+  { id: 'convini', label: '편의점' },
   { id: 'shopping', label: '쇼핑' },
-  { id: 'lodging', label: '숙소' },
 ] as const
-export type HomeCat = (typeof HOME_CATS)[number]['id']
+export type HomeCat = (typeof HOME_CATS)[number]['id'] | 'guide' | 'areas' | 'themes' | 'events' | 'lodging'
 
 export const spotOf = (key: string) => SPOTS.find(s => s.key === key)
 export const guideOf = (city: string) => GUIDES.find(g => g.city === city)

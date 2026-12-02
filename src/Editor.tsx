@@ -751,12 +751,11 @@ export function Editor({ trip, state, update, onBack, onEditTrip, initialScreen 
   const addFromMap = (id: string, alias: string) => {
     // 카드에서 고른 일차 (일차 수를 넘지 않게 보정)
     const d = Math.min(addDay, n - 1)
-    // 사용자가 입력한 가게 이름만 저장한다 (Google 이름 자동 복사 금지)
+    // 별칭이 없으면 Place ID로 장소 이름을 표시한다.
     const name = alias.trim()
-    if (!name) return
     // 해당 일차 끝에 장소 항목 추가
     setOptUndo(null)
-    up(t => { t.days[d].push({ id: uid(), kind: 'place', placeId: id, alias: name }) })
+    up(t => { t.days[d].push({ id: uid(), kind: 'place', placeId: id, ...(name ? { alias: name } : {}) }) })
     // 카드를 닫고 추가한 일차를 열어 바로 확인할 수 있게 한다
     setSelResult(null); setSel(null); setTabRaw(d); setScreen('plan')
   }
@@ -816,8 +815,8 @@ export function Editor({ trip, state, update, onBack, onEditTrip, initialScreen 
           <button type="button" onClick={() => openSheet({ type: 'shopping' })}><Icon d={I.shopping} size={16} />사올 것<b>{trip.shopping.length ? `${trip.shopping.filter(s => s.done).length}/${trip.shopping.length}` : ''}</b></button>
           {/* 가계부 */}
           <button type="button" onClick={() => openSheet({ type: 'budget' })}><Icon d={I.wallet} size={16} />가계부</button>
-          {/* 보관함: 저장한 장소를 지도에 모아 보기 */}
-          <button type="button" onClick={() => { location.hash = '#/vault' }}><Icon d={I.bookmark} size={16} />보관함<b>{state.vault.length || ''}</b></button>
+          {/* 저장한 장소를 지도에 모아 보기 */}
+          <button type="button" onClick={() => { location.hash = '#/vault' }}><Icon d={I.heart} size={16} />저장<b>{state.vault.length || ''}</b></button>
           {/* 이미지 내보내기 */}
           <button type="button" onClick={() => openSheet({ type: 'export' })}><Icon d={I.image} size={16} />이미지</button>
         </nav>
@@ -1178,9 +1177,9 @@ export function Editor({ trip, state, update, onBack, onEditTrip, initialScreen 
       <BottomNavigation label="여행 메뉴" items={[
         { id: 'home', label: '여행 홈', icon: I.home, onClick: onBack },
         { id: 'plan', label: '일정', icon: I.cal, active: screen === 'plan', onClick: () => { setMapOnly(false); setScreen('plan'); closeSheet(); scrollTo({ top: 0, behavior: smooth() }) } },
-        { id: 'explore', label: '장소 탐색', icon: I.search, active: screen === 'explore', onClick: () => { setMapOnly(false); setScreen('explore'); setPeek(false); setSheet({ type: 'add', tab: 'place' }) } },
+        { id: 'explore', label: '탐색', icon: I.search, active: screen === 'explore', onClick: () => { setMapOnly(false); setScreen('explore'); setPeek(false); setSheet({ type: 'add', tab: 'place' }) } },
+        { id: 'vault', label: '저장', icon: I.heart, onClick: () => { location.hash = '#/vault' } },
         { id: 'tools', label: '여행 도구', icon: I.check, active: screen === 'tools', onClick: () => { setMapOnly(false); setScreen('tools'); closeSheet() } },
-        { id: 'vault', label: '저장', icon: I.bookmark, onClick: () => { location.hash = '#/vault' } },
       ]} />
 
       {/* 동선 최적화: 사용자가 '적용'을 누르기 전에는 원본 일정을 바꾸지 않는다. */}

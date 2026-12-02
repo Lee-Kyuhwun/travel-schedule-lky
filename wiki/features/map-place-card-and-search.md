@@ -90,7 +90,9 @@ sources: [1fed483, 6173ae3, src/Editor.tsx, src/Sheet.tsx, src/SearchControls.ts
 - 카테고리 필터(`openOnly`)와 무관하게 선택한 결과를 목록·핀에 강제 포함한다. 카테고리 변경은 `setFocus` 를 부르지 않아 카메라를 유지한다(위 카메라 절과 같은 정책).
 - 검증: `npm run check` 110/110, 브라우저 320px에서 한도 소진 상태로 `미즈노`·`리쿠로오지상 난바 본점`·일정 내 `이치란 도톤보리점` 의 카드·이동 확인. AdvancedMarker는 `DEMO_MAP_ID` 오류로 일관되게 확인하지 못했다. 전체 원인·호출 횟수·한계는 [추천 장소의 '지도에서 보기'와 좌표 폴백](map-focus-from-recommendation.md).
 
-## 가게 이름 필수 입력·저장 (2026-11-28)
+## 가게 이름 필수 입력·저장 (2026-11-28 과거 동작)
+
+> 2026-12-02부터 일정 추가·수정의 필수 입력은 해제됐다. 현재 동작은 아래 항목 참조.
 - Google Places 이름은 저장 금지(Place ID만 영구, 좌표 30일). 이 앱은 **사용자가 직접 입력한 가게 이름만** `itinerary_items.alias`/`saved_places.alias`로 저장한다. 입력 필드에 Google 이름을 자동으로 채우지 않는다.
 - `src/Sheet.tsx` 장소 카드: 일정 추가 폼과 보관함 저장 폼 모두 `가게 이름 (필수)`. 이름이 없으면 저장 버튼을 비활성화하고, 보관함 저장 시 이름 입력 폼을 연다.
 - `src/Explore.tsx` 도시 결과: 일정 추가·보관함 저장 모두 `가게 이름 (필수)`. `src/PlaceDetail.tsx`: 보관함 저장·일정 추가 공통 이름 입력.
@@ -105,3 +107,7 @@ sources: [1fed483, 6173ae3, src/Editor.tsx, src/Sheet.tsx, src/SearchControls.ts
 - 상세·비용·보안·실측과 한계는 [구글 지도 공유 링크로 장소 추가](maps-link-import.md).
 
 구현 위치: `src/Editor.tsx`(카드·편집), `src/places.ts`(제공자·캐시·할당량 차단), `src/GoogleMap.tsx`(지도).
+
+## 2026-12-02 일정 추가 이름 입력 선택화
+
+지도 검색·상세 카드와 도시 탐색에서 별칭을 입력하지 않고 일정에 추가할 수 있다. 화면에는 기존 장소 정보를 표시하며, Google 이름은 자동으로 영구 저장하지 않고 Place ID로 다시 조회한다. 사용자가 입력한 별칭은 저장한다. 장소 직접 등록은 이름이 필요하다. 기존 별칭 없는 일정도 수정할 수 있다. Google 조회 실패·할당량 소진 시 장소명은 중립 라벨로 표시될 수 있다. 일정 수정의 체류 시간은 기존 1~1440분 검증과 일치하게 1분 단위로 입력받는다. 근거: `src/Sheet.tsx`, `src/PlaceDetail.tsx`, `src/Explore.tsx`, `src/Editor.tsx`.

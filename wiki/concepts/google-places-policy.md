@@ -10,7 +10,7 @@ sources: [docs/database.md, README.md, src/places.ts, src/googleUsage.ts, src/us
 > 2026-11-29 정책 재확인: [Places API 정책](https://developers.google.com/maps/documentation/places/web-service/policies)은 `place_id`를 캐시 제한의 예외로 두고, 그 밖의 콘텐츠는 허용된 예외 외 저장·재배포를 금지한다. [Service Specific Terms](https://cloud.google.com/maps-platform/terms/maps-service-terms)는 Places API의 위도·경도만 최대 30일 보관을 허용한다. 이름·주소·평점·리뷰·영업시간·사진·검색 결과는 영구 저장하지 않는다. 전체 표는 [DB First](google-db-first.md#3-공식-저장-정책).
 
 - **영구 저장은 Place ID 만.** Google이 제공한 이름·주소·평점·리뷰는 저장하지 않고 열 때마다 조회한다(Google 약관 준수). 장소 정보는 `src/places.ts` 의 런타임 캐시에만 있고 localStorage 에도 넣지 않는다.
-- **사용자 입력 이름은 저장 가능(2026-11-28).** Google이 제공한 장소명을 자동 저장하는 것은 금지되지만, 사용자가 직접 입력한 가게 이름(`alias`)은 Google 콘텐츠가 아니므로 `itinerary_items.alias`/`saved_places.alias`에 저장한다. 일정 추가·보관함 저장 시 이름을 필수로 받고, 입력 필드에 Google 이름을 자동으로 채우지 않는다.
+- **사용자 입력 이름은 저장 가능(2026-11-28).** Google이 제공한 장소명을 자동 저장하는 것은 금지되지만, 사용자가 직접 입력한 가게 이름(`alias`)은 Google 콘텐츠가 아니므로 `itinerary_items.alias`/`saved_places.alias`에 저장한다. 보관함 저장 시 별칭을 받을 수 있다. 2026-12-02부터 일정 추가에서는 별칭이 선택이며 Google 이름은 저장하지 않고 화면에서 조회해 표시한다.
 - **예외: Places API latitude/longitude는 최대 30일 Service Specific Terms 15.3에 따라 DB 캐시 허용.** 이 앱은 `google_place_coords`에 `place_id`·`lat`·`lng`만 저장하고, 이름/평점/리뷰/사진 URL/검색 결과는 저장하지 않는다 → [좌표 DB 캐시](google-place-cache.md).
 - **DB First 최소 카드(2026-11-29)**: 저장 별칭·PINLOG/OSM 이름·좌표만으로 카드를 먼저 만들고, Google 이름·평점·사진은 저장하지 않는다. 상세 카드의 `Google 정보 불러오기`를 눌렀을 때만 GetPlace를 호출한다 → [DB First](google-db-first.md).
 - API: Maps JavaScript API + Places API (New). 키는 브라우저에 노출되므로 HTTP 리퍼러·API 제한 필수. 지도 ID 가 없으면 `DEMO_MAP_ID` 로 동작한다.

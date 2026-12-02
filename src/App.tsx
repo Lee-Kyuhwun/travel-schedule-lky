@@ -45,7 +45,7 @@ type TripForm = { name: string; city: string; country: string; start: string; en
 // 앱 최상위 컴포넌트 (Spring 의 메인 컨트롤러 같은 진입점)
 export default function App() {
   // 전역 상태와 변경/교체 함수를 구조분해로 받음
-  const { state, update, replace, status, error, email, signOut } = useStore()
+  const { state, update, replace, status, error, email, signOut, guest } = useStore()
   // URL 해시(#/trip/..) 상태: 간단한 라우팅에 사용
   const [hash, setHash] = useState(location.hash)
   // 여행 추가/수정 다이얼로그 상태 (null 이면 닫힘)
@@ -203,12 +203,12 @@ export default function App() {
             onOpenMap={(screen, place) => { showPlace.current = place; location.hash = `#/trip/${trip.id}/${screen}` }}
             onOpenConvini={(theme, brand) => { location.hash = `#/trip/${trip.id}/convini${theme ? `/theme/${theme}` : brand ? `/brand/${brand}` : ''}` }}
             onOpenShopping={() => { location.hash = `#/trip/${trip.id}/shopping` }} />
-        : <Home state={state} notice={notice} email={email} onSignOut={() => void signOut()} onOpen={open} onNew={() => setDialog({})} onEdit={t => setDialog({ trip: t })}
+        : <Home state={state} notice={notice} email={email} guest={guest} onSignOut={() => void signOut()} onOpen={open} onNew={() => setDialog({})} onEdit={t => setDialog({ trip: t })}
             onDelete={id => update(s => { s.trips = s.trips.filter(t => t.id !== id) })} onExport={exportJson} onImport={importJson}
             onExplore={() => { location.hash = '#/explore' }} onVault={() => { location.hash = '#/vault' }} onUsage={() => { location.hash = '#/usage' }} />}
       {/* dialog 상태가 있으면 여행 다이얼로그 표시 (&& 조건부 렌더링) */}
       {/* 저장 상태 표시: 저장 중 / 저장됨 / 실패 (E2E 테스트도 이 값을 기다린다) */}
-      {status !== 'loading' && <p className={'sync ' + status} role="status" aria-live="polite" data-sync={status}>{status === 'saving' ? '저장 중…' : status === 'error' ? '저장 실패' : status === 'offline' ? '오프라인' : '저장됨'}</p>}
+      {status !== 'loading' && <p className={'sync ' + status} role="status" aria-live="polite" data-sync={status}>{status === 'saving' ? '저장 중…' : status === 'error' ? '저장 실패' : status === 'offline' ? '오프라인' : guest ? '이 기기에 저장됨' : '저장됨'}</p>}
       {/* 오프라인: 마지막 저장본을 읽기 전용으로 보여준다. 저장된 것처럼 표시하지 않는다. */}
       {status === 'offline' && <p className="offline-note" role="status">오프라인 저장본을 보여주고 있어요. 연결되면 최신 일정으로 맞춰요. 지금은 변경이 저장되지 않아요.</p>}
       {/* 조회·저장 오류 안내 (실패 시 변경은 이미 되돌려져 있다) */}
@@ -286,7 +286,7 @@ function ShareDialog({ url, trips, lastTripId, onClose, onNewTrip, onGo }: {
 // 홈 화면 컴포넌트. p 는 props 객체(생성자 인자 DTO), 인라인 타입으로 정의
 function Home(p: {
   // 전체 상태와 알림
-  state: AppState; notice: { ok: boolean; text: string } | null; email: string; onSignOut: () => void
+  state: AppState; notice: { ok: boolean; text: string } | null; email: string; guest: boolean; onSignOut: () => void
   // 열기/새로만들기/수정/삭제 콜백 (함수형 인터페이스)
   onOpen: (id: string) => void; onNew: () => void; onEdit: (t: Trip) => void; onDelete: (id: string) => void
   // 내보내기/가져오기 콜백
@@ -314,7 +314,7 @@ function Home(p: {
           <button type="button" className="btn primary" aria-label="새 여행" onClick={p.onNew}><Icon d={I.plus} size={16} /><span>새 여행</span></button>
           {/* 로그인한 계정과 로그아웃 */}
           <span className="who" title={p.email}>{p.email}</span>
-          <button type="button" className="btn ghost" onClick={p.onSignOut}>로그아웃</button>
+          {p.guest ? <a className="btn ghost" href="/login">로그인</a> : <button type="button" className="btn ghost" onClick={p.onSignOut}>로그아웃</button>}
         </div>
       </header>
 

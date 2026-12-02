@@ -851,3 +851,11 @@ append-only. 항상 맨 아래에 추가한다. 형식은 [SCHEMA](SCHEMA.md#log
 ## [2026-12-02] ingest | 첨부 쇼핑 사진 이식
 - 사용자 요청으로 상품 사진 703개를 추출해 목록·상세·사올 것에 연결. 원본 바이트 대조 및 이미지 경로 검증 추가. 권리·운영 DB는 미확인.
 - 근거: public/convini/trend-*.jpg, src/JapanShopping.tsx, wiki/features/japan-shopping-list.md
+
+## [2026-12-02] ingest | 쇼핑 상품 DB SQL과 비로그인 모드
+- 703개 상품을 수동 실행 SQL로 정리하고 DB 읽기·오류 안내 연결, 비로그인 기기 저장과 복원 설정 추가. 기존 계정 RLS 유지. 운영 DB 미적용.
+- 근거: supabase/manual/japan_shopping_catalog.sql, src/JapanShopping.tsx, src/store.ts, src/proxy.ts, wiki/features/japan-shopping-list.md
+
+## [2026-12-02] ingest | 쇼핑 카탈로그 운영 DB 확인
+- 운영 Supabase에서 기존 상품 703개·ID 불일치 0·RLS 및 공개 읽기 정책을 조회했다. 기존 데이터가 있어 SQL을 중복 실행하지 않았다. 앱 배포 후 조회는 미확인.
+- 근거: Supabase SQL Editor, wiki/features/japan-shopping-list.md

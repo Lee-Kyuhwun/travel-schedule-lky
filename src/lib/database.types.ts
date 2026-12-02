@@ -23,7 +23,12 @@ export type Database = {
           }
         },"public": {
           Tables: {
-            "checklist_items": {
+            "japan_shopping_products": {
+                  Row: { id: number; data: Json }
+                  Insert: { id: number; data: Json }
+                  Update: { id?: number; data?: Json }
+                  Relationships: []
+                },"checklist_items": {
                   Row: {
                     "created_at": string,"done": boolean,"id": string,"position": number,"text": string,"trip_id": string,"updated_at": string
                   }

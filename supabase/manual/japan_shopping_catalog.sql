@@ -1,4 +1,19 @@
-[
+-- 수동 실행용: 기존 사용자 여행 데이터와 별개의 읽기 전용 공개 상품 카탈로그.
+-- 운영 DB에 적용하기 전에 테이블/권한을 검토하고 백업하세요. 이미지 파일은 public/convini/에 유지됩니다.
+begin;
+create table if not exists public.japan_shopping_products (
+  id integer primary key check (id > 0),
+  data jsonb not null check (jsonb_typeof(data) = 'object' and data ? 'kr' and data ? 'jp')
+);
+alter table public.japan_shopping_products enable row level security;
+revoke all on public.japan_shopping_products from public, anon, authenticated;
+grant select on public.japan_shopping_products to anon, authenticated;
+drop policy if exists japan_shopping_public_read on public.japan_shopping_products;
+create policy japan_shopping_public_read on public.japan_shopping_products for select to anon, authenticated using (true);
+-- 재실행 시 이미 수정된 상품은 덮어쓰지 않습니다.
+insert into public.japan_shopping_products (id, data)
+select (item->>'no')::integer, item
+from jsonb_array_elements($pinlog$[
   {
     "no": 1,
     "kr": "마제마제 스위츠 크리스마스 피스타치오&스트로베리",
@@ -16412,3 +16427,6 @@
     "src": "https://www.kitano-ace.jp/"
   }
 ]
+$pinlog$::jsonb) as rows(item)
+on conflict (id) do nothing;
+commit;

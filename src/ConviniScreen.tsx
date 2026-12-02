@@ -156,6 +156,7 @@ export function ConviniHome({ trip, update, onOpenGuide, onOpenShopping }: {
         </div>
         <div className="cv-home-actions">
           <Button variant="strong" onClick={() => onOpenGuide()}>전체 상품 보기</Button>
+          <Button onClick={() => { location.hash = `#/trip/${trip.id}/japan-shopping` }}>일본 쇼핑 목록</Button>
           <DogamLink />
           <Button onClick={onOpenShopping}>내 사올 것 {trip.shopping.length}</Button>
         </div>

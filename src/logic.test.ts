@@ -343,11 +343,13 @@ test('사올 것의 전체 가격·메모·사진은 유지되고 예전 수량�
       { id: 's1', text: '립밤', done: false, price: 11000, qty: 3, image: png, memo: '무향' },
       { id: 's2', text: '치약', done: true, qty: 0, image: 'javascript:alert(1)' },
       { id: 's3', text: '밴드', done: false, price: 1000, priceMode: 'excluded', taxRate: 10, qty: 2 },
+      { id: 's4', text: '상품', done: false, image: '/convini/trend-1.jpg' },
     ] }] })
   assert.deepEqual(v.trips[0].shopping[0], { id: 's1', text: '립밤', done: false, image: png, price: 33000, memo: '무향' })
   assert.deepEqual(v.trips[0].shopping[1], { id: 's2', text: '치약', done: true })
   // 세금 제외가 1,000엔 × 10% = 1,100엔, 수량 2 → 2,200엔
   assert.deepEqual(v.trips[0].shopping[2], { id: 's3', text: '밴드', done: false, price: 2200 })
+  assert.equal(v.trips[0].shopping[3].image, '/convini/trend-1.jpg')
 })
 
 // 예전 단가·수량·세율을 새 전체 금액으로 바꾸는 호환 함수.

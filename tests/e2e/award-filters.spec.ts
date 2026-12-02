@@ -8,7 +8,7 @@ import { expect, test } from '@playwright/test'
  */
 test('선정 탭은 등급별 필터와 공식 목록 연결을 제공하고 선정 카드에서 저장·일정 추가가 된다', async ({ page }, run) => {
   await page.addInitScript(() => localStorage.setItem('pinlog.placeQuotaUntil', '1900000000000'))
-  await page.goto('/login')
+  await page.goto('/login?account=1')
   await page.getByRole('button', { name: '계정이 없나요? 회원가입' }).click()
   await page.getByLabel('이메일').fill(`award-${run.project.name}-${Date.now()}@example.com`)
   await page.getByLabel('비밀번호').fill('e2e-award-local-1234')

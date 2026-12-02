@@ -19,9 +19,7 @@ const PASSWORD = 'e2e-password-1234'
 const saved = (page: Page) => expect(page.locator('[data-sync]')).toHaveAttribute('data-sync', 'saved')
 
 async function signUp(page: Page, email: string) {
-  await page.goto('/')
-  // 비로그인 → 로그인 화면으로 보내져야 한다
-  await expect(page).toHaveURL(/\/login$/)
+  await page.goto('/login?account=1')
   await page.getByRole('button', { name: '계정이 없나요? 회원가입' }).click()
   await page.getByLabel('이메일').fill(email)
   await page.getByLabel('비밀번호').fill(PASSWORD)
@@ -30,7 +28,7 @@ async function signUp(page: Page, email: string) {
 }
 
 async function signIn(page: Page, email: string) {
-  await page.goto('/login')
+  await page.goto('/login?account=1')
   await page.getByLabel('이메일').fill(email)
   await page.getByLabel('비밀번호').fill(PASSWORD)
   await page.getByRole('button', { name: '로그인', exact: true }).click()
@@ -39,7 +37,7 @@ async function signIn(page: Page, email: string) {
 
 async function signOut(page: Page) {
   await page.getByRole('button', { name: '로그아웃' }).click()
-  await expect(page).toHaveURL(/\/login$/)
+  await expect(page).not.toHaveURL(/\/login/)
 }
 
 test('여행을 만들고 장소를 저장·편성한 뒤 다시 접속해도 그대로 복원된다', async ({ page, browser }, info) => {

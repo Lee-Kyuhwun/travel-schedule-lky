@@ -57,15 +57,15 @@ export async function proxy(request: NextRequest) {
   }
 
   const isPublic = PUBLIC.some(p => path === p || path.startsWith(p + '/'))
-  // 보호 API와 게스트 모드 해제 시 비로그인 요청을 로그인으로 보낸다.
-  if (!user && !isPublic && (path.startsWith('/api/') || process.env.NEXT_PUBLIC_GUEST_ACCESS === 'false')) {
+  // 보호 API는 기존 인증을 유지한다.
+  if (!user && !isPublic && path.startsWith('/api/')) {
     const to = request.nextUrl.clone()
     to.pathname = '/login'
     to.search = ''
     return NextResponse.redirect(to)
   }
-  // 이미 로그인했는데 로그인 화면 → 홈으로
-  if (user && path === '/login') {
+  // 기존 로그인 주소로 들어와도 게스트 홈을 연다. 계정·재설정 화면은 명시적 요청일 때 유지한다.
+  if (path === '/login' && (user || (!request.nextUrl.searchParams.has('account') && !request.nextUrl.searchParams.has('reset') && !request.nextUrl.searchParams.has('error')))) {
     const to = request.nextUrl.clone()
     to.pathname = '/'
     to.search = ''

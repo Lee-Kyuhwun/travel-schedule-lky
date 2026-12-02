@@ -18,8 +18,7 @@ const onePixelPng = Buffer.from(
 const saved = (page: Page) => expect(page.locator('[data-sync]')).toHaveAttribute('data-sync', 'saved')
 
 async function signUp(page: Page, email: string) {
-  await page.goto('/')
-  await expect(page).toHaveURL(/\/login$/)
+  await page.goto('/login?account=1')
   await page.getByRole('button', { name: '계정이 없나요? 회원가입' }).click()
   await page.getByLabel('이메일').fill(email)
   await page.getByLabel('비밀번호').fill(PASSWORD)

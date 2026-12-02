@@ -25,5 +25,9 @@ sources: [src/JapanShopping.tsx, supabase/manual/japan_shopping_catalog.sql, src
 
 - `supabase/manual/japan_shopping_catalog.sql`은 독립 `japan_shopping_products` 테이블, RLS 읽기 정책과 상품 703개를 한 트랜잭션으로 준비한다. 사용자별 `shopping_items`와 분리한다. 703개의 모든 비이미지 필드를 `data` JSONB에 보존하고 `id`를 기본키로 쓴다. SQL 재실행은 기존 ID를 덮어쓰지 않는다. 이미지 파일은 기존 `/convini/` 경로에 남는다.
 - 기존 JSON과 SQL의 703개 레코드를 비교해 일치함을 확인한 후 앱의 정적 JSON을 제거했다. 앱은 DB를 조회하며 실패하면 오류와 재시도를 제공한다. SQL 적용 전에는 상품 목록이 로드되지 않는다. SQL은 수동 실행용이다. 2026-12-02 운영 Supabase SQL Editor에서 테이블과 기존 703개 행을 확인해 중복 실행하지 않았다. SQL을 실행하기 전 DB 백업 및 읽기 권한을 검토해야 한다.
-- 임시로 비로그인 페이지 접근을 허용한다. 기존 보호 API와 개인 데이터 RLS는 유지하며 비로그인 여행은 별도 `pinlog.guest.v1` 브라우저 저장소에 둔다. 계정에 자동 이관되거나 다른 기기와 동기화되지 않는다. 저장 실패 시 변경을 되돌리고 오류를 보여준다. `NEXT_PUBLIC_GUEST_ACCESS=false`로 설정한 뒤 다시 빌드·배포하면 로그인 요구를 복원한다.
+- 임시로 비로그인 페이지 접근을 허용한다. 기존 보호 API와 개인 데이터 RLS는 유지하며 비로그인 여행은 별도 `pinlog.guest.v1` 브라우저 저장소에 둔다. 계정에 자동 이관되거나 다른 기기와 동기화되지 않는다. 저장 실패 시 변경을 되돌리고 오류를 보여준다. 기존 `/login` 주소는 비로그인 홈으로 이동하며 기존 계정 로그인은 홈 하단의 선택 링크(`/login?account=1`)에서 연다. 페이지의 비로그인 접근은 환경변수에 좌우되지 않는다.
 - `npm run check` 단위 테스트 280/280, `npm run build`, `npm run wiki:check` 통과. Playwright desktop/mobile 6/6에서 모의 DB 상품·오류 및 비로그인 저장·새로고침과 보호 API 리다이렉트를 확인했다. 운영 DB 조회에서 703행·ID 1~703·ID 불일치 0, RLS 활성, anon SELECT 허용 및 INSERT 거부, anon/authenticated SELECT 정책을 확인했다. 전체 원본 값 대조 및 앱 배포 후 실제 조회는 미확인이다.
+
+## 로그인 주소 재방문 수정 (2026-12-02)
+
+운영 `/`는 비로그인 홈이었지만 기존 `/login` 주소는 로그인 폼을 계속 표시해 로그인해야 하는 것처럼 보였다. 기존 로그인 주소를 홈으로 보내고 헤더 로그인 버튼을 제거했으며, 기존 계정은 홈 하단 선택 링크로 접근한다. 비로그인 저장 안내는 기기 저장과 JSON 내보내기로 바로잡았다. 비밀번호 재설정·인증 오류 URL과 보호 API 인증은 유지한다.

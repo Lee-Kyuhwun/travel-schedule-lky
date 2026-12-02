@@ -314,7 +314,7 @@ function Home(p: {
           <button type="button" className="btn primary" aria-label="새 여행" onClick={p.onNew}><Icon d={I.plus} size={16} /><span>새 여행</span></button>
           {/* 로그인한 계정과 로그아웃 */}
           <span className="who" title={p.email}>{p.email}</span>
-          {p.guest ? <a className="btn ghost" href="/login">로그인</a> : <button type="button" className="btn ghost" onClick={p.onSignOut}>로그아웃</button>}
+          {!p.guest && <button type="button" className="btn ghost" onClick={p.onSignOut}>로그아웃</button>}
         </div>
       </header>
 
@@ -396,13 +396,14 @@ function Home(p: {
       {/* 하단 푸터 */}
       <footer className="home-foot">
         {/* 저장 방식 안내 문구 */}
-        <p>여행·일정·보관함은 내 계정에 자동 저장되어 다른 기기에서도 이어서 볼 수 있어요. 장소는 ID만 저장하고 이름·평점은 열 때마다 다시 불러와요.</p>
+        <p>{p.guest ? '여행·일정·보관함은 이 기기에 저장돼요. 다른 기기로 옮기려면 JSON으로 내보내세요.' : '여행·일정·보관함은 내 계정에 자동 저장되어 다른 기기에서도 이어서 볼 수 있어요.'} 장소는 ID만 저장하고 이름·평점은 열 때마다 다시 불러와요.</p>
         <div className="chips">
           {/* JSON 내보내기 버튼 */}
           <button type="button" className="btn" onClick={p.onVault}>보관함 ({p.state.vault.length})</button>
           {/* 개발자용: 앱이 집계한 Google 호출/한도/차단 내역 */}
           <button type="button" className="btn" onClick={p.onUsage}>API 사용량</button>
           <button type="button" className="btn" onClick={p.onExport}>JSON 내보내기</button>
+          {p.guest && <a className="btn" href="/login?account=1">기존 계정 로그인 (선택)</a>}
           {/* 가져오기 버튼: 숨겨진 파일 input 을 대신 클릭 (?. = null-safe) */}
           <button type="button" className="btn" onClick={() => file.current?.click()}>JSON 가져오기</button>
           {/* 숨겨진 파일 선택 input. ref 로 위 버튼에서 접근 */}

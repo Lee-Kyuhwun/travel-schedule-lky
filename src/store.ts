@@ -105,7 +105,6 @@ export function useStore() {
         const { data: { user } } = await db.auth.getUser()
         // 비로그인 데이터는 계정 데이터와 별도의 브라우저 저장소에 둔다.
         if (!user) {
-          if (process.env.NEXT_PUBLIC_GUEST_ACCESS === 'false') { location.assign('/login'); return }
           const raw = localStorage.getItem(GUEST_KEY)
           const loaded = raw ? validateState(JSON.parse(raw)) : structuredClone(EMPTY)
           if (!alive) return

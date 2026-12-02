@@ -22,7 +22,7 @@ async function noHorizontalOverflow(page: Page) {
 }
 
 async function signIn(page: Page) {
-  await page.goto('/login')
+  await page.goto('/login?account=1')
   await page.getByLabel('이메일').fill(EMAIL!)
   await page.getByLabel('비밀번호').fill(PASSWORD!)
   await page.getByRole('button', { name: '로그인', exact: true }).click()
@@ -37,7 +37,7 @@ async function ensureSession(page: Page, project: string): Promise<string> {
   }
   const seq = signupSeq++
   const email = `design-${project}-${seq}-${Date.now()}@example.com`
-  await page.goto('/login')
+  await page.goto('/login?account=1')
   await page.getByRole('button', { name: '계정이 없나요? 회원가입' }).click()
   await page.getByLabel('이메일').fill(email)
   await page.getByLabel('비밀번호').fill('design-e2e-1234')
@@ -68,7 +68,7 @@ async function openTrip(page: Page, tripId: string) {
 for (const width of WIDTHS) {
   test(`login layout ${width}`, async ({ page }) => {
     await page.setViewportSize({ width, height: width < 600 ? 844 : 900 })
-    await page.goto('/login')
+    await page.goto('/login?account=1')
     await expect(page.getByRole('heading', { name: '로그인', exact: true })).toBeVisible()
     expect(await noHorizontalOverflow(page)).toBeLessThanOrEqual(0)
     await expect(page).toHaveScreenshot(`login-${width}.png`, {

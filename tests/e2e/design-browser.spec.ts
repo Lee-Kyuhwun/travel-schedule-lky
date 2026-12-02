@@ -27,7 +27,7 @@ const overflow = (page: Page) => page.evaluate(() => document.documentElement.sc
 
 test('Firefox/WebKit: 로그인·여행 홈·일정·보관함이 Fold/모바일/데스크톱에서 넘치지 않는다', async ({ page }) => {
   await install(page)
-  await page.goto('/login')
+  await page.goto('/login?account=1')
   await expect(page.getByRole('heading', { name: '로그인', exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: '로그인', exact: true })).toBeVisible()
 

@@ -10,7 +10,7 @@ const shift = (iso: string, days: number) => {
 const PASSWORD = 'e2e-status-local-1234'
 
 async function signUp(page: Page, email: string) {
-  await page.goto('/login')
+  await page.goto('/login?account=1')
   await page.getByRole('button', { name: '계정이 없나요? 회원가입' }).click()
   await page.getByLabel('이메일').fill(email)
   await page.getByLabel('비밀번호').fill(PASSWORD)

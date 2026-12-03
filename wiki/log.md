@@ -903,3 +903,7 @@ append-only. 항상 맨 아래에 추가한다. 형식은 [SCHEMA](SCHEMA.md#log
 ## [2026-12-03] ingest | 간사이 맛집 DB 장애 대체 목록
 - 운영 DB가 아직 준비되지 않았거나 비로그인·장애로 조회가 실패해도 첨부 목록을 표시하고 DB 재시도를 제공한다. 로그인 사용자의 DB 우선 조회와 RLS는 유지한다.
 - 근거: src/KansaiGourmetGuide.tsx, tests/e2e/kansai-gourmet.spec.ts, wiki/features/kansai-gourmet-package.md
+
+## [2026-12-03] ingest | 맛집과 편의점 첨부 데이터 노출
+- 별도 버튼·별도 화면에 숨어 있던 맛집 543곳을 믿고 가는 맛집의 기본 추가 맛집 탭으로, 편의점 상품 139개를 편의점 홈의 별도 선반과 기존 전체 목록으로 연결했다. 공식 확인 정보와 첨부 정보는 구분한다.
+- 근거: src/TripDiscovery.tsx, src/TripHome.tsx, src/KansaiGourmetGuide.tsx, src/ConviniScreen.tsx, src/JapanShopping.tsx, tests/e2e/kansai-gourmet.spec.ts, tests/e2e/japan-shopping.spec.ts

@@ -511,7 +511,7 @@ export function TripHome({ trip, state, update, onBack, onOpenMap, onOpenVault, 
             <DiscoveryFeed key={city.id + '-feed'} city={city} today={today} rating={rating} actions={actions} live={discovery ?? undefined}
               hideSocial={!!discovery?.sns}
               onPage={page => setDiscovery(previous => previous ? appendDiscoveryPage(previous, page) : previous)}
-              dishes={guide?.dishes ?? []} onDish={setDishGuide} restaurantGuide={<button type="button" className="btn" onClick={() => setDishGuide('all')}>전달받은 맛집 목록 보기</button>} nearby={nearby} plannedCount={planned.length}
+              dishes={guide?.dishes ?? []} onDish={setDishGuide} restaurantGuide={<KansaiGourmetGuide key="gourmet" city={city.id} initialCategory="" onSearch={(name, label) => searchTheme(name, label, 'food')} />} nearby={nearby} plannedCount={planned.length}
               courses={courses.map(c => <CourseCard key={c.id} course={c} options={dayOptions} busy={!!courseBusy} onAdd={d => void addCourse(c, d)} onSpot={k => { const s = spotOf(k); if (s) void openSpot(s) }} />)}
               areas={guide && <AreaSection guide={guide} spots={spots} onSpot={actions.onOpen} />} />
             <ConviniHome trip={trip} update={update} onOpenGuide={onOpenConvini} onOpenShopping={onOpenShopping} />

@@ -4,6 +4,39 @@ import { expect, test } from '@playwright/test'
 import { DESIGN_STATE, DESIGN_TRIP_ID } from './fixtures/design-state'
 
 test.use({ serviceWorkers: 'block' })
+test('여행 홈 편의점에서 추가한 상품을 바로 보고 사올 것에 담는다', async ({ page }, testInfo) => {
+  await page.addInitScript(value => { if (!localStorage.getItem('pinlog.guest.v1')) localStorage.setItem('pinlog.guest.v1', JSON.stringify(value)) }, DESIGN_STATE)
+  const sql = readFileSync('supabase/manual/japan_shopping_catalog.sql', 'utf8')
+  const products: { no: number }[] = JSON.parse(sql.split('$pinlog$')[1])
+  await page.route('**/rest/v1/japan_shopping_products*', route => route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, json: products.map(data => ({ id: data.no, data })) }))
+  await page.route('**/api/v1/discovery*', route => route.fulfill({ status: 503, json: {} }))
+  await page.goto(`/#/trip/${DESIGN_TRIP_ID}`)
+  const section = page.getByRole('region', { name: '추가한 편의점 상품' })
+  await expect(section.getByRole('status')).toHaveText('139개 상품')
+  await expect(section.getByText('마제마제 스위츠 크리스마스 피스타치오&스트로베리')).toBeVisible()
+  await section.getByRole('heading', { name: '추가한 편의점 상품' }).scrollIntoViewIfNeeded()
+  await expect.poll(() => section.locator('img').first().evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0)
+  await section.getByRole('button', { name: '사올 것 담기' }).first().click()
+  await expect(section.getByRole('button', { name: '담음' }).first()).toBeDisabled()
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('pinlog.guest.v1')?.includes('마제마제 스위츠 크리스마스'))).toBe(true)
+  await page.reload()
+  await expect(section.getByRole('button', { name: '담음' }).first()).toBeDisabled()
+  await section.getByRole('heading', { name: '추가한 편의점 상품' }).scrollIntoViewIfNeeded()
+  await expect.poll(() => section.locator('img').first().evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0)
+  for (const width of [320, 390, 673, 841, 1024, 1280, 1440, 2560]) {
+    await page.setViewportSize({ width, height: 900 })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${width}px`).toBeLessThanOrEqual(1)
+    if (width === 390 || width === 1280) {
+      await section.getByRole('heading', { name: '추가한 편의점 상품' }).scrollIntoViewIfNeeded()
+      await page.screenshot({ path: testInfo.outputPath(`convenience-${width}.png`) })
+      const result = await new AxeBuilder({ page }).include('section[aria-labelledby="attached-convenience-title"]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()
+      expect(result.violations).toEqual([])
+    }
+  }
+  await section.getByRole('button', { name: /전체보기/ }).click()
+  await expect(page).toHaveURL(/japan-shopping\/convenience/)
+  await expect(page.getByRole('status').filter({ hasText: '139개 상품' })).toBeVisible()
+})
 test('첨부 상품을 검색·필터·상세 확인한다', async ({ page }) => {
   await page.addInitScript(value => { (window as Window & { __PINLOG_DESIGN_FIXTURE__?: unknown }).__PINLOG_DESIGN_FIXTURE__ = value }, DESIGN_STATE)
   const sql = readFileSync('supabase/manual/japan_shopping_catalog.sql', 'utf8')
@@ -35,7 +68,7 @@ test('첨부 상품을 검색·필터·상세 확인한다', async ({ page }) =>
   await page.getByRole('button', { name: /마제마제 스위츠/ }).click()
   await expect(page.getByRole('dialog').getByRole('img', { name: /마제마제 스위츠/ })).toHaveAttribute('src', '/convini/trend-1.jpg')
   await expect(page.getByRole('dialog')).toContainText('확인되지 않았어요')
-  await expect(page.getByRole('button', { name: '사올 것에 담기' })).toBeEnabled()
+  await expect(page.getByRole('button', { name: '사올 것 담기' }).last()).toBeEnabled()
   await page.goto(`/design-fixture#/trip/${DESIGN_TRIP_ID}/japan-shopping/convenience`)
   await expect(page.getByRole('heading', { name: '편의점 상품', exact: true })).toBeVisible()
   await expect(page.getByRole('status').filter({ hasText: '139개 상품' })).toBeVisible()

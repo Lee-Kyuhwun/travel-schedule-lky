@@ -326,11 +326,15 @@ type Tab = { id: string; label: string; criteria: string; basis: string; total: 
  * 맛집 큐레이션 탭: 근거 종류가 다른 목록을 한 블록에 모은다.
  * 미리보기는 다른 탭·상위 섹션과 겹치지 않게 고르고, 전체보기는 카테고리의 모든 검증 후보를 10개씩 보여준다.
  */
-function CurationTabs({ tabs, attribution, cityId, feed, actions, rating, openNow, deduper, onPage }: {
+function CurationTabs({ tabs, attribution, cityId, feed, actions, rating, openNow, deduper, onPage, restaurantGuide }: {
   tabs: Tab[]; attribution?: string; cityId?: string; feed?: DiscoveryFeedData; actions: PlaceActions
   rating?: Rating; openNow?: (spot: Spot) => boolean | undefined; deduper?: SpotDeduper; onPage?: (page: DiscoveryPage) => void
+  restaurantGuide?: ReactNode
 }) {
-  const live = tabs.filter(t => t.entries.length)
+  const live: Tab[] = [
+    ...(restaurantGuide ? [{ id: 'gourmet', label: '추가 맛집', criteria: '제공받은 맛집 자료 · 영업 정보는 방문 전 확인', basis: '제공 자료', total: 0, entries: [{ key: 'gourmet', node: restaurantGuide }] }] : []),
+    ...tabs.filter(t => t.entries.length),
+  ]
   const [cur, setCur] = useState(live[0]?.id ?? '')
   const [open, setOpen] = useState(false)
   const [shown, setShown] = useState(PAGE)
@@ -415,8 +419,8 @@ function CurationTabs({ tabs, attribution, cityId, feed, actions, rating, openNo
   const dedupedPreview = !open && !activeAward && deduper
     ? basePreview.filter(entry => !entry.spot || !deduper.has(entry.spot))
     : basePreview
-  const preview = (dedupedPreview.length ? dedupedPreview : basePreview).slice(0, 3)
-  if (!open && !activeAward && deduper && tab.id === live[0]?.id) {
+  const preview = tab.id === 'gourmet' ? entries : (dedupedPreview.length ? dedupedPreview : basePreview).slice(0, 3)
+  if (!open && !activeAward && deduper && tab.id === tabs.find(item => item.entries.length)?.id) {
     for (const entry of preview) {
       if (entry.spot) deduper.claim(entry.spot)
     }
@@ -485,7 +489,7 @@ function CurationTabs({ tabs, attribution, cityId, feed, actions, rating, openNo
         {live.map(t => (
           <button key={t.id} id={base + t.id} type="button" role="tab" aria-selected={t === tab} aria-controls={base + 'panel'}
             tabIndex={t === tab ? 0 : -1} onClick={() => choose(t.id)}>
-            {t.label} <small>{t.total}</small>
+            {t.label} {t.id !== 'gourmet' && <small>{t.total}</small>}
           </button>
         ))}
       </div>
@@ -686,11 +690,10 @@ export function DiscoveryFeed({ city, today, rating, openNow, actions, dishes, o
         </DiscoveryShelf>}
       </Chapter>}
 
-      {(tabs.some(t => t.entries.length) || dishes.length > 0) && <Lazy id="discover-eat" force={false}>
+      {(restaurantGuide || tabs.some(t => t.entries.length) || dishes.length > 0) && <Lazy id="discover-eat" force={false}>
         <Chapter id="discover-eat" kicker="EAT" title="믿고 가는 맛집">
-          <CurationTabs tabs={tabs} cityId={city.id} feed={live} actions={actions} rating={rating} openNow={openNow} deduper={seen} onPage={onPage}
+          <CurationTabs tabs={tabs} cityId={city.id} feed={live} actions={actions} rating={rating} openNow={openNow} deduper={seen} onPage={onPage} restaurantGuide={restaurantGuide}
             attribution={live?.attribution} />
-          {restaurantGuide}
           <DiscoveryShelf title={`${city.name}에서 꼭 먹어볼 음식`} criteria="음식을 선택해 대표 맛집 후보와 주변 검색을 확인하세요" layout="rail" preview={6} wide>
             {dishes.map(d => (
               <article key={d.name} className="discover-dish">

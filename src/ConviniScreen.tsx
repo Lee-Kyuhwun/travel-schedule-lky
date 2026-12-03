@@ -21,6 +21,7 @@ import {
   type ConviniBrand, type ConviniCategory, type ConviniProduct, type ConviniSort, type ConviniTheme,
 } from './convini'
 import { freshnessSuffix } from './freshness'
+import { JapanShopping } from './JapanShopping'
 
 type Update = (fn: (s: AppState) => void) => void
 
@@ -152,10 +153,10 @@ export function ConviniHome({ trip, update, onOpenGuide, onOpenShopping }: {
         <div>
           <span className="cv-kicker">오사카 · 교토 · 나라</span>
           <h2 id="cv-home-title">일본 편의점, 뭐부터 사 볼까?</h2>
-          <p>공식 상품 페이지에서 확인한 {CONVINI_PRODUCTS.length}개를 골랐어요. 세븐일레븐·패밀리마트·로손·미니스톱을 한 화면에서 비교해 보세요.</p>
+          <p>공식 상품 페이지에서 확인한 {CONVINI_PRODUCTS.length}개와 제공받은 편의점 상품을 함께 볼 수 있어요. 출처와 확인 범위는 각 목록에서 구분합니다.</p>
         </div>
         <div className="cv-home-actions">
-          <Button variant="strong" onClick={() => onOpenGuide()}>전체 상품 보기</Button>
+          <Button variant="strong" onClick={() => onOpenGuide()}>공식 상품 보기</Button>
           <Button onClick={() => { location.hash = `#/trip/${trip.id}/japan-shopping/convenience` }}>편의점 상품 더 보기</Button>
           <Button onClick={() => { location.hash = `#/trip/${trip.id}/japan-shopping` }}>일본 쇼핑 목록</Button>
           <DogamLink />
@@ -164,6 +165,11 @@ export function ConviniHome({ trip, update, onOpenGuide, onOpenShopping }: {
       </div>
 
       {notice && <Toast className="cv-notice" onClose={() => setNotice('')}>{notice}</Toast>}
+
+      <section className="cv-shelf" aria-labelledby="attached-convenience-title">
+        <JapanShopping trip={trip} update={update} convenienceOnly embedded onBack={() => {}} onOpenShopping={onOpenShopping}
+          onOpenCatalog={() => { location.hash = `#/trip/${trip.id}/japan-shopping/convenience` }} />
+      </section>
 
       <div className="cv-shelves">
         {CONVINI_THEMES.map(theme => (

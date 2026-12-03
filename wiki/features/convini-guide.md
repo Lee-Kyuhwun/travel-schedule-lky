@@ -1,11 +1,17 @@
 ---
 title: 일본 편의점 도감과 사올 것 연동
 type: feature
-updated: 2026-12-01
+updated: 2026-12-03
 sources: [src/convini.ts, src/convini.test.ts, src/ConviniScreen.tsx, src/TripHome.tsx, src/App.tsx, src/Editor.tsx, src/Sheet.tsx, src/logic.ts, src/lib/db.ts, src/styles.css, tests/e2e/shopping-list.spec.ts, supabase/migrations/20261128200000_shopping_source.sql, public/convini/, package.json]
 ---
 
 # 일본 편의점 도감과 사올 것 연동
+
+## 첨부 상품을 홈에서 바로 표시 (2026-12-03)
+
+기존 공식 도감 32개와 별도로 제공받은 편의점 상품이 `편의점 상품 더 보기` 화면에만 있어 여행 홈에서 보이지 않았다. 홈에 `추가한 편의점 상품` 선반을 배치해 기존 `JapanShopping`의 데이터·검증·사올 것 담기·상세를 재사용한다. 처음 4개를 보여주고 `전체보기`는 기존 편의점 상품 139개 화면으로 연결한다. 공식 확인 상품과 첨부 자료의 출처 및 검증 수준은 구분한다. `전체 상품 보기` 버튼은 범위를 정확하게 나타내도록 `공식 상품 보기`로 바꿨다. 2026-12-03 운영 Supabase 공개 읽기 결과 전체 769개 중 기존 편의점 필터에 맞는 상품은 139개였다. 현재 판매·가격·사진 권리는 미확인이다.
+
+검증: 데스크톱·모바일에서 추가 상품 139개·이미지 로드·담기·새로고침 후 유지·전체보기와 기존 상품 검색·상세를 확인했다. 320/390/673/841/1024/1280/1440/2560px 가로 넘침 0, 390/1280px의 추가 상품 영역 axe WCAG 2.2 AA 위반 0. 운영 DB의 769개 행 모두 앱의 필드 검증을 통과했다. 실기기·운영 배포는 미확인이다.
 
 오사카·교토·나라 여행 홈에서 편의점 상품을 발견하고, 상세를 확인한 뒤 기존 **사올 것 체크리스트**에 바로 담는 기능. 새 화면은 `src/ConviniScreen.tsx`, 상품 데이터와 순수 로직은 `src/convini.ts`에 있다.
 

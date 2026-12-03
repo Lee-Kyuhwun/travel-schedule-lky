@@ -20,8 +20,8 @@ const GROUPS = [
 const excludedGoods = (p: Product) => /(캐릭터.{0,6}굿즈|피규어|봉제 마스코트|의류|티셔츠|전자제품|ぬいぐるみ|ティーシャツ|Ｔシャツ)/i.test(p.kr + ' ' + (p.cat ?? '') + ' ' + p.jp)
 const photoOf = (p: Product) => `/convini/trend-${p.no}.jpg`
 
-export function JapanShopping({ trip, update, onBack, onOpenShopping, convenienceOnly = false }: {
-  trip: Trip; convenienceOnly?: boolean; update: (fn: (s: AppState) => void) => void; onBack: () => void; onOpenShopping: () => void
+export function JapanShopping({ trip, update, onBack, onOpenShopping, convenienceOnly = false, embedded = false, onOpenCatalog }: {
+  trip: Trip; convenienceOnly?: boolean; embedded?: boolean; update: (fn: (s: AppState) => void) => void; onBack: () => void; onOpenShopping: () => void; onOpenCatalog?: () => void
 }) {
   const [data, setData] = useState<Product[]>([])
   const [loadStatus, setLoadStatus] = useState<'loading' | 'ready' | 'error'>('loading')
@@ -50,7 +50,7 @@ export function JapanShopping({ trip, update, onBack, onOpenShopping, convenienc
     const term = query.toLowerCase().replace(/\s/g, '')
     return data.filter(p => (!convenienceOnly || (['seven', 'lawson', 'family', 'other_cvs'].includes(p.group) || p.store.includes('세이코마트'))) && !excludedGoods(p) && (region === '전체' || p.region.includes(region)) && (group === '전체' || p.group === group) && (!savedOnly || trip.shopping.some(x => x.text === p.kr)) &&
       [p.kr, p.jp, p.store, p.badge, p.cat ?? '', p.brand ?? ''].some(v => v.toLowerCase().replace(/\s/g, '').includes(term)))
-  }, [data, query, region, group, convenienceOnly])
+  }, [data, query, region, group, convenienceOnly, savedOnly, trip.shopping])
   const add = (p: Product) => {
     if (trip.shopping.some(x => x.text === p.kr)) { setNotice('이미 사올 것에 담긴 상품이에요.'); return }
     update(s => {
@@ -61,24 +61,27 @@ export function JapanShopping({ trip, update, onBack, onOpenShopping, convenienc
     setNotice('사올 것에 담았어요. 가격은 확인 후 입력해 주세요.')
   }
   return <div className="cv-guide">
-    <header className="cv-guide-head">
+    {embedded ? <header className="cv-shelf-head">
+      <div><span className="cv-kicker">첨부 자료</span><h3 id="attached-convenience-title">추가한 편의점 상품</h3><p>제공받은 상품 · 가격과 판매 여부는 확인이 필요해요.</p></div>
+      {onOpenCatalog && <button type="button" className="link" onClick={onOpenCatalog}>전체보기 {results.length} <span aria-hidden="true">→</span></button>}
+    </header> : <header className="cv-guide-head">
       <button type="button" className="link cv-back" onClick={onBack}>← 여행 홈</button>
       <div className="cv-guide-title"><h1>{convenienceOnly ? '편의점 상품' : '일본 쇼핑 목록'}</h1><p>첨부 자료의 {data.length}개 상품 · 가격과 판매 여부는 미확인</p></div>
       <Button onClick={onOpenShopping}>내 사올 것 {trip.shopping.length}</Button>
-    </header>
+    </header>}
     <p>첨부 자료의 내용은 독립적으로 확인하지 않았어요. 의류·전자제품·캐릭터 굿즈는 목록에서 제외하며, 가격·재고·한국 반입 가능 여부는 구매 전 직접 확인해 주세요.</p>
     {notice && <Toast onClose={() => setNotice('')}>{notice}</Toast>}
-    <div className="cv-toolbar"><SearchInput label="쇼핑 상품 검색" value={query} onChange={e => { setQuery(e.target.value); setLimit(30) }} onClear={() => { setQuery(''); setLimit(30) }} placeholder="상품명이나 매장 검색" /></div>
+    {!embedded && <><div className="cv-toolbar"><SearchInput label="쇼핑 상품 검색" value={query} onChange={e => { setQuery(e.target.value); setLimit(30) }} onClear={() => { setQuery(''); setLimit(30) }} placeholder="상품명이나 매장 검색" /></div>
     <div className="cv-filter-block"><div className="cv-filter-line">
       <label htmlFor="shopping-region">지역</label><select id="shopping-region" value={region} onChange={e => { setRegion(e.target.value); setLimit(30) }}><option>전체</option>{regions.map(r => <option key={r}>{r}</option>)}</select>
       <label htmlFor="shopping-group">매장·종류</label><select id="shopping-group" value={group} onChange={e => { setGroup(e.target.value); setLimit(30) }}><option>전체</option>{GROUPS.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select>
       <label className="check"><input type="checkbox" checked={savedOnly} onChange={e => setSavedOnly(e.target.checked)} />담은 상품만 보기</label>
-    </div></div>
+    </div></div></>}
     {loadStatus === 'loading' && <p role="status">상품을 불러오는 중…</p>}
     {loadStatus === 'error' && <EmptyState title="상품을 불러오지 못했어요." description="잠시 후 다시 시도해 주세요." action={<Button onClick={() => setRetry(n => n + 1)}>다시 시도</Button>} />}
     {loadStatus === 'ready' && <p role="status">{results.length}개 상품</p>}
-    {loadStatus === 'ready' && (results.length ? <PlaceList label="쇼핑 상품">{results.slice(0, limit).map(p => <PlaceCard key={p.no} media={<img src={photoOf(p)} alt="" loading="lazy" />} title={p.kr} meta={`${p.badge} · ${p.price || '가격 미확인'}`} description={p.jp} onOpen={() => setDetail(p)} action={<Button onClick={() => add(p)} disabled={trip.shopping.some(x => x.text === p.kr)}>{trip.shopping.some(x => x.text === p.kr) ? '담음' : '사올 것 담기'}</Button>} />)}</PlaceList> : <EmptyState title="조건에 맞는 상품이 없어요." />)}
-    {limit < results.length && <Button onClick={() => setLimit(n => n + 30)}>더 보기</Button>}
+    {loadStatus === 'ready' && (results.length ? <PlaceList label="쇼핑 상품">{results.slice(0, embedded ? 4 : limit).map(p => <PlaceCard key={p.no} media={<img src={photoOf(p)} alt="" loading="lazy" />} title={p.kr} meta={`${p.badge} · ${p.price || '가격 미확인'}`} description={p.jp} onOpen={() => setDetail(p)} action={<Button onClick={() => add(p)} disabled={trip.shopping.some(x => x.text === p.kr)}>{trip.shopping.some(x => x.text === p.kr) ? '담음' : '사올 것 담기'}</Button>} />)}</PlaceList> : <EmptyState title="조건에 맞는 상품이 없어요." />)}
+    {!embedded && limit < results.length && <Button onClick={() => setLimit(n => n + 30)}>더 보기</Button>}
     {detail && <Modal label={`${detail.kr} 상세`} onClose={() => setDetail(null)}>
       <div className="cv-photo cv-photo-lg"><img src={photoOf(detail)} alt={`${detail.kr} 상품 사진`} /></div>
       <p className="cv-credit">사진: 첨부 자료 · 출처와 이용 권한 미확인</p>

@@ -891,3 +891,15 @@ append-only. 항상 맨 아래에 추가한다. 형식은 [SCHEMA](SCHEMA.md#log
 - 브라우저에서 나라역의 Google 이름 축약과 GU 지점 새로고침 시 이름 소실을 재현하고 수정했다. 기존 별칭과 Google 저장 제한을 유지하며 요청당 10곳으로 제한했다.
 - 검증: 로컬 브라우저에서 두 장소를 일정에 추가하고 새로고침 후 이름을 확인했다. `npm run check` 292개, `npm run build`, `npm run wiki:check` 통과. 운영·실기기 확인과 성능 측정은 미실시.
 - 근거: `src/logic.ts`, `src/places.ts`, `src/Editor.tsx`, `src/logic.test.ts`, `wiki/features/map-place-card-and-search.md`.
+
+## [2026-12-03] ingest | 첨부 간사이 맛집 목록 이식
+- 첨부 543곳을 기존 맛집 목록에 연결하고 도시·음식·상호 검색, 상세 정보, 원본과 장소 검색을 제공했다. 타베로그 자료는 사용자 확인 이용 허락에 근거하고 Google 평점·좌표와 검증되지 않은 자체 점수는 제외했다.
+- 근거: src/kansaiGourmet.json, src/KansaiGourmetGuide.tsx, src/kansaiGourmet.test.ts, wiki/features/kansai-gourmet-package.md
+
+## [2026-12-03] ingest | 간사이 맛집 DB 읽기 연결
+- 승인된 독립 카탈로그 SQL을 로컬 Supabase에 적용하고 543건 데이터·접근 권한과 앱의 도시별 DB 읽기·오류 재시도를 검증했다. 운영은 인증 정보 부재로 미적용 상태다.
+- 근거: supabase/manual/kansai_gourmet_catalog.sql, src/KansaiGourmetGuide.tsx, tests/kansai-gourmet-rls.test.ts, wiki/features/kansai-gourmet-package.md
+
+## [2026-12-03] ingest | 간사이 맛집 DB 장애 대체 목록
+- 운영 DB가 아직 준비되지 않았거나 비로그인·장애로 조회가 실패해도 첨부 목록을 표시하고 DB 재시도를 제공한다. 로그인 사용자의 DB 우선 조회와 RLS는 유지한다.
+- 근거: src/KansaiGourmetGuide.tsx, tests/e2e/kansai-gourmet.spec.ts, wiki/features/kansai-gourmet-package.md

@@ -40,7 +40,7 @@ import { appendDiscoveryPage, loadDiscovery, toSpot, type DiscoveryFeedData } fr
 import type { MapPlaceTarget } from './lib/mapFocus'
 import { cachedPlaceCoord, loadPlaceCoords } from './lib/placeCoordCache'
 import { ConviniHome } from './ConviniScreen'
-import restaurantCandidates from './restaurantCandidates.json'
+import dynamic from 'next/dynamic'
 import { JapanThemes } from './JapanThemes'
 import { broadcastSpotsOf } from './broadcastGuide'
 import { AreaCourseGuide } from './AreaCourseGuide'
@@ -54,6 +54,8 @@ import { tripRecord } from './tripRecord'
 import { SeasonalEvents } from './SeasonalEvents'
 import { EVENT_CATEGORY_LABEL, type KansaiEvent } from './events'
 import { timeZoneOfCountry, todayInZone, tripStatus } from './tripPhase'
+
+const KansaiGourmetGuide = dynamic(() => import('./KansaiGourmetGuide').then(module => module.KansaiGourmetGuide))
 
 type Update = (fn: (d: AppState) => void) => void
 /** 지도 화면의 하위 화면 (Editor 의 screen 과 같은 값) */
@@ -553,15 +555,8 @@ export function TripHome({ trip, state, update, onBack, onOpenMap, onOpenVault, 
 
       {dishGuide && city && <UiModal label={dishGuide === 'all' ? '전달받은 맛집 목록' : `${dishGuide.name} 가게 목록`} onClose={() => setDishGuide(null)}>
         <h2>{dishGuide === 'all' ? `${city.name} 맛집 목록` : `${dishGuide.name} 가게 목록`}</h2>
-        <p>제공받은 후보 목록입니다. 영업 여부와 상세 정보는 방문 전에 확인해 주세요.</p>
-        {restaurantCandidates.filter(p => p.city === city.name && (dishGuide === 'all' || p.foodCategory.includes((DISH_CATEGORIES[dishGuide.kind ?? ''] ?? dishGuide.name)))).map(p => (
-          <div key={p.id} className="cv-filter-line">
-            <span><b>{p.nameKr}</b> <span lang="ja">{p.nameJp}</span> · {p.foodCategory}</span>
-            <a href={p.tabelogUrl} target="_blank" rel="noopener noreferrer">타베로그에서 확인 ↗</a>
-            {p.snsSource && <a href={p.snsSource} target="_blank" rel="noopener noreferrer">첨부 SNS 링크 (미검증) ↗</a>}
-            <button type="button" className="btn" aria-label={`${p.nameKr} 장소 검색`} onClick={() => { setDishGuide(null); searchTheme(p.nameJp, p.nameKr, 'food') }}>장소 검색</button>
-          </div>
-        ))}
+        <KansaiGourmetGuide city={city.id} initialCategory={dishGuide === 'all' ? '' : DISH_CATEGORIES[dishGuide.kind ?? ''] ?? dishGuide.name}
+          onSearch={(name, label) => { setDishGuide(null); searchTheme(name, label, 'food') }} />
         {dishGuide !== 'all' && <button type="button" className="btn" onClick={() => { setDishGuide(null); searchDish(dishGuide) }}>실시간 맛집 더 찾기</button>}
         <button type="button" className="btn" onClick={() => setDishGuide(null)}>닫기</button>
       </UiModal>}

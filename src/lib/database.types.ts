@@ -23,6 +23,12 @@ export type Database = {
           }
         },"public": {
           Tables: {
+            "kansai_gourmet_catalog": {
+                  Row: { id: string; city: string; data: Json }
+                  Insert: { id: string; city: string; data: Json }
+                  Update: { id?: string; city?: string; data?: Json }
+                  Relationships: []
+                },
             "japan_shopping_products": {
                   Row: { id: number; data: Json }
                   Insert: { id: number; data: Json }

@@ -51,7 +51,7 @@ export function KansaiGourmetGuide({ city, initialCategory, onSearch }: {
     void (async () => {
       try {
         const { data, error } = await getSupabase().from('kansai_gourmet_catalog').select('id,city,data').eq('city', city).order('id').limit(1000)
-        if (error || !data || data.some(row => !isGourmetRestaurant(row.data) || row.id !== row.data.id || row.city !== row.data.city)) throw new Error('catalog unavailable')
+        if (error || !data?.length || data.some(row => !isGourmetRestaurant(row.data) || row.id !== row.data.id || row.city !== row.data.city)) throw new Error('catalog unavailable')
         if (active) { setRestaurants(data.flatMap(row => isGourmetRestaurant(row.data) ? [row.data] : [])); setStatus('ready') }
       } catch {
         if (active) {
@@ -62,16 +62,16 @@ export function KansaiGourmetGuide({ city, initialCategory, onSearch }: {
     })()
     return () => { active = false }
   }, [city, retry])
-  const categories = [...new Set(restaurants.map(place => place.category))].sort()
+  const categories = [...new Set(restaurants.filter(place => place.city === city).map(place => place.category))].sort()
   const list = filterGourmet(restaurants, city, category, query)
   return (
     <>
-      <p>첨부 자료의 수집일 기준 정보입니다. 영업 여부와 가격은 방문 전에 확인해 주세요.</p>
+      <p>영업 여부와 가격은 방문 전 원본에서 확인해 주세요.</p>
       {status === 'loading' && <p role="status">맛집을 불러오는 중…</p>}
       {status === 'fallback' && <p role="alert">DB에서 맛집을 불러오지 못해 저장된 목록을 보여드려요. <Button onClick={() => setRetry(n => n + 1)}>다시 시도</Button></p>}
       {status !== 'loading' && <>
       <SearchInput label="맛집 검색" placeholder="이름, 지역, 음식 검색" value={query} onChange={event => { setQuery(event.target.value); setLimit(20) }} onClear={() => { setQuery(''); setLimit(20) }} />
-      <div className="jt-chips" role="group" aria-label="음식 종류">
+      <div className="jt-chips discover-tabs" role="group" aria-label="음식 종류">
         {['', ...categories].map(item => <FilterChip key={item} active={category === item} onClick={() => { setCategory(item); setLimit(20) }}>{item || '전체'}</FilterChip>)}
       </div>
       <p role="status">{list.length}곳</p>

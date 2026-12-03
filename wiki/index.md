@@ -8,6 +8,7 @@
 - [issues](issues.md) — 낡은 문서, 스키마·코드 불일치, 위험, 확인하지 못한 것
 
 ## 기능 (features)
+- [첨부 간사이 맛집 목록](features/kansai-gourmet-package.md) — 오사카 310·교토 171·나라 62곳, 로컬 Supabase 적재·RLS 검증 및 DB 조회, 운영 DB는 인증 대기, Google 평점·좌표 제외 (2026-12-03)
 - [첨부 일본 쇼핑 목록](features/japan-shopping-list.md) — 769개 원본 중 768개 표시·13개 매장 분류, 신규 66개 운영 DB 반영 확인, 비로그인 기기 저장 (2026-12-02)
 - [일본 긴급·안전 정보와 상황별 일본어 (여행 도구)](features/jp-emergency-and-phrases.md) — 공식 확인(2026-12-01) 긴급 전화 7개·총영사관(관할·운영시간·오시는 길)·여권 분실 5단계·지진·재난·외국인 의료기관·관광 지원·공식 링크, 8상황 41표현(한국어·일본어·발음), 기존 공통 `copyText`·`Toast`·`Modal` 복사·큰 글자, 새 API·AI 번역 없이 정적·unit 10·E2E desktop/mobile 2/2
 - [여행 기록 요약 (여행 종료 후)](features/trip-record.md) — 여행 후에만 여행 홈 아래에 읽기 전용 카드, 기간·일차별 등록 일정(이름·장소/메모 수)·통화별 경비·구매 n/m·메모·다음 여행 후보(보관함·사지 않은 사올 것), 방문 완료·사진은 저장된 값이 없어 `기록 없음`(추정 금지), 새 테이블 없이 기존 `trip.days`·`expenses`·`shopping`·`vault` 재사용, unit 10·E2E desktop/mobile 3/3 (2026-12-01)

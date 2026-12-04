@@ -1,7 +1,7 @@
 /**
  * @file TripHome.tsx — 여행 홈: 여행을 고르면 먼저 보이는 콘텐츠 중심 화면
  *
- * 역할: 대표 사진·기간·D-Day, 도시 전환, 카테고리(가이드·맛집·카페·관광·쇼핑·숙소), 대표 음식, 편집 추천 장소,
+ * 역할: 대표 사진·기간·D-Day, 도시 전환, 카테고리(전체·맛집·카페·관광·편의점·쇼핑), 대표 음식, 편집 추천 장소,
  *       테마 코스, 지역별 추천, Google 실시간 인기 장소를 보여주고, 카드에서 바로 저장·일정 추가·지도 보기를 한다.
  * 비용 원칙: 진입만으로는 Google 지도나 Places를 부르지 않는다. 장소 ID와 편집 콘텐츠를 정적으로 제공한다.
  *       Google 상세와 실시간 Google·Hot Pepper 결과는 사용자가 상세 또는 불러오기를 연 뒤에만 조회한다.
@@ -13,7 +13,7 @@
  */
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { addDays, catOf, fmtDay, fmtPeriod, ratingLabel, sortResults, type AppState, type Cat, type PlaceInfo, type Trip } from './logic'
+import { addDays, catOf, fmtDay, fmtPeriod, sortResults, type AppState, type Cat, type PlaceInfo, type Trip } from './logic'
 import { infoOf, placeQuotaDead, remember, searchErrorMessage, searchQuotaDead, searchPopular, searchText, seedPlaces, usePlaces, PLACE_QUOTA_MESSAGE, SEARCH_QUOTA_MESSAGE } from './places'
 import { cityView, type City } from './cities'
 import {
@@ -30,9 +30,10 @@ import { copyText } from './copy'
 import { buildTripShareUrl, encodeTripShare } from './lib/tripShare'
 import { I, Icon, iconOf } from './Cover'
 import { PlaceDetail } from './PlaceDetail'
+import { hoursSummaryOf, menuPriceOf, practicalForPlace, reservationBadgeOf } from './placePractical'
 import { addPlace, toggleSave } from './Explore'
-import { DiscoveryCard, DiscoveryCover, DiscoveryFeed, DiscoveryHeader, DiscoveryShelf, SpotEvidence, SpotPhoto } from './TripDiscovery'
-import { SnsTrendSection } from './SnsTrend'
+import { DiscoverJumpNav, DiscoveryCard, DiscoveryCover, DiscoveryFeed, DiscoveryHeader, DiscoveryShelf, SpotEvidence, SpotPhoto } from './TripDiscovery'
+import { SnsTrendSection, snsPreviewSpots } from './SnsTrend'
 import { InstagramSection } from './InstagramEmbed'
 import { rememberPlaceCoords } from './lib/placeCoordCache'
 import { DISCOVERY_EVIDENCE } from './discoveryEvidence'
@@ -40,16 +41,18 @@ import { appendDiscoveryPage, loadDiscovery, toSpot, type DiscoveryFeedData } fr
 import type { MapPlaceTarget } from './lib/mapFocus'
 import { cachedPlaceCoord, loadPlaceCoords } from './lib/placeCoordCache'
 import { ConviniHome } from './ConviniScreen'
+import { JapanShopping } from './JapanShopping'
 import dynamic from 'next/dynamic'
 import { JapanThemes } from './JapanThemes'
 import { broadcastSpotsOf } from './broadcastGuide'
 import { AreaCourseGuide } from './AreaCourseGuide'
 import type { ConviniBrand, ConviniTheme } from './convini'
-import { BottomNavigation, Modal as UiModal, SectionTitle, Toast } from './ui'
+import { BottomNavigation, Button, EmptyState, Modal as UiModal, SectionTitle, Toast } from './ui'
 import { AIRPORT_GROUPS, ENDED_PASS_NOTE, KANSAI_PASSES, TRANSIT_MODES, TRANSPORT_CHECKED_AT, TRANSPORT_INTRO } from './transport'
 import { freshnessSuffix } from './freshness'
 import { TripStatusPanel } from './TripStatusPanel'
 import { TripRecordSection } from './TripRecordSection'
+
 import { tripRecord } from './tripRecord'
 import { SeasonalEvents } from './SeasonalEvents'
 import { EVENT_CATEGORY_LABEL, type KansaiEvent } from './events'
@@ -108,6 +111,8 @@ export function TripHome({ trip, state, update, onBack, onOpenMap, onOpenVault, 
   // 이미 보이던 피드가 아래로 밀린다(CLS). 성공·실패가 확정된 뒤 한 번만 그린다.
   const [discoveryReady, setDiscoveryReady] = useState(false)
   const [done, setDone] = useState<{ text: string; place?: MapPlaceTarget; plan?: boolean } | null>(null)
+  // 앵커 이동: 지연 렌더 챕터를 먼저 펼친 뒤 한 번 더 스크롤한다.
+  const [jump, setJump] = useState<{ id: string; key: number } | null>(null)
   const shareTrip = async () => {
     try {
       const token = await encodeTripShare(trip, state.vault)
@@ -170,7 +175,39 @@ export function TripHome({ trip, state, update, onBack, onOpenMap, onOpenVault, 
   }, [city])
 
   const closePick = () => { pickReq.current++; setPick(null) }
-  const changeCity = (id: string) => { setCityId(id); setCat('all'); setQuery(''); setLive(null); req.current++; closePick() }
+  const changeCity = (id: string) => { setCityId(id); setCat('all'); setQuery(''); setLive(null); setJump(null); req.current++; closePick() }
+
+  useEffect(() => {
+    if (!jump) return
+    let second = 0
+    let retry = 0
+    let settle = 0
+    const move = () => {
+      const target = document.getElementById(jump.id) ?? (jump.id === 'discover-nearby' ? document.getElementById('discover-mine') : null)
+      if (!target) return
+      // 긴 페이지를 부드럽게 훑으면 지연 챕터가 뒤늦게 펼쳐질 때 목적지를 지나친다.
+      // 앵커는 즉시 이동시키고, 레이아웃이 자리 잡은 뒤 한 번 더 위치를 맞춘다.
+      const root = document.documentElement
+      const previous = root.style.scrollBehavior
+      root.style.scrollBehavior = 'auto'
+      target.scrollIntoView({ block: 'start' })
+      root.style.scrollBehavior = previous
+    }
+    const first = requestAnimationFrame(() => {
+      second = requestAnimationFrame(() => {
+        move()
+        // Lazy 챕터 안쪽 id 는 첫 커밋에는 없을 수 있어 늦게 한 번 더 맞춘다.
+        retry = window.setTimeout(move, 240)
+        settle = window.setTimeout(move, 600)
+      })
+    })
+    return () => {
+      cancelAnimationFrame(first)
+      if (second) cancelAnimationFrame(second)
+      clearTimeout(retry)
+      clearTimeout(settle)
+    }
+  }, [jump])
 
   // Google 실시간 목록: 사용자가 칩·버튼을 눌렀을 때만 호출한다.
   // hp 를 넘기면 일본 현지 맛집(Hot Pepper)을 함께 불러 Google 결과에 덧입힌다. 두 요청은 서로의 실패에 영향을 주지 않는다.
@@ -292,7 +329,9 @@ export function TripHome({ trip, state, update, onBack, onOpenMap, onOpenVault, 
   }
   const saveSpot = async (spot: Spot) => {
     const id = curatedIdOf(spot.key) ?? (spot.broadcast ? fallbackSpotId(spot) : await resolveSpot(spot).catch(() => null)) ?? fallbackSpotId(spot)
+    const wasSaved = isSaved(id)
     toggleSave(update, id, spot.ko)
+    setDone({ text: wasSaved ? `‘${spot.ko}’ 저장을 해제했어요.` : `‘${spot.ko}’을(를) 저장했어요.` })
   }
   // SNS 카드의 ‘일정 추가’: Google Text Search 가 막혀도 현재 일차에 좌표와 함께 넣는다.
   const addSpot = async (spot: Spot) => {
@@ -382,11 +421,11 @@ export function TripHome({ trip, state, update, onBack, onOpenMap, onOpenVault, 
   const courses = city ? coursesOf(city.id) : []
   const kinds = KINDS[cat]
   const row = (s: Spot) => (
-    <SpotRow key={s.key} spot={s} info={infoOf(get(savedIdOf(s) ?? ''))} saved={isSaved(savedIdOf(s))}
+    <SpotRow key={s.key} spot={s} info={infoOf(get(savedIdOf(s) ?? ''))} saved={isSaved(savedIdOf(s))} today={today}
       onOpen={() => void openSpot(s)} onSave={() => void saveSpot(s)} />
   )
   const card = (s: Spot) => (
-    <SpotCard key={s.key} spot={s} info={infoOf(get(savedIdOf(s) ?? ''))} saved={isSaved(savedIdOf(s))}
+    <SpotCard key={s.key} spot={s} info={infoOf(get(savedIdOf(s) ?? ''))} saved={isSaved(savedIdOf(s))} today={today}
       onOpen={() => void openSpot(s)} onSave={() => void saveSpot(s)} />
   )
 
@@ -424,8 +463,24 @@ export function TripHome({ trip, state, update, onBack, onOpenMap, onOpenVault, 
     [s.ko, s.ja, s.area, s.tag, s.intro, s.evidence?.reason ?? DISCOVERY_EVIDENCE[s.key]?.reason].some(v => v?.toLocaleLowerCase().includes(term))) : []
   const rating = (s: Spot) => {
     const info = infoOf(get(curatedIdOf(s.key) ?? ''))
-    return info?.rating != null && info.ratingCount != null ? { value: info.rating, count: info.ratingCount } : undefined
+    // 기준일: 이번 접속에서 Google Places 로 확인한 날짜. 실시간 캐시만 쓰므로 오늘을 넘기지 않는다.
+    return info?.rating != null && info.ratingCount != null ? { value: info.rating, count: info.ratingCount, checkedAt: today } : undefined
   }
+  // SNS NOW 가 먼저 보여 주는 장소는 아래 발견 피드에서 한 번 더 그리지 않는다(우선순위 1회 노출).
+  const snsReserved = useMemo(() => discovery?.sns ? snsPreviewSpots(discovery.sns).map(toSpot) : [], [discovery])
+
+  // 쇼핑은 내 사올 것 요약을 먼저 두고, 전체 상품은 별도 도구로 보낸다.
+  // 편의점 미리보기는 기존 4개 카드만 남겨 홈 길이를 줄인다.
+  const shoppingSummary = city ? (
+    <>
+      <ShoppingSummary trip={trip} onOpenList={onOpenShopping} />
+      <section className="cv-shelf discover-convenience-preview" aria-labelledby="attached-convenience-title">
+        <JapanShopping trip={trip} update={update} convenienceOnly embedded onBack={() => {}}
+          onOpenShopping={onOpenShopping}
+          onOpenCatalog={() => { location.hash = `#/trip/${trip.id}/japan-shopping/convenience` }} />
+      </section>
+    </>
+  ) : null
 
   return (
     <div className="trip-home">
@@ -433,7 +488,7 @@ export function TripHome({ trip, state, update, onBack, onOpenMap, onOpenVault, 
         <DiscoveryHeader city={city} cities={cities} tripName={trip.name} query={query} onCity={changeCity} onQuery={setQuery} onBack={onBack} />
         {city && <nav className="discover-cats" aria-label="여행 홈 카테고리">
           {HOME_CATS.map(c => (
-            <button key={c.id} type="button" aria-pressed={cat === c.id && !term} onClick={() => pickCat(c.id)}>{c.id === 'all' ? '발견' : c.label}</button>
+            <button key={c.id} type="button" aria-pressed={cat === c.id && !term} onClick={() => pickCat(c.id)}>{c.label}</button>
           ))}
         </nav>}
 
@@ -470,20 +525,22 @@ export function TripHome({ trip, state, update, onBack, onOpenMap, onOpenVault, 
           <SeasonalEvents cityId={city.id} tripStart={trip.start} tripEnd={trip.end} today={today}
             dayCount={trip.days.length} onMap={openEvent} onAdd={addEvent} />
         )}
+        {city && !term && cat === 'convini' && (
+          <ConviniHome trip={trip} update={update} onOpenGuide={onOpenConvini} onOpenShopping={onOpenShopping} />
+        )}
 
         {city && term && (
           <div className="discover-feed discover-results" key={city.id + '-search-' + term}>
             <DiscoveryShelf title={`‘${query.trim()}’ 검색 결과`} criteria={`${city.name} 추천 장소 ${results.length}곳`} layout="ranking" preview={8}>
               {results.map(s => <DiscoveryCard key={s.key} spot={s} variant="ranking" {...actions} />)}
             </DiscoveryShelf>
-            {!results.length && <p className="empty">추천 목록에서 찾지 못했어요.</p>}
-            <button type="button" className="btn" onClick={() => onOpenMap('explore')}>지도 탐색 열기</button>
+            {!results.length && <EmptyState title="추천 목록에서 찾지 못했어요."
+              description="다른 장소·음식 이름으로 검색하거나 지도에서 주변을 찾아보세요."
+              action={<button type="button" className="btn" onClick={() => onOpenMap('explore')}>지도 탐색 열기</button>} />}
           </div>
         )}
 
-        {city && !term && cat === 'all' && (
-          <DiscoveryCover key={city.id + '-cover'} city={city} date={fmtPeriod(trip.start, trip.end)} dday={dday} onPlan={() => onOpenMap('plan')} />
-        )}
+        {/* 여행 전·중에는 긴 소개보다 오늘 일정 요약을 먼저 보여 준다. 일정 CTA 도 이 패널 하나만 둔다. */}
         {!term && cat === 'all' && (
           <TripStatusPanel trip={trip} status={status} nextName={nextName}
             onNext={nextTarget ? () => onOpenMap('plan', nextTarget) : undefined}
@@ -496,7 +553,14 @@ export function TripHome({ trip, state, update, onBack, onOpenMap, onOpenVault, 
             onFood={() => { pickCat('food'); scrollTo(0, 0) }}
             onSight={() => { pickCat('sight'); scrollTo(0, 0) }}
             onShare={() => void shareTrip()}
+            onAddPlace={() => onOpenMap('explore')}
           />
+        )}
+        {city && !term && cat === 'all' && discoveryReady && (
+          <DiscoverJumpNav onJump={id => setJump({ id, key: Date.now() })} />
+        )}
+        {city && !term && cat === 'all' && (
+          <DiscoveryCover key={city.id + '-cover'} city={city} date={fmtPeriod(trip.start, trip.end)} dday={dday} />
         )}
         {/* 여행 후 기록: 기존 데이터를 한눈에 보는 읽기 전용 카드. 일정 관리에는 관여하지 않는다. */}
         {!term && cat === 'all' && record && <TripRecordSection record={record} />}
@@ -506,15 +570,15 @@ export function TripHome({ trip, state, update, onBack, onOpenMap, onOpenVault, 
         {city && !term && cat === 'all' && discoveryReady && (
           <>
             {discovery?.sns && <SnsTrendSection key={city.id + '-sns'} cityName={city.name} feed={discovery.sns}
-              actions={actions} today={today} dayLabel={`${day + 1}일차`} />}
+              actions={actions} today={today} dayLabel={`${day + 1}일차`} rating={rating} />}
             <InstagramSection key={city.id + '-ig'} cityName={city.name} posts={discovery?.instagram ?? []} />
             <DiscoveryFeed key={city.id + '-feed'} city={city} today={today} rating={rating} actions={actions} live={discovery ?? undefined}
-              hideSocial={!!discovery?.sns}
+              hideSocial={!!discovery?.sns} reserved={snsReserved}
+              shoppingSummary={shoppingSummary} jumpTarget={jump?.id}
               onPage={page => setDiscovery(previous => previous ? appendDiscoveryPage(previous, page) : previous)}
               dishes={guide?.dishes ?? []} onDish={setDishGuide} restaurantGuide={<KansaiGourmetGuide key="gourmet" city={city.id} initialCategory="" onSearch={(name, label) => searchTheme(name, label, 'food')} />} nearby={nearby} plannedCount={planned.length}
               courses={courses.map(c => <CourseCard key={c.id} course={c} options={dayOptions} busy={!!courseBusy} onAdd={d => void addCourse(c, d)} onSpot={k => { const s = spotOf(k); if (s) void openSpot(s) }} />)}
               areas={guide && <AreaSection guide={guide} spots={spots} onSpot={actions.onOpen} />} />
-            <ConviniHome trip={trip} update={update} onOpenGuide={onOpenConvini} onOpenShopping={onOpenShopping} />
             <section className="discover-section discover-live-entry">
               <h2>지도와 리뷰로 더 찾아보기</h2>
               <p>Google 평점·리뷰와 Hot Pepper 검색 결과를 따로 볼 수 있어요.</p>
@@ -557,7 +621,7 @@ export function TripHome({ trip, state, update, onBack, onOpenMap, onOpenVault, 
         <h2>{dishGuide === 'all' ? `${city.name} 맛집 목록` : `${dishGuide.name} 가게 목록`}</h2>
         <KansaiGourmetGuide city={city.id} initialCategory={dishGuide === 'all' ? '' : DISH_CATEGORIES[dishGuide.kind ?? ''] ?? dishGuide.name}
           onSearch={(name, label) => { setDishGuide(null); searchTheme(name, label, 'food') }} />
-        {dishGuide !== 'all' && <button type="button" className="btn" onClick={() => { setDishGuide(null); searchDish(dishGuide) }}>실시간 맛집 더 찾기</button>}
+        {dishGuide !== 'all' && <button type="button" className="btn" onClick={() => { setDishGuide(null); searchDish(dishGuide) }}>주변 실시간 더 찾기</button>}
         <button type="button" className="btn" onClick={() => setDishGuide(null)}>닫기</button>
       </UiModal>}
       {pick && (
@@ -587,6 +651,51 @@ export function TripHome({ trip, state, update, onBack, onOpenMap, onOpenVault, 
 const LIST_PREVIEW = 4
 const LIST_PAGE = 20
 const LIVE_PAGE_SIZE = 20
+
+const summarizeYen = (value: number) => `¥${Math.round(value).toLocaleString('ko-KR')}`
+
+/**
+ * 쇼핑의 첫 화면. 전체 상품 목록을 펼치지 않고 내 사올 것의 진행·금액·상위 항목만 보여준다.
+ * 리스트 편집은 기존 사올 것 시트, 상품 탐색은 별도 일본 쇼핑 목록으로 보낸다.
+ */
+function ShoppingSummary({ trip, onOpenList }: { trip: Trip; onOpenList: () => void }) {
+  const items = trip.shopping
+  const done = items.filter(item => item.done).length
+  const priced = items.filter(item => item.price != null)
+  const total = priced.reduce((sum, item) => sum + (item.price ?? 0), 0)
+  const preview = [...items].sort((a, b) => Number(a.done) - Number(b.done)).slice(0, 3)
+  return (
+    <section id="discover-shopping" className="discover-section is-wide discover-shopping" aria-labelledby="discover-shopping-title">
+      <header className="discover-section-head">
+        <div>
+          <h3 id="discover-shopping-title">내 사올 것</h3>
+          <p>
+            {items.length
+              ? `${items.length}개 중 ${done}개 구매 완료${priced.length ? ` · 확인된 가격 ${summarizeYen(total)}` : ' · 가격은 확인 후 입력'}`
+              : '아직 담은 상품이 없어요. 일본 쇼핑 목록에서 마음에 드는 상품을 담아 보세요.'}
+          </p>
+        </div>
+        <button type="button" onClick={onOpenList}>리스트 열기</button>
+      </header>
+      {preview.length > 0 && (
+        <ul className="shopping-home-list" aria-label="사올 것 미리보기">
+          {preview.map(item => (
+            <li key={item.id} className={item.done ? 'is-done' : undefined}>
+              <span className="shopping-home-state">{item.done ? '구매 완료' : '살 것'}</span>
+              <span className="shopping-home-name">{item.text}</span>
+              {item.price != null && <b>{summarizeYen(item.price)}</b>}
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="shopping-home-actions">
+        <Button variant="strong" onClick={onOpenList}>내 사올 것 {items.length}</Button>
+        <a className="btn" href={`#/trip/${trip.id}/japan-shopping`}>전체 상품 보기</a>
+      </div>
+    </section>
+  )
+}
+
 function Section({ title, note, layout = 'row', children }: { title: string; note?: string; layout?: 'row' | 'grid' | 'list'; children: ReactNode[] }) {
   const [all, setAll] = useState(false)
   const [limit, setLimit] = useState(LIST_PAGE)
@@ -614,24 +723,36 @@ function Section({ title, note, layout = 'row', children }: { title: string; not
   )
 }
 
-function SpotCard({ spot: s, info, saved, onOpen, onSave }: { spot: Spot; info: PlaceInfo | null; saved: boolean; onOpen: () => void; onSave: () => void }) {
+function SpotCard({ spot: s, info, saved, today, onOpen, onSave }: { spot: Spot; info: PlaceInfo | null; saved: boolean; today: string; onOpen: () => void; onSave: () => void }) {
   const koName = useKoName(s.ko, { persist: true })
   const name = koName || s.ko
+  const evidence = s.evidence ?? DISCOVERY_EVIDENCE[s.key]
+  const practical = practicalForPlace({ id: s.key, sourceUrl: s.source.url })
+    ?? practicalForPlace({ id: 'pinlog-' + s.key, sourceUrl: s.source.url })
+  const menuPrice = menuPriceOf(practical, evidence?.price)
+  const hours = hoursSummaryOf(practical, info?.openNow)
+  const resBadge = reservationBadgeOf(practical?.reservation)
+  const practicalLine = [menuPrice, hours.status, hours.detail, resBadge].filter(Boolean).join(' · ')
   return (
     <article className="th-card">
       <button type="button" className="th-card-main" onClick={onOpen} aria-label={`${name} 상세 보기`}>
         <SpotPhoto spot={s} className="th-photo-fig" plain />
-        <small className="th-tag">{s.tag} · {s.area}</small>
         <b>{name}</b>
-        <small className="pd-native">{s.ja}</small>
-        <span className="th-intro">{s.intro}</span>
-        {/* 평점은 이번 접속에서 Google 로 확인한 경우에만 */}
-        {info?.rating != null && <small className="rating">{ratingLabel(info)}</small>}
+        <small className="th-tag">{s.area} · {s.tag}</small>
+        {info?.rating != null && (
+          <small className="rating">Google ★ {info.rating.toFixed(1)} · 평가 {(info.ratingCount ?? 0).toLocaleString('ko-KR')}개 · {today.replace(/-/g, '.')}</small>
+        )}
+        {practicalLine && <small className="th-practical">{practicalLine}</small>}
       </button>
       <div className="th-card-foot">
-        <a href={s.source.url} target="_blank" rel="noreferrer" className="th-src">출처: {s.source.label}</a>
-        <button type="button" className={'btn' + (saved ? ' on' : '')} aria-pressed={saved} onClick={onSave}>{saved ? '저장됨' : '저장'}</button>
-        <button type="button" className="btn strong" onClick={onOpen}>일정 추가</button>
+        <details className="discover-card-sources">
+          <summary>정보 출처</summary>
+          <a href={s.source.url} target="_blank" rel="noreferrer">{s.source.label}</a>
+          {evidence?.checkedAt && <span> · {evidence.checkedAt} 확인</span>}
+          {s.ja && s.ja !== name && <CopyNameButton text={s.ja} />}
+        </details>
+        <button type="button" className={'btn act-heart' + (saved ? ' on' : '')} aria-pressed={saved} onClick={onSave}><Icon d={I.heart} size={15} /><span>{saved ? '저장됨' : '저장'}</span></button>
+        <button type="button" className="btn strong" onClick={onOpen}>+ 일정 추가</button>
       </div>
     </article>
   )
@@ -853,7 +974,7 @@ function LiveSection({ live, date, saved, onOpen, onRetry, cityPick }: {
       )}
       {live.status === 'ok' && shown.length > 0 && (
         <ul className="th-rows">
-          {shown.map(m => <MixedRow key={(m.google?.id ?? '') + ':' + (m.hp?.id ?? '')} m={m} saved={!!m.google && saved(m.google.id)} onOpen={() => onOpen(m)} />)}
+          {shown.map(m => <MixedRow key={(m.google?.id ?? '') + ':' + (m.hp?.id ?? '')} m={m} saved={!!m.google && saved(m.google.id)} today={date} onOpen={() => onOpen(m)} />)}
         </ul>
       )}
       {live.hp === 'error' && <p className="hint">Hot Pepper 정보를 불러오지 못해 Google 결과만 보여요.</p>}
@@ -887,8 +1008,8 @@ function Thumb({ src, icon, alt }: { src?: string; icon: string; alt: string }) 
   )
 }
 
-function RowBody({ name, native, meta, rating, desc, chips, badges }: {
-  name: string; native?: string; meta: string; rating?: PlaceInfo | null; desc?: string; chips: string[]; badges: string[]
+function RowBody({ name, native, meta, rating, desc, practical, today, chips, badges }: {
+  name: string; native?: string; meta: string; rating?: PlaceInfo | null; desc?: string; practical?: string; today: string; chips: string[]; badges: string[]
 }) {
   return (
     <span className="th-row-body">
@@ -897,8 +1018,9 @@ function RowBody({ name, native, meta, rating, desc, chips, badges }: {
       {desc && <span className="th-row-desc">{desc}</span>}
       {meta && <small className="th-row-meta">{meta}</small>}
       {rating?.rating != null && (
-        <small className="th-row-rating"><span aria-hidden="true">★</span> {rating.rating.toFixed(1)} <span>· 평가 {(rating.ratingCount ?? 0).toLocaleString('ko-KR')} · Google</span></small>
+        <small className="th-row-rating"><span aria-hidden="true">★</span> {rating.rating.toFixed(1)} <span>· 평가 {(rating.ratingCount ?? 0).toLocaleString('ko-KR')} · Google {today.replace(/-/g, '.')}</span></small>
       )}
+      {practical && <small className="th-row-meta">{practical}</small>}
       {(chips.length > 0 || badges.length > 0) && (
         <span className="th-chips">
           {chips.map(c => <em key={c}>{c}</em>)}
@@ -909,18 +1031,25 @@ function RowBody({ name, native, meta, rating, desc, chips, badges }: {
   )
 }
 
-function SpotRow({ spot: s, info, saved, onOpen, onSave }: { spot: Spot; info: PlaceInfo | null; saved: boolean; onOpen: () => void; onSave: () => void }) {
+function SpotRow({ spot: s, info, saved, today, onOpen, onSave }: { spot: Spot; info: PlaceInfo | null; saved: boolean; today: string; onOpen: () => void; onSave: () => void }) {
   const koName = useKoName(s.ko, { persist: true })
   const name = koName || s.ko
+  const evidence = s.evidence ?? DISCOVERY_EVIDENCE[s.key]
+  const practical = practicalForPlace({ id: s.key, sourceUrl: s.source.url })
+    ?? practicalForPlace({ id: 'pinlog-' + s.key, sourceUrl: s.source.url })
+  const menuPrice = menuPriceOf(practical, evidence?.price)
+  const hours = hoursSummaryOf(practical, info?.openNow)
+  const resBadge = reservationBadgeOf(practical?.reservation)
+  const practicalLine = [menuPrice, hours.status, hours.detail, resBadge].filter(Boolean).join(' · ')
   return (
     <article className="th-row-item">
       <button type="button" className="th-row-main" onClick={onOpen} aria-label={`${name} 상세 보기`}>
-        <RowBody name={name} native={s.ja} meta={`${s.tag} · ${s.area}`} rating={info} desc={s.intro} chips={info?.openNow ? ['영업 중'] : []} badges={['PINLOG 추천']} />
+        <RowBody name={name} native={s.ja} meta={`${s.area} · ${s.tag}`} rating={info} desc={s.intro} practical={practicalLine} today={today} chips={info?.openNow ? ['영업 중'] : []} badges={['PINLOG 추천']} />
         <SpotPhoto spot={s} className="discover-row-photo" plain />
       </button>
       {s.ja && s.ja !== name && <CopyNameButton text={s.ja} />}
-      <button type="button" className={'th-save' + (saved ? ' on' : '')} aria-pressed={saved} aria-label={saved ? `${name} 저장 해제` : `${name} 저장`} onClick={onSave}>
-        <Icon d={I.bookmark} size={20} />
+      <button type="button" className={'th-save' + (saved ? ' on' : '')} aria-pressed={saved} aria-label={saved ? `${name} 저장됨 · 저장 해제` : `${name} 저장`} onClick={onSave}>
+        <Icon d={I.heart} size={20} />
       </button>
     </article>
   )
@@ -936,7 +1065,7 @@ function CopyNameButton({ text }: { text: string }) {
   )
 }
 
-function MixedRow({ m, saved, onOpen }: { m: Mixed<PlaceInfo>; saved: boolean; onOpen: () => void }) {
+function MixedRow({ m, saved, today, onOpen }: { m: Mixed<PlaceInfo>; saved: boolean; today: string; onOpen: () => void }) {
   const g = m.google, h = m.hp
   const view = h ? displayShop(h) : null
   // 가나가 있으면 정적 음역을 먼저 쓴다. 없을 때만 번역 API 폴백을 호출한다.
@@ -955,7 +1084,7 @@ function MixedRow({ m, saved, onOpen }: { m: Mixed<PlaceInfo>; saved: boolean; o
   return (
     <li className="th-row-item">
       <button type="button" className="th-row-main" onClick={onOpen} aria-label={`${name} 상세 보기`}>
-        <RowBody name={name} native={view?.nameJa || h?.name || g?.name} meta={[kind, area].filter(Boolean).join(' · ')} rating={g}
+        <RowBody name={name} native={view?.nameJa || h?.name || g?.name} meta={[kind, area].filter(Boolean).join(' · ')} rating={g} today={today}
           desc={view?.summary || gist || undefined} chips={chips} badges={badges} />
         <Thumb src={h?.photo} icon={g ? iconOf(g) : iconOf({ cat: 'restaurant' })} alt={name} />
       </button>

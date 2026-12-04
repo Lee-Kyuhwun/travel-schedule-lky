@@ -1,8 +1,8 @@
 ---
 title: Google Maps 복구와 지도 아키텍처 잠금
 type: concept
-updated: 2026-12-01
-sources: [src/Editor.tsx, src/Vault.tsx, src/GoogleMap.tsx, src/MapView.tsx, src/places.ts, src/app/api/v1/nearby-pois/route.ts, scripts/check-map.mjs, scripts/map-lock.json, AGENTS.md, DESIGN.md, CLAUDE.md, FREEBUFF.md]
+updated: 2026-12-03
+sources: [src/Editor.tsx, src/Vault.tsx, src/GoogleMap.tsx, src/MapView.tsx, src/lib/mapFallback.ts, src/lib/mapFallback.test.ts, src/places.ts, src/app/api/v1/nearby-pois/route.ts, scripts/check-map.mjs, scripts/map-lock.json, docs/PROJECT_ARCHITECTURE.md, AGENTS.md, DESIGN.md, CLAUDE.md, FREEBUFF.md]
 ---
 
 # Google Maps 복구와 지도 아키텍처 잠금
@@ -36,7 +36,7 @@ sources: [src/Editor.tsx, src/Vault.tsx, src/GoogleMap.tsx, src/MapView.tsx, src
 | 카메라 | `fitBounds` 여백 100/56/40/40, 단일 핀 줌 15, fit 최대 줌 16 |
 | Google 기본 POI | `clickableIcons: true` 로 네이티브 POI 클릭·정보창 유지 |
 | 자동 POI | 지도 이동 시 조회 0회. 일정·숙소·검색·선택 카테고리·명시적 보관함·기존 경로만 표시 |
-| 실패 시 | Google 지도 오류 안내 + 일정 목록 편집·길찾기 링크 유지, Provider 자동 전환 없음 |
+| 실패 시 | 로딩/오류/빈 상태 분리, 오류 원인·재시도·일정 목록 계속·외부 지도 링크, Provider 자동 전환 없음 |
 
 `MapView`의 `pois`·`selectedPoiKey`·`onPoi`·`onVectorPoi` 계약과 `PoiPin` 타입도 제거했다.
 `Editor`의 POI 상세 카드, 후보 선택, POI 저장·일정 추가 경로는 더 이상 존재하지 않는다.
@@ -87,7 +87,50 @@ OSM 장소 카탈로그(`discovery_places`), PostGIS `nearby_discovery_places` R
 이 명령은 개발자가 실행할 수 있으므로 **완전한 보안 경계가 아니다.** 검사는 실수·무단 자동 변경을
 막는 장치이고, 최종 방어선은 코드 리뷰와 사용자 승인이다. 자세한 우회 가능성은 [issues](../issues.md)에 적는다.
 
-## 6. 검증 (2026-12-01)
+## 6. 지도 초기화 상태와 실패 복구 (2026-12-03)
+
+`GoogleMap`은 지도 초기화를 `loading | ready | error`로 분리하고, 정상 로드 뒤 좌표가 0곳이면
+빈 상태 안내를 따로 보여 준다. 이전에는 로딩 중 빈 회색 영역만 있고, 실패하면 오류 문구만 있어
+사용자가 재시도하거나 지도 없이 계속할 선택지가 없었다.
+
+| 상태 | 구현 |
+|---|---|
+| `loading` | `.map-loading` 스피너와 “일정 목록은 아래에서 바로 확인하고 편집할 수 있어요.” 지도 영역 높이는 그대로 둔다. |
+| `ready` | Google 지도·커스텀 핀·동선. |
+| `ready` + 0곳 | `.map-empty` 안내. 지도 자체는 계속 조작할 수 있다. |
+| `error` | `.map-error`에 원인, `다시 시도`, `일정 목록 계속`, `외부 지도 열기`를 제공한다. 오류 카드는 `.e-map` 안에만 있고 `.e-list`를 덮지 않는다. |
+
+- **재시도**: `attempt` state만 증가시키고 지도 DOM은 재사용한다. `map.current`가 이미 있으면
+  `google.maps.Map`을 다시 만들지 않는다. 실패한 `loadGoogle()`의 Promise 캐시는 로더가 비우므로
+  새 `<script>` 요청이 1회 발생한다.
+- **외부 지도**: `src/lib/mapFallback.ts`의 `externalMapUrl()`이 일정 핀·숙소 좌표를 첫 장소→마지막
+  장소 길찾기로 바꾼다. 1곳이면 좌표 검색, 0곳이면 Google 지도 홈이다. 경유지는 Google 제한인 9개까지다.
+- **목록 계속**: `onContinue` prop이 `#e-list`로 포커스·스크롤한다. Vault처럼 콜백이 없으면
+  `.e-list, .vault-list, .vault-main` 중 가까운 목록으로 스크롤한다.
+- **선택 동기화**: 기존 `sel` 하나를 그대로 쓴다. 목록 카드 클릭 → `.row.sel` + `.pin.sel`,
+  지도 핀 클릭 → `setSel` + 해당 행 스크롤. 상세 카드가 열려도 선택 상태는 유지된다.
+- **함정**: 루트 클래스를 `map-` + 상태로 만들면 `map-error`가 오류 카드 선택자와 충돌해
+  지도 루트에 오류 카드 스타일(absolute inset)이 적용됐다. `is-error`로 분리해 해결했다.
+
+검증(2026-12-03, 게스트 390×844):
+
+- 정상 0·1·2곳: 1곳은 `ready`·핀 1개·오류 0개·목록 1행·URL 유지, 2곳은 핀 2개와 목록↔지도 선택 동기화.
+- 목록→지도·지도→목록 실제 마우스 클릭 모두 같은 장소를 선택.
+- 로딩 2.5초 지연: 스피너 표시, 지도 영역 높이 287px → 287px(차이 0).
+- SDK 403: 오류 원인·복구 버튼 3개 표시, 재시도 시 Google 요청 1→2회, 목록 계속 시 `#e-list` 포커스·`scrollY 405`.
+- SDK 403 중 편집: 오류 카드를 유지한 채 순서 `a,b → b,a`, 첫 항목 2일차 이동(`1일차 a`, `2일차 b`)이 게스트 저장에 반영되고 URL도 유지됨.
+- 1차 SDK 로드를 abort한 뒤 재시도: `error → ready`, 오류 카드 0개, 핀 1개, `.gm-style` 1개(지도 중복 생성 없음).
+- 빈 일정: 지도 로드 후 `.map-empty` 안내.
+- `npm run check` 301/301(design 11, map 10, ECC 9, tsc 0), `npm run build` 성공.
+
+**2026-12-03 보강.** Google Demo Key 쿼터가 소진된 상태에서 `AdvancedMarkerElement` 생성 중 SDK 내부 예외가
+React 루트까지 전파되어 일정 화면 전체가 “This page couldn’t load”가 되는 경로를 재현했다. 마커 다시 그리기를
+`try/catch`로 격리하고 부분 마커를 정리한 뒤 `error` 상태로 전환하도록 했다. 지도 오류 카드가 열린 장소
+상세 카드를 가리지 않도록 상세 카드의 z-index도 오류 카드보다 위로 올렸다. Provider·마커 정책·카메라
+동작은 바꾸지 않았고, 승인된 오류 격리 변경으로 `npm run map:lock` 지문을 갱신했다. Google 403·429·abort
+회귀는 `google-offline.spec.ts` 1/1로 통과했다. 실제 정상 타일은 쿼터 소진으로 미확인이다.
+
+## 7. 검증 (2026-12-01)
 
 - `npm run check`: design 11/0/0, map 10/0, ECC 9/0/0, `tsc` 0, unit **273/273**.
 - `npm run build`: 성공, 18 routes. `/api/v1/poi-lookup`은 목록에서 사라졌고 `/api/v1/nearby-pois`는 남았다.

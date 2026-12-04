@@ -26,7 +26,7 @@ import { CONVINI_BRANDS, CONVINI_THEMES, type ConviniBrand, type ConviniTheme } 
 import { Del } from './Sheet'
 // 표지/아이콘/로고 컴포넌트와 아이콘 상수
 import { Cover, I, Icon, Logo } from './Cover'
-import { BottomNavigation } from './ui'
+import { Badge, BottomNavigation, Button } from './ui'
 // 여행 탐색 홈·도시 상세 (Google 장소 실시간 탐색)
 import { CityPage, ExploreHome } from './Explore'
 // 보관함 지도 화면
@@ -61,6 +61,8 @@ export default function App() {
   const shareRestoreRead = useRef(new Set<string>())
   // 여행 선택 후 편집 화면에 넘길 공유 링크와 기본 일차
   const [shareTarget, setShareTarget] = useState<{ url: string; tripId: string; day: number; at: number } | null>(null)
+  // 공유 토큰을 푸는 동안 '없는 여행' 안내가 잠깐 보이지 않게 한다.
+  const [shareRestoring, setShareRestoring] = useState(false)
 
   // 세션 준비가 끝난 뒤 공유 저장소를 한 번만 확인한다. 로그인 화면을 거쳐도 같은 탭이면 남아 있다.
   useEffect(() => {
@@ -99,6 +101,7 @@ export default function App() {
     if (shareRestoreRead.current.has(shareToken)) return
     shareRestoreRead.current.add(shareToken)
     let cancelled = false
+    setShareRestoring(true)
     void decodeTripShare(shareToken).then(result => {
       if (cancelled || !result) return
       update(s => {
@@ -106,8 +109,8 @@ export default function App() {
         for (const v of result.vault) if (!s.vault.some(x => x.placeId === v.placeId)) s.vault.push(v)
       })
       location.hash = '#/trip/' + result.trip.id
-    })
-    return () => { cancelled = true }
+    }).finally(() => { if (!cancelled) setShareRestoring(false) })
+    return () => { cancelled = true; setShareRestoring(false) }
   }, [status, shareToken, state.trips])
   // 편의점 도감: #/trip/<id>/convini/theme/<theme> 또는 /brand/<brand>
   const conviniMatch = hash.match(/^#\/trip\/([^/]+)\/convini(?:\/(theme|brand)\/([a-z-]+))?$/)
@@ -228,6 +231,10 @@ export default function App() {
             onOpenMap={(screen, place) => { showPlace.current = place; location.hash = `#/trip/${trip.id}/${screen}` }}
             onOpenConvini={(theme, brand) => { location.hash = `#/trip/${trip.id}/convini${theme ? `/theme/${theme}` : brand ? `/brand/${brand}` : ''}` }}
             onOpenShopping={() => { location.hash = `#/trip/${trip.id}/shopping` }} />
+        : tripMatch?.[1]
+        ? shareRestoring
+          ? <p className="empty boot" role="status">공유한 여행을 불러오는 중…</p>
+          : <MissingTrip shared={!!shareToken} onHome={() => { location.hash = '' }} onExplore={() => { location.hash = '#/explore' }} />
         : <Home state={state} notice={notice} email={email} guest={guest} onSignOut={() => void signOut()} onOpen={open} onNew={() => setDialog({})} onEdit={t => setDialog({ trip: t })}
             onDelete={id => update(s => { s.trips = s.trips.filter(t => t.id !== id) })} onExport={exportJson} onImport={importJson}
             onExplore={() => { location.hash = '#/explore' }} onVault={() => { location.hash = '#/vault' }} onUsage={() => { location.hash = '#/usage' }} />}
@@ -249,6 +256,33 @@ export default function App() {
       )}
       {dialog && <TripDialog trip={dialog.trip} onClose={() => setDialog(null)} onSave={saveTrip} />}
     </>
+  )
+}
+
+// 이 기기에 없는 여행 주소를 열었을 때: 공유 링크·계정 DB·JSON 중 하나로 복원하도록 안내한다.
+function MissingTrip({ shared, onHome, onExplore }: { shared: boolean; onHome: () => void; onExplore: () => void }) {
+  return (
+    <div className="home">
+      <header className="home-top"><Logo /></header>
+      <div className="home-lead">
+        <p className="eyebrow">여행 링크</p>
+        <h1>이 기기에<br />저장된 여행이 없어요.</h1>
+        <p>로그인한 계정의 여행은 DB에 저장되지만, 로그인하지 않은 여행은 이 브라우저에만 남아요. 주소만 다른 기기로 옮기면 일정이 비어 보입니다.</p>
+      </div>
+      <section className="ex-section" aria-label="여행 복원 방법">
+        <h2>이렇게 열어 보세요</h2>
+        <div className="th-section">
+          <p><b>공유 링크</b> — 보낸 사람이 여행 홈에서 ‘공유 링크 복사’를 누르면 <code>?s=</code> 토큰이 붙은 주소가 만들어져요. 그 주소 전체를 열면 일정이 복원됩니다.</p>
+          {shared && <p className="hint">지금 주소의 공유 토큰을 읽지 못했어요. 링크가 잘리지 않았는지 확인해 주세요.</p>}
+          <p><b>계정</b> — 로그인하면 같은 계정의 다른 기기에서 자동으로 불러옵니다.</p>
+          <p><b>JSON</b> — 내 여행 홈의 ‘JSON 내보내기’ 파일을 다른 기기에서 ‘JSON 가져오기’로 열 수 있어요.</p>
+          <div className="chips">
+            <button type="button" className="btn primary" onClick={onHome}>내 여행 목록</button>
+            <button type="button" className="btn" onClick={onExplore}>여행 탐색</button>
+          </div>
+        </div>
+      </section>
+    </div>
   )
 }
 
@@ -333,13 +367,13 @@ function Home(p: {
         <Logo />
         <div className="home-actions">
           {/* 탐색·새 여행: 모바일에서는 아이콘만 남기고 라벨을 숨긴다 */}
-          <button type="button" className="btn ghost" aria-label="여행 탐색" onClick={p.onExplore}><Icon d={I.search} size={16} /><span>여행 탐색</span></button>
+          <Button variant="ghost" aria-label="여행 탐색" onClick={p.onExplore}><Icon d={I.search} size={16} /><span>여행 탐색</span></Button>
           {/* 1024px+ 에서는 하단 내비 대신 헤더에서 보관함으로 이동한다. */}
-          <button type="button" className="btn ghost home-vault" onClick={p.onVault}><Icon d={I.bookmark} size={16} /><span>보관함</span></button>
-          <button type="button" className="btn primary" aria-label="새 여행" onClick={p.onNew}><Icon d={I.plus} size={16} /><span>새 여행</span></button>
+          <Button variant="ghost" className="home-vault" onClick={p.onVault}><Icon d={I.bookmark} size={16} /><span>보관함</span></Button>
+          <Button variant="primary" aria-label="새 여행" onClick={p.onNew}><Icon d={I.plus} size={16} /><span>새 여행</span></Button>
           {/* 로그인한 계정과 로그아웃 */}
           <span className="who" title={p.email}>{p.email}</span>
-          {!p.guest && <button type="button" className="btn ghost" onClick={p.onSignOut}>로그아웃</button>}
+          {!p.guest && <Button variant="ghost" onClick={p.onSignOut}>로그아웃</Button>}
         </div>
       </header>
 
@@ -357,7 +391,7 @@ function Home(p: {
           {/* 도시+이름으로 표지 그림 생성 */}
           <Cover seed={recent.city + recent.name} />
           {/* 배지와 D-day 표시 */}
-          <div className="hero-top"><span className="badge solid">최근 여행</span><span className="pill glass">{dday(recent)}</span></div>
+          <div className="hero-top"><Badge tone="action">최근 여행</Badge><span className="pill glass">{dday(recent)}</span></div>
           <div className="hero-body">
             {/* 도시명 */}
             <p className="eyebrow">{where(recent)}</p>

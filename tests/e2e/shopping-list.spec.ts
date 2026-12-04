@@ -38,7 +38,7 @@ test('사올 것 체크리스트는 추가·수정·삭제·완료·사진·합�
   await page.getByLabel('시작일').fill('2026-12-11')
   await page.getByLabel('종료일').fill('2026-12-12')
   await page.getByRole('button', { name: '저장', exact: true }).click()
-  await page.getByRole('button', { name: '내 일정 보기' }).click()
+  await page.getByRole('navigation', { name: '여행 메뉴' }).getByRole('button', { name: '일정', exact: true }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'E2E 쇼핑 여행' })).toBeVisible()
   await saved(page)
 

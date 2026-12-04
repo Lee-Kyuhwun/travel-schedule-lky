@@ -24,12 +24,13 @@ async function signUpAndTrip(page: Page, email: string) {
   await page.getByLabel('시작일').fill('2027-10-01')
   await page.getByLabel('종료일').fill('2027-10-02')
   await page.getByRole('button', { name: '저장', exact: true }).click()
-  await page.getByRole('button', { name: '내 일정 보기' }).click()
+  await page.getByRole('navigation', { name: '여행 메뉴' }).getByRole('button', { name: '일정', exact: true }).click()
   await saved(page)
 }
 
 async function addDirect(page: Page, name: string, lat: string, lng: string) {
-  await page.getByRole('button', { name: '장소 탐색' }).click()
+  // Phase 3 이후 일정 화면의 장소 추가 진입점은 '장소 탐색'이 아니라 '장소 추가'다.
+  await page.getByRole('button', { name: '장소 추가', exact: true }).first().click()
   await page.getByText('목록에 없는 장소 직접 등록').click()
   await page.getByLabel('장소 이름 (필수)').fill(name)
   await page.getByLabel('위도 (선택)').fill(lat)
@@ -44,6 +45,7 @@ async function addDirect(page: Page, name: string, lat: string, lng: string) {
 }
 
 const GOOGLE = /maps\.googleapis\.com|maps\.google\.com/
+const BOOTSTRAP = /maps\.googleapis\.com\/maps\/api\/js\?/
 
 test('Google Maps 403·429·네트워크 장애에서도 일정을 유지하고 다른 Provider로 전환하지 않는다', async ({ page }, info) => {
   const fallback: string[] = []
@@ -66,6 +68,22 @@ test('Google Maps 403·429·네트워크 장애에서도 일정을 유지하고 
   await expect(page.locator('.map-error')).toHaveAttribute('role', 'alert')
   await expect(page.getByText('Google 지도를 불러오지 못했어요')).toBeVisible()
   await expect(page.getByText('일정 목록 편집과 길찾기 링크는 계속 사용할 수 있어요.')).toBeVisible()
+  // 오류 상태에서도 복구 경로 세 가지가 보여야 한다.
+  await expect(page.getByRole('button', { name: '다시 시도' })).toBeVisible()
+  await expect(page.getByRole('button', { name: '일정 목록 계속' })).toBeVisible()
+  await expect(page.getByRole('link', { name: /외부 지도 열기/ })).toHaveAttribute('href', /google\.com\/maps\/(dir|search)/)
+  // 재시도는 같은 오류 화면을 유지하더라도 실제 새 SDK 요청을 보내야 한다.
+  const retried = page.waitForRequest(BOOTSTRAP, { timeout: 10_000 })
+  await page.getByRole('button', { name: '다시 시도' }).click()
+  await retried
+  await expect(page.locator('.map-error')).toBeVisible()
+  // 목록 계속은 지도 오류를 닫지 않고 일정 목록으로 초점을 옮긴다.
+  await page.getByRole('button', { name: '일정 목록 계속' }).click()
+  await expect(list).toBeFocused()
+  await expect(list).toContainText('장애 속 좌표 카페')
+  // 지도가 실패해도 일정 순서를 바꾸고 저장할 수 있어야 한다.
+  await list.getByRole('button', { name: '위로 이동' }).nth(1).click()
+  await saved(page)
 
   const modes: Array<[string, (route: Route) => Promise<void> | void]> = [
     ['429', route => route.fulfill({ status: 429, contentType: 'text/plain', body: 'quota' })],

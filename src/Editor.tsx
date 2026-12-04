@@ -32,7 +32,7 @@ import { GoogleMap } from './GoogleMap'
 import { Del, Sheet, placeName, type Explore, type SheetMode } from './Sheet'
 // 아이콘 상수와 아이콘 컴포넌트
 import { I, Icon, iconOf } from './Cover'
-import { BottomNavigation } from './ui'
+import { BottomNavigation, Button, EmptyState } from './ui'
 // import: 여행 도구의 긴급·안전 정보와 상황별 일본어 (정적 콘텐츠, 네트워크 없이 읽힘)
 import { JpSafetyGuide } from './JpSafetyGuide'
 import { JpPhraseBook } from './JpPhraseBook'
@@ -44,6 +44,8 @@ import { Hold } from './Hold'
 import { PlaceDetail } from './PlaceDetail'
 // 하루 일정 동선 최적화 모달 (순수 계산은 optimizer.ts)
 import { Optimizer } from './OptimizeDialog'
+// 직선 거리에서 이동 시간을 추정하는 순수 함수 (외부 경로 API 호출 없음)
+import { estimateLeg } from './optimizer'
 // 편명으로 항공사 이름을 찾고 공항 시간대로 비행 시간을 계산하는 함수
 import { airlineName, flightDuration } from './flight'
 // Hot Pepper 실시간 조회: 지도 중심이 일본일 때만 서버 프록시를 호출한다.
@@ -86,6 +88,14 @@ type Query = MoreQuery
 const color = (d: number) => DAY_COLORS[d % DAY_COLORS.length]
 // 모션 줄이기 설정이면 즉시, 아니면 부드럽게 스크롤하도록 결정
 const smooth = (): ScrollBehavior => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth')
+// 이동 시간은 직선 거리 기반 추정값이므로 화면에도 '약'을 붙인다.
+const fmtEstimateDuration = (minutes: number) => {
+  const total = Math.max(1, Math.round(minutes))
+  if (total < 60) return `약 ${total}분`
+  const hours = Math.floor(total / 60)
+  const rest = total % 60
+  return rest ? `약 ${hours}시간 ${rest}분` : `약 ${hours}시간`
+}
 // id 로 DOM 요소를 찾아 화면에 스크롤 (렌더링이 끝난 다음 프레임에 실행)
 const scrollToEl = (id: string, block: ScrollLogicalPosition) =>
   requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ block, behavior: smooth() }))
@@ -579,6 +589,25 @@ export function Editor({ trip, state, update, onBack, onEditTrip, initialScreen 
   const endPick = () => { setMoveMenu(null); setPicking(false); setPicked([]) }
   // 한 항목을 고르거나 해제
   const togglePick = (id: string) => setPicked(list => (list.includes(id) ? list.filter(x => x !== id) : [...list, id]))
+  // 더보기에서 항목을 바로 지운다. 선택 모드와 달리 한 항목만 대상이다.
+  const deleteItem = (day: number, id: string) => {
+    up(t => { t.days[day] = t.days[day].filter(x => x.id !== id) })
+    setSel(current => (current === id ? null : current))
+    setMoveMenu(null)
+    setMoveNotice('일정에서 삭제했어요.')
+  }
+  // 더보기에서 장소 좌표로 지도 카메라를 이동한다. 좌표가 없으면 일정은 그대로 두고 이유를 알린다.
+  const showOnMap = (item: Item) => {
+    const c = coord(item)
+    setMoveMenu(null)
+    if (!c) {
+      setMoveNotice('이 장소는 지도 위치를 확인할 수 없어요.')
+      return
+    }
+    setMoveNotice('')
+    setFocus({ points: [c], key: Date.now() })
+    setMapOnly(false)
+  }
   // ---- 일차 이동 ----
   // id 목록을 대상 일차 끝으로 옮긴다. 상태는 즉시 바꾸고(낙관적 업데이트), 실패하면 store 가 DB 상태로 되돌린다.
   const moveToDay = (ids: string[], to: number) => {
@@ -749,6 +778,13 @@ export function Editor({ trip, state, update, onBack, onEditTrip, initialScreen 
   const selectResult = useCallback((id: string) => { setSelResult(id) }, [])
   // 지도 핀 클릭: 항목을 선택하고 그 일정 행으로 스크롤한다.
   const onMapPin = useCallback((id: string) => { setSel(id); scrollToEl('it-' + id, 'center') }, [])
+  // 지도 SDK 오류 카드의 '일정 목록 계속': 지도 없이도 일정 편집을 이어간다.
+  const onMapContinue = useCallback(() => {
+    const list = document.getElementById('e-list')
+    if (!list) return
+    list.focus({ preventScroll: true })
+    list.scrollIntoView({ block: 'start', behavior: smooth() })
+  }, [])
   // 지도가 멈출 때 보이는 영역만 ref 에 저장한다. 주변 POI 자동 조회는 하지 않는다.
   // '이 지역 찾기' 버튼을 켜는 상태 변경만 한 번 일어난다(이미 true 면 React 가 무시).
   const onMapView = useCallback((v: View) => { view.current = v; setMoved(true) }, [])
@@ -839,7 +875,7 @@ export function Editor({ trip, state, update, onBack, onEditTrip, initialScreen 
           onPin={onMapPin}
           onResult={selectResult}
           onStay={id => openSheet({ type: 'add', tab: 'stay', editId: id })}
-          onView={onMapView} />
+          onView={onMapView} onContinue={onMapContinue} />
         {/* 지도 위에 얹는 UI */}
         <div className="map-ui">
           <div className="map-row">
@@ -923,7 +959,7 @@ export function Editor({ trip, state, update, onBack, onEditTrip, initialScreen 
       </div>
 
       {/* 일정 목록 (key 가 바뀌면 통째로 새로 마운트) */}
-      <main className="e-list" key={tab}>
+      <main className="e-list" id="e-list" tabIndex={-1} key={tab}>
         {/* 일차 이동 결과와 되돌리기. 다른 편집이 들어오면 사라진다. */}
         {moveUndo && (
           <div className="move-undo" role="status">
@@ -1029,8 +1065,14 @@ export function Editor({ trip, state, update, onBack, onEditTrip, initialScreen 
                   <small>{s.checkIn === dates[d] ? '체크인' : s.checkOut === dates[d] ? '체크아웃' : '숙박'}</small>
                 </button>
               ))}
-              {/* 일정이 없으면 빈 상태 안내 */}
-              {!items.length && <p className="empty">아직 일정이 없어요. 지도에서 장소를 찾아 <b>일정에 추가</b>해보세요.</p>}
+              {/* 일정이 없으면 빈 상태 안내와 다음 행동 하나를 보여준다. */}
+              {!items.length && (
+                <EmptyState
+                  title="아직 일정이 없어요."
+                  description="지도에서 장소를 찾아 일정에 추가해 보세요."
+                  action={<Button variant="primary" onClick={() => openSheet({ type: 'add', tab: 'place' })}>장소 추가</Button>}
+                />
+              )}
 
               {/* 타임라인 목록 */}
               <ol className="tl">
@@ -1038,6 +1080,10 @@ export function Editor({ trip, state, update, onBack, onEditTrip, initialScreen 
                 {items.map((it, i) => {
                   // 이전 항목에서 이 항목까지의 이동 구간
                   const leg = lg[i]
+                  // 거리와 별도로 이동 시간은 직선 거리 기반 추정값을 쓴다. 경로 API는 호출하지 않는다.
+                  const legFrom = leg ? coord(items[leg.from]) : null
+                  const legTo = leg ? coord(it) : null
+                  const legEstimate = legFrom && legTo ? estimateLeg(legFrom, legTo, 'mixed') : null
                   // 장소면 번호 증가, 메모면 0
                   const num = it.kind === 'place' ? ++k : 0
                   // 장소 캐시 항목 (메모면 undefined)
@@ -1054,6 +1100,9 @@ export function Editor({ trip, state, update, onBack, onEditTrip, initialScreen 
                       {leg && (
                         <li className="leg">
                           <a className="dist" href={dirUrl(stopOf(items[leg.from]), stopOf(it))} target="_blank" rel="noreferrer" title="Google Maps에서 길찾기">{fmtDist(leg.meters)}</a>
+                          {legEstimate && legEstimate.durationMinutes > 0 && (
+                            <span className="leg-time" title="직선 거리 기반 예상 시간">{fmtEstimateDuration(legEstimate.durationMinutes)}</span>
+                          )}
                         </li>
                       )}
                       {/* 항목 행: 드래그 앤 드롭으로 순서 변경 가능 (선택 모드에서는 끔) */}
@@ -1117,8 +1166,15 @@ export function Editor({ trip, state, update, onBack, onEditTrip, initialScreen 
                       </Hold>
                       {/* 카드 아래에 펼치는 일차 선택 메뉴. 현재 일차는 비활성, 중복 일차는 이유와 함께 비활성. */}
                       {moveMenu === it.id && !picking && (
-                        <li className="move-menu" id={'move-menu-' + it.id} role="menu" aria-label="다른 일차로 이동">
-                          <div className="move-menu-head"><b>다른 일차로 이동</b><span>현재 {d + 1}일차</span></div>
+                        <li className="move-menu-item">
+                        <div className="move-menu" id={'move-menu-' + it.id} role="menu" aria-label="일정 항목 작업">
+                          <div className="move-menu-head"><b>이 항목</b><span>현재 {d + 1}일차</span></div>
+                          <div className="move-actions">
+                            <button type="button" className="btn" role="menuitem" onClick={() => { setMoveMenu(null); setSel(it.id); openSheet({ type: 'item', day: d, id: it.id }) }}>메모</button>
+                            <button type="button" className="btn" role="menuitem" onClick={() => showOnMap(it)}>지도 보기</button>
+                            <button type="button" className="btn danger" role="menuitem" onClick={() => deleteItem(d, it.id)}>삭제</button>
+                          </div>
+                          <p className="move-menu-sub">다른 일차로 이동</p>
                           <div className="move-days">
                             {trip.days.map((_, di) => {
                               const duplicate = it.kind === 'place' && di !== d && trip.days[di].some(x => x.kind === 'place' && x.placeId === it.placeId)
@@ -1132,6 +1188,7 @@ export function Editor({ trip, state, update, onBack, onEditTrip, initialScreen 
                               )
                             })}
                           </div>
+                        </div>
                         </li>
                       )}
                     </Fragment>

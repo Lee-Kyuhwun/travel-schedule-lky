@@ -24,7 +24,7 @@ import { CAT_ICON, Cover, I, Icon, Logo, iconOf } from './Cover'
 import { PlaceDetail } from './PlaceDetail'
 import { spotOf } from './curation'
 import { useKoName } from './placeName'
-import { EmptyState, FilterChip, SearchInput } from './ui'
+import { Button, EmptyState, ErrorState, FilterChip, SearchInput } from './ui'
 
 // 최근 검색한 도시는 우리 카탈로그의 id 만 저장한다 (Google 장소 텍스트를 저장하지 않는 원칙 밖의 값)
 const RECENT_KEY = 'pinlog.recentCities'
@@ -134,7 +134,11 @@ export function ExploreHome({ state, update, onOpenCity, onOpenTrip, onOpenVault
         // 검색 중에는 결과만 보여준다
         found.length
           ? <CitySection title={`‘${q.trim()}’ 검색 결과`} list={found} onOpenCity={onOpenCity} />
-          : <EmptyState title="맞는 도시가 없어요. 다른 도시나 키워드로 찾아보세요." />
+          : <EmptyState
+              title="맞는 도시가 없어요."
+              description="다른 도시나 키워드로 찾아보세요."
+              action={<Button variant="primary" onClick={() => setQ('')}>검색 지우기</Button>}
+            />
       ) : (
         <>
           <CitySection title="인기 여행 도시" list={CITIES.slice(0, 8)} onOpenCity={onOpenCity} />
@@ -279,7 +283,7 @@ function PopularPlaces({ state, update, onOpenCity }: { state: AppState; update:
       {!started ? (
         <div className="ex-pop-intro">
           <p className="empty">도시를 고른 뒤 버튼을 누르면 인기 장소를 불러옵니다. 처음 화면에서는 Google 호출이 없습니다.</p>
-          <button type="button" className="btn" onClick={() => void loadAll()} disabled={busy}>인기 장소 불러오기</button>
+          <Button variant="secondary" onClick={() => void loadAll()} disabled={busy}>인기 장소 불러오기</Button>
         </div>
       ) : HOME_CATS.map(cat => {
         const key = `${pick.id}:${cat}`
@@ -293,7 +297,7 @@ function PopularPlaces({ state, update, onOpenCity }: { state: AppState; update:
             {!v || v === 'loading' ? (
               <p className="empty" role="status">불러오는 중…</p>
             ) : v === 'error' ? (
-              <p className="hint">{fail || '불러오지 못했어요.'} <button type="button" className="link" onClick={() => void load(cat)}>다시 시도</button></p>
+              <ErrorState title="인기 장소를 불러오지 못했어요." description={fail || '잠시 후 다시 시도해 주세요.'} onRetry={() => void load(cat)} />
             ) : !v.length ? (
               <p className="empty">결과가 없어요. 다른 도시를 골라보세요.</p>
             ) : (
@@ -416,13 +420,20 @@ export function CityPage({ city, state, update, onBack }: CityProps) {
 
       {/* 결과 상태 */}
       <p className="hint city-hint"><b>{title}</b> · Google 평점 3.8 이상 · 평가 50개 이상</p>
-      {status === 'loading' && <p className="empty" role="status">{title} 찾는 중…</p>}
-      {status === 'empty' && <p className="empty">결과가 없어요. 다른 카테고리나 검색어로 찾아보세요.</p>}
+      {status === 'loading' && <EmptyState role="status" title={`${title} 찾는 중…`} description="잠시만 기다려 주세요." />}
+      {status === 'empty' && (
+        <EmptyState
+          title="결과가 없어요."
+          description="다른 카테고리나 검색어로 찾아보세요."
+          action={<Button variant="primary" onClick={() => { setQ(''); void load(cat) }}>이 지역 다시 찾기</Button>}
+        />
+      )}
       {status === 'error' && (
-        <div className="empty" role="alert">
-          <p className="error">{err || '장소를 불러오지 못했어요.'}</p>
-          <button type="button" className="btn" onClick={() => void load(cat, q.trim() || undefined)}>다시 시도</button>
-        </div>
+        <ErrorState
+          title="장소를 불러오지 못했어요."
+          description={err || '잠시 후 다시 시도해 주세요.'}
+          onRetry={() => void load(cat, q.trim() || undefined)}
+        />
       )}
 
       {/* 결과 목록 */}

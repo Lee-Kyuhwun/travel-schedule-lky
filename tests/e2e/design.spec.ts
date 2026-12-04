@@ -49,7 +49,7 @@ async function ensureSession(page: Page, project: string): Promise<string> {
   await page.getByLabel('종료일').fill('2027-09-02')
   await page.getByRole('button', { name: '저장', exact: true }).click()
   await expect(page.getByText('디자인 회귀 여행', { exact: true }).first()).toBeVisible()
-  await page.getByRole('button', { name: '내 일정 보기' }).click()
+  await page.getByRole('navigation', { name: '여행 메뉴' }).getByRole('button', { name: '일정', exact: true }).click()
   await page.waitForURL(url => /#\/trip\//.test(url.href))
   const id = page.url().match(/#\/trip\/([^/]+)/)?.[1]
   expect(id).toBeTruthy()

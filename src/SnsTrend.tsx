@@ -9,13 +9,12 @@
  *  - 순위 번호를 붙이지 않는다. 정렬은 내부 점수지만 화면에는 ‘인기 순위’로 말하지 않는다.
  *  - 카드 저장·일정 추가는 기존 PlaceActions 를 그대로 쓴다. TripHome 이 Google 한도 실패 시 OSM 좌표로 폴백한다.
  */
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { I, Icon, iconOf } from './Cover'
 import type { PlaceRow } from './discoveryBuild'
 import { DISCOVERY_EVIDENCE } from './discoveryEvidence'
 import { DISCOVERY_PHOTOS } from './discoveryPhotos'
 import { daysSince, kindCounts, PLATFORM_LABELS, type SnsItem, type SnsTopic, type SnsTrendFeed } from './discoverySocial'
-import { SpotDeduper } from './discoveryDedup'
 import { toSpot } from './lib/discovery'
 import { copyText } from './copy'
 import { hoursSummaryOf, menuPriceOf, practicalForPlace, reservationBadgeOf } from './placePractical'
@@ -81,15 +80,14 @@ export function snsPreviewSpots(feed: SnsTrendFeed): SnsItem[] {
   return allItems(feed).slice(0, 6)
 }
 
-export function SnsTrendSection({ cityName, feed, actions, today, dayLabel, deduper, openNow, rating }: {
+export function SnsTrendSection({ cityName, feed, actions, today, dayLabel, openNow, rating }: {
   cityName: string
   feed: SnsTrendFeed
   actions: PlaceActions
   today: string
   dayLabel?: string
-  deduper?: SpotDeduper
   openNow?: (spot: ReturnType<typeof toSpot>) => boolean | undefined
-  rating?: (spot: ReturnType<typeof toSpot>) => { value: number; count: number } | undefined
+  rating?: (spot: ReturnType<typeof toSpot>) => { value: number; count: number; checkedAt?: string } | undefined
 }) {
   const [topic, setTopic] = useState<SnsTopic>('all')
   const [kind, setKind] = useState<'all' | PlaceRow['kind']>('all')
@@ -116,10 +114,6 @@ export function SnsTrendSection({ cityName, feed, actions, today, dayLabel, dedu
   const social = feed.sections.find(section => section.id === 'social')
   const basis = social?.basis === '인기 근거 확인' ? 'SNS 인기 근거 확인' : '최근 SNS에서 소개된 장소'
 
-  useEffect(() => {
-    if (!deduper || topic !== 'all' || kind !== 'all' || range !== 'all') return
-    for (const item of items.slice(0, 6)) deduper.claim(toSpot(item), item.placeId ?? undefined)
-  }, [deduper, topic, kind, range, items])
 
   if (!allItems(feed).length) return null
 
@@ -183,7 +177,7 @@ function SnsCard({ item, actions, today, cityName, openNow, rating }: {
   today: string
   cityName: string
   openNow?: boolean
-  rating?: { value: number; count: number }
+  rating?: { value: number; count: number; checkedAt?: string }
 }) {
   const [copied, setCopied] = useState(false)
   const spot = toSpot(item)
@@ -221,26 +215,31 @@ function SnsCard({ item, actions, today, cityName, openNow, rating }: {
         </div>
         <p className="sns-card-meta">
           {item.area} · {item.tag}
-          {rating && <span className="discover-card-rating"> · ★ {rating.value.toFixed(1)} ({rating.count.toLocaleString('ko-KR')})</span>}
+          {rating && (
+            <span className="discover-card-rating"> · ★ {rating.value.toFixed(1)} ({rating.count.toLocaleString('ko-KR')}) · Google{rating.checkedAt ? ' ' + rating.checkedAt.replace(/-/g, '.') : ''}</span>
+          )}
         </p>
         {(menuPrice || hours.status || hours.detail || resBadge) ? (
           <p className="discover-card-practical">
             {menuPrice && <span>{menuPrice}</span>}
             {hours.status && <em className={'discover-badge-open' + (openNow ? ' is-open' : ' is-closed')}>{hours.status}</em>}
-            {!hours.status && hours.detail && <span>{hours.detail}</span>}
+            {hours.detail && <span>{hours.detail}</span>}
             {resBadge && <em className="discover-badge-res">{resBadge}</em>}
           </p>
-        ) : (
-          <p className="sns-card-reason">{opened ? opened + ' · ' : ''}{item.reason}</p>
-        )}
+        ) : null}
         {first && (
           <a className="sns-card-original" href={first.url} target="_blank" rel="noreferrer">
             {PLATFORM_LABELS[first.platform]} 원본 보기 ↗
           </a>
         )}
-        <p className="sns-card-checked">{first?.checkedAt ?? item.checkedAt} 확인{item.evidence.length > 1 ? ` · 출처 ${item.evidence.length}곳` : ''}{fresh}</p>
+        <details className="discover-card-sources">
+          <summary>정보 출처</summary>
+          {opened && <p>{opened}</p>}
+          {item.reason && <p>{item.reason}</p>}
+          <p>{first?.checkedAt ?? item.checkedAt} 확인{item.evidence.length > 1 ? ` · 출처 ${item.evidence.length}곳` : ''}{fresh}</p>
+        </details>
         <div className="discover-actions">
-          <button type="button" className={'act-heart' + (saved ? ' on' : '')} aria-label={item.ko + ' 저장'} aria-pressed={saved} onClick={() => actions.onSave(spot)}>
+          <button type="button" className={'act-heart' + (saved ? ' on' : '')} aria-label={item.ko + (saved ? ' 저장됨 · 저장 해제' : ' 저장')} aria-pressed={saved} onClick={() => actions.onSave(spot)}>
             <Icon d={I.heart} size={15} /><span>{saved ? '저장됨' : '저장'}</span>
           </button>
           <button type="button" aria-label={item.ko + ' 일정 추가'} onClick={() => (actions.onAdd ?? actions.onOpen)(spot)}>+ 일정 추가</button>

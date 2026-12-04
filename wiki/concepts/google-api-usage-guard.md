@@ -45,6 +45,10 @@ Geocoding·Directions·Routes·Distance Matrix·Autocomplete·Place Photos API �
 - **월간 예산**: `p_api_monthly`/`p_user_monthly`/`p_global_monthly`. Pacific 월 첫날 리셋되며 `monthResetAt`으로 차단 만료를 계산한다. `NEXT_PUBLIC_GOOGLE_*_MONTHLY_LIMIT`(0=앱 제한 없음). 기본값은 무료 구간 가정의 80%인 Maps JS 8,000 / Search Text 4,000 / Search Nearby 4,000 / GetPlace 800이며, 사용자·전체 월간은 0이다.
 - **환경변수**: `NEXT_PUBLIC_GOOGLE_*_LIMIT`(0=앱 제한 없음). GetPlace 기본 100은 실제 429에서 확인한 Demo Key 값. Search/Nearby/Maps JS는 확인된 공식 한도가 없어 기본 0.
 
+## 2026-12-02 정정: 이름 없는 일정 장소 조회
+
+별칭·자체 이름 없는 일정 장소는 `ensurePlaceNames()`가 화면 요청당 최대 10곳의 GetPlace를 호출할 수 있다. 아래의 과거 DB First 0회 설명은 이름·좌표가 있는 조건의 이력이며, 현재 모든 일정에 적용되지 않는다. 사용자 제공 모니터 스냅샷 18/100의 해석과 과거 수치와의 비교 한계는 [성과 지표](performance-and-cost-metrics.md#8-getplace-사용량-스냅샷과-포트폴리오-근거-2026-12-02)에 기록했다.
+
 ## 기능 최적화
 
 - **홈 인기 장소**: 진입 시 자동 2회 → 사용자가 `인기 장소 불러오기`를 누를 때 명소→맛집 **순차** 1회씩. 60초 캐시가 있으면 0회. `#/explore` 진입만으로는 Google 요청이 없다(브라우저 네트워크로 확인).

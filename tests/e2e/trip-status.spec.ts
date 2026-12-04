@@ -31,7 +31,7 @@ async function createTrip(page: Page, start: string, end: string, name: string) 
 async function expectBaseNav(page: Page) {
   await expect(page.getByRole('navigation', { name: '여행 홈 카테고리' })).toBeVisible()
   await expect(page.getByRole('navigation', { name: '여행 메뉴' })).toBeVisible()
-  await expect(page.getByRole('button', { name: '내 일정 보기' })).toBeVisible()
+  await expect(page.getByRole('navigation', { name: '여행 메뉴' }).getByRole('button', { name: '일정', exact: true })).toBeVisible()
 }
 
 test('여행 전: D-day와 준비 바로가기를 먼저 보여주고 기존 내비를 유지한다', async ({ page }, run) => {
@@ -57,7 +57,7 @@ test('여행 중: 오늘 일정·지도 바로가기를 먼저 보여준다', as
   await expect(panel).toBeVisible()
   await expect(panel.getByText('여행 중')).toBeVisible()
   await expect(panel.getByRole('heading', { name: /여행 1일차/ })).toBeVisible()
-  await expect(panel.getByRole('button', { name: '오늘의 일정' })).toBeVisible()
+  await expect(panel.getByRole('button', { name: '일정', exact: true })).toBeVisible()
   await expect(panel.getByRole('button', { name: '지도 열기' })).toBeVisible()
   await expect(panel.getByRole('button', { name: '교통·긴급 정보' })).toBeVisible()
   // 여행 기록 요약은 여행 중에는 나오지 않는다.

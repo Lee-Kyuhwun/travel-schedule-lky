@@ -25,6 +25,8 @@ export type TodayStop = {
 type Props = {
   trip: Trip
   status: TripStatus
+  /** 상단 요약에서 장소 탐색(추가 시트)을 바로 연다. */
+  onAddPlace?: () => void
   /** 여행 중일 때 다음 방문 장소 이름(없으면 버튼을 숨긴다) */
   nextName?: string
   /** 여행 중일 때 오늘 일정 타임라인 미니뷰용 장소 목록(생략 시 trip.days 에서 조립) */
@@ -50,7 +52,7 @@ const PHASE_META: Record<TripStatus['phase'], { chip: string; region: string }> 
 }
 
 export function TripStatusPanel({
-  trip, status, nextName, todayStops, onNext, onPlan, onMap, onTools, onShopping, onBack, onGuide, onFood, onSight, onShare,
+  trip, status, nextName, todayStops, onNext, onPlan, onMap, onTools, onShopping, onBack, onGuide, onFood, onSight, onShare, onAddPlace,
 }: Props) {
   const meta = PHASE_META[status.phase]
   const totalPlaces = trip.days.flatMap(day => day.filter(item => item.kind === 'place')).length
@@ -69,12 +71,12 @@ export function TripStatusPanel({
   let sub: string
   if (status.phase === 'before') {
     headline = `출발까지 D-${status.daysUntil}`
-    sub = [checkTotal ? `준비물 ${checkDone}/${checkTotal}` : '', trip.flights.length ? `항공 ${trip.flights.length}` : '', trip.stays.length ? `숙소 ${trip.stays.length}` : '']
+    sub = [`일정 ${totalPlaces}곳`, checkTotal ? `준비물 ${checkDone}/${checkTotal}` : '', trip.flights.length ? `항공 ${trip.flights.length}` : '', trip.stays.length ? `숙소 ${trip.stays.length}` : '']
       .filter(Boolean).join(' · ') || '여행을 준비해 보세요.'
   } else if (status.phase === 'during') {
     headline = `여행 ${(status.dayIndex ?? 0) + 1}일차${status.totalDays ? ` / ${status.totalDays}일` : ''}`
-    sub = [todayPlaces ? `오늘 일정 ${todayPlaces}곳` : '오늘 일정이 비어 있어요', nextName ? `다음: ${nextName}` : '']
-      .filter(Boolean).join(' · ')
+    sub = [todayPlaces ? `오늘 일정 ${todayPlaces}곳` : '', nextName ? `다음: ${nextName}` : '']
+      .filter(Boolean).join(' · ') || '일정 화면에서 오늘 갈 곳을 확인해 보세요.'
   } else if (status.phase === 'after') {
     headline = '여행을 마쳤어요'
     sub = [`일정 ${totalPlaces}곳`, shopping ? `사올 것 ${shopping}개` : ''].filter(Boolean).join(' · ')
@@ -116,7 +118,8 @@ export function TripStatusPanel({
         <div className="th-status-links">
           {status.phase === 'before' && (
             <>
-              <Button variant="strong" onClick={onPlan}>일정</Button>
+              {onAddPlace && <Button variant="strong" onClick={onAddPlace}>장소 추가</Button>}
+              <Button onClick={onPlan}>일정</Button>
               <Button onClick={onTools}>준비물 체크</Button>
               <Button onClick={onGuide}>공항 이동·긴급 정보</Button>
               <Button onClick={onFood}>추천 맛집</Button>
@@ -125,24 +128,26 @@ export function TripStatusPanel({
           )}
           {status.phase === 'during' && (
             <>
-              <Button variant="strong" onClick={onPlan}>일정</Button>
+              {onAddPlace && <Button variant="strong" onClick={onAddPlace}>장소 추가</Button>}
+              <Button onClick={onPlan}>일정</Button>
               <Button onClick={onMap}>지도 열기</Button>
               {onNext && nextName && <Button onClick={onNext}>다음 장소 지도</Button>}
-              <Button onClick={onShopping}>사올 것</Button>
+              <Button onClick={onShopping}>사올 것 {shopping}</Button>
               <Button onClick={onGuide}>교통·긴급 정보</Button>
             </>
           )}
           {status.phase === 'after' && (
             <>
-              <Button variant="strong" onClick={onPlan}>일정</Button>
-              <Button onClick={onShopping}>사올 것</Button>
+              <Button variant="strong" onClick={onPlan}>전체 일정 보기</Button>
+              <Button onClick={onShopping}>사올 것 {shopping}</Button>
               <Button onClick={onTools}>여행 메모</Button>
               <Button onClick={onBack}>지난 여행 목록</Button>
             </>
           )}
           {status.phase === 'unknown' && (
             <>
-              <Button variant="strong" onClick={onPlan}>일정</Button>
+              {onAddPlace && <Button variant="strong" onClick={onAddPlace}>장소 추가</Button>}
+              <Button onClick={onPlan}>일정</Button>
               <Button onClick={onTools}>준비물 체크</Button>
               <Button onClick={onMap}>지도 열기</Button>
             </>

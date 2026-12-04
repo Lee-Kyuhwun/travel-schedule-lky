@@ -9,13 +9,13 @@
  * Java 대응: 화면 조립 클래스. 데이터(curation·discoveryEvidence)는 설정 객체, 정렬(trend)은 static 유틸.
  */
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
-import { I, Icon } from './Cover'
+import { I, Icon, iconOf } from './Cover'
 import type { City } from './cities'
 
 import { editorialOf, editorialSpots, spotsOf, type Dish, type EditorialMode, type EditorialSection, type NearbyPick, type Spot } from './curation'
 import { DISCOVERY_EVIDENCE } from './discoveryEvidence'
 import { DISCOVERY_PHOTOS } from './discoveryPhotos'
-import { SpotDeduper } from './discoveryDedup'
+import { SpotDeduper, type DedupSpot } from './discoveryDedup'
 import { copyText } from './copy'
 import { useCityPhoto } from './photos'
 import { useKoName } from './placeName'
@@ -26,7 +26,7 @@ import type { AwardFacet, DiscoveryCategory, DiscoveryItem } from './discoveryBu
 import { AWARD_FILTERS, awardReason, awardSourceUrl, awardsOfSources, type AwardFilter } from './awards'
 import { EmptyState, FilterChip, SearchInput } from './ui'
 
-type Rating = (s: Spot) => { value: number; count: number } | undefined
+type Rating = (s: Spot) => { value: number; count: number; checkedAt?: string } | undefined
 export type PlaceActions = {
   saved: (spot: Spot) => boolean
   onOpen: (spot: Spot) => void
@@ -39,6 +39,58 @@ type HeaderProps = {
   city?: City; cities: City[]; tripName: string; query: string
   onCity: (id: string) => void; onQuery: (text: string) => void; onBack: () => void
 }
+
+/** 긴 여행 홈에서 바로 찾아갈 6개 섹션. 라우트 해시가 아니라 같은 화면 안에서 이동한다. */
+export const DISCOVER_ANCHORS = [
+  { id: 'discover-trend', label: '발견' },
+  { id: 'discover-eat', label: '맛집' },
+  { id: 'discover-cafe', label: '카페' },
+  { id: 'discover-walk', label: '관광' },
+  { id: 'discover-shopping', label: '쇼핑' },
+  { id: 'discover-nearby', label: '내 일정 주변' },
+] as const
+
+/**
+ * 발견 섹션 바로가기. SPA 해시 라우터를 쓰므로 #href 로 이동하지 않고
+ * 현재 화면에서 scrollIntoView 만 호출한다. 클릭 전에 부모가 지연 챕터를 펼친다.
+ */
+export function DiscoverJumpNav({ onJump }: { onJump: (id: string) => void }) {
+  const [active, setActive] = useState<string>(DISCOVER_ANCHORS[0].id)
+
+  useEffect(() => {
+    let frame = 0
+    const update = () => {
+      frame = 0
+      let current: string = DISCOVER_ANCHORS[0].id
+      for (const anchor of DISCOVER_ANCHORS) {
+        const section = document.getElementById(anchor.id)
+        if (section && section.getBoundingClientRect().top <= 200) current = anchor.id
+      }
+      setActive(current)
+    }
+    const onScroll = () => { if (!frame) frame = requestAnimationFrame(update) }
+    addEventListener('scroll', onScroll, { passive: true })
+    update()
+    return () => {
+      removeEventListener('scroll', onScroll)
+      if (frame) cancelAnimationFrame(frame)
+    }
+  }, [])
+
+  return (
+    <nav className="discover-jump" aria-label="발견 섹션 바로가기">
+      <div className="discover-jump-track">
+        {DISCOVER_ANCHORS.map(anchor => (
+          <a key={anchor.id} href={'#' + anchor.id} aria-current={active === anchor.id ? 'location' : undefined}
+            onClick={event => { event.preventDefault(); setActive(anchor.id); onJump(anchor.id) }}>
+            {anchor.label}
+          </a>
+        ))}
+      </div>
+    </nav>
+  )
+}
+
 export function DiscoveryHeader({ city, cities, tripName, query, onCity, onQuery, onBack }: HeaderProps) {
   return (
     <header className="discover-mast">
@@ -65,10 +117,11 @@ const CITY_HEADLINES: Readonly<Record<string, { title: string; description: stri
 
 /** 배포한 Commons 사진(저작자 표기 포함). 없거나 실패하면 아무것도 렌더하지 않는다. */
 /** plain: 버튼 안에 넣을 때 출처를 링크 없는 글자로 둔다(버튼 안 링크는 HTML 규칙 위반). */
-export function DiscoveryPhoto({ id, eager = false, className, plain }: { id: string; eager?: boolean; className?: string; plain?: boolean }) {
+export function DiscoveryPhoto({ id, eager = false, className, plain, fallback }: { id: string; eager?: boolean; className?: string; plain?: boolean; fallback?: ReactNode }) {
   const photo = DISCOVERY_PHOTOS[id]
   const [failed, setFailed] = useState('')
-  if (!photo || failed === photo.src) return null
+  if (!photo) return null
+  if (failed === photo.src) return fallback ?? null
   return (
     <figure className={className ? 'discover-photo ' + className : 'discover-photo'}>
       <img src={photo.src} alt={photo.alt} loading={eager ? 'eager' : 'lazy'} fetchPriority={eager ? 'high' : undefined}
@@ -82,11 +135,12 @@ export function DiscoveryPhoto({ id, eager = false, className, plain }: { id: st
  * 장소 사진: 배포 사진 → 위키백과 문서 대표 이미지(화면에 들어올 때만 요청) 순서. 둘 다 없으면 렌더하지 않는다.
  * 위키 이미지는 Google 사진이 아니므로 Places 한도·저장 규칙과 무관하다.
  */
-export function SpotPhoto({ spot, className, plain }: { spot: Pick<Spot, 'key' | 'ko' | 'wiki'>; className?: string; plain?: boolean }) {
-  if (DISCOVERY_PHOTOS[spot.key]) return <DiscoveryPhoto id={spot.key} className={className} plain={plain} />
-  return spot.wiki ? <LazyWikiPhoto title={spot.wiki} alt={spot.ko} className={className} plain={plain} /> : null
+export function SpotPhoto({ spot, className, plain, fallback }: { spot: Pick<Spot, 'key' | 'ko' | 'wiki'> & { kind?: Spot['kind'] }; className?: string; plain?: boolean; fallback?: ReactNode }) {
+  const icon = iconOf(spot.kind === 'food' ? { cat: 'restaurant' } : spot.kind === 'cafe' || spot.kind === 'dessert' ? { cat: 'cafe' } : spot.kind ? { cat: spot.kind } : {})
+  if (DISCOVERY_PHOTOS[spot.key]) return <DiscoveryPhoto id={spot.key} className={className} plain={plain} fallback={fallback} />
+  return spot.wiki ? <LazyWikiPhoto title={spot.wiki} alt={spot.ko} icon={icon} className={className} plain={plain} /> : null
 }
-function LazyWikiPhoto({ title, alt, className, plain }: { title: string; alt: string; className?: string; plain?: boolean }) {
+function LazyWikiPhoto({ title, alt, icon, className, plain }: { title: string; alt: string; icon: string; className?: string; plain?: boolean }) {
   const ref = useRef<HTMLSpanElement>(null)
   const [seen, setSeen] = useState(false)
   useEffect(() => {
@@ -97,14 +151,16 @@ function LazyWikiPhoto({ title, alt, className, plain }: { title: string; alt: s
     io.observe(el)
     return () => io.disconnect()
   }, [seen])
-  // 감지용 슬롯은 1px 높이가 있어야 한다(display:none 이면 IntersectionObserver 가 감지하지 못한다)
-  return seen ? <WikiImage title={title} alt={alt} className={className} plain={plain} /> : <span ref={ref} className={'discover-photo-slot ' + (className ?? '')} />
+  // 감지용 슬롯은 1px 높이가 있어야 한다(display:none 이면 IntersectionObserver 가 감지하지 못한다).
+  // 사진을 기다리는 동안에는 빈 회색 박스 대신 카테고리 아이콘 타일을 보여 준다.
+  if (!seen) return <span ref={ref} className={'discover-photo-slot is-placeholder ' + (className ?? '')} aria-hidden="true"><Icon d={icon} size={22} /></span>
+  return <WikiImage title={title} alt={alt} icon={icon} className={className} plain={plain} />
 }
-function WikiImage({ title, alt, className, plain }: { title: string; alt: string; className?: string; plain?: boolean }) {
-  // 좌표를 넘기지 않아 주변 사진으로 대체하지 않는다(문서 대표 이미지가 없으면 숨김)
+function WikiImage({ title, alt, icon, className, plain }: { title: string; alt: string; icon: string; className?: string; plain?: boolean }) {
+  // 좌표를 넘기지 않아 주변 사진으로 대체하지 않는다(문서 대표 이미지가 없으면 아이콘 타일로 대체)
   const photo = useCityPhoto(title, NaN, NaN)
   const [broken, setBroken] = useState(false)
-  if (!photo || broken) return null
+  if (!photo || broken) return <span className={'discover-photo-slot is-placeholder ' + (className ?? '')} aria-hidden="true"><Icon d={icon} size={22} /></span>
   return (
     <figure className={className ? 'discover-photo ' + className : 'discover-photo'}>
       <img src={photo.url} alt={alt} loading="lazy" decoding="async" onError={() => setBroken(true)} />
@@ -113,7 +169,7 @@ function WikiImage({ title, alt, className, plain }: { title: string; alt: strin
   )
 }
 
-export function DiscoveryCover({ city, date, dday, onPlan }: { city: City; date: string; dday: string; onPlan: () => void }) {
+export function DiscoveryCover({ city, date, dday }: { city: City; date: string; dday: string }) {
   const copy = CITY_HEADLINES[city.id]
   return (
     <section className="discover-cover">
@@ -121,7 +177,6 @@ export function DiscoveryCover({ city, date, dday, onPlan }: { city: City; date:
         <p className="discover-label">{city.name} 여행 <span aria-hidden="true">·</span> {date}{dday && <b> {dday}</b>}</p>
         <h1>{copy?.title ?? city.name}</h1>
         <p>{copy?.description ?? city.blurb}</p>
-        <button className="discover-plan" type="button" onClick={onPlan}><Icon d={I.cal} size={16} />일정</button>
       </div>
       <DiscoveryPhoto id={city.id} eager className="discover-cover-photo" />
     </section>
@@ -163,7 +218,7 @@ export function DiscoveryShelf({ id, title, criteria, basis, layout, preview = 3
         </div>
         {children.length > preview && <button type="button" aria-expanded={open} aria-controls={body}
           onClick={() => setShown(open ? preview : preview + PAGE)}>
-          {open ? '접기' : `전체보기 ${children.length}`}
+          {open ? '접기' : `전체보기 ${children.length} →`}
         </button>}
       </header>
       <div id={body} className={'discover-items discover-' + (open && layout === 'rail' ? 'grid' : layout)}>
@@ -180,7 +235,7 @@ type CardProps = PlaceActions & {
   rank?: number
   variant: Layout
   lead?: boolean
-  rating?: { value: number; count: number }
+  rating?: { value: number; count: number; checkedAt?: string }
   openNow?: boolean
 }
 /**
@@ -199,11 +254,15 @@ export function DiscoveryCard({ spot, reason, rank, variant, lead, rating, openN
   const isSaved = saved(spot)
   const koName = useKoName(spot.ko, { persist: true })
   const name = koName || spot.ko
-  const photo = <SpotPhoto spot={spot} className={'discover-card-photo is-' + variant} />
+  const iconCat = spot.kind === 'food' ? 'restaurant' : spot.kind === 'cafe' || spot.kind === 'dessert' ? 'cafe' : spot.kind
+  // 사진이 아예 없으면(배포 사진·위키 문서 모두 없음) 카테고리 아이콘 타일을 그린다.
+  const hasPhoto = Boolean(DISCOVERY_PHOTOS[spot.key] || spot.wiki)
+  const placeholder = <div className={'discover-card-photo is-placeholder is-' + variant} aria-hidden="true"><Icon d={iconOf({ cat: iconCat })} size={22} /></div>
+  const photo = hasPhoto ? <SpotPhoto spot={spot} className={'discover-card-photo is-' + variant} fallback={placeholder} /> : null
   return (
-    <article className={'discover-card is-' + variant + (lead ? ' is-lead' : '')}>
+    <article className={'discover-card is-' + variant + (lead ? ' is-lead' : '')} data-spot={spot.key}>
       {rank !== undefined && <span className="discover-rank-number" aria-hidden="true">{rank}</span>}
-      {photo}
+      {photo ?? placeholder}
       <div className="discover-card-body">
         <div className="discover-card-title-row">
           <h4><button type="button" onClick={() => onOpen(spot)}>{rank !== undefined && <span className="discover-sr">{rank}번째 </span>}{name}</button></h4>
@@ -219,25 +278,36 @@ export function DiscoveryCard({ spot, reason, rank, variant, lead, rating, openN
         </div>
         <p className="discover-card-meta">
           {[spot.area, spot.tag].filter(Boolean).join(' · ')}
-          {rating && <span className="discover-card-rating"> · ★ {rating.value.toFixed(1)} ({rating.count.toLocaleString('ko-KR')})</span>}
+          {rating && (
+            <span className="discover-card-rating"> · ★ {rating.value.toFixed(1)} ({rating.count.toLocaleString('ko-KR')}) · Google{rating.checkedAt ? ' ' + rating.checkedAt.replace(/-/g, '.') : ''}</span>
+          )}
         </p>
         {(menuPrice || hours.status || hours.detail || resBadge) ? (
           <p className="discover-card-practical">
             {menuPrice && <span>{menuPrice}</span>}
             {hours.status && <em className={'discover-badge-open' + (openNow ? ' is-open' : ' is-closed')}>{hours.status}</em>}
-            {!hours.status && hours.detail && <span>{hours.detail}</span>}
+            {hours.detail && <span>{hours.detail}</span>}
             {resBadge && <em className="discover-badge-res">{resBadge}</em>}
           </p>
         ) : null}
-        {reason && <p className="discover-reason">{reason}</p>}
-        {video && <a className="discover-original" href={video.url} target="_blank" rel="noreferrer">원본 영상 · {video.publisher}{video.publishedAt && ' · ' + video.publishedAt} ↗</a>}
-        {!video && spot.broadcast && <a className="discover-original" href={spot.broadcast.sourceUrl} target="_blank" rel="noreferrer">방송 원본 · {spot.broadcast.program} ↗</a>}
         <div className="discover-actions">
-          <button type="button" className={'act-heart' + (isSaved ? ' on' : '')} aria-label={name + ' 저장'} aria-pressed={isSaved} onClick={() => onSave(spot)}>
+          <button type="button" className={'act-heart' + (isSaved ? ' on' : '')} aria-label={name + (isSaved ? ' 저장됨 · 저장 해제' : ' 저장')} aria-pressed={isSaved} onClick={() => onSave(spot)}>
             <Icon d={I.heart} size={15} /><span>{isSaved ? '저장됨' : '저장'}</span>
           </button>
           <button type="button" aria-label={name + ' 일정 추가'} onClick={() => (onAdd ?? onOpen)(spot)}>+ 일정 추가</button>
         </div>
+        {(reason || video || spot.broadcast || spot.source || evidence?.tabelog) && (
+          <details className="discover-card-sources">
+            <summary>정보 출처</summary>
+            {reason && <p>{reason}</p>}
+            <ul>
+              <li><a href={spot.source.url} target="_blank" rel="noreferrer">{spot.source.label}</a>{evidence?.checkedAt && ' · ' + evidence.checkedAt + ' 확인'}</li>
+              {video && <li><a href={video.url} target="_blank" rel="noreferrer">원본 영상 · {video.publisher}{video.publishedAt && ' · ' + video.publishedAt}</a></li>}
+              {!video && spot.broadcast && <li><a href={spot.broadcast.sourceUrl} target="_blank" rel="noreferrer">방송 원본 · {spot.broadcast.program}</a></li>}
+              {evidence?.tabelog && <li><a href={evidence.tabelog} target="_blank" rel="noreferrer">타베로그에서 보기</a></li>}
+            </ul>
+          </details>
+        )}
       </div>
     </article>
   )
@@ -326,9 +396,9 @@ type Tab = { id: string; label: string; criteria: string; basis: string; total: 
  * 맛집 큐레이션 탭: 근거 종류가 다른 목록을 한 블록에 모은다.
  * 미리보기는 다른 탭·상위 섹션과 겹치지 않게 고르고, 전체보기는 카테고리의 모든 검증 후보를 10개씩 보여준다.
  */
-function CurationTabs({ tabs, attribution, cityId, feed, actions, rating, openNow, deduper, onPage, restaurantGuide }: {
-  tabs: Tab[]; attribution?: string; cityId?: string; feed?: DiscoveryFeedData; actions: PlaceActions
-  rating?: Rating; openNow?: (spot: Spot) => boolean | undefined; deduper?: SpotDeduper; onPage?: (page: DiscoveryPage) => void
+function CurationTabs({ tabs, previews, attribution, cityId, feed, actions, rating, openNow, onPage, restaurantGuide }: {
+  tabs: Tab[]; previews: Map<string, TabEntry[]>; attribution?: string; cityId?: string; feed?: DiscoveryFeedData; actions: PlaceActions
+  rating?: Rating; openNow?: (spot: Spot) => boolean | undefined; onPage?: (page: DiscoveryPage) => void
   restaurantGuide?: ReactNode
 }) {
   const live: Tab[] = [
@@ -412,19 +482,9 @@ function CurationTabs({ tabs, attribution, cityId, feed, actions, rating, openNo
         }
       })]
     : tab.entries
-  const previewKeys = tab.previewKeys
-  const basePreview = !activeAward && previewKeys?.length
-    ? entries.filter(entry => previewKeys.includes(entry.key))
-    : entries
-  const dedupedPreview = !open && !activeAward && deduper
-    ? basePreview.filter(entry => !entry.spot || !deduper.has(entry.spot))
-    : basePreview
-  const preview = tab.id === 'gourmet' ? entries : (dedupedPreview.length ? dedupedPreview : basePreview).slice(0, 3)
-  if (!open && !activeAward && deduper && tab.id === tabs.find(item => item.entries.length)?.id) {
-    for (const entry of preview) {
-      if (entry.spot) deduper.claim(entry.spot)
-    }
-  }
+  // 미리보기는 DiscoveryFeed 가 우선순위(상단 NOW → 맛집 탭 → 카페·산책)대로 미리 선점해 둔다.
+  // 여기서 다시 deduper 로 거르면, 아래 섹션이 먼저 가져간 장소 때문에 목록이 비어 fallback 중복이 생긴다.
+  const preview = tab.id === 'gourmet' ? entries : activeAward ? entries.slice(0, 3) : (previews.get(tab.id) ?? []).slice(0, 3)
   const visible = open ? entries.slice(0, shown) : preview
   const choose = (id: string) => { setCur(id); setOpen(false); setShown(PAGE) }
   const chooseAward = (filter: AwardFilter) => {
@@ -538,8 +598,11 @@ function CurationTabs({ tabs, attribution, cityId, feed, actions, rating, openNo
             description="타베로그·미쉐린의 전체 명단은 이용 조건에 따라 공식 페이지에서 확인할 수 있어요."
             action={<a className="btn" href={awardSourceUrl(awardFilter, cityId ?? 'osaka')} target="_blank" rel="noreferrer">공식 선정 명단 보기 ↗</a>} />
         )}
+        {!open && !visible.length && !activeAward && (
+          <p className="discover-tab-note">이 기준의 후보는 위 섹션에서 먼저 소개했어요. 전체보기에서 확인할 수 있어요.</p>
+        )}
         <div className="discover-items discover-ranking" key={tab.id + (open ? '-all' : '-preview')}>{visible.map(entry => entry.node)}</div>
-        {total > 3 && (
+        {(total > 3 || (!preview.length && total > 0)) && (
           <button type="button" className="discover-more" aria-expanded={open}
             onClick={() => { setOpen(value => !value); setShown(PAGE) }}>
             {open ? '접기' : `전체보기 ${total}`}
@@ -577,17 +640,27 @@ export type FeedProps = {
   onPage?: (page: DiscoveryPage) => void
   /** 상단 SNS NOW가 같은 원본을 보여 줄 때 같은 4:5 카드 섹션을 한 번 더 그리지 않는다. */
   hideSocial?: boolean
-  /** 상단 SNS NOW 등과 공유하는 섹션 간 중복 제거기 */
-  deduper?: SpotDeduper
+  /** 상단 SNS NOW 미리보기처럼 피드보다 먼저 노출되는 장소. 이 장소들은 아래 섹션에서 다시 그리지 않는다. */
+  reserved?: DedupSpot[]
+  /** 관광 챕터 뒤, 내 일정 주변 앞에 놓는 쇼핑 요약. */
+  shoppingSummary?: ReactNode
+  /** 앵커로 고른 챕터. 지연 렌더 중이어도 즉시 펼친다. */
+  jumpTarget?: string
 }
 
-/** 챕터별 컴팩트 가로 카로셀(중복 제거 적용). */
-export function DiscoveryFeed({ city, today, rating, openNow, actions, dishes, onDish, restaurantGuide, nearby, plannedCount, courses, areas, live, onPage, hideSocial, deduper }: FeedProps) {
-  const seen = deduper ?? new SpotDeduper()
-  const takeUnique = <T extends { spot: Spot }>(list: readonly T[], previewCount: number): T[] => {
-    const fresh = list.filter(x => !seen.has(x.spot))
-    seen.take(fresh.slice(0, previewCount), x => x.spot, previewCount)
-    return fresh
+/** 챕터별 컴팩트 가로 카로셀(우선순위 1회 노출). */
+export function DiscoveryFeed({ city, today, rating, openNow, actions, dishes, onDish, restaurantGuide, nearby, plannedCount, courses, areas, live, onPage, hideSocial, reserved, shoppingSummary, jumpTarget }: FeedProps) {
+  // 앵커 이동은 화면 위쪽 챕터들의 높이가 바뀌면 목적지를 놓친다.
+  // 사용자가 직접 이동을 요청한 경우에만 모든 지연 챕터를 먼저 펼쳐 높이를 고정한다.
+  const forceAll = Boolean(jumpTarget)
+  // 렌더마다 새 인스턴스를 만든다. 공유 인스턴스를 쓰면 StrictMode 재렌더에서 앞 섹션이 이미
+  // 장소를 선점해 목록이 비어 버린다. 대신 상단에서 먼저 보인 장소만 reserved 로 받아 채운다.
+  const seen = new SpotDeduper()
+  for (const spot of reserved ?? []) seen.claim(spot)
+  const takeUnique = <T extends { spot: Spot }>(list: readonly T[]): T[] => {
+    const out: T[] = []
+    for (const item of list) if (seen.claim(item.spot)) out.push(item)
+    return out
   }
   const sections = editorialOf(city.id)
   const bySuffix = (suffix: string) => sections.find(s => s.id === city.id + '-' + suffix)
@@ -601,9 +674,9 @@ export function DiscoveryFeed({ city, today, rating, openNow, actions, dishes, o
   const dbCards = (category: DiscoveryCategory) => (liveByCategory.get(category)?.items ?? [])
     .map(item => ({ spot: toSpot(item), reason: item.reason }))
   const dbNew = dbCards('new'), dbTrending = dbCards('trending'), dbSns = dbCards('sns')
-  const opening = takeUnique((dbNew.length ? dbNew : ranked(bySuffix('new'))) as any, 5)
-  const recent = takeUnique((dbTrending.length ? dbTrending : ranked(bySuffix('recent'))) as any, 5)
-  const social = !hideSocial ? takeUnique((dbSns.length ? dbSns : ranked(bySuffix('clips'))) as any, 6) : []
+  const opening = takeUnique((dbNew.length ? dbNew : ranked(bySuffix('new'))) as any)
+  const recent = takeUnique((dbTrending.length ? dbTrending : ranked(bySuffix('recent'))) as any)
+  const social = !hideSocial ? takeUnique((dbSns.length ? dbSns : ranked(bySuffix('clips'))) as any) : []
   const entryOf = (item: DiscoveryItem): TabEntry => {
     const spot = toSpot(item)
     const awards = item.awards ?? (item.award ? [item.award] : [])
@@ -652,22 +725,36 @@ export function DiscoveryFeed({ city, today, rating, openNow, actions, dishes, o
         previewKeys: items.slice(0, 3).map(x => x.spot.key),
       }
     })
+  // 맛집 탭 미리보기를 아래 섹션보다 먼저 선점한다. 탭을 바꿔도 같은 장소가 두 번 보이지 않게
+  // 탭별 최대 3곳을 우선순위대로 확보하고, CurationTabs 는 이 결과만 그린다.
+  const tabPreviews = new Map<string, TabEntry[]>()
+  const tabReserved = new Map<string, DedupSpot>()
+  for (const tab of tabs) {
+    if (!tab.entries.length) continue
+    const base = tab.previewKeys?.length ? tab.entries.filter(entry => tab.previewKeys?.includes(entry.key)) : tab.entries
+    // 탭끼리는 동시에 보이지 않으므로 위에서 이미 보여 준 장소만 제외하고 3곳을 채운다.
+    const picked = base.filter(entry => !entry.spot || !seen.has(entry.spot)).slice(0, 3)
+    tabPreviews.set(tab.id, picked)
+    for (const entry of picked) if (entry.spot) tabReserved.set(entry.spot.key, entry.spot)
+  }
+  // 어떤 탭을 골라도 아래 섹션과 겹치지 않도록, 탭 미리보기 장소 전체를 아래 섹션에서 제외한다.
+  for (const spot of tabReserved.values()) seen.claim(spot)
   const general = (kind: Spot['kind']) => spotsOf(city.id, [kind]).map(spot => ({ spot, reason: DISCOVERY_EVIDENCE[spot.key]?.reason }))
-  const cafes = takeUnique(general('cafe'), 5)
-  const desserts = takeUnique(general('dessert'), 5)
-  const walk = takeUnique(ranked(bySuffix('walk')), 5)
+  const cafes = takeUnique(general('cafe'))
+  const desserts = takeUnique(general('dessert'))
+  const walk = takeUnique(ranked(bySuffix('walk')))
   // 쇼핑: 편집 섹션 순서 + 나머지 쇼핑 장소. 최근 120일 독립 매체의 쇼핑 소개가 있을 때만 '뜨는 쇼핑'이라 부른다.
   const shopSection = bySuffix('shopping')
   const shopKeys = new Set(shopSection?.keys ?? [])
-  const shops = takeUnique([...ranked(shopSection), ...general('shopping').filter(x => !shopKeys.has(x.spot.key))], 5)
+  const shops = takeUnique([...ranked(shopSection), ...general('shopping').filter(x => !shopKeys.has(x.spot.key))])
   const hotShop = (ranked(shopSection) as any[]).some(({ spot }: { spot: Spot }) => DISCOVERY_EVIDENCE[spot.key]?.sources?.some((s: any) => {
     const age = s.publishedAt ? daysSince(s.publishedAt, today) : NaN
     return s.topic === 'shopping' && s.kind !== 'official' && age >= 0 && age <= 120
   }))
   const now = SEASON_OF_MONTH[Number(today.slice(5, 7)) - 1]
   const season = takeUnique(ranked(bySuffix('season')).sort((a, b) =>
-    Number(DISCOVERY_EVIDENCE[b.spot.key]?.season === now) - Number(DISCOVERY_EVIDENCE[a.spot.key]?.season === now)), 5)
-  const dedupNearby = takeUnique(nearby, 5)
+    Number(DISCOVERY_EVIDENCE[b.spot.key]?.season === now) - Number(DISCOVERY_EVIDENCE[a.spot.key]?.season === now)))
+  const dedupNearby = takeUnique(nearby)
 
   return (
     <div className="discover-feed">
@@ -690,9 +777,9 @@ export function DiscoveryFeed({ city, today, rating, openNow, actions, dishes, o
         </DiscoveryShelf>}
       </Chapter>}
 
-      {(restaurantGuide || tabs.some(t => t.entries.length) || dishes.length > 0) && <Lazy id="discover-eat" force={false}>
+      {(restaurantGuide || tabs.some(t => t.entries.length) || dishes.length > 0) && <Lazy id="discover-eat" force={forceAll}>
         <Chapter id="discover-eat" kicker="EAT" title="믿고 가는 맛집">
-          <CurationTabs tabs={tabs} cityId={city.id} feed={live} actions={actions} rating={rating} openNow={openNow} deduper={seen} onPage={onPage} restaurantGuide={restaurantGuide}
+          <CurationTabs tabs={tabs} previews={tabPreviews} cityId={city.id} feed={live} actions={actions} rating={rating} openNow={openNow} onPage={onPage} restaurantGuide={restaurantGuide}
             attribution={live?.attribution} />
           <DiscoveryShelf title={`${city.name}에서 꼭 먹어볼 음식`} criteria="음식을 선택해 대표 맛집 후보와 주변 검색을 확인하세요" layout="rail" preview={6} wide>
             {dishes.map(d => (
@@ -707,7 +794,7 @@ export function DiscoveryFeed({ city, today, rating, openNow, actions, dishes, o
         </Chapter>
       </Lazy>}
 
-      {(cafes.length + desserts.length) > 0 && <Lazy id="discover-cafe" force={false}>
+      {(cafes.length + desserts.length) > 0 && <Lazy id="discover-cafe" force={forceAll}>
         <Chapter id="discover-cafe" kicker="CAFE" title="카페와 디저트">
           <DiscoveryShelf title="분위기 좋은 감성 카페" criteria="공식 가이드·매장 정보로 고른 카페" basis="일반 추천" layout="rail" preview={5} wide>
             {cafes.map(card('rail'))}
@@ -718,7 +805,7 @@ export function DiscoveryFeed({ city, today, rating, openNow, actions, dishes, o
         </Chapter>
       </Lazy>}
 
-      {(walk.length + shops.length + season.length) > 0 && <Lazy id="discover-walk" force={false}>
+      {(walk.length + shops.length + season.length) > 0 && <Lazy id="discover-walk" force={forceAll}>
         <Chapter id="discover-walk" kicker="WALK" title="걷고, 보고, 사기">
           <DiscoveryShelf title="큰길에서 한 블록, 숨은 명소" criteria="관광청·공식 가이드에 소개된 동네 명소" basis="일반 추천" layout="rail" preview={5} wide>
             {walk.map(card('rail'))}
@@ -734,15 +821,17 @@ export function DiscoveryFeed({ city, today, rating, openNow, actions, dishes, o
         </Chapter>
       </Lazy>}
 
-      <Lazy id="discover-mine" force={false}>
+      {shoppingSummary}
+
+      <Lazy id="discover-mine" force={forceAll}>
         <Chapter id="discover-mine" kicker="MY TRIP" title="내 일정에 맞춰">
           {dedupNearby.length > 0
-            ? <DiscoveryShelf title="내 일정 주변" criteria="등록한 장소에서 직선 1.6km 이내 · 가까운 순" layout="rail" preview={5} wide>
+            ? <DiscoveryShelf id="discover-nearby" title="내 일정 주변" criteria="등록한 장소에서 직선 1.6km 이내 · 가까운 순" layout="rail" preview={5} wide>
                 {dedupNearby.map(({ spot, from, meters }, i) => <DiscoveryCard key={spot.key} spot={spot} variant="rail" rank={i + 1}
                   rating={rating(spot)} openNow={openNow?.(spot)} {...actions}
                   reason={`${from}에서 약 ${meters < 1000 ? Math.round(meters / 10) * 10 + 'm' : (meters / 1000).toFixed(1) + 'km'}`} />)}
               </DiscoveryShelf>
-            : <section className="discover-section discover-empty-nearby is-wide">
+            : <section id="discover-nearby" className="discover-section discover-empty-nearby is-wide">
                 <h3>내 일정 주변</h3>
                 <p>{plannedCount ? '좌표가 있는 일정 주변 1.6km 안에서 추천 장소를 찾지 못했어요.' : '장소를 일정에 담으면 가까운 추천 장소를 보여드려요.'}</p>
               </section>}

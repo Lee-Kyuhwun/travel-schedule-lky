@@ -155,16 +155,6 @@ export function Sheet(p: Props) {
   // 선택 일차가 범위를 벗어나지 않게 상한을 자름 (Math.min)
   const day = Math.min(p.day, trip.days.length - 1)
 
-  // useEffect: 마운트 시 실행되는 콜백 (@PostConstruct), return 함수는 정리 (@PreDestroy). 의존성 [close]가 바뀔 때만 재실행
-  useEffect(() => {
-    // ESC 키를 누르면 시트를 닫는 키보드 리스너 (람다)
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') close() }
-    // 전역 keydown 이벤트 리스너 등록
-    addEventListener('keydown', onKey)
-    // 정리(cleanup): 컴포넌트가 사라질 때 리스너 제거 (메모리 누수 방지)
-    return () => removeEventListener('keydown', onKey)
-  }, [close])
-
   // 하위 컴포넌트에 내려줄 공유 컨텍스트 객체 (DI로 주입하는 서비스 묶음과 유사)
   const c: Ctx = {
     // 부모 props와 계산된 값을 필드로 채움
@@ -185,7 +175,7 @@ export function Sheet(p: Props) {
   // JSX 반환: HTML과 비슷한 문법의 화면 정의 (템플릿 엔진 뷰)
   return (
     // <aside> 루트 요소: className은 HTML의 class, peek이면 ' peek' 클래스를 덧붙임 (삼항 연산자)
-    <BottomSheet label={TITLES[mode.type]} peek={p.peek}>
+    <BottomSheet label={TITLES[mode.type]} peek={p.peek} onClose={close}>
       {/* 헤더 영역 */}
       <header className="sheet-head">
         {/* 모드에 맞는 제목 출력 */}

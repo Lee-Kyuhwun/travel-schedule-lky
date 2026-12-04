@@ -1,8 +1,8 @@
 ---
 title: 오프라인·장애 대응 UX (여행 중 네트워크 단절)
 type: concept
-updated: 2026-12-01
-sources: [src/lib/offlineCache.ts, src/store.ts, src/App.tsx, src/proxy.ts, src/app/PwaRegister.tsx, public/sw.js, public/offline.html, src/lib/placeSnapshotCache.ts, src/VectorMap.tsx, src/TripHome.tsx, tests/e2e/offline-cache.spec.ts, tests/e2e/google-offline.spec.ts]
+updated: 2026-12-03
+sources: [src/lib/offlineCache.ts, src/store.ts, src/App.tsx, src/proxy.ts, src/app/PwaRegister.tsx, public/sw.js, public/offline.html, src/lib/placeSnapshotCache.ts, src/GoogleMap.tsx, src/MapView.tsx, src/lib/mapFallback.ts, src/TripHome.tsx, tests/e2e/offline-cache.spec.ts, tests/e2e/google-offline.spec.ts, docs/PROJECT_ARCHITECTURE.md]
 ---
 
 # 오프라인·장애 대응 UX
@@ -20,7 +20,7 @@ sources: [src/lib/offlineCache.ts, src/store.ts, src/App.tsx, src/proxy.ts, src/
 | Service Worker | `public/sw.js`가 **캐시 없이 통과** | 오프라인 내비게이션 불가 |
 | 장소 스냅샷 | `placeSnapshotCache` 메모리 Map(새로고침 시 소멸) | 좌표·이름이 오프라인에서 사라짐 |
 | 동기화 | `store.update()` 즉시 반영 → 0.4초 뒤 `pushDiff` → 실패 시 DB 재조회·롤백 | 쓰기 충돌 해결 없음(마지막 저장 승리) |
-| 지도 | Google Maps JavaScript API (2026-12-01 복구). MapLibre/OpenFreeMap은 삭제 | Google SDK 장애 시 오류 안내, 일정 목록 유지, Provider 자동 전환 없음 |
+| 지도 | Google Maps JavaScript API (2026-12-01 복구). MapLibre/OpenFreeMap은 삭제 | 로딩/오류/빈 상태 분리, SDK 장애 시 원인·재시도·목록 계속·외부 지도, Provider 자동 전환 없음 (2026-12-03) |
 | 수집 피드 | `/api/v1/discovery` 실패 시 `discovery=null` → 정적 추천으로 폴백 | 화면을 비우지 않음 |
 
 **결론:** 읽기 캐시(IndexedDB)와 오프라인 내비게이션 안전망만 보완하면 되고, 동기화 구조는 바꾸지 않는다.
@@ -67,10 +67,13 @@ sources: [src/lib/offlineCache.ts, src/store.ts, src/App.tsx, src/proxy.ts, src/
 |---|---|---|
 | Google API 한도 초과 | 저장 일정·좌표·메모 유지, 상세의 사진·평점만 숨김 | 기존 `google-offline.spec.ts` 429/403·POI 테스트 **통과**(이번 회귀 15/15) |
 | Supabase 응답 실패 | 마지막 저장본을 읽기 전용으로 표시(`status=offline`) | 신규 E2E **통과** (`**/rest/v1/**` abort) |
-| 지도 타일 서버 장애 | 지도 컨테이너·저장 마커 유지, “지도 배경을 불러오지 못했어요” 안내 | 신규 E2E **통과** (`tiles.openfreemap.org` abort) |
+| 지도 SDK 로딩 실패 | 로딩 스피너 → 오류 카드(원인·재시도·일정 목록 계속·외부 지도), 일정 목록 유지 | 2026-12-03 게스트 390×844에서 403·재시도 요청 1→2회·목록 포커스 확인. 2026-12-03 `google-offline.spec.ts` 1/1로 403·429·network abort까지 확인 |
 | 외부 콘텐츠 수집 실패 | `/api/v1/discovery` 실패 → 정적 추천 피드, 로딩 문구 제거 | 신규 E2E **통과** |
 | 인터넷 연결 끊김 | 오프라인 재시작 → `/offline.html` 이 IndexedDB 저장본 표시 | 신규 E2E **통과** (오프라인 reload) |
 | 매우 느린 모바일 네트워크 | 기존 요청 병합·60초 캐시·10초 타임아웃으로 대기 | **미측정** (스로틀링 E2E 없음) |
+
+지도 SDK가 로드된 뒤 마커 생성 중 예외가 나는 경우도 2026-12-03에 격리했다. 마커 effect 예외가 앱 전체를
+언마운트하지 않고 지도만 오류 카드로 바뀌며, 오류 카드보다 위에 열린 장소 상세 카드는 닫을 수 있다.
 
 ## 4. 데이터 격리·충돌·캐시 정책
 

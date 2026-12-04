@@ -1,8 +1,8 @@
 ---
 title: 일정 장소 일차 이동
 type: feature
-updated: 2026-11-28
-sources: [src/Editor.tsx, src/Sheet.tsx, src/logic.ts, src/logic.test.ts, src/styles.css, src/Cover.tsx, src/store.ts, src/lib/db.ts, supabase/migrations/20261128130000_shopping_taxfree.sql]
+updated: 2026-12-03
+sources: [src/Editor.tsx, src/Sheet.tsx, src/logic.ts, src/logic.test.ts, src/optimizer.ts, src/styles.css, src/Cover.tsx, src/store.ts, src/lib/db.ts, tests/e2e/plan-actions.spec.ts, tests/e2e/audit-responsive.spec.ts, docs/ui-ux-audit/STATUS.md, supabase/migrations/20261128130000_shopping_taxfree.sql]
 ---
 
 # 일정 장소 일차 이동
@@ -13,6 +13,12 @@ sources: [src/Editor.tsx, src/Sheet.tsx, src/logic.ts, src/logic.test.ts, src/st
 - `선택` 모드에서 여러 항목을 고르면 목록 위에 일괄 이동 바가 나타난다. 선택 항목이 이미 들어 있지 않은 일차만 대상으로 보여 주고, 한 번에 옮긴다.
 - `전체` 보기에서 다른 일차 카드 위로 드롭해도 그 일차 끝으로 이동한다. HTML5 드래그 앤 드롭은 마우스·데스크톱 중심이므로 터치·폴더블에서는 메뉴와 일괄 이동을 쓴다.
 - 이동 직후 `장소 N개를 X일차로 옮겼어요` 배너와 `실행 취소`를 보여 준다. 특정 일차를 보고 있었다면 대상 일차 탭으로 전환해 옮긴 항목을 바로 보여 준다.
+
+## 더보기 통합 액션 (2026-12-03)
+- 같은 메뉴 위에 `메모`·`지도 보기`·`삭제`를 추가했다. 메모는 기존 `ItemEdit` 시트를, 지도 보기는 `coord`와 `setFocus`를, 삭제는 `up()`을 재사용한다.
+- `지도 보기`는 좌표가 없으면 일정을 바꾸지 않고 안내만 한다. `삭제`는 해당 항목만 지우고 `일정에서 삭제했어요`를 보여 준다.
+- 다음 구간 거리 옆에 `estimateLeg(..., 'mixed')` 기반 `약 N분`을 표시한다. 경로 API를 새로 호출하지 않으며 직선 추정임을 `약`으로 밝힌다.
+- 390px에서 44px 액션 4개가 카드 폭을 빼앗지 않도록 카드 아래로 내렸고, 제목 폭 296px·axe 위반 0을 확인했다. 전체 상태는 [감사 후속](ui-ux-audit-2026-12.md)에 있다.
 
 ## 데이터 방식
 - `Trip.days`는 `Item[][]`이고 장소는 `{ id, kind: 'place', placeId, alias?, time?, stay?, memo? }`이다. `moveItemsToDay(days, ids, to)`가 **기존 Item 객체를 그대로** 원래 일차에서 빼 대상 일차 끝에 붙인다. 새 장소 조회·새 행 생성·필드 복사가 없으므로 별칭·메모·방문 시간·체류 시간·Place ID가 유지된다.
@@ -44,6 +50,8 @@ sources: [src/Editor.tsx, src/Sheet.tsx, src/logic.ts, src/logic.test.ts, src/st
 - `src/logic.ts`: `MoveResult`, `moveItemsToDay`
 - `src/logic.test.ts`: 이동·중복·보존 테스트
 - `src/Editor.tsx`: 더보기 메뉴, 일괄 이동 바, 실행 취소, 전체 보기 드롭
+- `src/optimizer.ts`: 기존 `estimateLeg` 재사용
 - `src/Sheet.tsx`: 수정 시트 중복 가드
 - `src/Cover.tsx`: `I.more`
-- `src/styles.css`: `.move-menu`, `.bulk-move`, `.move-undo`, `.move-notice`, 4열 액션
+- `src/styles.css`: `.move-menu`, `.move-actions`, `.bulk-move`, `.move-undo`, `.move-notice`, 카드 한 열·좁은 화면 액션 배치
+- `src/ui-system.css`: `.leg-time`, `.move-actions`, `.move-menu-sub`, 오류 원인 대비

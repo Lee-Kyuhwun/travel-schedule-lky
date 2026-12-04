@@ -152,18 +152,20 @@ Tailwind는 이 프로젝트에 도입되어 있지 않으므로 새 의존성�
 
 | 컴포넌트 | 규칙 | 금지 |
 | --- | --- | --- |
-| `Button` | default(회색 보조), primary(파란 pill, 46px), strong(검정 pill), ghost, danger, glass. 최소 44px | 그라데이션 버튼, 3개 이상 색상 동시 사용, 아이콘만 있는데 accessible name 없음 |
+| `Button` | default(회색 보조), primary(파란 pill, 46px), secondary(흰 면+action 테두리), strong(검정 pill), ghost(면·테두리 없음), danger, glass. 최소 44px | 그라데이션 버튼, 3개 이상 색상 동시 사용, 아이콘만 있는데 accessible name 없음 |
 | `Header` | 뒤로 + 제목 + 개수 pill + actions. 44px 높이, 흰 배경, 하단 1px | 화면마다 다른 제목 크기·정렬, 그림자 헤더 |
 | `BottomNavigation` | 4~5개 항목, 아이콘 21px+라벨 11px, active는 action ink, 600px+에서 rail | 6개 이상, active에 보라/주황, 화면별 별도 nav 마크업 |
 | `SectionTitle` | h2 + 보조 설명 + 오른쪽 액션(전체보기). 아래 1px | 섹션마다 제목 크기 18/22/26 혼용 |
 | `PlaceCard` | 48px 미디어 + 이름 1줄 + 메타 muted 1줄 + 선택 시 soft blue | 과한 그림자, 20px+ 라운드, 정보 없는 빈 줄 |
 | `PlaceList` | 세로 목록, 행 사이 1px, 12px 간격 | 카드마다 다른 divider/배경 |
-| `FilterChip` | 40px pill, 기본 흰/회색 테두리, active soft blue+action ink+brand border | active를 검정/보라/오렌지로, 3D 그림자 |
+| `FilterChip` | 44px pill(터치 목표), 기본 흰/회색 테두리, active soft blue+action ink+brand border | active를 검정/보라/오렌지로, 3D 그림자 |
 | `SearchInput` | 52px, 돋보기, clear 버튼, focus 3px wash | 검색창마다 다른 높이·아이콘 위치 |
 | `Modal` | 네이티브 dialog, 16px 반경, overlay, Esc/배경 클릭 닫기 | div로 포커스 가두기를 직접 구현 |
 | `BottomSheet` | 상단 12px, handle, max 76dvh, 모바일 전용. 840px+는 패널/모달 | 시트를 카드처럼 띄우기, 중첩 시트 3단 |
 | `Toast` | action soft 배경, 1px, 13px, role=status, 닫기 | 5초 이상 고정, 화면 중앙 팝업 |
-| `EmptyState` | 중앙 정렬, 13~15px, 다음 행동 1개 | 일러스트 남발, 오류를 빈 상태로 숨기기 |
+| `Badge` | tonal badge(neutral/action/success/warning/danger), 26px, 짧은 상태 라벨만 | 긴 문장·임의 hex·본문 대체 |
+| `EmptyState` | 중앙 정렬, 13~15px, 다음 행동 1개(primary CTA) | 일러스트 남발, 오류를 빈 상태로 숨기기, CTA 여러 개 |
+| `ErrorState` | `EmptyState` + `role=alert`, 원인 설명 + 재시도 CTA 1개 | 원문 429/스택 노출, 오류를 빈 결과로 표시 |
 
 버튼 변형은 primary 1개를 원칙으로 한다. 한 화면에 primary가 3개 이상이면 정보 위계를 다시 본다.
 아이콘은 `src/Cover.tsx`의 `I` 세트만 쓰고, 새 아이콘 라이브러리를 추가하지 않는다.
@@ -192,6 +194,9 @@ Tailwind는 이 프로젝트에 도입되어 있지 않으므로 새 의존성�
 ### 4.4 편집 화면(#/plan)
 - 하단 시트로 장소/일정 카드 편집, 지도 위 카드·마커로 선택 동기화.
 - 일차는 `전체` 드래그·이차 이동·최적화 대화로 관리한다.
+- 카드의 `더보기`는 `메모`·`지도 보기`·`삭제`와 다른 일차 이동을 한 메뉴에 둔다. 삭제는 해당 항목만 대상으로 하고 결과를 안내한다.
+- 다음 장소 구간은 `직선 140m · 약 2분`처럼 거리와 직선 기반 추정 시간을 함께 보여 준다. 경로 API를 추가 호출하지 않는다.
+- 599px 이하와 480px 이하 목록 열에서는 44px 액션을 카드 아래로 내려 제목이 한 글자씩 끊기지 않게 한다.
 
 ### 4.5 보관함(#/vault)
 - ≥840px에서 지도+목록 2단, 아래는 단일 열.

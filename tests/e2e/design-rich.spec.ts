@@ -312,6 +312,54 @@ test('axe WCAG 2.2 AA: 로그인과 실제 콘텐츠 주요 화면에 390/1280 �
   }
 })
 
+test('일정 편집 시트는 열릴 때 포커스를 받고 Esc로 닫으면 연 버튼으로 돌아간다', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await openFixture(page, `/trip/${DESIGN_TRIP_ID}/plan`)
+  const trigger = page.locator('.day li').filter({ has: page.locator('.card:not(.memo)') }).first().getByRole('button', { name: '수정' })
+  await trigger.focus()
+  await trigger.click()
+  const sheet = page.locator('aside.sheet')
+  await expect(sheet).toBeVisible()
+  await expect(sheet.getByRole('button', { name: '닫기' })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(sheet).toBeHidden()
+  await expect(trigger).toBeFocused()
+})
+
+test('주요 터치 컨트롤은 390px에서 44px 이상이다', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  for (const route of ['/vault', `/trip/${DESIGN_TRIP_ID}/plan`] as const) {
+    await openFixture(page, route)
+    const undersized = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.btn, .icon, [role="tab"], .vault-chips button, .shortcuts button, .trip-acts .btn, .acts button')]
+      .filter(element => element.getClientRects().length > 0)
+      .map(element => ({ label: (element.textContent || element.getAttribute('aria-label') || '').trim().slice(0, 40), height: Math.round(element.getBoundingClientRect().height) }))
+      .filter(({ height }) => height < 44))
+    expect(undersized, `${route} 44px 미만`).toEqual([])
+  }
+})
+
+test('200% 확대 상당(640 CSS px·DPR 2)에서 주요 화면이 넘치지 않는다', async ({ browser }) => {
+  const context = await browser.newContext({
+    viewport: { width: 640, height: 450 },
+    deviceScaleFactor: 2,
+    locale: 'ko-KR',
+    serviceWorkers: 'block',
+    reducedMotion: 'reduce',
+  })
+  const page = await context.newPage()
+  await page.clock.setFixedTime(new Date('2026-11-30T03:00:00Z'))
+  await installFixture(page)
+  try {
+    for (const route of ['/trip/design-trip-osaka-5d', `/trip/${DESIGN_TRIP_ID}/plan`, '/vault', '/explore'] as const) {
+      await openFixture(page, route)
+      expect(await page.evaluate(() => window.devicePixelRatio)).toBe(2)
+      expect(await overflowOf(page), `${route} 200% 상당`).toBeLessThanOrEqual(0)
+    }
+  } finally {
+    await context.close()
+  }
+})
+
 test('convini 상세 모달은 포커스를 가두고 Esc로 닫으면 연 카드로 돌려준다', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await openFixture(page, `/trip/${DESIGN_TRIP_ID}/convini`)

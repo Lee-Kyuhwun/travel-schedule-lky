@@ -58,7 +58,7 @@ function ProductPhoto({ product, large = false }: { product: ConviniProduct; lar
   )
 }
 
-function Badge({ product }: { product: ConviniProduct }) {
+function ProductBrand({ product }: { product: ConviniProduct }) {
   return (
     <span className={`cv-brand cv-brand-${product.brand}`}>
       {BRAND_LABEL[product.brand]}
@@ -80,7 +80,7 @@ function ProductCard({ product, trip, onOpen, onQuickAdd }: {
       <button type="button" className="cv-card-open" onClick={onOpen}>
         <ProductPhoto product={product} />
         <div className="cv-card-body">
-          <div className="cv-card-meta"><Badge product={product} /><span>{categoryOf(product.category)?.label}</span></div>
+          <div className="cv-card-meta"><ProductBrand product={product} /><span>{categoryOf(product.category)?.label}</span></div>
           <h4>{product.ko}</h4>
           <p className="cv-ja" lang="ja">{product.ja}</p>
           <div className="cv-price">
@@ -160,7 +160,7 @@ export function ConviniHome({ trip, update, onOpenGuide, onOpenShopping }: {
           <Button onClick={() => { location.hash = `#/trip/${trip.id}/japan-shopping/convenience` }}>편의점 상품 더 보기</Button>
           <Button onClick={() => { location.hash = `#/trip/${trip.id}/japan-shopping` }}>일본 쇼핑 목록</Button>
           <DogamLink />
-          <Button onClick={onOpenShopping}>내 사올 것 {trip.shopping.length}</Button>
+          <Button onClick={onOpenShopping}>사올 것 {trip.shopping.length}</Button>
         </div>
       </div>
 
@@ -259,7 +259,7 @@ export function ConviniGuide({ trip, update, initialTheme, initialBrand, onBack,
         </div>
         <div className="cv-guide-actions">
           <DogamLink />
-          <Button variant="strong" className="cv-shopping-link" onClick={onOpenShopping}>내 사올 것 {trip.shopping.length}</Button>
+          <Button variant="strong" className="cv-shopping-link" onClick={onOpenShopping}>사올 것 {trip.shopping.length}</Button>
         </div>
       </header>
 
@@ -373,7 +373,7 @@ function ProductDialog({ product, trip, update, onClose, onOpenShopping }: {
         <IconButton label="닫기" className="cv-dialog-close" onClick={onClose}><Icon d={I.close} /></IconButton>
         <ProductPhoto product={product} large />
         <div className="cv-dialog-head">
-          <div className="cv-card-meta"><Badge product={product} /><span>{categoryOf(product.category)?.label}</span></div>
+          <div className="cv-card-meta"><ProductBrand product={product} /><span>{categoryOf(product.category)?.label}</span></div>
           <h2>{product.ko}</h2>
           <p className="cv-ja" lang="ja">{product.ja}</p>
           <Button className="cv-copy" onClick={() => void copyJa()}><Icon d={I.copy} size={16} />일본어 상품명 복사</Button>

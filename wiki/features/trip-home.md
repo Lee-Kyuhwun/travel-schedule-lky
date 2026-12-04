@@ -1,14 +1,31 @@
 ---
 title: 여행 홈 (여행 선택 후 첫 화면)
 type: feature
-updated: 2026-12-01
-sources: [src/TripDiscovery.tsx, src/SnsTrend.tsx, src/discoverySocial.ts, supabase/migrations/20261130120000_discovery_social_integrity.sql, tests/e2e/sns-trend.spec.ts, src/discoveryEvidence.ts, src/discoveryPlaceIds.ts, src/discoveryPhotos.ts, src/trend.ts, tests/e2e/trip-discovery.spec.ts, src/TripHome.tsx, src/hotpepper.ts, src/hotpepper.test.ts, src/curation.ts, src/curation.test.ts, src/lib/curatedPlace.ts, src/lib/discovery.ts, src/app/api/v1/discovery/route.ts, supabase/migrations/20261129120000_discovery_pipeline.sql, supabase/migrations/20261129123000_discovery_rederive.sql, scripts/collect-discovery.mjs, scripts/curate-discovery.mjs, supabase/migrations/20261128120000_curated_place_ids.sql, src/App.tsx, src/Editor.tsx, src/Explore.tsx, src/Sheet.tsx, src/places.ts, src/googleUsage.ts, src/usageLimits.ts, src/cities.ts, src/styles.css, src/convini.ts, src/ConviniScreen.tsx, src/awards.ts, src/awards.test.ts, src/discoveryBuild.ts, src/discovery.test.ts, tests/e2e/award-filters.spec.ts, data/curation/sources/michelin-2026-ja.json, data/curation/verified-award-2026-11.json]
+updated: 2026-12-03
+sources: [src/TripDiscovery.tsx, src/SnsTrend.tsx, src/discoverySocial.ts, supabase/migrations/20261130120000_discovery_social_integrity.sql, tests/e2e/sns-trend.spec.ts, src/discoveryEvidence.ts, src/discoveryPlaceIds.ts, src/discoveryPhotos.ts, src/trend.ts, tests/e2e/trip-discovery.spec.ts, tests/e2e/trip-discovery-phase3.spec.ts, src/TripHome.tsx, src/TripStatusPanel.tsx, src/hotpepper.ts, src/hotpepper.test.ts, src/curation.ts, src/curation.test.ts, src/lib/curatedPlace.ts, src/lib/discovery.ts, src/app/api/v1/discovery/route.ts, supabase/migrations/20261129120000_discovery_pipeline.sql, supabase/migrations/20261129123000_discovery_rederive.sql, scripts/collect-discovery.mjs, scripts/curate-discovery.mjs, supabase/migrations/20261128120000_curated_place_ids.sql, src/App.tsx, src/Editor.tsx, src/Explore.tsx, src/Sheet.tsx, src/places.ts, src/googleUsage.ts, src/usageLimits.ts, src/cities.ts, src/styles.css, src/ui-system.css, src/convini.ts, src/ConviniScreen.tsx, src/awards.ts, src/awards.test.ts, src/discoveryBuild.ts, src/discovery.test.ts, tests/e2e/award-filters.spec.ts, tests/e2e/japan-shopping.spec.ts, data/curation/sources/michelin-2026-ja.json, data/curation/verified-award-2026-11.json]
 ---
 
 # 여행 홈 (여행 선택 후 첫 화면)
 
 여행을 고르면 지도 대신 **여행 홈**이 먼저 보인다. 지도와 일정 편집은 하단 내비(넓은 화면에서는 왼쪽 레일)의 `일정`·`탐색`·`여행 도구` 로 들어간다.
 데이터 출처를 고른 이유와 UI 참고 자료는 [추천 장소 데이터 소스와 UI 레퍼런스](../concepts/recommendation-data-sources.md)에 있다.
+
+## 트리플 수준 UX 리팩토링 (2026-12-03)
+
+- **내비게이션**: `HOME_CATS`를 `전체·맛집·카페·관광·편의점·쇼핑` 6개로 줄여 390px에서도 한 줄에 들어간다. 하단 `여행 메뉴` 5개(홈/일정/탐색/저장/도구)를 1차 축으로 두고, 커버의 `일정` CTA를 없애 `내 일정 보기`·`오늘의 일정` 중복을 정리했다. 상태 패널은 커버 위로 올려 여행 중 오늘 정보가 먼저 보이게 했다.
+- **발견 피드**: NOW·EAT·CAFE·WALK 섹션을 가로 스크롤 레일(미리보기 5~6개)로 유지하고, 섹션마다 `전체보기 N →`로 펼친다. 중복은 렌더마다 새 `SpotDeduper`를 만들어 상단 SNS 미리보기만 `reserved`로 seed하고, EAT 탭 미리보기를 아래 섹션보다 먼저 선점한 뒤 카페·산책 섹션이 나머지를 가져가는 순서로 제거했다. 같은 `placeId`가 두 번 나오지 않는다.
+- **카드**: 썸네일(없으면 카테고리 아이콘 타일) → 한글명 · 일본어 원명 + `복사` → 권역·카테고리 · Google 평점·리뷰 수·기준일 → 대표 메뉴 ¥가격 · 영업/휴무 · 예약 배지 순서로 정리했다. 내부 편집·면책 문구는 카드 하단 접힌 `정보 출처`로 내렸다. 하트 `저장` + `+ 일정 추가` 두 액션만 남겼고, 추가 모달은 `내가 저장한 장소` 탭을 최상단에 둔다(기존 `Sheet`).
+- **검증**: `npm run check` 294/294(design 11/0/0, map 10/0/0, tsc 0), `npm run build` 성공. 390×844·1280×900에서 6개 카테고리 한 줄, 상태 패널 선행, 카드 3줄 정보·`정보 출처`, NOW/EAT 중복 0(오사카 15장 기준), 가로 넘침 0을 확인했다. 1280px 레일 카드는 5~6개가 보이도록 22% 폭을 쓴다.
+- **한계**: 로그인 사용자의 기존 여행 데이터는 수정·검증하지 않았고 게스트 세션으로 확인했다. 실제 폴더블·Safari는 미검증이다.
+
+### 메인·추천 콘텐츠 빠른 탐색 (Phase 3, 2026-12-03)
+
+- **상단 요약**: `TripStatusPanel`이 여행 전·중·미정에 `일정 n곳`과 `장소 추가` primary CTA를 함께 보여 준다. 여행 후에는 기록을 유지하면서 `전체 일정 보기`로 바뀐다. 앵커 내비는 검색 헤더 아래에 sticky로 붙고 모바일 `top:118px`, 600px 이상 `top:69px`로 기존 mast 높이에 맞춘다.
+- **6개 앵커**: `발견·맛집·카페·관광·쇼핑·내 일정 주변`을 `DISCOVER_ANCHORS`로 두고, SPA 해시 라우터를 깨지 않도록 `href` 이동은 막은 채 `scrollIntoView`만 쓴다. 클릭하면 지연 챕터를 모두 펼쳐 높이를 고정한 뒤 즉시 이동하고, 240/600ms에 한 번 더 위치를 맞춘다. `내 일정 주변`은 카드가 없어도 `#discover-nearby` 빈 상태로 이동한다. 전체보기로 카드가 늘어나도 현재 `aria-current` 섹션은 유지된다.
+- **쇼핑**: `WALK` 뒤·`MY TRIP` 앞에 `내 사올 것` 요약(구매 완료 n/전체 n, 남은 금액, 4개 미리보기)을 두고, 전체 상품은 `#/trip/<id>/japan-shopping` 도구로 보낸다. `전체` 홈에서는 편의점 전체 상품을 펼치지 않고 4개 미리보기만 남긴다. `편의점` 카테고리는 기존 `ConviniHome` 전체를 유지한다.
+- **실패·빈 상태**: 검색 결과가 없으면 `EmptyState`로 `지도 탐색 열기`를 제공하고, 사진 요청이 실패하면 카드에 카테고리 아이콘 자리표시자를 보여 준다. 저장·저장 해제·일정 추가 뒤에는 `Toast`로 결과를 알린다.
+- **검증**: `tests/e2e/trip-discovery-phase3.spec.ts` desktop 4/4(상단 요약·6앵커, 앵커 이동·전체보기 유지, 쇼핑 요약, 저장/일정 추가 토스트·검색 빈 상태·이미지 자리표시자), `japan-shopping.spec.ts`의 홈 편의점 미리보기 1/1, `npm run check` 301/301(design 11·map 10·ECC 9·tsc 0). fixture 초기 높이는 390px 5,321px(6.3화면), 1280px 5,196px(5.77화면)로 Phase 3 이전 7,494px(8.9화면)·6,387px보다 줄었다(지연 챕터 자리 포함, 같은 fixture).
+- **한계**: 실제 브라우저 200% 확대·실기기·Safari·스크린리더는 미확인이다. `next build`는 공유 dev 서버와 같은 작업 트리에서 실행하지 않았다. 전체 `npm run test:e2e`는 공유 DB 보호를 위해 실행하지 않았다.
 
 ## 라우팅 (src/App.tsx)
 - `#/trip/<id>` → `TripHome`. `#/trip/<id>/plan|explore|tools` → 기존 `Editor` 가 해당 하위 화면으로 열린다(`initialScreen` prop, explore 면 장소 탐색 시트를 연 상태).

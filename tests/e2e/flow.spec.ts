@@ -61,7 +61,7 @@ test('여행을 만들고 장소를 저장·편성한 뒤 다시 접속해도 �
   await expect(page.getByText('3일 일정이 만들어져요')).toBeVisible()
   await page.getByRole('button', { name: '저장', exact: true }).click()
   // 새 여행은 여행 홈이 먼저 열린다. 일정 편집 화면으로 들어간 뒤 계속 검증한다.
-  await page.getByRole('button', { name: '내 일정 보기' }).click()
+  await page.getByRole('navigation', { name: '여행 메뉴' }).getByRole('button', { name: '일정', exact: true }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'E2E 오사카 여행' })).toBeVisible()
   await saved(page)
   await expect(page.getByRole('tab', { name: /3일차/ })).toBeVisible()

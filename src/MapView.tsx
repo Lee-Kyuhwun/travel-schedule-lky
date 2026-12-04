@@ -55,6 +55,8 @@ export type MapProps = {
   /** 지도 이동이 멈추면 보이는 영역과 함께 호출된다. */
   // 지도 이동이 멈추면 보이는 영역을 전달하는 콜백
   onView: (v: View) => void
+  /** SDK 오류 카드의 '일정 목록 계속'을 눌렀을 때 목록으로 이동한다. */
+  onContinue?: () => void
 }
 
 // 일정 핀의 HTML 문자열 생성 (번호 표시, 선택 시 sel 클래스, 색은 CSS 변수로)
@@ -68,4 +70,5 @@ export const stayHtml = (sel: boolean) =>
 // 내 위치를 나타내는 점 HTML 상수
 export const ME_HTML = '<span class="me-dot"></span>'
 // 클러스터 마커: 묶인 장소 수를 보여준다 (누르면 확대)
-export const clusterHtml = (n: number) => `<span class="clust">${n}</span>`
+// 접근 이름("8곳")과 화면 텍스트를 같게 유지해 label-content-name-mismatch를 피한다.
+export const clusterHtml = (n: number) => `<span class="clust">${n}곳</span>`

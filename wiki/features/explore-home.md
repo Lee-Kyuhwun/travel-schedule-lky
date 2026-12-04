@@ -1,13 +1,20 @@
 ---
 title: 여행 탐색 홈과 도시 상세
 type: feature
-updated: 2026-11-27
+updated: 2026-12-03
 sources: [src/Explore.tsx, src/cities.ts, src/App.tsx, src/places.ts, src/googleUsage.ts, src/lib/requestCache.ts, src/photos.ts, src/app/api/v1/city-image/route.ts, src/styles.css]
 ---
 
 # 여행 탐색 홈과 도시 상세
 
 내 여행 관리 화면과 **별도로** 여행지를 탐색하는 홈을 만들었다. `#/explore`, 도시 상세는 `#/city/<id>`.
+
+## City Places 품질 필터·큐레이션 우선 (2026-12-03)
+
+- **문제**: 도시 상세의 Google 결과에 구내식당(★3.0~3.4)이나 리뷰 1~4개짜리 표지석이 섞여 상단을 차지했다. 음식 카드를 누르면 매번 실시간 API를 먼저 호출해 quota를 소모했다.
+- **필터**: `cityTravelResults()`(`src/logic.ts`)가 `rating >= 3.8 && userRatingCount >= 50`을 모두 만족하고 `placeId`가 중복되지 않는 항목만 남긴다. 인기 조회(`searchPopular`)와 카테고리 조회(`searchNearby`) 양쪽에 적용하고, 화면에도 `Google 평점 3.8 이상 · 평가 50개 이상`을 적는다. 단위 테스트는 경계값 3.79/49와 결측·NaN을 제외한다.
+- **음식 카드**: `오사카에서 꼭 먹어볼 음식`을 누르면 먼저 `KansaiGourmetGuide`의 사전 큐레이션 목록을 연다. 모달 하단의 `주변 실시간 더 찾기`를 누를 때만 기존 `searchDish`가 Google/Hot Pepper를 호출한다. 그래서 목록을 훑어보는 것만으로는 외부 호출이 0회다.
+- **검증**: `logic.test.ts` 경계값 테스트와 `npm run check` 294/294, `build` 성공. 이번 세션에서는 실제 Google 응답으로 도시 상세를 다시 클릭하지 않았으므로 필터 결과의 실제 분포는 미검증이다.
 
 ## 홈 (`ExploreHome`)
 - 히어로 + 검색: 도시·나라·태그·소개 문구로 카탈로그를 즉시 필터한다(네트워크 호출 없음). 검색 결과의 첫 도시를 제출하면 바로 연다.

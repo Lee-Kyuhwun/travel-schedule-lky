@@ -162,7 +162,7 @@ for (const path of screens) {
 pass(`주요 화면 ${screens.length}개 공통 UI import 확인`)
 
 const tsxFiles = walk(join(ROOT, 'src')).filter(f => f.endsWith('.tsx'))
-const sharedNames = ['Button', 'IconButton', 'Header', 'BottomNavigation', 'BottomNav', 'SectionTitle', 'PlaceCard', 'PlaceList', 'FilterChip', 'SearchInput', 'Modal', 'BottomSheet', 'EmptyState', 'Toast']
+const sharedNames = ['Button', 'IconButton', 'Header', 'BottomNavigation', 'BottomNav', 'SectionTitle', 'PlaceCard', 'PlaceList', 'FilterChip', 'SearchInput', 'Modal', 'BottomSheet', 'EmptyState', 'ErrorState', 'Badge', 'Toast']
 for (const file of tsxFiles) {
   const path = rel(file)
   const text = readFileSync(file, 'utf8')

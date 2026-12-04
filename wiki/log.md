@@ -892,9 +892,22 @@ append-only. 항상 맨 아래에 추가한다. 형식은 [SCHEMA](SCHEMA.md#log
 - 검증: 로컬 브라우저에서 두 장소를 일정에 추가하고 새로고침 후 이름을 확인했다. `npm run check` 292개, `npm run build`, `npm run wiki:check` 통과. 운영·실기기 확인과 성능 측정은 미실시.
 - 근거: `src/logic.ts`, `src/places.ts`, `src/Editor.tsx`, `src/logic.test.ts`, `wiki/features/map-place-card-and-search.md`.
 
+## [2026-12-02] ingest | GetPlace 사용량과 포트폴리오 근거
+- 사용자가 제공한 일일 18/100·월간 18/800 스냅샷을 기록하고 한도 잔여를 계산했다. 이전 Google 프로젝트의 100회 소진과 앱 한 시점 값은 집계 범위·활동 조건이 달라 실제 감소율을 산출하지 않았다.
+- DB First·지연 조회·중복 요청 제어·한도 보호의 역할, 과거 20→10 조건부 계산, 현재 별칭 없는 장소 최대 10회 조회와 실측 한계를 정리했다.
+- 근거: `wiki/concepts/performance-and-cost-metrics.md`, `wiki/concepts/google-api-usage-guard.md`, `wiki/concepts/google-db-first.md`, `src/places.ts`, `src/Editor.tsx`, 사용자 제공 수치.
+
 ## [2026-12-03] ingest | 첨부 간사이 맛집 목록 이식
 - 첨부 543곳을 기존 맛집 목록에 연결하고 도시·음식·상호 검색, 상세 정보, 원본과 장소 검색을 제공했다. 타베로그 자료는 사용자 확인 이용 허락에 근거하고 Google 평점·좌표와 검증되지 않은 자체 점수는 제외했다.
 - 근거: src/kansaiGourmet.json, src/KansaiGourmetGuide.tsx, src/kansaiGourmet.test.ts, wiki/features/kansai-gourmet-package.md
+
+## [2026-12-03] ingest | 트리플 수준 UX 리팩토링 (7개 문제)
+- 내비게이션을 하단 여행 메뉴 5개 + 상단 6개 카테고리로 줄이고, 커버의 중복 `일정` CTA를 제거했다. 여행 중에는 상태 패널을 커버 위로 올려 오늘 타임라인·다음 장소·지도 바로가기를 먼저 보여 준다.
+- 발견 피드의 NOW/EAT/CAFE/WALK를 가로 레일로 유지하면서 렌더마다 새 `SpotDeduper`를 쓰고 EAT 탭 미리보기를 아래 섹션보다 먼저 선점해 동일 `placeId` 중복을 0으로 만들었다. 카드는 썸네일·한글/일본어명·복사·평점·리뷰·기준일·메뉴·영업·예약 3줄 정보와 접힌 `정보 출처`로 정리했다.
+- 일본 쇼핑은 원시 매장명 대신 13개 대분류, 390px sticky 2줄 필터, `담은 상품만 보기` 토글을 적용했다. City Places는 평점 3.8·리뷰 50 필터를 인기/카테고리 조회에 적용하고, 음식 카드는 사전 큐레이션을 먼저 연 뒤 `주변 실시간 더 찾기`에서만 실시간 호출한다.
+- 없는 여행 주소에는 `?s=` 공유 토큰·계정 DB·JSON 내보내기 복원 안내를 보여 준다. 로컬 Supabase 상품 테이블 조회 실패로 실제 768개 상품 필터와 실제 Google 결과 분포는 미검증이며 게스트 세션으로 확인했다.
+- 검증: `npm run check` 294/294(design 11·map 10·tsc 0), `npm run build` 18 routes 성공, 390/1280px 가로 넘침 0, 오사카 발견 피드 15장 중복 0.
+- 근거: src/TripHome.tsx, src/TripDiscovery.tsx, src/SnsTrend.tsx, src/TripStatusPanel.tsx, src/JapanShopping.tsx, src/App.tsx, src/logic.ts, src/Explore.tsx, src/styles.css, src/ui-system.css, tests/e2e/*, wiki/features/{trip-home,trip-status-home,japan-shopping-list,explore-home}.md
 
 ## [2026-12-03] ingest | 간사이 맛집 DB 읽기 연결
 - 승인된 독립 카탈로그 SQL을 로컬 Supabase에 적용하고 543건 데이터·접근 권한과 앱의 도시별 DB 읽기·오류 재시도를 검증했다. 운영은 인증 정보 부재로 미적용 상태다.
@@ -907,3 +920,40 @@ append-only. 항상 맨 아래에 추가한다. 형식은 [SCHEMA](SCHEMA.md#log
 ## [2026-12-03] ingest | 맛집과 편의점 첨부 데이터 노출
 - 별도 버튼·별도 화면에 숨어 있던 맛집 543곳을 믿고 가는 맛집의 기본 추가 맛집 탭으로, 편의점 상품 139개를 편의점 홈의 별도 선반과 기존 전체 목록으로 연결했다. 공식 확인 정보와 첨부 정보는 구분한다.
 - 근거: src/TripDiscovery.tsx, src/TripHome.tsx, src/KansaiGourmetGuide.tsx, src/ConviniScreen.tsx, src/JapanShopping.tsx, tests/e2e/kansai-gourmet.spec.ts, tests/e2e/japan-shopping.spec.ts
+
+## [2026-12-03] ingest | 지도 실패 복구와 Phase 0 기준선
+- `GoogleMap`을 `loading | ready | error`로 분리하고, 오류 카드에 원인·`다시 시도`·`일정 목록 계속`·`외부 지도 열기`를 추가했다. 오류는 지도 영역에만 있어 일정 목록 편집·순서 이동·저장을 막지 않는다.
+- `src/lib/mapFallback.ts`에 외부 지도 URL(0곳 홈, 1곳 검색, 2곳 이상 길찾기·경유지 9개)과 오류 문구 정리를 분리하고 unit 6개를 추가했다. `MapProps.onContinue`로 목록 포커스·스크롤을 연결했다.
+- 구현 중 루트 클래스 `map-error`가 오류 카드 선택자와 충돌하는 버그를 발견해 `is-error`로 분리했다.
+- 검증: 게스트 390×844에서 정상 0·1·2핀·목록↔지도 실제 마우스 선택, 2.5초 지연 로딩 높이 차이 0, 403 오류·재시도 Google 요청 1→2회·목록 포커스/scrollY 405, 지도 실패 중 순서·2일차 이동 저장, 1차 로드 abort→재시도 성공(error 0·ready·핀 1·`.gm-style` 1), 빈 상태 안내. `npm run check` 301/301(design 11, map 10, ECC 9, tsc 0), `npm run build` 성공. E2E·673/841/1024/1440/2560·실기기는 미실행.
+- 기준선: `docs/PROJECT_ARCHITECTURE.md` §14, `docs/baseline/2026-12-03-*.png`.
+- 근거: src/GoogleMap.tsx, src/MapView.tsx, src/Editor.tsx, src/styles.css, src/lib/mapFallback.ts, src/lib/mapFallback.test.ts, tests/e2e/google-offline.spec.ts, scripts/map-lock.json, docs/PROJECT_ARCHITECTURE.md, wiki/concepts/map-architecture-lock.md, wiki/concepts/offline-and-failure-ux.md
+
+## [2026-12-03] ingest | Phase 2 공통 디자인 시스템
+- `Button`에 secondary/ghost 스타일을 실제로 연결하고, `Badge`·`ErrorState`를 공통 프리미티브로 추가했다. 홈·탐색·보관함·일정의 빈/오류 상태를 단일 primary CTA와 보조 설명으로 정리하되 기존 문구·데이터 모델은 유지했다.
+- `BottomSheet`가 열릴 때 첫 가시 컨트롤로 포커스를 옮기고 Esc 닫기·트리거 복귀를 담당하도록 해 `Sheet.tsx`의 전역 Esc 리스너를 제거했다. FilterChip·탭·일정 카드 액션은 `--control-md` 44px로 올리고, 인라인 링크는 의사요소로 히트 영역만 넓혔다.
+- axe가 저장된 장소 버튼의 `저장됨`/`저장 해제` 접근 이름 불일치, 지도 캔버스의 `aria-label` role 누락, 클러스터 마커 텍스트 불일치를 찾아 수정했다. 지도 protected 파일은 `role=region`·클러스터 문구만 바꾸고 `npm run map:lock`으로 지문을 갱신했다.
+- 검증: `npm run check` 301/301(design 11, map 10, ECC 9, tsc 0), `npm run build` 성공, `npm run wiki:check` 통과. axe WCAG 2.2 AA 로그인+5개 화면 × 390/1280 위반 0, BottomSheet Esc/포커스 복귀, 390px 44px 이상, 200% 상당(640 CSS px·DPR 2) 넘침 0. 실제 브라우저 200%·실기기·스크린리더는 미확인.
+- visual baseline 2개(여행 홈 1280·편의점 390)는 44px 변화를 반영해 갱신했고 관련 visual 2/2가 통과했다. 전체 `design-rich`는 반복 실행에서 14~16/20으로 흔들렸다: 현재 IA에 없는 ‘믿고 가는 맛집’ 링크·503 문구를 기대하는 오래된 테스트 3건과 `next build` 뒤 공유 dev 서버가 일부 라우트를 mount하지 못한 flake다. 신규 3개+axe 1개(desktop), axe 1개(mobile)는 별도 실행에서 통과했다.
+- 근거: src/ui/index.tsx, src/ui-system.css, src/Sheet.tsx, src/App.tsx, src/Explore.tsx, src/Vault.tsx, src/Editor.tsx, src/GoogleMap.tsx, src/MapView.tsx, src/TripHome.tsx, src/SnsTrend.tsx, src/TripDiscovery.tsx, src/AreaCourseGuide.tsx, src/JapanThemes.tsx, src/ConviniScreen.tsx, scripts/check-design.mjs, tests/e2e/design-rich.spec.ts, DESIGN.md, wiki/features/design-system.md, wiki/index.md
+
+## [2026-12-03] ingest | Phase 3 메인·추천 콘텐츠 빠른 탐색
+- 여행 홈 상단에 `일정 n곳`·`장소 추가`를 두고, 발견·맛집·카페·관광·쇼핑·내 일정 주변 6개 앵커를 검색 헤더 아래 sticky로 붙였다. SPA 해시 라우터를 유지하려고 `href` 이동은 막고 `scrollIntoView`를 쓰며, 클릭 시 지연 챕터를 모두 펼친 뒤 즉시 이동하고 240/600ms에 위치를 보정한다.
+- `WALK` 뒤에 `내 사올 것` 요약(구매 n/전체 n·남은 금액·4개 미리보기)을 두고 전체 상품은 일본 쇼핑 도구로 보냈다. `전체` 홈의 편의점은 4개 미리보기만 남기고 `편의점` 카테고리의 전체 화면은 유지했다.
+- 카드 사진 실패 시 카테고리 아이콘 자리표시자, 검색 결과 없음 `EmptyState`+`지도 탐색 열기`, 저장/해제·일정 추가 `Toast`를 연결했다. 전체보기로 카드가 늘어나도 현재 앵커 `aria-current`가 유지된다.
+- 검증: `tests/e2e/trip-discovery-phase3.spec.ts` desktop 4/4, `japan-shopping.spec.ts` 홈 편의점 미리보기 1/1, `npm run check` 301/301(design 11·map 10·ECC 9·tsc 0). fixture 초기 높이 390px 5,321px(6.3화면)·1280px 5,196px(5.77화면). `next build`는 공유 dev 서버 보호를 위해 실행하지 않았고 전체 E2E는 공유 DB 때문에 미실행.
+- 근거: src/TripHome.tsx, src/TripDiscovery.tsx, src/TripStatusPanel.tsx, src/ui-system.css, tests/e2e/trip-discovery-phase3.spec.ts, tests/e2e/japan-shopping.spec.ts, wiki/features/trip-home.md, wiki/index.md
+
+## [2026-12-03] ingest | Manus UI/UX 감사 후속과 반응형 게이트
+- 첨부된 감사 원본 5개(01·02·04·06·08)를 `docs/ui-ux-audit/`에 보존하고, 03·05·07·09와 `07_SCREENSHOTS`는 미제공으로 명시했다. 원본 저장소 전체가 없어 동일 조건의 픽셀 전후 비교는 하지 않았다.
+- PLAN-003: 일정 더보기에 `메모`·`지도 보기`·`삭제`를 추가하고, 기존 `estimateLeg(..., 'mixed')`로 다음 구간 `약 N분`을 표시했다. 599px 이하·480px 이하 목록 열에서는 44px 액션을 카드 아래로 내려 390px 제목 폭을 296px로 확보했다.
+- MAP-001 잔여 경로: Google Demo Key 쿼터 소진 시 마커 생성 예외가 앱 전체를 언마운트하던 문제를 `try/catch`로 격리하고, 지도 오류 카드보다 장소 상세 카드를 위에 두어 닫기·편집이 가능하게 했다. Provider·마커 정책은 바꾸지 않았고 `map:lock` 지문을 갱신했다.
+- RESP-005: `audit-responsive.spec.ts`로 360/390/430/344/673/720/768/840/1024/1280/1440px의 홈·일정·보관함 넘침 0, 일정 20곳, 44px 액션을 확인했다. axe 메뉴 열림 390/1280 위반 0.
+- 검증: `npm run check` 301/301(design 11·map 10·ECC 9·tsc 0), `npm run build` 성공(17 routes), `plan-actions`+`audit-responsive` 2/2, `google-offline` 1/1(403·429·network abort), `trip-discovery-phase3` 4/4, `wiki:check`·`git diff --check` 통과.
+- 한계: 실제 Google 정상 타일은 Demo Key 쿼터 소진으로 미확인, 실기기·Safari/WebKit·스크린리더·200% 확대·Lighthouse는 미검증. 감사 P2 보관함 CTA·공유 권한·출처 배지 규칙은 범위 밖.
+- 근거: docs/ui-ux-audit/README.md, docs/ui-ux-audit/STATUS.md, docs/ui-ux-audit/screenshots/, src/Editor.tsx, src/optimizer.ts, src/GoogleMap.tsx, src/styles.css, src/ui-system.css, tests/e2e/plan-actions.spec.ts, tests/e2e/audit-responsive.spec.ts, tests/e2e/google-offline.spec.ts, wiki/features/ui-ux-audit-2026-12.md, wiki/features/itinerary-day-move.md, wiki/concepts/map-architecture-lock.md, wiki/concepts/offline-and-failure-ux.md
+
+## [2026-12-03] ingest | Firefox/WebKit 지도 오류 격리와 레이아웃 스모크
+- `design-browser.spec.ts`가 실제 Google SDK에 의존해 Demo Key 쿼터 console error → Next 개발 오버레이에 가려지던 문제를 분리했다. 지도 요청을 abort하고 오류 카드 상태에서 320/344/673/841/1280px 홈·일정·보관함을 확인해 Firefox/WebKit **2/2** 통과.
+- 쿼터 소진 시 SDK가 로드되면 지도 안에 Google 자체 한도 문구가 남고 `data-map-status=ready`가 될 수 있음을 확인했다. 비공개 Google DOM 클래스 감지로 우리 오류 카드에 덮어쓰지 않았고, 운영 빌드의 동일 쿼터 화면은 미확인으로 남겼다.
+- 근거: tests/e2e/design-browser.spec.ts, src/GoogleMap.tsx, docs/ui-ux-audit/STATUS.md, docs/PROJECT_ARCHITECTURE.md, wiki/features/ui-ux-audit-2026-12.md

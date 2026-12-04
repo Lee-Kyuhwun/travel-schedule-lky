@@ -1,7 +1,7 @@
 ---
 title: PINLOG 디자인 시스템 — 트리플 기반 UI/UX
 type: feature
-updated: 2026-11-30
+updated: 2026-12-03
 sources: [DESIGN.md, AGENTS.md, CLAUDE.md, FREEBUFF.md, src/design-tokens.css, src/ui-system.css, src/ui/index.tsx, src/designPalette.ts, scripts/check-design.mjs, tests/e2e/design.spec.ts, tests/e2e/design-rich.spec.ts, tests/e2e/design-browser.spec.ts, tests/e2e/fixtures/design-state.ts, .github/workflows/design-check.yml]
 ---
 
@@ -78,23 +78,25 @@ Tailwind는 이 프로젝트에 없고, 디자인 요구를 위해 새 빌드 �
 
 | 컴포넌트 | 핵심 규칙 |
 |---|---|
-| `Button` | default·primary·strong·ghost·danger·glass. primary는 pill·46px, 최소 44px, 화면당 1개 우선 |
+| `Button` | default·primary·secondary·strong·ghost·danger·glass. primary는 pill·46px, secondary는 흰 면+action 테두리, ghost는 면·테두리 없음. 최소 44px, 화면당 primary 1개 우선 |
 | `IconButton` | 44px 목표, accessible name 필수 |
 | `Header` | 뒤로 + 제목 + 개수 + actions. 44px, 흰 배경, 1px 하단 |
 | `BottomNavigation` | 3~5개, 600px+ 여행/편집은 rail, 홈은 1024px+ 헤더 링크 |
 | `SectionTitle` | h2 + 설명 + 전체보기. 섹션마다 다른 크기 금지 |
 | `PlaceCard` | 48px 미디어 + 이름 1줄 + 메타 1줄 + 선택 soft blue |
 | `PlaceList` | 세로 목록, 1px 구분, 12px 간격 |
-| `FilterChip` | 40px pill, active soft blue + action ink + 1px brand |
+| `FilterChip` | 44px pill(터치 목표), active soft blue + action ink + 1px brand |
 | `SearchInput` | 52px, 돋보기, clear, focus wash |
 | `Modal` | 네이티브 dialog, 16px, Esc/배경 닫기, 포커스 복귀 |
 | `BottomSheet` | 상단 12px, handle, max 76dvh, 840px+ 패널/모달 |
 | `Toast` | action soft, 1px, role=status, 닫기 |
-| `EmptyState` | 중앙 정렬, 다음 행동 1개. 오류를 빈 상태로 숨기지 않음 |
+| `Badge` | neutral·action·success·warning·danger tonal badge, 짧은 상태 라벨만 |
+| `EmptyState` | 중앙 정렬, 다음 행동 1개(primary CTA). 오류를 빈 상태로 숨기지 않음 |
+| `ErrorState` | `EmptyState` + `role=alert`, 원인 설명 + 재시도 CTA 1개 |
 
 적용 화면: `App`(홈·헤더), `TripHome`(내비·모달·섹션·토스트), `Editor`(내비), `SnsTrend`(칩·빈 상태), `Vault`(헤더·필터·카드·목록·빈 상태), `Explore`(검색·필터·빈 상태), `TripDiscovery`(검색), `Sheet`(바텀시트), `ConviniScreen`(버튼·검색·필터·모달·토스트·빈 상태), `Usage`(버튼·빈 상태), `HotPepperTab`(버튼·검색·빈 상태), `InstagramEmbed`(버튼·모달), 로그인(버튼).
 
-2026-11-30 확인: 주요 화면 13개가 13개 공통 프리미티브를 모두 사용하고, import 39회다. 화면 전용 `PlaceCard`는 공통 `PlaceCard`와 구분해 `Sheet.tsx`에서 `PlaceResultCard`로 이름 붙였다.
+2026-12-03 확인: 주요 화면 13개가 15개 공통 프리미티브(Button·IconButton·Header·BottomNavigation·SectionTitle·PlaceCard·PlaceList·FilterChip·SearchInput·Modal·BottomSheet·EmptyState·ErrorState·Badge·Toast)를 사용한다. `scripts/check-design.mjs`가 15개 이름의 화면 내 중복 정의를 막는다. 화면 전용 `PlaceCard`는 공통 `PlaceCard`와 구분해 `Sheet.tsx`에서 `PlaceResultCard`로 이름 붙였다.
 
 ## 5. 화면별 적용
 
@@ -212,7 +214,18 @@ Firefox/WebKit은 `design-browser.spec.ts`가 로그인·여행 홈·일정·보
 - `#368FFF`는 텍스트 사용 0건이다. 브랜드 면적·Cover fill·1px 테두리만 남겼고, 흰 글자 대비 3.22:1은 비텍스트 3:1 기준으로만 통과한다.
 - `discover-feed`가 수집 피드 도착 전에 먼저 그려지고 SNS가 위에 삽입되며 **CLS 0.219**가 나던 문제를 찾았다. 성공·실패가 확정된 뒤 SNS·피드·추천 기준을 함께 렌더하도록 고쳐 **CLS 0**으로 만들었다.
 
-### 9.2 성능 (로컬 측정, field 아님)
+### 9.2 Phase 2 공통 디자인 시스템 (2026-12-03)
+
+- **버튼 위계**: `Button`에 `secondary`(흰 면 + action 테두리)와 `ghost`(면·테두리 없음)를 실제 CSS로 추가했다. 기존 `ghost`는 타입에만 있고 스타일이 없어 홈 헤더 버튼이 기본 버튼처럼 보이던 문제를 고쳤다.
+- **상태 표현**: `Badge`와 `ErrorState`를 공통 프리미티브로 추가하고, 홈의 최근 여행 배지와 탐색의 오류·빈 상태에 적용했다. `EmptyState`는 action을 `.empty-action`으로 감싸 단일 primary CTA의 간격을 통일했다.
+- **보관함·일정 빈 상태**: 보관함 필터 결과 없음에 `필터 초기화` primary CTA를, 일정 빈 상태에 `장소 추가` primary CTA를 넣었다. 기존 문구·데이터 모델은 유지했다.
+- **바텀시트 접근성**: `BottomSheet`가 열릴 때 첫 가시 컨트롤로 포커스를 옮기고, Esc 닫기와 연 트리거 포커스 복귀를 담당한다. `Sheet.tsx`의 전역 Esc 리스너는 제거해 중복 처리를 없앴다. 시트는 비모달 `role=dialog`로 두어 데스크톱 사이드 패널에서 지도 조작을 막지 않는다.
+- **44px 터치**: FilterChip·탭·지도 카테고리·바로가기·일정 카드 액션을 `--control-md`(44px)로 올렸다. 인라인 `.link`는 시각 높이를 유지하면서 의사요소로 히트 영역을 44px로 넓혔다. `--control-md`와 기존 semantic 토큰만 사용했고 새 토큰은 만들지 않았다.
+- **대비·접근 이름**: 저장된 장소 버튼의 보이는 문구가 `저장됨`인데 접근 이름이 `저장 해제`만 되어 axe `label-content-name-mismatch`가 났다. 접근 이름에 `저장됨`을 포함해 고쳤고, 지도 캔버스에 `role=region`, 클러스터 마커의 화면 텍스트를 `8곳`으로 맞춰 `aria-prohibited-attr`·`label-content-name-mismatch`를 없앴다.
+- **검증**: axe WCAG 2.2 AA 로그인 + 여행 홈·일정·보관함·편의점·탐색 × 390/1280 **위반 0**. BottomSheet Esc/포커스 복귀, 390px 주요 컨트롤 44px 이상, 200% 확대 상당(640 CSS px·DPR 2) 4개 화면 넘침 0을 Playwright로 확인했다. `npm run check` 301/301(design 11, map 10, ECC 9, tsc 0), `npm run build` 성공(17 routes), `npm run wiki:check` 통과.
+- **남은 한계**: 실제 브라우저 200% 확대·실기기·스크린리더는 미확인이다. visual baseline 2개(여행 홈 1280·편의점 390)는 44px 변화를 반영해 갱신했고 2/2 통과했다. 전체 `design-rich`는 반복 실행에서 14~16/20으로 흔들렸다: 현재 IA에 없는 ‘믿고 가는 맛집’ 링크·503 문구를 기대하는 오래된 테스트 3건과 `next build` 뒤 공유 dev 서버가 일부 라우트를 mount하지 못한 flake다. 신규 3개+axe 1개(desktop), axe 1개(mobile)는 별도 실행에서 통과했다.
+
+### 9.3 성능 (로컬 측정, field 아님)
 
 동일한 Playwright Chromium, `serviceWorkers: block`, 캐시 없는 새 context, loopback에서 측정했다.
 
@@ -227,7 +240,7 @@ Firefox/WebKit은 `design-browser.spec.ts`가 로그인·여행 홈·일정·보
 | dev rich 편의점 390 | 392ms | 0 | 0 | 1,737,139B | 41,862B | 663 |
 
 - production 로그인 총 전송량은 **237,776B**(JS 209,151 + CSS 35,952 + 기타). dev 수치는 HMR·비압축 번들이라 production과 직접 비교하지 않는다.
-- 공통 컴포넌트 재사용: 주요 화면 13개가 13개 프리미티브를 모두 사용, import 39회. `scripts/check-design.mjs`가 13개 화면의 import를 강제한다.
+- 공통 컴포넌트 재사용: 주요 화면 13개가 15개 프리미티브를 사용한다. `scripts/check-design.mjs`가 13개 화면의 import와 15개 이름의 중복 정의를 강제한다.
 - 편의점 카드 탭의 event timing 최대 72ms, 카드→모달 체감 105ms였다. 이는 field INP가 아니라 단일 상호작용의 실험실 대리값이다.
 - 이전 디자인 버전의 동일 성능 수치가 남아 있지 않아 전후 성능 비교는 **부분 해결**이다. 기능 회귀는 전체 E2E로 확인했다.
 

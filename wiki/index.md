@@ -1,18 +1,28 @@
 # PINLOG LLM Wiki — 인덱스
 
 질문에 답할 때는 이 파일을 먼저 읽고 관련 페이지로 들어간다. 규칙은 [SCHEMA](SCHEMA.md), 시간순 기록은 [log](log.md).
-새 페이지를 만들거나 요약이 바뀌면 이 파일을 갱신한다. (마지막 갱신: 2026-12-01, index/log 제외 페이지 69개)
+새 페이지를 만들거나 요약이 바뀌면 이 파일을 갱신한다. (마지막 갱신: 2026-12-03, index/log 제외 페이지 70개)
+
+> 2026-12-03 Manus UI/UX 감사 후속: [감사 후속](features/ui-ux-audit-2026-12.md)에 P0/P1 대조, PLAN-003 더보기 `메모`·`지도 보기`·`삭제`·`약 N분`, 마커 예외 격리, RESP-005 11개 폭 게이트, 미제공 원본·실기기 한계를 기록했다. `npm run check` 301/301·build·focused E2E 7/7·Firefox/WebKit 레이아웃 2/2·axe 0.
+> 2026-12-03 트리플 수준 UX 리팩토링: [여행 홈](features/trip-home.md) 내비 6개·발견 피드 중복 0·카드 3줄·정보 출처, [상태별 홈](features/trip-status-home.md) 여행 중 패널 상단 배치, [일본 쇼핑 목록](features/japan-shopping-list.md) 13개 대분류·sticky 2줄·담은 상품만 보기, [도시 탐색](features/explore-home.md) 평점 3.8·리뷰 50 필터와 큐레이션 우선을 반영했다. `npm run check` 294/294·build 통과.
+>
+> 2026-12-03 지도 실패 복구: [지도 아키텍처](concepts/map-architecture-lock.md)에 로딩/오류/빈 상태 분리, 재시도·일정 목록 계속·외부 지도 링크를 추가했다. 390×844에서 403 재시도와 양방향 선택을 확인했고 `npm run check` 301/301·build 통과. 기준선은 [PROJECT_ARCHITECTURE](../docs/PROJECT_ARCHITECTURE.md) §14.
+>
+> 2026-12-03 공통 디자인 시스템: [디자인 시스템](features/design-system.md)에 secondary/ghost 버튼, Badge·ErrorState, BottomSheet 포커스/Esc 복귀, 44px 터치 계약, 보관함·일정 단일 CTA를 반영했다. axe WCAG 2.2 AA 390/1280 위반 0, design 11·map 10·tsc 0·301/301, build·wiki check 통과.
+>
+> 2026-12-03 Phase 3 빠른 탐색: [여행 홈](features/trip-home.md)에 상단 `일정 n곳`·`장소 추가`, 6개 sticky 앵커(즉시 이동·지연 챕터 선펼침), `내 사올 것` 요약, 검색 빈 상태·이미지 자리표시자·저장/일정 추가 토스트를 반영했다. focused E2E 4/4·쇼핑 미리보기 1/1·`npm run check` 301/301, 초기 390px 6.3화면.
 
 ## 개요
 - [개요](overview.md) — 스택, 실행·검증 명령, 코드 지도, 기능 페이지 링크
 - [issues](issues.md) — 낡은 문서, 스키마·코드 불일치, 위험, 확인하지 못한 것
 
 ## 기능 (features)
+- [Manus UI/UX 감사 후속 (2026-12-03)](features/ui-ux-audit-2026-12.md) — P0/P1 대조, MAP-001 마커 예외·상세 z-index, PLAN-003 더보기 3액션·직선 `약 N분`·390px 제목 폭 296px, RESP-005 11개 폭·3화면, `npm run check` 301/301·build·focused 7/7·axe 0, 원본 03/05/07/09·실기기·Lighthouse 미검증
 - [첨부 간사이 맛집 목록](features/kansai-gourmet-package.md) — 믿고 가는 맛집의 기본 `추가 맛집` 탭에 오사카 310·교토 171·나라 62곳, 로컬 DB·정적 대체, 운영 DB는 인증 대기 (2026-12-03)
 - [첨부 일본 쇼핑 목록](features/japan-shopping-list.md) — 769개 중 기존 필터에 맞는 편의점 상품 139개를 홈에서도 제공, 공식 도감과 출처 구분·사올 것 연결 (2026-12-03)
 - [일본 긴급·안전 정보와 상황별 일본어 (여행 도구)](features/jp-emergency-and-phrases.md) — 공식 확인(2026-12-01) 긴급 전화 7개·총영사관(관할·운영시간·오시는 길)·여권 분실 5단계·지진·재난·외국인 의료기관·관광 지원·공식 링크, 8상황 41표현(한국어·일본어·발음), 기존 공통 `copyText`·`Toast`·`Modal` 복사·큰 글자, 새 API·AI 번역 없이 정적·unit 10·E2E desktop/mobile 2/2
 - [여행 기록 요약 (여행 종료 후)](features/trip-record.md) — 여행 후에만 여행 홈 아래에 읽기 전용 카드, 기간·일차별 등록 일정(이름·장소/메모 수)·통화별 경비·구매 n/m·메모·다음 여행 후보(보관함·사지 않은 사올 것), 방문 완료·사진은 저장된 값이 없어 `기록 없음`(추정 금지), 새 테이블 없이 기존 `trip.days`·`expenses`·`shopping`·`vault` 재사용, unit 10·E2E desktop/mobile 3/3 (2026-12-01)
-- [디자인 시스템 — 트리플 기반 UI/UX](features/design-system.md) — CSS Variables 40개 토큰, 공통 컴포넌트 13종·13개 화면 39 import, 320~2560·Fold 344/673/841, 38개 기존+5개 실제 데이터 Visual, axe WCAG 2.2 AA 위반 0, 디자인 검사 11/0/0, tsc 0·201/201·18 routes, CLS 0.219→0 ([전후](artifacts/design-v5/README.md), 2026-11-30)
+- [디자인 시스템 — 트리플 기반 UI/UX](features/design-system.md) — CSS Variables 40개 토큰, 공통 프리미티브 15종(secondary/ghost·Badge·ErrorState 포함), 13개 화면, 320~2560·Fold 344/673/841, axe WCAG 2.2 AA 390/1280 위반 0, BottomSheet Esc/포커스 복귀·44px 터치·200% 상당(640px) 검증, 디자인 검사 11/0/0, tsc 0·301/301, CLS 0.219→0 ([전후](artifacts/design-v5/README.md), 2026-12-03)
 - [지도 장소 카드·검색](features/map-place-card-and-search.md) — 장소 상세 카드, 일차 선택해 바로 추가, 인기·거리순 검색, 타베로그 링크, 현재 영업중 배지·필터, 스크롤 더 불러오기·실패 자동 복구, 영업중 필터의 짧은 목록 자동 더 불러오기, 카테고리 전환 시 지도 카메라 유지, 일정 추가 시 별칭 선택·장소명 조회 표시, 역 접미어·이름 없는 일정 10곳 복원, 음식 종류 한글 라벨 (1fed483, 6173ae3, 2026-11-28)
 - [추천 장소의 '지도에서 보기'와 좌표 폴백](features/map-focus-from-recommendation.md) — 상세 GetPlace 실패가 지도 이동을 막던 `homeShown` 조기 반환, `MapPlaceTarget`·`resolveMapFocus` 공통화, 추천/L2 좌표 우선, Place ID-only 1회 조회, 필터 무관 선택 핀, API 0회 경로·110/110·마커 렌더 한계 (2026-11-28)
 - [구글 지도 공유 링크로 장소 추가](features/maps-link-import.md) — 단축 링크 서버 해석·Place ID/이름+실제 좌표/지도 중심 구분, 모호하면 후보 선택, PWA Web Share Target·로그인 후 재개, SSRF·8KB·30회/분 제한, URL 해석 10/10·평균 392ms·P95 523ms, Places 확인 미검증 (2026-11-28)
@@ -31,7 +41,7 @@
 - [지역별 여행 가이드와 테마 추천 코스](features/area-guides-and-courses.md) — 여행 홈 `지역·코스` 카테고리, 오사카 6·교토 6·나라 5개 지역의 성격·목적·관광지·먹거리·쇼핑·주요 역·연계 지역, 기존 `SPOTS` key 8개 테마 코스(대표 관광·쇼핑·먹거리·전통 거리·말차·나라 당일치기·빈티지), 장소별 체크 선택→일차 지정→기존 일정 뒤에 추가, 이미 있는 장소 제외·덮어쓰기 없음, 이동 시간 추정 표기·체류시간 조건 없음, 우지 카탈로그 공백 유지, unit 5·281/281·18 routes·1280/390px 넘침 0 (2026-12-01)
 - [일본 음식·쇼핑 테마 가이드](features/japan-food-shopping-themes.md) — 여행 홈 `음식·쇼핑` 카테고리, 음식 19테마(무엇·세부 종류·주문·공식 가격 4예시·기존 추천 장소), 쇼핑 8상품군·난바/신사이바시/우메다/덴노지/교토/나라 6상권, 공식 매장 링크, 같은 가게 80m·이름 포함 중복 제거, 장소 상세 저장·일정·지도·사올 것·편의점 연결, 진입 API 0회, unit 9·255/255·390/841/1280px (2026-12-01)
 - [방송·유튜브에서 만난 맛집](features/broadcast-food-guide.md) — 여행 홈 음식·쇼핑의 `방송 맛집` 탭, 오사카 41·교토 4·나라 5 = 50곳(오쌍뽀 31·오토나타비 8·고독한 미식가 3·오사사 3·성시경 2·백종원 3), 실제 시식 42·방문만 8, 방송사/원본 URL 50·블로그 0·광고 표기 미확인, GSI 좌표 exact 46·block 2·secondary 2, `pinlog-*` ID로 Google 0회 저장·일정·지도, 기존 `DiscoveryCard`·`PlaceDetail` 재사용, DB Migration 없이 정적 evidence, unit 6·E2E desktop/mobile 1/1·390/673/1280px (2026-12-01)
-- [여행 홈](features/trip-home.md) — 여행 선택 시 지도 대신 첫 화면(`#/trip/<id>`, 지도는 `/plan`), 트리플 도시 홈식 콘텐츠 IA(질문형 머리·주제 바로가기·챕터 5개·맛집 근거 탭), 실 DB 발견 피드 6탭(오사카 31/23/3/246/251/234), 미쉐린·타베로그 선정 탭 246곳·빕 59·스타 78·필터/공식 링크, `PINLOG 추천 맛집` 정적 11곳→DB 536곳·20개씩 더 보기·한국어 이름, `근거 확인`/`일반 추천` 표기, 챕터 지연 렌더, 600px+ 2열, 실제 Place ID로 quota 소진 시 저장·추가, 진입 Google 0회, SNS NOW 7/30/90일 필터·오사카 7/교토 2/나라 4 원본+매체 30장·4:5 레일, 저장·일정 추가·새로고침 유지, 390/673/1280px, 콘텐츠 유형별 밀도 점검(SNS 중복 선반 제거·긴급 전화 44px, 390 9,229→8,581) ([전후](artifacts/trip-home-v3/README.md), 2026-12-01)
+- [여행 홈](features/trip-home.md) — 여행 선택 시 지도 대신 첫 화면(`#/trip/<id>`, 지도는 `/plan`), 트리플 도시 홈식 콘텐츠 IA(질문형 머리·주제 바로가기·챕터 5개·맛집 근거 탭), 실 DB 발견 피드 6탭(오사카 31/23/3/246/251/234), 미쉐린·타베로그 선정 탭 246곳·빕 59·스타 78·필터/공식 링크, `PINLOG 추천 맛집` 정적 11곳→DB 536곳·20개씩 더 보기·한국어 이름, `근거 확인`/`일반 추천` 표기, 챕터 지연 렌더, 600px+ 2열, 실제 Place ID로 quota 소진 시 저장·추가, 진입 Google 0회, SNS NOW 7/30/90일 필터·오사카 7/교토 2/나라 4 원본+매체 30장·4:5 레일, 저장·일정 추가·새로고침 유지, 390/673/1280px, 콘텐츠 유형별 밀도 점검(SNS 중복 선반 제거·긴급 전화 44px, 390 9,229→8,581), Phase 3 상단 6앵커·`내 사올 것` 요약·검색 빈 상태·이미지 자리표시자·토스트, 초기 390 6.3화면 (2026-12-03)
 
 - [일본 여행 준비 가이드 (필수·선택 준비물)](features/japan-prep-guide.md) — 기존 준비물 시트 안에 접히는 가이드 추가, 여권·비자·세관(공식 출처+확인일 2026-12-01), 항공·숙소, Visit Japan Web(의무 아님), eSIM·유심·로밍, 결제 카드·현금, 교통 IC, 충전기·100V A형 어댑터, 계절 옷차림 4종, 보험·비상 연락처, 지도·일정 10그룹·36항목(필수 16/선택 20), 텍스트 정규화+키워드로 이미 담은 항목은 건드리지 않고 없는 것만 추가, 완료 상태·사용자 항목 보존, 홈은 기존 n/m 요약·바로가기만, unit 9·220/220·390/841/1280px 넘침 0 (2026-12-01)
 - [여행 날짜 기반 축제·행사·시즌 콘텐츠](features/seasonal-events.md) — 여행 홈 '행사' 카테고리, 공식 확인 행사 15건(오사카 6·교토 6·나라 2·2027 미정 1), 여행 기간 겹침 우선·끝난 행사 제외·다음 해 일정 미발표/일정 미정 분리, 일회성 팝업은 다음 해에서 숨김, 지도·일정 추가는 행사 좌표+`pinlog-event-*`로 Google 0회, 확인일 2026-12-01, unit 13·234/234·390/841/1280px 넘침 0 (2026-12-01)
@@ -54,12 +64,12 @@
 - [낙관적 동기화와 인증](concepts/optimistic-sync.md) — 0.4초 변경분 저장, 실패 시 롤백, proxy 인증 차단, 이메일 비밀번호 재설정(PKCE)
 - [Google 장소 데이터 규칙](concepts/google-places-policy.md) — Place ID만 저장(사용자 입력 alias 예외), 정렬, 타베로그 점수 미표시, Demo Key 는 사진·후기 제외(Commons 폴백), GetPlace 100회/일·400/429 처리·초기 오류 UI 중립화
 - [Google API 사용량 보호·모니터링](concepts/google-api-usage-guard.md) — Supabase 원자 카운터, 70/90/100% 차단, 요청 병합·60초 캐시, 보관함 지연 조회, `#/usage`, 검증 수치
-- [Google Maps 복구와 지도 아키텍처 잠금](concepts/map-architecture-lock.md) — 7fa9678의 VectorMap 전환 원인, Editor/Vault GoogleMap 복구, 자동 POI·벡터 클릭·MapLibre/FreeMap 삭제, DB First·Quota·스냅샷·좌표 일정 유지, MAP LOCK 8규칙·map:check·보호 파일 지문·의도적 위반 실패, Google 타일·20+2 핀·경로·카메라·Fold E2E 2/2, Google 장애 시 다른 Provider 미전환 (2026-12-01)
+- [Google Maps 복구와 지도 아키텍처 잠금](concepts/map-architecture-lock.md) — 7fa9678의 VectorMap 전환 원인, Editor/Vault GoogleMap 복구, 자동 POI·벡터 클릭·MapLibre/FreeMap 삭제, DB First·Quota·스냅샷·좌표 일정 유지, MAP LOCK 8규칙·map:check·보호 파일 지문·의도적 위반 실패, Google 타일·20+2 핀·경로·카메라·Fold E2E 2/2, Google 장애 시 다른 Provider 미전환, 지도 로딩/오류/빈 상태·재시도·외부 지도·양방향 선택 301/301 (2026-12-03)
 - [Google Maps DB First 조회와 호출 예산](concepts/google-db-first.md) — 호출 전수표, Place ID·30일 좌표만 저장, 별칭·자체 데이터 최소 카드, 명시적 상세 조회, 일·월 원자 예산, Mock 1,000회 Google 0회
 - [Google 장애와 무관한 일정·마커](concepts/google-independent-schedule.md) — 저장 일정과 외부 장소 정보 분리, `place_snapshots` 사용자 소유 값, 기존 좌표 backfill, 429/403·재로그인·다른 기기 검증. FreeMap 핀 14/14는 2026-11-29 과거 이력이고 현재는 Google 장애 시 지도 마커 없이 일정 목록 유지 (2026-12-01 갱신)
 - [지도 기본 POI 클릭과 장소 상세·일정 추가 (과거 실험)](concepts/map-poi-click.md) — **2026-12-01 현재 미사용·코드 삭제.** 2026-11-29 MapLibre 6.20+OpenFreeMap 벡터 전환, `queryRenderedFeatures`의 OSM type+id, DB→Overpass→manual 무료 조회, zoom별 0~300/라벨 120, 1,000후보 벤치 기록. 현재 구조는 map-architecture-lock 참고
 - [Google 장소 좌표 DB 캐시](concepts/google-place-cache.md) — 전체 응답 캐시는 약관상 제외, 허용된 place_id/lat/lng만 30일 L2 캐시, DB First 최소 카드의 좌표 소스
-- [성능·비용 성과 지표](concepts/performance-and-cost-metrics.md) — 측정/계산/추정 등급, 카메라 호출 0회·GetPlace 20→10·수용 세션 2배·번들 gzip +4.8%, `npm run bench:perf` (2026-11-28)
+- [성능·비용 성과 지표](concepts/performance-and-cost-metrics.md) — 측정/계산/추정 구분, GetPlace 18/100 스냅샷·비교 한계와 조건부 20→10 계산·포트폴리오 문장, `npm run bench:perf` (2026-11-28)
 - [폴더블·대화면 적응형 레이아웃](concepts/adaptive-foldable-layout.md) — 600/840/1200, 레일·좌측 검색/결과·보관함 2단·지도 확장, 목록 35–40/지도 60–65%, 힌지 2종, 접기/펼치기 0 API·0 React 커밋·CLS 0·34.6–40.4ms, CDP 힌지 검증과 실기기 한계 (2026-11-28)
 - [동선 최적화](concepts/itinerary-optimization.md) — 순수 재배치, 고정 없음 2~8곳 전수·9~14곳 Held-Karp, 고정 포함 2~10곳 전수, 그 외 NN+2-opt+relocate+swap+SA, 3모드(거리/시간/추천)·누락 0 대체 금지, 4~100곳 9시나리오 계산 벤치마크·정확해 Gap·P95·한계 (2026-11-28)
 - [장소명 한국어 표시](concepts/place-names-ko.md) — 한국어 우선 + 현지 원문, OSM 이름만 Supabase 영구 캐시·Google/Hot Pepper는 메모리, 실패 시 원문, 상세 이름별 복사(추가 API 0회) (2026-11-29)

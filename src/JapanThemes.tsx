@@ -54,7 +54,7 @@ function PlaceRow({ spot, saved, onOpen, onSave }: {
         </span>
       </button>
       <button type="button" className={'jt-save' + (saved ? ' on' : '')} aria-pressed={saved}
-        aria-label={`${spot.ko} ${saved ? '저장 해제' : '저장'}`} onClick={onSave}>
+        aria-label={`${spot.ko} ${saved ? '저장됨 · 저장 해제' : '저장'}`} onClick={onSave}>
         {saved ? '저장됨' : '저장'}
       </button>
     </li>
@@ -151,7 +151,7 @@ function AreaArticle({ area, spots, saved, onOpen, onSave, onCategory, onOpenSho
       <p className="jt-kicker">{area.city === 'osaka' ? 'OSAKA' : area.city === 'kyoto' ? 'KYOTO' : 'NARA'} · {area.ja}</p>
       <div className="jt-title-row">
         <div><h3 id={'jt-area-' + area.id}>{area.ko}</h3><p className="jt-ja">{area.station}</p></div>
-        <Button onClick={() => onOpenShopping()}>내 사올 것 보기</Button>
+        <Button onClick={() => onOpenShopping()}>사올 것 보기</Button>
       </div>
       <p className="jt-lead">{area.intro}</p>
       <div className="jt-tags">

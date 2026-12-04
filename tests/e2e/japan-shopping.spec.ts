@@ -54,9 +54,9 @@ test('첨부 상품을 검색·필터·상세 확인한다', async ({ page }) =>
     const result = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()
     expect(result.violations.map(v => v.id)).toEqual([])
   }
-  await page.getByLabel('매장·종류').selectOption({ label: 'KALDI' })
+  await page.getByLabel('매장 대분류').selectOption({ label: 'KALDI' })
   await expect(page.getByRole('status').filter({ hasText: '46개 상품' })).toBeVisible()
-  await page.getByLabel('매장·종류').selectOption({ label: '전체' })
+  await page.getByLabel('매장 대분류').selectOption({ label: '전체' })
   await page.getByLabel('지역').selectOption({ label: '오사카' })
   await expect(page.getByRole('status').filter({ hasText: '25개 상품' })).toBeVisible()
   await page.getByLabel('지역').selectOption({ label: '전체' })

@@ -248,11 +248,13 @@ export function VaultScreen({ vault, collections, update, onBack, onExplore }: P
           )}
 
           {/* 목록 */}
-          {!vault.length
-            ? <EmptyState title={<>저장한 장소가 아직 없어요. 장소를 찾아 <b>저장</b>을 눌러보세요.</>} />
-            : !list.length
-              ? <EmptyState title="조건에 맞는 저장 장소가 없어요." />
-              : (
+          {!list.length
+            ? <EmptyState
+                title="조건에 맞는 저장 장소가 없어요."
+                description="카테고리나 컬렉션 필터를 바꾸면 저장한 장소를 다시 볼 수 있어요."
+                action={<Button variant="primary" onClick={() => { setCat(''); setCol('') }}>필터 초기화</Button>}
+              />
+            : (
                 <PlaceList className="vault-list" label="저장한 장소">
                   {list.map(v => (
                     <VaultRow key={v.placeId} placeId={v.placeId} alias={v.alias} note={v.note} entry={get(v.placeId)}

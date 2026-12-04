@@ -13,6 +13,8 @@
 import { memo, useEffect, useRef, useState } from 'react'
 // viewOf: 지도 영역 변환 함수, LatLng: 위경도 타입
 import { viewOf, type LatLng } from './logic'
+// 지도 실패 시 외부 지도 링크와 오류 문구를 만드는 순수 함수
+import { externalMapUrl, mapLoadErrorMessage } from './lib/mapFallback'
 // 구글 지도 ID 상수와 SDK 로더 함수
 import { GOOGLE_MAP_ID, loadGoogle } from './places'
 // 핀 HTML 생성 함수들과 props/핀 타입
@@ -20,6 +22,8 @@ import { ME_HTML, clusterHtml, pinHtml, rpinHtml, stayHtml, type MapProps, type 
 
 // 그려진 객체: 마커 또는 폴리라인 중 하나 (유니온 타입 = sealed interface 와 유사)
 type Drawn = { marker: google.maps.marker.AdvancedMarkerElement } | { line: google.maps.Polyline }
+// 지도 초기화 상태: 빈 화면(로딩) / 정상 / 원인과 복구 경로가 있는 오류
+type MapLoadState = 'loading' | 'ready' | 'error'
 // optional stays 가 없을 때 매 렌더마다 새 배열을 만들지 않는다(마커 effect 반복 방지).
 const NO_STAYS: StayPin[] = []
 
@@ -37,17 +41,24 @@ function MapCanvas(props: MapProps) {
   const latest = useRef(props)
   // 렌더링마다 최신 props 로 갱신
   latest.current = props
-  // 지도 로딩 완료 여부 상태 (setReady 가 setter)
-  const [ready, setReady] = useState(false)
+  // 지도 로딩 상태: 빈 화면 대신 안내를 보여주고, 실패하면 원인·재시도를 제공한다.
+  const [status, setStatus] = useState<MapLoadState>('loading')
+  // 재시도 횟수. 값이 바뀌면 초기화 effect가 다시 실행된다.
+  const [attempt, setAttempt] = useState(0)
   // 현재 확대 수준 (마커 클러스터링 계산에 쓴다)
   const [zoom, setZoom] = useState(11)
-  // 에러 메시지 상태
+  // 오류 원인 문구 (SDK 로더가 만든 사용자용 메시지)
   const [error, setError] = useState('')
+  // 마커 effect가 쓰는 준비 완료 파생값
+  const ready = status === 'ready'
 
-  // 마운트 시 1회 실행 (@PostConstruct), 빈 배열 [] = 의존값 없음
+  // 마운트·재시도 시 실행. attempt 가 바뀌면 이전 시도의 콜백은 dead 로 무시한다.
   useEffect(() => {
-    // 언마운트 후 콜백 무시용 플래그
+    // 언마운트·재시도 후 콜백 무시용 플래그
     let dead = false
+    // 재시도 중에는 이전 오류를 지우고 로딩 상태로 되돌린다.
+    setStatus('loading')
+    setError('')
     // 구글 SDK 비동기 로드 (Promise = CompletableFuture)
     loadGoogle()
       // 로드 후 maps, marker 라이브러리를 병렬 로드 (allOf 와 유사)
@@ -56,6 +67,8 @@ function MapCanvas(props: MapProps) {
       .then(() => {
         // 이미 언마운트됐다면 중단
         if (dead) return
+        // 재시도가 성공했는데 이미 지도가 있으면 새로 만들지 않는다(중복 초기화 방지).
+        if (map.current) { setStatus('ready'); return }
         // 지도 생성: DOM 요소(! = null 아님 단언)와 옵션 객체 전달
         const m = new google.maps.Map(el.current!, {
           // 초기 중심(오사카 부근), 줌, 지도 ID
@@ -75,18 +88,34 @@ function MapCanvas(props: MapProps) {
         // 만든 지도를 ref 에 저장
         map.current = m
         // 준비 완료 상태로 변경 → 재렌더링 발생
-        setReady(true)
+        setStatus('ready')
       })
-      // 실패 시 (언마운트 전이면) 에러 메시지 저장 (exceptionally)
-      .catch((e: Error) => { if (!dead) setError(e.message) })
-    // 정리 함수 (@PreDestroy): 언마운트 시 dead 표시
+      // 실패 시 (언마운트 전이면) 원인을 사용자 문구로 바꿔 오류 상태로 전환한다.
+      .catch((e: unknown) => {
+        if (dead) return
+        setError(mapLoadErrorMessage(e))
+        setStatus('error')
+      })
+    // 정리 함수 (@PreDestroy): 언마운트·재시도 시 이전 콜백 무효화
     return () => { dead = true }
-  }, [])
+  }, [attempt])
 
   // props 를 구조분해해 지역 변수로 꺼냄 (getter 여러 개 호출과 유사)
   const { pins, results, selectedId, selectedResultId, fitKey, focus, me, cluster } = props
   // 숙소는 일정 핀과 별도 레이어다. 일차 탭·검색 필터와 무관하게 이 배열을 그대로 그린다.
   const stays = props.stays ?? NO_STAYS
+  // 외부 지도 링크: 일정 핀·숙소를 우선하고, 없으면 검색 결과 좌표를 쓴다.
+  const fallbackUrl = externalMapUrl(pins.length || stays.length ? [...pins, ...stays] : results)
+  // 재시도: 같은 지도 DOM을 재사용하고 SDK 로더의 실패 캐시만 새 시도로 넘긴다.
+  const retry = () => { setStatus('loading'); setError(''); setAttempt(v => v + 1) }
+  // '일정 목록 계속': 부모가 준 콜백을 우선하고, 없으면 가까운 목록으로 스크롤한다.
+  const continueToList = () => {
+    if (latest.current.onContinue) { latest.current.onContinue(); return }
+    const target = document.querySelector<HTMLElement>('.e-list, .vault-list, .vault-main')
+    if (!target) return
+    target.focus({ preventScroll: true })
+    target.scrollIntoView({ block: 'start', behavior: 'smooth' })
+  }
   // 마커 다시 그리기: 아래 배열의 값이 바뀔 때마다 실행
   useEffect(() => {
     // 현재 지도 객체 꺼내기
@@ -94,9 +123,14 @@ function MapCanvas(props: MapProps) {
     // 아직 준비 안 됐으면 중단
     if (!ready || !m) return
     // 기존 마커/선 모두 제거 ('marker' in d 는 타입 판별)
-    drawn.current.forEach(d => ('marker' in d ? (d.marker.map = null) : d.line.setMap(null)))
-    // 목록 비우기
-    drawn.current = []
+    const clearDrawn = () => {
+      drawn.current.forEach(d => ('marker' in d ? (d.marker.map = null) : d.line.setMap(null)))
+      drawn.current = []
+    }
+    clearDrawn()
+    // Google Maps 쿼터 소진·SDK 내부 오류는 마커 생성 중에 throw 될 수 있다.
+    // 이 오류를 React 루트까지 전파하면 일정 목록까지 언마운트되므로, 지도만 오류 상태로 바꾼다.
+    try {
     // 마커 하나를 만들어 지도에 추가하는 내부 헬퍼 람다 (onClick 은 선택 인자)
     const marker = (pos: LatLng, html: string, title: string, zIndex: number, onClick?: () => void) => {
       // 마커 내용을 담을 div 생성
@@ -156,6 +190,11 @@ function MapCanvas(props: MapProps) {
     pins.forEach(p => marker(p, pinHtml(p, p.id === selectedId), `${p.day + 1}일차 ${p.n}. ${p.name}`, p.id === selectedId ? 1000 : 100, () => latest.current.onPin(p.id)))
     // 내 위치가 있으면 점 마커 추가
     if (me) marker(me, ME_HTML, '내 위치', 50)
+    } catch {
+      clearDrawn()
+      setError('지도에 장소를 표시하지 못했어요. 잠시 후 다시 시도해 주세요.')
+      setStatus('error')
+    }
   // 의존 배열: 이 값들이 바뀔 때만 위 콜백 재실행
   }, [ready, pins, results, selectedId, selectedResultId, me, cluster, zoom, stays, props.selectedStayId])
 
@@ -221,18 +260,35 @@ function MapCanvas(props: MapProps) {
 
   // 화면 렌더링 (JSX = HTML 비슷한 템플릿, JSP/Thymeleaf 역할)
   return (
-    <div className="map">
+    <div className={'map is-' + status} data-map-status={status} aria-busy={status === 'loading'}>
       {/* 구글 지도가 붙는 영역 (ref 로 DOM 연결) */}
-      <div ref={el} className="map-canvas" aria-label="일정 지도" />
-      {/* error 가 비어있지 않을 때만 에러 박스 표시 (&& 조건부 렌더링) */}
-      {error && (
+      <div ref={el} className="map-canvas" role="region" aria-label="일정 지도" />
+      {/* 로딩: 지도 영역 높이는 그대로 두어 초기화 중 레이아웃이 튀지 않게 한다. */}
+      {status === 'loading' && (
+        <div className="map-state map-loading" role="status" aria-live="polite">
+          <span className="map-spinner" aria-hidden="true" />
+          <b>지도를 불러오는 중이에요</b>
+          <p>일정 목록은 아래에서 바로 확인하고 편집할 수 있어요.</p>
+        </div>
+      )}
+      {/* 오류: 원인, 재시도, 목록 계속, 외부 지도라는 세 가지 복구 경로를 제공한다. */}
+      {status === 'error' && (
         <div className="map-error" role="alert">
-          {/* 에러 제목 */}
           <b>Google 지도를 불러오지 못했어요</b>
-          {/* 에러 상세 메시지 */}
-          <p>{error}</p>
-          {/* 대체 기능 안내 */}
+          <p className="map-error-cause">{error}</p>
           <p>일정 목록 편집과 길찾기 링크는 계속 사용할 수 있어요.</p>
+          <div className="map-error-actions">
+            <button type="button" className="btn primary" onClick={retry}>다시 시도</button>
+            <button type="button" className="btn" onClick={continueToList}>일정 목록 계속</button>
+            <a className="btn" href={fallbackUrl} target="_blank" rel="noreferrer">외부 지도 열기 ↗</a>
+          </div>
+        </div>
+      )}
+      {/* 빈 상태: 정상 로드됐지만 표시할 좌표가 없을 때 지도 위에 짧게 안내한다. */}
+      {status === 'ready' && !pins.length && !results.length && !stays.length && !me && (
+        <div className="map-state map-empty" role="status">
+          <b>지도에 표시할 장소가 아직 없어요</b>
+          <p>일정에 장소를 추가하면 번호와 동선이 여기에 표시돼요.</p>
         </div>
       )}
     </div>

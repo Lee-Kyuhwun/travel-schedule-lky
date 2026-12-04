@@ -63,7 +63,7 @@ function PlaceRow({ spot, saved, onOpen, onSave }: {
         </span>
       </button>
       <button type="button" className={'jt-save' + (saved ? ' on' : '')} aria-pressed={saved}
-        aria-label={`${spot.ko} ${saved ? '저장 해제' : '저장'}`} onClick={onSave}>
+        aria-label={`${spot.ko} ${saved ? '저장됨 · 저장 해제' : '저장'}`} onClick={onSave}>
         {saved ? '저장됨' : '저장'}
       </button>
     </li>
@@ -184,7 +184,7 @@ function CourseArticle({ course, planned, dayOptions, busy, saved, onOpen, onSav
                 {inTrip && <small className="jt-note">일정에 있음</small>}
                 <button type="button" className="link" onClick={() => onOpen(spot)}>상세</button>
                 <button type="button" className={'jt-save' + (saved(spot) ? ' on' : '')} aria-pressed={saved(spot)}
-                  aria-label={`${spot.ko} ${saved(spot) ? '저장 해제' : '저장'}`} onClick={() => onSave(spot)}>
+                  aria-label={`${spot.ko} ${saved(spot) ? '저장됨 · 저장 해제' : '저장'}`} onClick={() => onSave(spot)}>
                   {saved(spot) ? '저장됨' : '저장'}
                 </button>
               </span>

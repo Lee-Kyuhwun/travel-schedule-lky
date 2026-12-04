@@ -3,18 +3,19 @@
  *
  * DESIGN.md 의 컴포넌트 명세를 코드로 고정한다. 화면 컴포넌트는 이 파일의
  * Button/Header/BottomNavigation/SectionTitle/PlaceCard/PlaceList/FilterChip/
- * SearchInput/Modal/BottomSheet/Toast/EmptyState 를 우선 사용한다.
+ * SearchInput/Modal/BottomSheet/Toast/EmptyState/Badge/ErrorState 를 우선 사용한다.
  * 스타일은 design-tokens.css 와 ui-system.css 에만 둔다.
  */
 import { useEffect, useRef, type ButtonHTMLAttributes, type FormEvent, type InputHTMLAttributes, type ReactNode } from 'react'
 import { I, Icon } from '../Cover'
 
-type Variant = 'default' | 'primary' | 'strong' | 'ghost' | 'danger' | 'glass'
+type Variant = 'default' | 'primary' | 'secondary' | 'strong' | 'ghost' | 'danger' | 'glass'
 type Size = 'sm' | 'md' | 'lg'
 
 const VARIANT_CLASS: Record<Variant, string> = {
   default: '',
   primary: 'primary',
+  secondary: 'secondary',
   strong: 'strong',
   ghost: 'ghost',
   danger: 'danger',
@@ -180,6 +181,19 @@ export function PlaceList({ children, label, className = '' }: { children: React
   return <ul className={['ui-place-list', className].filter(Boolean).join(' ')} aria-label={label}>{children}</ul>
 }
 
+export type BadgeTone = 'neutral' | 'action' | 'success' | 'warning' | 'danger'
+
+/** 짧은 상태 라벨. 색은 토큰만 쓰고, 긴 문장은 Badge 대신 일반 텍스트로 둔다. */
+export function Badge({ children, tone = 'neutral', className = '' }: {
+  children: ReactNode
+  tone?: BadgeTone
+  className?: string
+}) {
+  return (
+    <span className={['badge', `badge-${tone}`, className].filter(Boolean).join(' ')}>{children}</span>
+  )
+}
+
 export function EmptyState({ title, description, action, className = '', role }: {
   title: ReactNode
   description?: ReactNode
@@ -191,9 +205,24 @@ export function EmptyState({ title, description, action, className = '', role }:
     <div className={['empty', className].filter(Boolean).join(' ')} role={role}>
       <p>{title}</p>
       {description && <p className="hint">{description}</p>}
-      {action}
+      {action && <div className="empty-action">{action}</div>}
     </div>
   )
+}
+
+/** 오류를 빈 결과로 숨기지 않고, 원인 설명과 재시도 CTA 하나를 보여준다. */
+export function ErrorState({ title, description, onRetry, retryLabel = '다시 시도', action, className = '' }: {
+  title: ReactNode
+  description?: ReactNode
+  onRetry?: () => void
+  retryLabel?: string
+  action?: ReactNode
+  className?: string
+}) {
+  const primary = onRetry
+    ? <Button variant="primary" onClick={onRetry}>{retryLabel}</Button>
+    : action
+  return <EmptyState className={['ui-error', className].filter(Boolean).join(' ')} role="alert" title={title} description={description} action={primary} />
 }
 
 export function Toast({ children, onClose, closeLabel = '닫기', className = '' }: {
@@ -253,11 +282,42 @@ export function Modal({ onClose, label, className = '', bodyClassName = 'th-moda
   )
 }
 
-export function BottomSheet({ label, peek = false, className = '', children }: {
+export function BottomSheet({ label, peek = false, className = '', onClose, children }: {
   label: string
   peek?: boolean
   className?: string
+  /** 닫기 동작. 넘기면 Esc로 닫고 열기 전 포커스로 돌려준다. */
+  onClose?: () => void
   children: ReactNode
 }) {
-  return <aside className={['sheet', peek ? 'peek' : '', className].filter(Boolean).join(' ')} aria-label={label}>{children}</aside>
+  const ref = useRef<HTMLElement>(null)
+
+  useEffect(() => {
+    const trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    // 비모달 시트는 열릴 때 첫 컨트롤로 포커스를 옮겨 키보드 사용자가 내용부터 읽게 한다.
+    const first = [...(ref.current?.querySelectorAll<HTMLElement>('button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])') ?? [])]
+      .find(element => element.getClientRects().length > 0)
+    first?.focus({ preventScroll: true })
+    return () => {
+      // 라우트 이동 등으로 사라져도 사용자가 누른 트리거로 돌려준다.
+      if (trigger?.isConnected) trigger.focus({ preventScroll: true })
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!onClose) return
+    const onKey = (event: KeyboardEvent) => {
+      // 시트 위에 네이티브 dialog가 열려 있으면 Esc는 dialog가 먼저 처리한다.
+      if (event.key !== 'Escape' || document.querySelector('dialog[open]')) return
+      onClose()
+    }
+    addEventListener('keydown', onKey)
+    return () => removeEventListener('keydown', onKey)
+  }, [onClose])
+
+  return (
+    <aside ref={ref} className={['sheet', peek ? 'peek' : '', className].filter(Boolean).join(' ')} role="dialog" aria-label={label}>
+      {children}
+    </aside>
+  )
 }

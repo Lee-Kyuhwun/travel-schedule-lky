@@ -21,6 +21,10 @@ async function install(page: Page) {
   }, DESIGN_STATE)
   await page.route('**/api/v1/discovery*', route =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(DISCOVERY) }))
+  // 레이아웃 스모크는 실제 지도 타일에 의존하지 않는다. Demo Key 쿼터가 소진되면
+  // Firefox의 Next 개발 오버레이가 화면을 가려 레이아웃 검증을 방해하므로,
+  // 지도 요청은 막고 오류 카드가 뜬 상태에서 홈·일정·보관함 폭을 확인한다.
+  await page.route(/maps\.googleapis\.com|maps\.google\.com/, route => route.abort())
 }
 
 const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)

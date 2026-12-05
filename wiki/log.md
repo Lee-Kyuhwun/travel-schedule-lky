@@ -1004,3 +1004,10 @@ append-only. 항상 맨 아래에 추가한다. 형식은 [SCHEMA](SCHEMA.md#log
 
 ## [2026-12-05] ingest | 첨부 자료 카드 사진 정사각형
 - `img.discover-card-photo`(NOW "SNS에서 화제인 장소"·첨부 맛집 카드)에 `aspect-ratio: 1/1; object-fit: cover`. 기존 규칙은 래퍼(`.discover-card-photo > img`)만 잡아 `<img>` 직접 사용 시 원본 비율로 늘어났다(`src/ui-system.css`). `kansai-spots` E2E에 정사각형 검사 추가.
+
+## [2026-12-05] ingest | 믿고 가는 맛집 첨부 카드 정사각형·링크 정렬
+- 믿고 가는 맛집의 첨부 맛집 카드도 `img.discover-card-photo` 규칙으로 정사각형임을 화면 캡처로 확인. 첨부 카드는 flex column 으로 바꿔 마지막 링크(지도·타베로그 원본)를 카드 하단에 맞춤(`src/ui-system.css`).
+
+## [2026-12-05] ingest | NOW에 신규·급상승 첨부 선반 추가
+- 같은 검증 장소만 반복되던 NOW에 패키지 태그 기반 선반 2개 추가: "새로 생긴 명소"(🆕 신규 명소, 오사카 6·교토 3·나라 2), "SNS에서 뜨는 중"(🔥 SNS 급상승, 화제도 순 최대 20, 나라는 0이라 숨김).
+- `src/kansaiNow.json` 구조를 `{city:{buzz,fresh,rising}}` 로 변경, `KansaiNowShelf` 에 `kind` prop. 검증 선반("새로 문을 연 장소" 등)은 근거 확인 데이터만 그대로 유지.

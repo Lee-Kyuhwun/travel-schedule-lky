@@ -9,12 +9,14 @@ sources: [data/curation/kansai-spots-candidates-2026-12.json, tests/e2e/kansai-s
 
 ### 첨부 간사이 핫플레이스 초기 정제 (2026-12-05, 아래 DB 전환으로 대체)
 
-- `kansai_spots_package.zip`의 570곳(오사카 223·교토 224·나라 123)은 이름·도시·지역·종류·제공된 Google Place ID만 `data/curation/kansai-spots-candidates-2026-12.json`에 검토 대기 후보로 정리했다. ID·일본어 이름의 원본 내부 중복은 각각 0건이지만 실제 장소 대조는 전체에 실시하지 않았다. 원본 사진·좌표·평점·가격·임의 인기 점수와 해시태그 검색 링크는 제외했다. Google ID는 첨부 자료의 매칭 결과이며 독립적인 ID 조회는 미검증이다.
+- `kansai_spots_package.zip`의 570곳(오사카 223·교토 224·나라 123)은 이름·도시·지역·종류·제공된 Google Place ID만 `data/curation/kansai-spots-candidates-2026-12.json`에 검토 대기 후보로 정리했다. ID·일본어 이름의 원본 내부 중복은 각각 0건이지만 실제 장소 대조는 전체에 실시하지 않았다. 원본 좌표·평점·가격·임의 인기 점수와 해시태그 검색 링크는 제외했다. 원본 사진은 처음엔 제외했으나 2026-12-05 사용자 결정(개인 저장용, 가능)으로 `src/kansaiPhotos.json`에 넣어 표시한다 → [장소 상세](place-detail-and-gallery.md). Google ID는 첨부 자료의 매칭 결과이며 독립적인 ID 조회는 미검증이다.
 - 요도야바시 게이트타워는 공식 개장일 2026-07-09, 우메키타의 숲은 개발사 개원 발표 2026-11-20과 공개 방문 영상으로 대조해 각각 `새로 문을 연 장소`, `SNS에서 소개된 장소`에 노출한다. 원본의 우메키타 개장월(9월)은 공식 발표와 달라 쓰지 않았다. 위치는 각각 [OSM way 1176908916](https://www.openstreetmap.org/way/1176908916), [OSM way 385292810](https://www.openstreetmap.org/way/385292810)의 중심 좌표이며 © OpenStreetMap contributors · ODbL이다.
 - 기존 신상·SNS 폴백이 음식 종류만 허용하고, DB 결과가 있으면 편집 목록을 대체하던 흐름을 고쳐 검증된 쇼핑·관광 장소를 기존 피드와 합친다. 추가한 새 개장은 180일, SNS 영상은 120일까지만 노출하고 기존 중복 제거를 유지한다. 영업·사진·추정 인기 표시나 운영 DB 쓰기는 추가하지 않았다.
 - 검증: `npm run check` 302/302, 디자인 11·지도 10·ECC 9·타입 검사와 `npm run build` 통과. 고정 날짜와 로컬 게스트 상태를 쓴 Playwright에서 DB 피드·폴백, 데스크톱·모바일, 출처와 일정 추가 4/4 통과. DB 피드 화면 320/390/673/841/1024/1280/1440/2560px 가로 넘침 0, 390/1280px NOW 영역 axe 위반 0. 실제 운영 DB·실기기·Google ID의 개별 대조는 미검증이다.
 
 ### 간사이 핫플레이스 DB 전환 (2026-12-05)
+
+- 운영 SQL Editor에서 `42703`이 발생하면 수정된 `20261205100000_kansai_spot_candidates.sql` 전체를 다시 실행한다. 등록은 두 스키마에 공통인 `source_url`을 쓰고, 정규화 스키마에서는 기존 트리거가 `canonical_url`을 채운다. 로컬 임시 스키마에서 정규화 적용 전후로 두 번씩 실행해 두 근거가 중복 없이 저장됨을 확인했다. 이 SQL이 등록하는 추천은 2곳이며 후보 570건은 기존 등록 스크립트로 적재한다.
 
 - 사용자의 DB 요청에 따라 위 두 장소의 정적 추천·ID 연결을 제거했다. 기존 `discovery_places`, `discovery_evidence`, `curated_place_ids`에 검증된 장소와 개장·영상 근거를 넣으면 `/api/v1/discovery`가 읽는다. 신상·SNS의 DB 항목이 위쪽 SNS 미리보기에 선점되어 사라지지 않도록 위쪽 피드에서 해당 항목을 제외한다.
 - `kansai_spot_candidates`는 570개 후보를 도시·이름·종류·제공 ID와 검토 상태로 보관한다. 인증 사용자만 거절되지 않은 후보를 읽고 쓰기는 service role만 허용한다. 목록은 `첨부한 간사이 장소`에서 DB로 불러와 도시별 이름·지역·종류를 검색하며, 실제 장소 검색은 기존 경로를 쓴다. 후보는 자동으로 신상·SNS 추천이 되지 않는다.

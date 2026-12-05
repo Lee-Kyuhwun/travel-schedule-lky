@@ -1,11 +1,25 @@
 ---
 title: 장소 상세 카드와 사진 갤러리
 type: feature
-updated: 2026-12-01
-sources: [src/PlaceDetail.tsx, src/placePractical.ts, src/lib/nearbyAlternatives.ts, src/discoveryPlaceIds.ts, src/app/api/v1/nearby-pois/route.ts, src/copy.ts, src/TripHome.tsx, src/places.ts, src/styles.css, src/Editor.tsx, src/Explore.tsx, src/Vault.tsx, src/Sheet.tsx]
+updated: 2026-12-05
+sources: [src/PlaceDetail.tsx, src/placePractical.ts, src/lib/nearbyAlternatives.ts, src/discoveryPlaceIds.ts, src/app/api/v1/nearby-pois/route.ts, src/copy.ts, src/TripHome.tsx, src/places.ts, src/styles.css, src/Editor.tsx, src/Explore.tsx, src/Vault.tsx, src/Sheet.tsx, src/ui-system.css, tests/e2e/place-detail-nearby.spec.ts, https://tour.yanolja.com/content/attractions/a86a3f55-9f89-4540-a124-f8c4db07ab34]
 ---
 
 # 장소 상세 카드와 사진 갤러리
+
+## 2026-12-05 첨부 사진 표시 (사용자 결정: 가능)
+- **사용자 결정(2026-12-05): 개인 저장용이므로 첨부 패키지의 사진을 앱에 넣어 표시해도 된다.** 이전에 정책 때문에 빼 두었던 명소 사진(Google 지도 사용자 사진 `lh3.googleusercontent.com`)과 맛집 사진(타베로그)을 모두 표시한다.
+- 데이터: `src/kansaiPhotos.json` 1,087건(명소 546 + 맛집 543, 필드 Place ID·한/일 이름·좌표·URL·출처). 처음 필요할 때만 동적 import(약 290KB). 매칭 `findKansaiPhoto`: Place ID 일치 → 한·일 이름 일치 + 300m.
+- 표시: 장소 상세 갤러리(Google 사진이 없을 때 첫 장, 출처 `첨부 자료 · 링크 만료 가능`), `이 근처 맛집·명소` 48px 썸네일, `첨부한 간사이 장소`·`추가 맛집` 목록 썸네일. 모든 사진은 원격 URL(`referrerPolicy=no-referrer`)이며 깨지면 숨기고 아이콘으로 대체한다.
+- 남은 위험: 링크 만료(토큰), 원격 호스트 차단, 공개 배포 시 원 서비스 약관 문제. 2026-12-05 표본 3건은 200.
+
+## 2026-12-05 NOL(구 트리플) 상세 구조 적용
+- 기준: 사용자가 준 NOL 도톤보리 상세(2026-12-05 확인). 순서는 이름·원어 → 평점|지역 → (CTA) → 사진 `1/N` → 소개 → 상품 목록(`도톤보리 특색 체험`) → 기본정보(주소·전화·홈페이지·가는방법) → 리뷰(평점·개수·3개·전체보기) → `이 근처 추천 장소`. 트리플 웹(`triple.guide`)은 NOL로 리다이렉트되어 원본 확인 불가.
+- 적용(`PlaceDetail` 하나라 지도 카드·여행 홈·탐색·보관함·링크 가져오기 상세 모두 반영): 머리 한 줄을 `★평점 | 분류 · 지역`, 갤러리에 `1 / N` 카운터, 소개 문장 굵게, **상품 목록 자리에 `이 근처 맛집·명소`**, `기본정보` 제목+`가는 방법`(공식 실용 정보의 access/station), 리뷰를 접지 않고 `★ · 리뷰 (n)` 제목+3개+`Google 리뷰 전체보기`, `주변 대체 장소` details는 맨 아래.
+- `이 근처 맛집·명소`: 기존 `/api/v1/nearby-pois`(DB RPC `nearby_discovery_places`)를 상세가 열릴 때 1회 조회 → `pickNearbyPicks()`가 음식점·카페·명소만, 같은 가게 40m·같은 이름 150m 제외, **직선거리 순** 6곳(3곳 + 더보기). 평점·인기 정렬 없음, Google 0회, 지도에는 표시하지 않음(MAP LOCK 무관). 공통 `SectionTitle`·`PlaceList`·`PlaceCard` + 48px 아이콘 타일(사진 없음 → 회색 박스 대신 아이콘).
+- 게스트는 API가 401/로그인 HTML로 응답 → `LoginRequired`로 구분해 `로그인하면 … 볼 수 있어요` 안내(오류로 표시하지 않음). 실패는 `다시 시도`.
+- 함정: 추천 행을 누르면 Google 지도 새 탭으로 연다. 상세의 저장·일정 버튼이 현재 장소에 묶여 있어 같은 모달에서 다른 장소로 바꾸지 않았다(필요하면 부모별 `onOpenPlace` 추가).
+- 검증: unit 9(근처 추천 순서·LoginRequired), `npm run check` 305/305, 새 E2E desktop/mobile 2/2(로컬 DB, 46m→88m 오름차순, 가로 넘침 0). `trip-discovery.spec.ts`는 이 변경 전에도 실패(SpotEvidence 제목 위치 변경, 기존 문제). axe·Visual·실기기 미검증.
 
 트리플의 장소 상세처럼 **사진을 먼저 보여주고**, 이름·카테고리·평점·주소·영업시간·소개·후기와 `보관함 저장 / 일정 추가 / 길찾기` 를 한 카드에 모았다. `src/PlaceDetail.tsx` 하나를 지도 카드·도시 탐색·보관함이 함께 쓴다(중복 컴포넌트 제거).
 

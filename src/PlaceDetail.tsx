@@ -13,7 +13,9 @@
 // 사진은 Google Places 사진 URL 을 그대로 쓰고(저장하지 않음), 출처(작성자)를 사진마다 표기한다.
 import { useEffect, useRef, useState } from 'react'
 import { catOf, placeUrl, ratingLabel, tabelogLink, type PlaceInfo } from './logic'
-import { I, Icon } from './Cover'
+import { CAT_ICON, I, Icon } from './Cover'
+import { PlaceCard, PlaceList, SectionTitle } from './ui'
+import { findKansaiPhoto, loadKansaiPhotos, photoCredit, type KansaiPhoto } from './kansaiPhotos'
 import { nativeOf, placeQuotaDead, retryDetail, useDetail, PLACE_QUOTA_MESSAGE } from './places'
 import { useCommonsPhotos } from './photos'
 import { useKoText } from './translate'
@@ -21,7 +23,7 @@ import { useKoName } from './placeName'
 import { copyText, placeNameCopies } from './copy'
 import { canShowOpenStatus, practicalForPlace } from './placePractical'
 import { freshnessSuffix } from './freshness'
-import { formatDistance, loadNearbyAlternatives, type NearbyAlternative } from './lib/nearbyAlternatives'
+import { formatDistance, loadNearbyAlternatives, loadNearbyPicks, practicalKindOf, type NearbyAlternative } from './lib/nearbyAlternatives'
 
 // 상세 카드에 필요한 값들. 일정에 추가가 필요 없는 화면(보관함)은 add 를 넘기지 않는다.
 export type PlaceDetailProps = {
@@ -55,6 +57,14 @@ const directionsUrl = (p: PlaceInfo) => p.id.startsWith('pinlog-')
 // 로딩에 실패한 사진 URL. 모듈 스코프(Java 의 static Set)라 카드를 닫았다 다시 열어도
 // 같은 URL 을 <img> 로 또 걸지 않는다 → 실패한 이미지를 반복 요청하지 않는다.
 const brokenPhotos = new Set<string>()
+
+/** 근처 추천 썸네일: 첨부 사진이 있으면 48px 사진, 없거나 깨지면 아이콘 타일 */
+function PickThumb({ url, icon }: { url?: string; icon: string }) {
+  const [bad, setBad] = useState(false)
+  return url && !bad && !brokenPhotos.has(url)
+    ? <img className="pd-pick-tile" src={url} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => { brokenPhotos.add(url); setBad(true) }} />
+    : <span className="pd-pick-tile"><Icon d={icon} size={22} /></span>
+}
 
 // 공유 아이콘 (상자에서 위로 나가는 화살표)
 const SHARE = 'M12 15V4M8 8l4-4 4 4M5 12v7h14v-7'
@@ -111,13 +121,19 @@ export function PlaceDetail({ place: p, alias, saved, onToggleSave, onClose, add
   // Google 사진이 없을 때(데모 키 포함) Wikimedia Commons 에서 장소 사진을 찾는다.
   // 훅이므로 조건문 밖(컴포넌트 최상위)에서 호출한다.
   const googlePhotos = rd?.photos ?? []
+  // 첨부 간사이 패키지 사진 색인 (사용자 결정: 개인 저장용으로 표시). 처음 필요할 때 한 번만 불러온다.
+  const [kIdx, setKIdx] = useState<KansaiPhoto[] | null>(null)
+  useEffect(() => { let on = true; void loadKansaiPhotos().then(x => { if (on) setKIdx(x) }, () => {}); return () => { on = false } }, [])
+  const kp = kIdx ? findKansaiPhoto(kIdx, { id: p.id, names: [p.name, alias, p.nativeName], lat: p.lat, lng: p.lng }) : undefined
   // Google 상세가 실패해도 좌표는 알고 있으므로 Commons 는 계속 시도한다
   // Google 상세를 아직 부르지 않은 최소 카드에서도 무료 Commons 사진은 먼저 보여준다.
   const commons = useCommonsPhotos(p, native, rd ? googlePhotos.length === 0 : rich === 'error' || p.minimal === true)
   // 갤러리 후보: Google 우선, 없으면 Commons. 두 소스를 같은 모양으로 맞춘다.
+  // 갤러리 후보: Google 우선, 없으면 첨부 사진 → Commons 순서.
   const shots: { url: string; credit?: string; page?: string; license?: string }[] = googlePhotos.length
     ? googlePhotos.map(ph => ({ url: ph.url, credit: ph.credit }))
-    : (commons ?? []).map(ph => ({ url: ph.url, credit: ph.credit, page: ph.page, license: ph.license }))
+    : [...(kp ? [{ url: kp.u, credit: photoCredit(kp) }] : []),
+      ...(commons ?? []).map(ph => ({ url: ph.url, credit: ph.credit, page: ph.page, license: ph.license }))]
   // 이 카드에서 로딩이 실패한 URL (모듈 Set 과 별개로 화면을 다시 그리기 위한 상태)
   const [broken, setBroken] = useState<string[]>([])
   // 다른 장소로 바뀌면 카드 단위 목록만 비운다 (앱 전체 brokenPhotos 는 유지)
@@ -134,9 +150,23 @@ export function PlaceDetail({ place: p, alias, saved, onToggleSave, onClose, add
   // 주변 대체 장소: 사용자가 버튼을 누르기 전에는 요청하지 않는다(Google 호출도 없음).
   const [alternatives, setAlternatives] = useState<NearbyAlternative[] | 'idle' | 'loading' | 'error'>('idle')
   const altRequest = useRef<AbortController | null>(null)
+  // 이 근처 PINLOG 추천(DB 음식점·명소): 상세를 열면 DB 를 한 번 조회한다. Google 호출 0회, 지도에는 표시하지 않는다.
+  const [picks, setPicks] = useState<NearbyAlternative[] | 'loading' | 'error' | 'login'>('loading')
+  const [picksAll, setPicksAll] = useState(false)
+  const [picksTry, setPicksTry] = useState(0)
+  useEffect(() => {
+    const request = new AbortController()
+    setPicks('loading'); setPicksAll(false)
+    loadNearbyPicks({ name: p.name, lat: p.lat, lng: p.lng }, { signal: request.signal })
+      .then(found => { if (!request.signal.aborted) setPicks(found) },
+        e => { if (!request.signal.aborted && (e as Error).name !== 'AbortError') setPicks((e as Error).name === 'LoginRequired' ? 'login' : 'error') })
+    return () => request.abort()
+  }, [p.id, p.name, p.lat, p.lng, picksTry])
+  // 사진 갤러리 현재 위치 (1 / N 표시)
+  const [photoIdx, setPhotoIdx] = useState(0)
   // 다른 장소로 바뀌면 이전 안내·Toast·주변 결과를 정리한다.
   useEffect(() => {
-    setAsk(false); setShareMsg(''); setToast(null); setAlternatives('idle')
+    setAsk(false); setShareMsg(''); setToast(null); setAlternatives('idle'); setPhotoIdx(0)
     altRequest.current?.abort()
     if (toastTimer.current) clearTimeout(toastTimer.current)
   }, [p.id])
@@ -199,11 +229,12 @@ export function PlaceDetail({ place: p, alias, saved, onToggleSave, onClose, add
               </button>
             </div>
           )}
-          <small className="pd-meta">{[p.cuisineLabel ?? cat, p.area].filter(Boolean).join(' · ')}</small>
+          {/* 평점 | 분류 · 지역 한 줄 (NOL·트리플 상세 머리 순서) */}
           <span className="pd-rating">
             {p.rating != null
               ? <small className="rating"><span className="pd-star" aria-hidden="true">★</span> {p.rating.toFixed(1)} <span className="pd-count">({(p.ratingCount ?? 0).toLocaleString('ko-KR')}) · Google</span></small>
               : <small className="rating none">{ratingLabel(p)}</small>}
+            <small className="pd-meta">{[p.cuisineLabel ?? cat, p.area].filter(Boolean).join(' · ')}</small>
             {priceLabel && <small className="pd-price">{priceLabel}</small>}
           </span>
         </div>
@@ -213,11 +244,14 @@ export function PlaceDetail({ place: p, alias, saved, onToggleSave, onClose, add
           사진이 없거나 모두 로딩에 실패하면 이 영역을 아예 렌더하지 않아
           기본 이미지·깨진 아이콘·빈 칸이 남지 않는다. 아래 정보가 바로 올라온다. */}
       {usable.length > 0 && (
-        <div className={'pd-gallery' + (usable.length > 1 ? ' many' : '')} role="group" aria-label="장소 사진">
+        <div className="pd-gallery-wrap">
+        <div className={'pd-gallery' + (usable.length > 1 ? ' many' : '')} role="group" aria-label="장소 사진"
+          // 가장 가까운 사진 순번으로 1 / N 을 갱신한다
+          onScroll={e => { const el = e.currentTarget; const w = (el.firstElementChild as HTMLElement | null)?.offsetWidth || el.clientWidth; setPhotoIdx(Math.min(usable.length - 1, Math.round(el.scrollLeft / w))) }}>
           {usable.map((ph, i) => (
             <figure key={ph.url} className="pd-photo">
               {/* 지연 로딩: 화면 밖 사진은 스크롤할 때 받아온다 */}
-              <img src={ph.url} alt={`${title} 사진 ${i + 1}`} loading="lazy" decoding="async"
+              <img src={ph.url} alt={`${title} 사진 ${i + 1}`} loading="lazy" decoding="async" referrerPolicy="no-referrer"
                 // 실패한 URL 은 목록에서 빼고, 앱 전체 Set 에 기록해 다음에는 요청하지 않는다
                 onError={() => { brokenPhotos.add(ph.url); setBroken(b => (b.includes(ph.url) ? b : [...b, ph.url])) }} />
               {/* 사진 제공자 표기: Google 은 작성자, Commons 는 파일 페이지로 연결 */}
@@ -230,10 +264,14 @@ export function PlaceDetail({ place: p, alias, saved, onToggleSave, onClose, add
             </figure>
           ))}
         </div>
+        {usable.length > 1 && <span className="pd-photo-count" aria-hidden="true">{photoIdx + 1} / {usable.length}</span>}
+        </div>
       )}
       {/* 사진 출처 고지: 실제로 그린 사진이 있을 때만 */}
       {usable.length > 0 && (googlePhotos.length ? (
         <p className="pd-credit">사진: Google 지도 사용자 제공</p>
+      ) : kp && !commons?.length ? (
+        <p className="pd-credit">{photoCredit(kp)} · 링크 만료 가능</p>
       ) : commons?.length ? (
         <p className="pd-credit">
           사진: <a href="https://commons.wikimedia.org" target="_blank" rel="noreferrer">Wikimedia Commons</a>
@@ -298,6 +336,39 @@ export function PlaceDetail({ place: p, alias, saved, onToggleSave, onClose, add
       {summaryKo && <p className="pd-summary">{summaryKo}</p>}
       {rd?.type && rd.type !== cat && <p className="pd-type">{rd.type}</p>}
 
+      {/* ⑤ 이 근처 PINLOG 추천: NOL 상세의 상품 목록 자리에 우리 DB 음식점·명소를 가까운 순으로 보여 준다 */}
+      <section className="pd-sec pd-picks" aria-label="이 근처 PINLOG 추천 맛집·명소">
+        <SectionTitle title="이 근처 맛집·명소" note="PINLOG에 저장된 장소를 가까운 순으로 보여 드려요." />
+        {picks === 'loading' && <p className="hint" role="status">주변 추천을 불러오는 중…</p>}
+        {picks === 'login' && <p className="hint">로그인하면 PINLOG에 저장된 근처 맛집·명소를 볼 수 있어요. <a className="link" href="/login?account=1">로그인</a></p>}
+        {picks === 'error' && <p className="hint" role="status">주변 추천을 불러오지 못했어요. <button type="button" className="link" onClick={() => setPicksTry(n => n + 1)}>다시 시도</button></p>}
+        {Array.isArray(picks) && picks.length === 0 && <p className="hint">반경 약 2km 안에 저장된 맛집·명소가 아직 없어요.</p>}
+        {Array.isArray(picks) && picks.length > 0 && (
+          <>
+            <PlaceList label="이 근처 맛집·명소">
+              {(picksAll ? picks : picks.slice(0, 3)).map(a => {
+                const food = practicalKindOf(a.kind) === 'food'
+                return (
+                  <PlaceCard key={a.key}
+                    media={<PickThumb url={kIdx ? findKansaiPhoto(kIdx, { names: [a.name, a.native], lat: a.lat, lng: a.lng })?.u : undefined}
+                      icon={CAT_ICON[food ? (a.kind === 'cafe' ? 'cafe' : 'restaurant') : 'sight']} />}
+                    title={a.name}
+                    meta={[food ? (a.tag ?? a.cuisine ?? '음식점') : (a.tag ?? '관광명소'), a.area, formatDistance(a.distanceM)].filter(Boolean).join(' · ')}
+                    description={a.native && a.native !== a.name ? <span lang={p.country === 'JP' ? 'ja' : undefined}>{a.native}</span> : undefined}
+                    // 이 상세의 저장·일정 버튼은 현재 장소에 묶여 있으므로, 추천 장소는 Google 지도 새 탭으로 연다
+                    onOpen={() => window.open(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${a.native ?? a.name}`)}%20${a.lat},${a.lng}`, '_blank', 'noopener')} />
+                )
+              })}
+            </PlaceList>
+            {picks.length > 3 && (
+              <button type="button" className="btn pd-picks-more" aria-expanded={picksAll} onClick={() => setPicksAll(v => !v)}>
+                {picksAll ? '접기' : `더보기 (${picks.length - 3})`}
+              </button>
+            )}
+          </>
+        )}
+      </section>
+
       {/* ⑤ 공식 페이지에서 확인한 실용 정보. 값이 없는 항목은 렌더하지 않는다. */}
       {practical && (
         <div className="pd-practical" aria-labelledby="pd-practical-title">
@@ -346,10 +417,12 @@ export function PlaceDetail({ place: p, alias, saved, onToggleSave, onClose, add
       )}
 
       {/* ⑥ 기본정보 (회색 상자: 라벨 + 값) */}
+      <h3 className="pd-sec-title">기본정보</h3>
       <dl className="pd-info">
         <div><dt>주소</dt><dd>{p.address}</dd></div>
         {website && <div><dt>홈페이지</dt><dd><a href={website} target="_blank" rel="noreferrer">{website.replace(/^https?:\/\//, '').replace(/\/$/, '')}</a></dd></div>}
         {p.phone && <div><dt>전화</dt><dd><a href={`tel:${p.phone.replace(/[^\d+]/g, '')}`}>{p.phone}</a></dd></div>}
+        {(practical?.access ?? practical?.station) && <div><dt>가는 방법</dt><dd>{practical?.access ?? practical?.station}</dd></div>}
         {p.sourceUrl && <div><dt>출처</dt><dd><a href={p.sourceUrl} target="_blank" rel="noreferrer">{p.sourceLabel ?? '원문'}</a></dd></div>}
         <div><dt>더 보기</dt><dd className="pd-links">
           <a href={placeUrl(p)} target="_blank" rel="noreferrer">Google 지도</a>
@@ -372,6 +445,43 @@ export function PlaceDetail({ place: p, alias, saved, onToggleSave, onClose, add
           {(native ?? (/[가-힣]/.test(p.name) ? '' : p.name)) && <b>{native ?? p.name}</b>}
           <span>{p.address}</span>
         </div>
+      )}
+
+      {/* ⑨ 이용 가능 시간: 공식 실용 정보가 없는 장소만 기존 표시를 유지한다. */}
+      {!practical && (showOpen || hours) && (
+        <div className="pd-hours-box">
+          <span>이용 가능 시간</span>
+          {showOpen && <em className={'pd-open ' + (openNow ? 'on' : 'off')}>{openNow ? '영업 중' : '영업 종료'}</em>}
+          {hours && <b className="pd-hours">{hours}</b>}
+          {!rd?.hours && p.openingHours && <small className="pd-hours-src">OpenStreetMap 원문</small>}
+        </div>
+      )}
+
+      {/* ⑩ 후기 요약·후기 원문 (최대 3개, 접어서 상세 길이를 줄인다) */}
+      {(gistKo || !!rd?.reviews.length) && (
+        <h3 className="pd-sec-title">
+          {p.rating != null && <><span className="pd-star" aria-hidden="true">★</span> {p.rating.toFixed(1)} · </>}
+          리뷰{p.ratingCount ? ` (${p.ratingCount.toLocaleString('ko-KR')})` : ''}
+        </h3>
+      )}
+      {gistKo && (
+        <div className="pd-gist">
+          <p>{gistKo}</p>
+          <small>{rd?.reviewSummary?.note ?? '후기 요약'}</small>
+        </div>
+      )}
+      {!!rd?.reviews.length && (
+        <>
+          <ul className="pd-reviews">
+            {rd.reviews.slice(0, 3).map((r, i) => (
+              <li key={i}>
+                <span className="pd-review-head"><b>{r.author}</b>{r.rating != null && <em>★ {r.rating}</em>}{r.when && <small>{r.when}</small>}</span>
+                <p>{r.text}</p>
+              </li>
+            ))}
+          </ul>
+          {rd.reviewsUrl && <a className="btn pd-reviews-all" href={rd.reviewsUrl} target="_blank" rel="noreferrer">Google 리뷰 전체보기</a>}
+        </>
       )}
 
       {/* ⑧ 주변 대체 장소: 기존 DB API 를 버튼을 눌렀을 때만 호출한다. */}
@@ -402,37 +512,6 @@ export function PlaceDetail({ place: p, alias, saved, onToggleSave, onClose, add
           </ul>
         )}
       </details>
-
-      {/* ⑨ 이용 가능 시간: 공식 실용 정보가 없는 장소만 기존 표시를 유지한다. */}
-      {!practical && (showOpen || hours) && (
-        <div className="pd-hours-box">
-          <span>이용 가능 시간</span>
-          {showOpen && <em className={'pd-open ' + (openNow ? 'on' : 'off')}>{openNow ? '영업 중' : '영업 종료'}</em>}
-          {hours && <b className="pd-hours">{hours}</b>}
-          {!rd?.hours && p.openingHours && <small className="pd-hours-src">OpenStreetMap 원문</small>}
-        </div>
-      )}
-
-      {/* ⑩ 후기 요약·후기 원문 (최대 3개, 접어서 상세 길이를 줄인다) */}
-      {gistKo && (
-        <div className="pd-gist">
-          <p>{gistKo}</p>
-          <small>{rd?.reviewSummary?.note ?? '후기 요약'}</small>
-        </div>
-      )}
-      {!!rd?.reviews.length && (
-        <details className="pd-more">
-          <summary>후기 {rd.reviews.length}개 보기</summary>
-          <ul className="pd-reviews">
-            {rd.reviews.slice(0, 3).map((r, i) => (
-              <li key={i}>
-                <span className="pd-review-head"><b>{r.author}</b>{r.rating != null && <em>★ {r.rating}</em>}{r.when && <small>{r.when}</small>}</span>
-                <p>{r.text}</p>
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
 
       {/* 복사 결과: 화면을 가리지 않는 짧은 Toast (1.8초) */}
       {toast && <div key={toast.id} className="pd-toast" role="status" aria-live="polite" aria-atomic="true">{toast.text}</div>}

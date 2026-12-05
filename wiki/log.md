@@ -975,3 +975,18 @@ append-only. 항상 맨 아래에 추가한다. 형식은 [SCHEMA](SCHEMA.md#log
 - 여행 홈과 같은 `tripStatus`+목적지 시간대를 재사용하고 기기 로컬 기준 `dday()`를 삭제했다. 새 색·컴포넌트 없음.
 - 검증: `npm run check` 303/303, `design:check` 통과, 게스트 브라우저 375/1280px 넘침 0·CTA 이동 확인. E2E 전체·axe·Visual 스냅샷은 미검증.
 - 근거: src/App.tsx, src/tripPhase.ts, src/tripPhase.test.ts, src/ui-system.css, DESIGN.md, wiki/features/main-home.md
+
+## [2026-12-05] fix | 간사이 등록 SQL의 canonical_url 호환성
+- 운영 SQL Editor의 42703 원인은 SNS 근거 정규화 스키마에만 있는 canonical_url 컬럼을 INSERT와 충돌 대상으로 직접 지정한 것이었다. 공통 source_url과 기존 유일 제약을 사용하고 최신 스키마의 URL 정규화 트리거를 유지했다.
+- 로컬 PostgreSQL 임시 스키마에서 정규화 적용 전후 각각 두 번 실행해 추천 근거 2건과 장소 ID 2건을 확인했다. 최신 트리거의 canonical_url 생성도 확인했다. 수정본의 운영 실행은 미확인이다.
+- 근거: supabase/migrations/20261205100000_kansai_spot_candidates.sql, supabase/migrations/20261130120000_discovery_social_integrity.sql, wiki/features/trip-home.md
+
+## [2026-12-05] ingest | 장소 상세 NOL 구조와 근처 맛집·명소
+- 사용자가 준 NOL 도톤보리 상세를 기준으로 공통 `PlaceDetail` 순서를 바꿨다. 상품 목록(특색 체험) 자리에 DB `nearby_discovery_places`의 음식점·명소를 직선거리 순으로 넣고(`pickNearbyPicks`), 갤러리 1/N·기본정보 제목·가는 방법·리뷰 펼침을 더했다. 게스트는 로그인 안내.
+- 검증: `npm run check` 305/305, E2E `place-detail-nearby` desktop/mobile 2/2. `trip-discovery.spec.ts` 실패는 변경 전에도 재현(기존). axe·Visual 미검증.
+- 근거: src/PlaceDetail.tsx, src/lib/nearbyAlternatives.ts, src/lib/nearbyAlternatives.test.ts, src/ui-system.css, tests/e2e/place-detail-nearby.spec.ts, wiki/features/place-detail-and-gallery.md
+
+## [2026-12-05] ingest | 첨부 간사이 사진 표시 (사용자 결정: 가능)
+- 사용자가 개인 저장용이므로 첨부 사진을 모두 넣어도 된다고 결정했다. 명소 546(Google 지도 사용자 사진)·맛집 543(타베로그) URL을 `src/kansaiPhotos.json`으로 만들고 상세 갤러리·근처 추천·간사이 목록 썸네일에 표시한다. 실패 시 아이콘으로 대체.
+- 검증: unit 306/306(사진 매칭 포함), E2E `place-detail-nearby` desktop/mobile 2/2(갤러리 사진 실제 로드), `kansai-spots` mobile 1/1. 링크 만료·공개 배포 약관은 issues 기록.
+- 근거: src/kansaiPhotos.ts, src/kansaiPhotos.json, src/kansaiPhotos.test.ts, src/PlaceDetail.tsx, src/KansaiSpotGuide.tsx, src/KansaiGourmetGuide.tsx, src/ui-system.css, tests/e2e/place-detail-nearby.spec.ts, wiki/issues.md

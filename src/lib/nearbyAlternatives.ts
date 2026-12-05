@@ -118,13 +118,30 @@ export function pickNearbyAlternatives(
     .slice(0, limit)
 }
 
+/**
+ * 상세 화면 '이 근처 PINLOG 추천': DB 에 저장한 음식점·명소를 가까운 순으로 고른다.
+ * 같은 가게(40m)·같은 이름(150m)은 빼고, 쇼핑 등 다른 대분류는 제외한다. 평점·인기 정렬은 하지 않는다.
+ */
+export function pickNearbyPicks(
+  candidates: readonly NearbyPoi[],
+  current: Pick<CurrentPlace, 'name' | 'lat' | 'lng'>,
+  limit = DEFAULT_LIMIT,
+): NearbyAlternative[] {
+  const currentName = normalizeName(current.name)
+  return candidates
+    .map(poi => ({ ...poi, distanceM: distanceMeters(current, poi) }))
+    .filter(poi => poi.distanceM > SAME_VENUE_M)
+    .filter(poi => !(normalizeName(poi.name) === currentName && poi.distanceM <= SAME_NAME_M))
+    .filter(poi => { const k = practicalKindOf(poi.kind); return k === 'food' || k === 'sight' })
+    .sort((a, b) => a.distanceM - b.distanceM)
+    .slice(0, limit)
+}
+
 /** `/api/v1/nearby-pois` 호출. 로그인/한도 오류는 호출한 쪽에서 안내하도록 그대로 던진다. */
 type FetchLike = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>
+type LoadOptions = { limit?: number; signal?: AbortSignal; fetcher?: FetchLike }
 
-export async function loadNearbyAlternatives(
-  current: CurrentPlace,
-  options: { limit?: number; signal?: AbortSignal; fetcher?: FetchLike } = {},
-): Promise<NearbyAlternative[]> {
+async function fetchNearbyPois(current: Pick<CurrentPlace, 'lat' | 'lng'>, options: LoadOptions): Promise<NearbyPoi[]> {
   const bounds = nearbyBounds(current)
   const params = new URLSearchParams({
     north: String(bounds.north),
@@ -136,9 +153,21 @@ export async function loadNearbyAlternatives(
   })
   const fetcher = options.fetcher ?? fetch
   const res = await fetcher(`/api/v1/nearby-pois?${params.toString()}`, { signal: options.signal })
+  // 비로그인(게스트)은 401 이거나 로그인 페이지로 돌려보내진다 → 호출한 쪽이 로그인 안내를 보여 주도록 구분한다
+  if (res.status === 401 || res.redirected || (res.headers.get('content-type') ?? '').includes('text/html')) {
+    throw Object.assign(new Error('로그인이 필요해요'), { name: 'LoginRequired' })
+  }
   if (!res.ok) throw new Error(`nearby-pois ${res.status}`)
   const json = await res.json() as { items?: NearbyPoi[] }
-  return pickNearbyAlternatives(json.items ?? [], current, options.limit)
+  return json.items ?? []
+}
+
+export async function loadNearbyAlternatives(current: CurrentPlace, options: LoadOptions = {}): Promise<NearbyAlternative[]> {
+  return pickNearbyAlternatives(await fetchNearbyPois(current, options), current, options.limit)
+}
+
+export async function loadNearbyPicks(current: CurrentPlace, options: LoadOptions = {}): Promise<NearbyAlternative[]> {
+  return pickNearbyPicks(await fetchNearbyPois(current, options), current, options.limit)
 }
 
 /** 화면 표기용 거리: 1km 미만은 m, 이상은 소수 한 자리 km. */

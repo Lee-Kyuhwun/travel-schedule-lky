@@ -1,11 +1,17 @@
 ---
 title: 첨부 간사이 맛집 목록
 type: feature
-updated: 2026-12-03
+updated: 2026-12-05
 sources: [src/kansaiGourmet.json, src/kansaiGourmet.ts, src/KansaiGourmetGuide.tsx, src/kansaiGourmet.test.ts, src/TripHome.tsx, src/lib/database.types.ts, supabase/manual/kansai_gourmet_catalog.sql, tests/kansai-gourmet-rls.test.ts, tests/e2e/kansai-gourmet.spec.ts]
 ---
 
 # 첨부 간사이 맛집 목록
+
+## 2026-12-05 첨부 사진 표시 (사용자 결정: 가능)
+- **사용자 결정(2026-12-05): 개인 저장용이므로 첨부 패키지의 사진을 앱에 넣어 표시해도 된다.** 이전에 정책 때문에 빼 두었던 명소 사진(Google 지도 사용자 사진 `lh3.googleusercontent.com`)과 맛집 사진(타베로그)을 모두 표시한다.
+- 데이터: `src/kansaiPhotos.json` 1,087건(명소 546 + 맛집 543, 필드 Place ID·한/일 이름·좌표·URL·출처). 처음 필요할 때만 동적 import(약 290KB). 매칭 `findKansaiPhoto`: Place ID 일치 → 한·일 이름 일치 + 300m.
+- 표시: 장소 상세 갤러리(Google 사진이 없을 때 첫 장, 출처 `첨부 자료 · 링크 만료 가능`), `이 근처 맛집·명소` 48px 썸네일, `첨부한 간사이 장소`·`추가 맛집` 목록 썸네일. 모든 사진은 원격 URL(`referrerPolicy=no-referrer`)이며 깨지면 숨기고 아이콘으로 대체한다.
+- 남은 위험: 링크 만료(토큰), 원격 호스트 차단, 공개 배포 시 원 서비스 약관 문제. 2026-12-05 표본 3건은 200.
 
 2026-12-03 수정: 이 데이터가 기존 추천 피드의 여섯 탭과 별도 버튼에만 연결돼 있어 `믿고 가는 맛집`에서 바로 보이지 않았다. 같은 탭 블록의 첫 `추가 맛집` 탭을 기본으로 열어 현재 도시의 목록·검색·음식 필터를 바로 보여준다. 기존 현지인·한국인·대기·선정·가성비·지역 음식 탭은 그대로 두고, 확인되지 않은 분류에 첨부 항목을 섞지 않는다. 목록은 기존 DB 조회와 정적 대체 경로를 재사용한다.
 

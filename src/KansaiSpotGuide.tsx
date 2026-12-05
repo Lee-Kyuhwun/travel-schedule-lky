@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { getSupabase } from './lib/supabase/client'
 import type { Database } from './lib/database.types'
 import { Button, SearchInput } from './ui'
+import { DiscoveryShelf } from './TripDiscovery'
 import { loadKansaiPhotos, type KansaiPhoto } from './kansaiPhotos'
 
 type Candidate = Database['public']['Tables']['kansai_spot_candidates']['Row']
@@ -58,5 +59,33 @@ export function KansaiSpotGuide({ city, open, onToggle, onSearch }: { city: stri
         </>}
       </div>}
     </section>
+  )
+}
+
+type NowItem = { k: string; ko: string; ja: string; area?: string; cat?: string; why?: string; buzz?: number; photo?: string; url?: string; sns?: boolean }
+
+/** NOW 의 첨부 자료 선반: 사용자가 넣은 간사이 패키지에서 SNS 화제도 상위 명소 + SNS 인기 맛집. 데이터는 처음 렌더 때 동적 import. */
+export function KansaiNowShelf({ city, onSearch }: { city: string; onSearch: (name: string, label: string) => void }) {
+  const [items, setItems] = useState<NowItem[] | null>(null)
+  const [broken, setBroken] = useState<string[]>([])
+  useEffect(() => {
+    let on = true
+    void import('./kansaiNow.json').then(m => { if (on) setItems(((m.default ?? m) as Record<string, NowItem[]>)[city] ?? []) }, () => { if (on) setItems([]) })
+    return () => { on = false }
+  }, [city])
+  if (!items?.length) return null
+  return (
+    <DiscoveryShelf title="SNS에서 화제인 장소" basis="첨부 자료" criteria=" 내가 넣은 간사이 패키지의 SNS 화제도 점수 순 · 맛집은 SNS 게시글이 있는 곳" layout="rail" preview={6} wide>
+      {items.map(x => (
+        <article key={x.k} className="discover-dish">
+          {x.photo && !broken.includes(x.k) && <img className="discover-card-photo is-rail" src={x.photo} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setBroken(b => [...b, x.k])} />}
+          <h4><button type="button" onClick={() => onSearch(x.ja, x.ko)} aria-label={`${x.ko} 장소 검색`}>{x.ko}</button></h4>
+          <p lang="ja">{x.ja}</p>
+          <p>{[x.area, x.cat, x.buzz != null ? `화제도 ${x.buzz}` : x.sns ? 'SNS 인기' : ''].filter(Boolean).join(' · ')}</p>
+          {x.why && <p>{x.why}</p>}
+          {x.url && <a className="kn-link" href={x.url} target="_blank" rel="noreferrer">{x.sns ? 'SNS 원문 ↗' : '지도에서 보기 ↗'}</a>}
+        </article>
+      ))}
+    </DiscoveryShelf>
   )
 }

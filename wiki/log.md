@@ -990,3 +990,14 @@ append-only. 항상 맨 아래에 추가한다. 형식은 [SCHEMA](SCHEMA.md#log
 - 사용자가 개인 저장용이므로 첨부 사진을 모두 넣어도 된다고 결정했다. 명소 546(Google 지도 사용자 사진)·맛집 543(타베로그) URL을 `src/kansaiPhotos.json`으로 만들고 상세 갤러리·근처 추천·간사이 목록 썸네일에 표시한다. 실패 시 아이콘으로 대체.
 - 검증: unit 306/306(사진 매칭 포함), E2E `place-detail-nearby` desktop/mobile 2/2(갤러리 사진 실제 로드), `kansai-spots` mobile 1/1. 링크 만료·공개 배포 약관은 issues 기록.
 - 근거: src/kansaiPhotos.ts, src/kansaiPhotos.json, src/kansaiPhotos.test.ts, src/PlaceDetail.tsx, src/KansaiSpotGuide.tsx, src/KansaiGourmetGuide.tsx, src/ui-system.css, tests/e2e/place-detail-nearby.spec.ts, wiki/issues.md
+
+## [2026-12-05] ingest | NOW에 첨부 간사이 데이터 표시
+- NOW가 DB 근거 확인 장소만 그려 첨부 570·543곳이 안 보이던 원인을 확인하고, 첨부 화제도 상위 명소와 SNS 인기 맛집을 `SNS에서 화제인 장소`(첨부 자료) 선반으로 사진과 함께 추가했다.
+- 검증: `npm test` 306/306, E2E `kansai-spots` desktop/mobile 2/2(axe·넘침 포함).
+- 근거: src/kansaiNow.json, src/KansaiSpotGuide.tsx, src/TripHome.tsx, src/ui-system.css, tests/e2e/kansai-spots.spec.ts, wiki/features/trip-home.md
+
+## [2026-12-05] ingest | 맛집 탭 첨부 자료 캐러셀과 근처 추천 상세 이동
+- `src/kansaiGourmet.ts` `GOURMET_TABS`·`gourmetForTab`: 패키지에 탭 분류가 없어 필드로 근사(현지인=리뷰<1000·3.6↑, 한국인=번화가 지역, 줄=예약 불가·리뷰순, 선정=awards, 가성비=최저가 ≤¥1,000, 한 끼=도시별 대표 종류). 탭마다 "첨부 맛집에서 더 보기" 캐러셀(최대 20).
+- `KansaiGourmetGuide`: 목록(`li` 펼침)을 `discover-rail` 카드로 교체, 영업 정보는 카드 안 `details`. `restaurantGuide` 는 `(tab) => ReactNode`.
+- `PlaceDetail` 근처 추천: 120px 썸네일 가로 캐러셀, 누르면 Google 지도 대신 그 장소 상세(`pinlog-` 최소 카드)로 전환, "← 원래 장소" 버튼으로 복귀.
+- 검증: `npm run check` 307/307, `place-detail-nearby`·`kansai-spots` E2E 통과. `kansai-gourmet` E2E는 변경 전에도 `추가 맛집` 탭을 못 찾아 실패(기존 문제, 미해결).

@@ -14,7 +14,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { catOf, placeUrl, ratingLabel, tabelogLink, type PlaceInfo } from './logic'
 import { CAT_ICON, I, Icon } from './Cover'
-import { PlaceCard, PlaceList, SectionTitle } from './ui'
+import { SectionTitle } from './ui'
 import { findKansaiPhoto, loadKansaiPhotos, photoCredit, type KansaiPhoto } from './kansaiPhotos'
 import { nativeOf, placeQuotaDead, retryDetail, useDetail, PLACE_QUOTA_MESSAGE } from './places'
 import { useCommonsPhotos } from './photos'
@@ -154,6 +154,7 @@ export function PlaceDetail({ place: p, alias, saved, onToggleSave, onClose, add
   const [picks, setPicks] = useState<NearbyAlternative[] | 'loading' | 'error' | 'login'>('loading')
   const [picksAll, setPicksAll] = useState(false)
   const [picksTry, setPicksTry] = useState(0)
+  const [sub, setSub] = useState<PlaceInfo | null>(null)
   useEffect(() => {
     const request = new AbortController()
     setPicks('loading'); setPicksAll(false)
@@ -203,6 +204,11 @@ export function PlaceDetail({ place: p, alias, saved, onToggleSave, onClose, add
     notify(ok ? '가게 이름이 복사되었어요' : '복사하지 못했어요. 이름을 길게 눌러 선택해 주세요.')
   }
 
+  // 근처 추천을 누르면 같은 상세 화면을 그 장소로 바꿔 보여 준다. 닫으면 원래 장소로 돌아온다.
+  if (sub) return <>
+    <button type="button" className="btn pd-back" aria-label="원래 장소로 돌아가기" onClick={() => setSub(null)}>← {name}</button>
+    <PlaceDetail key={sub.id} place={sub} />
+  </>
   return (
     <section className="place-detail" aria-label={`${title} 상세`}>
       {/* 닫기 (지도 카드에서만) */}
@@ -345,24 +351,26 @@ export function PlaceDetail({ place: p, alias, saved, onToggleSave, onClose, add
         {Array.isArray(picks) && picks.length === 0 && <p className="hint">반경 약 2km 안에 저장된 맛집·명소가 아직 없어요.</p>}
         {Array.isArray(picks) && picks.length > 0 && (
           <>
-            <PlaceList label="이 근처 맛집·명소">
-              {(picksAll ? picks : picks.slice(0, 3)).map(a => {
+            <ul className="pd-pick-rail" aria-label="이 근처 맛집·명소">
+              {(picksAll ? picks : picks.slice(0, 6)).map(a => {
                 const food = practicalKindOf(a.kind) === 'food'
+                const cat = food ? (a.kind === 'cafe' ? 'cafe' : 'restaurant') : 'sight'
                 return (
-                  <PlaceCard key={a.key}
-                    media={<PickThumb url={kIdx ? findKansaiPhoto(kIdx, { names: [a.name, a.native], lat: a.lat, lng: a.lng })?.u : undefined}
-                      icon={CAT_ICON[food ? (a.kind === 'cafe' ? 'cafe' : 'restaurant') : 'sight']} />}
-                    title={a.name}
-                    meta={[food ? (a.tag ?? a.cuisine ?? '음식점') : (a.tag ?? '관광명소'), a.area, formatDistance(a.distanceM)].filter(Boolean).join(' · ')}
-                    description={a.native && a.native !== a.name ? <span lang={p.country === 'JP' ? 'ja' : undefined}>{a.native}</span> : undefined}
-                    // 이 상세의 저장·일정 버튼은 현재 장소에 묶여 있으므로, 추천 장소는 Google 지도 새 탭으로 연다
-                    onOpen={() => window.open(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${a.native ?? a.name}`)}%20${a.lat},${a.lng}`, '_blank', 'noopener')} />
+                  <li key={a.key}>
+                    <button type="button" className="pd-pick-card" aria-label={`${a.name} 상세 보기`}
+                      onClick={() => setSub({ id: 'pinlog-' + a.key, name: a.name, address: a.address ?? a.area ?? '', lat: a.lat, lng: a.lng, cat, source: 'google',
+                        country: p.country, area: a.area, minimal: true, nativeName: a.native, priceLabel: a.price, openingHours: a.openingHours, sourceLabel: a.sourceLabel, sourceUrl: a.sourceUrl })}>
+                      <PickThumb url={kIdx ? findKansaiPhoto(kIdx, { names: [a.name, a.native], lat: a.lat, lng: a.lng })?.u : undefined} icon={CAT_ICON[cat]} />
+                      <b>{a.name}</b>
+                      <span>{[food ? (a.tag ?? a.cuisine ?? '음식점') : (a.tag ?? '관광명소'), formatDistance(a.distanceM)].filter(Boolean).join(' · ')}</span>
+                    </button>
+                  </li>
                 )
               })}
-            </PlaceList>
-            {picks.length > 3 && (
+            </ul>
+            {picks.length > 6 && (
               <button type="button" className="btn pd-picks-more" aria-expanded={picksAll} onClick={() => setPicksAll(v => !v)}>
-                {picksAll ? '접기' : `더보기 (${picks.length - 3})`}
+                {picksAll ? '접기' : `더보기 (${picks.length - 6})`}
               </button>
             )}
           </>

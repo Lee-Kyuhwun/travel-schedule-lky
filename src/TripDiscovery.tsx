@@ -399,11 +399,12 @@ type Tab = { id: string; label: string; criteria: string; basis: string; total: 
 function CurationTabs({ tabs, previews, attribution, cityId, feed, actions, rating, openNow, onPage, restaurantGuide }: {
   tabs: Tab[]; previews: Map<string, TabEntry[]>; attribution?: string; cityId?: string; feed?: DiscoveryFeedData; actions: PlaceActions
   rating?: Rating; openNow?: (spot: Spot) => boolean | undefined; onPage?: (page: DiscoveryPage) => void
-  restaurantGuide?: ReactNode
+  restaurantGuide?: (tab: string) => ReactNode
 }) {
   const live: Tab[] = [
-    ...(restaurantGuide ? [{ id: 'gourmet', label: '추가 맛집', criteria: '제공받은 맛집 자료 · 영업 정보는 방문 전 확인', basis: '제공 자료', total: 0, entries: [{ key: 'gourmet', node: restaurantGuide }] }] : []),
-    ...tabs.filter(t => t.entries.length),
+    ...(restaurantGuide ? [{ id: 'gourmet', label: '추가 맛집', criteria: '제공받은 맛집 자료 · 영업 정보는 방문 전 확인', basis: '제공 자료', total: 0, entries: [{ key: 'gourmet', node: restaurantGuide('gourmet') }] }] : []),
+    // 첨부 맛집이 있으면 검증 후보가 적거나 없는 탭도 첨부 자료 캐러셀로 채워 보여 준다.
+    ...tabs.filter(t => t.entries.length || restaurantGuide),
   ]
   const [cur, setCur] = useState(live[0]?.id ?? '')
   const [open, setOpen] = useState(false)
@@ -602,6 +603,7 @@ function CurationTabs({ tabs, previews, attribution, cityId, feed, actions, rati
           <p className="discover-tab-note">이 기준의 후보는 위 섹션에서 먼저 소개했어요. 전체보기에서 확인할 수 있어요.</p>
         )}
         <div className="discover-items discover-ranking" key={tab.id + (open ? '-all' : '-preview')}>{visible.map(entry => entry.node)}</div>
+        {tab.id !== 'gourmet' && restaurantGuide?.(tab.id)}
         {(total > 3 || (!preview.length && total > 0)) && (
           <button type="button" className="discover-more" aria-expanded={open}
             onClick={() => { setOpen(value => !value); setShown(PAGE) }}>
@@ -631,7 +633,7 @@ const SEASON_OF_MONTH = ['겨울', '겨울', '봄', '봄', '봄', '여름', '여
 
 export type FeedProps = {
   city: City; today: string; rating: Rating; openNow?: (spot: Spot) => boolean | undefined; actions: PlaceActions
-  dishes: Dish[]; onDish: (d: Dish) => void; restaurantGuide?: ReactNode; spotGuide?: ReactNode
+  dishes: Dish[]; onDish: (d: Dish) => void; restaurantGuide?: (tab: string) => ReactNode; spotGuide?: ReactNode
   nearby: NearbyPick[]; plannedCount: number
   courses: ReactNode[]; areas: ReactNode
   /** DB 수집 피드. 없거나 비어 있으면 아래 정적 큐레이션으로 폴백한다. */

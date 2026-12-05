@@ -1,11 +1,26 @@
 ---
 title: 여행 홈 (여행 선택 후 첫 화면)
 type: feature
-updated: 2026-12-03
-sources: [src/TripDiscovery.tsx, src/SnsTrend.tsx, src/discoverySocial.ts, supabase/migrations/20261130120000_discovery_social_integrity.sql, tests/e2e/sns-trend.spec.ts, src/discoveryEvidence.ts, src/discoveryPlaceIds.ts, src/discoveryPhotos.ts, src/trend.ts, tests/e2e/trip-discovery.spec.ts, tests/e2e/trip-discovery-phase3.spec.ts, src/TripHome.tsx, src/TripStatusPanel.tsx, src/hotpepper.ts, src/hotpepper.test.ts, src/curation.ts, src/curation.test.ts, src/lib/curatedPlace.ts, src/lib/discovery.ts, src/app/api/v1/discovery/route.ts, supabase/migrations/20261129120000_discovery_pipeline.sql, supabase/migrations/20261129123000_discovery_rederive.sql, scripts/collect-discovery.mjs, scripts/curate-discovery.mjs, supabase/migrations/20261128120000_curated_place_ids.sql, src/App.tsx, src/Editor.tsx, src/Explore.tsx, src/Sheet.tsx, src/places.ts, src/googleUsage.ts, src/usageLimits.ts, src/cities.ts, src/styles.css, src/ui-system.css, src/convini.ts, src/ConviniScreen.tsx, src/awards.ts, src/awards.test.ts, src/discoveryBuild.ts, src/discovery.test.ts, tests/e2e/award-filters.spec.ts, tests/e2e/japan-shopping.spec.ts, data/curation/sources/michelin-2026-ja.json, data/curation/verified-award-2026-11.json]
+updated: 2026-12-05
+sources: [data/curation/kansai-spots-candidates-2026-12.json, tests/e2e/kansai-spots.spec.ts, src/TripDiscovery.tsx, src/SnsTrend.tsx, src/discoverySocial.ts, supabase/migrations/20261130120000_discovery_social_integrity.sql, tests/e2e/sns-trend.spec.ts, src/discoveryEvidence.ts, src/discoveryPlaceIds.ts, src/discoveryPhotos.ts, src/trend.ts, tests/e2e/trip-discovery.spec.ts, tests/e2e/trip-discovery-phase3.spec.ts, src/TripHome.tsx, src/TripStatusPanel.tsx, src/hotpepper.ts, src/hotpepper.test.ts, src/curation.ts, src/curation.test.ts, src/lib/curatedPlace.ts, src/lib/discovery.ts, src/app/api/v1/discovery/route.ts, supabase/migrations/20261129120000_discovery_pipeline.sql, supabase/migrations/20261129123000_discovery_rederive.sql, scripts/collect-discovery.mjs, scripts/curate-discovery.mjs, supabase/migrations/20261128120000_curated_place_ids.sql, src/App.tsx, src/Editor.tsx, src/Explore.tsx, src/Sheet.tsx, src/places.ts, src/googleUsage.ts, src/usageLimits.ts, src/cities.ts, src/styles.css, src/ui-system.css, src/convini.ts, src/ConviniScreen.tsx, src/awards.ts, src/awards.test.ts, src/discoveryBuild.ts, src/discovery.test.ts, tests/e2e/award-filters.spec.ts, tests/e2e/japan-shopping.spec.ts, data/curation/sources/michelin-2026-ja.json, data/curation/verified-award-2026-11.json]
 ---
 
 # 여행 홈 (여행 선택 후 첫 화면)
+
+### 첨부 간사이 핫플레이스 초기 정제 (2026-12-05, 아래 DB 전환으로 대체)
+
+- `kansai_spots_package.zip`의 570곳(오사카 223·교토 224·나라 123)은 이름·도시·지역·종류·제공된 Google Place ID만 `data/curation/kansai-spots-candidates-2026-12.json`에 검토 대기 후보로 정리했다. ID·일본어 이름의 원본 내부 중복은 각각 0건이지만 실제 장소 대조는 전체에 실시하지 않았다. 원본 사진·좌표·평점·가격·임의 인기 점수와 해시태그 검색 링크는 제외했다. Google ID는 첨부 자료의 매칭 결과이며 독립적인 ID 조회는 미검증이다.
+- 요도야바시 게이트타워는 공식 개장일 2026-07-09, 우메키타의 숲은 개발사 개원 발표 2026-11-20과 공개 방문 영상으로 대조해 각각 `새로 문을 연 장소`, `SNS에서 소개된 장소`에 노출한다. 원본의 우메키타 개장월(9월)은 공식 발표와 달라 쓰지 않았다. 위치는 각각 [OSM way 1176908916](https://www.openstreetmap.org/way/1176908916), [OSM way 385292810](https://www.openstreetmap.org/way/385292810)의 중심 좌표이며 © OpenStreetMap contributors · ODbL이다.
+- 기존 신상·SNS 폴백이 음식 종류만 허용하고, DB 결과가 있으면 편집 목록을 대체하던 흐름을 고쳐 검증된 쇼핑·관광 장소를 기존 피드와 합친다. 추가한 새 개장은 180일, SNS 영상은 120일까지만 노출하고 기존 중복 제거를 유지한다. 영업·사진·추정 인기 표시나 운영 DB 쓰기는 추가하지 않았다.
+- 검증: `npm run check` 302/302, 디자인 11·지도 10·ECC 9·타입 검사와 `npm run build` 통과. 고정 날짜와 로컬 게스트 상태를 쓴 Playwright에서 DB 피드·폴백, 데스크톱·모바일, 출처와 일정 추가 4/4 통과. DB 피드 화면 320/390/673/841/1024/1280/1440/2560px 가로 넘침 0, 390/1280px NOW 영역 axe 위반 0. 실제 운영 DB·실기기·Google ID의 개별 대조는 미검증이다.
+
+### 간사이 핫플레이스 DB 전환 (2026-12-05)
+
+- 사용자의 DB 요청에 따라 위 두 장소의 정적 추천·ID 연결을 제거했다. 기존 `discovery_places`, `discovery_evidence`, `curated_place_ids`에 검증된 장소와 개장·영상 근거를 넣으면 `/api/v1/discovery`가 읽는다. 신상·SNS의 DB 항목이 위쪽 SNS 미리보기에 선점되어 사라지지 않도록 위쪽 피드에서 해당 항목을 제외한다.
+- `kansai_spot_candidates`는 570개 후보를 도시·이름·종류·제공 ID와 검토 상태로 보관한다. 인증 사용자만 거절되지 않은 후보를 읽고 쓰기는 service role만 허용한다. 목록은 `첨부한 간사이 장소`에서 DB로 불러와 도시별 이름·지역·종류를 검색하며, 실제 장소 검색은 기존 경로를 쓴다. 후보는 자동으로 신상·SNS 추천이 되지 않는다.
+- 마이그레이션은 검증된 2곳을 삽입하며 기존 행을 덮어쓰지 않고, 동일 OSM 객체나 이름 충돌 시 중단한다. `scripts/import-kansai-spots.mjs`는 기본 dry-run이고 `--apply`에서만 후보를 중복 무시로 삽입한다. 로컬에서 두 번 실행해 후보 570개와 검증 장소 2개를 확인했다. 외부 API·사진·Google 좌표·평점은 저장하지 않는다.
+- DB 피드도 신상은 개장 후 180일, SNS는 게시 후 120일만 허용한다. 미래 개장일과 미래 게시일도 제외한다. 새 여행 직후 선택한 도시가 바뀌면 이전 피드를 숨기고, 로딩으로 하위 피드가 다시 만들어져도 장소 목록의 열림 상태를 보존한다.
+- 검증: 로컬 Supabase에서 인증 사용자의 DB 조회·저장·새로고침·일정 추가, 세 도시 후보 수와 검색을 데스크톱·모바일 E2E 2/2 통과. 320/390/673/841/1024/1280/1440/2560px 넘침 0, NOW axe 390/1280 위반 0. `npm run check` 302/302, `npm run test:rls` 15/15, `npm run build` 통과. 운영 Supabase는 로그인 토큰이 없어 적용하지 못했고, 후보의 실제 장소 ID·영업 정보 개별 대조와 실기기는 미검증이다.
 
 여행을 고르면 지도 대신 **여행 홈**이 먼저 보인다. 지도와 일정 편집은 하단 내비(넓은 화면에서는 왼쪽 레일)의 `일정`·`탐색`·`여행 도구` 로 들어간다.
 데이터 출처를 고른 이유와 UI 참고 자료는 [추천 장소 데이터 소스와 UI 레퍼런스](../concepts/recommendation-data-sources.md)에 있다.

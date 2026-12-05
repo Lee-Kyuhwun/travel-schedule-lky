@@ -1,6 +1,8 @@
 # PINLOG LLM Wiki — 인덱스
 
 질문에 답할 때는 이 파일을 먼저 읽고 관련 페이지로 들어간다. 규칙은 [SCHEMA](SCHEMA.md), 시간순 기록은 [log](log.md).
+
+> 2026-12-05 간사이 핫플레이스: [여행 홈](features/trip-home.md)에 후보 570건의 DB 보관·도시별 검색과 검증된 신상·영상 각 1곳의 DB 피드 연결을 기록했다. 로컬 적용 완료, 운영 적용 대기.
 새 페이지를 만들거나 요약이 바뀌면 이 파일을 갱신한다. (마지막 갱신: 2026-12-03, index/log 제외 페이지 70개)
 
 > 2026-12-03 Manus UI/UX 감사 후속: [감사 후속](features/ui-ux-audit-2026-12.md)에 P0/P1 대조, PLAN-003 더보기 `메모`·`지도 보기`·`삭제`·`약 N분`, 마커 예외 격리, RESP-005 11개 폭 게이트, 미제공 원본·실기기 한계를 기록했다. `npm run check` 301/301·build·focused E2E 7/7·Firefox/WebKit 레이아웃 2/2·axe 0.

@@ -59,6 +59,7 @@ import { EVENT_CATEGORY_LABEL, type KansaiEvent } from './events'
 import { timeZoneOfCountry, todayInZone, tripStatus } from './tripPhase'
 
 const KansaiGourmetGuide = dynamic(() => import('./KansaiGourmetGuide').then(module => module.KansaiGourmetGuide))
+const KansaiSpotGuide = dynamic(() => import('./KansaiSpotGuide').then(module => module.KansaiSpotGuide))
 
 type Update = (fn: (d: AppState) => void) => void
 /** 지도 화면의 하위 화면 (Editor 의 screen 과 같은 값) */
@@ -110,6 +111,7 @@ export function TripHome({ trip, state, update, onBack, onOpenMap, onOpenVault, 
   // 수집 피드가 도착하기 전에 정적 피드를 먼저 그리면, 위에 SNS 섹션이 삽입되며
   // 이미 보이던 피드가 아래로 밀린다(CLS). 성공·실패가 확정된 뒤 한 번만 그린다.
   const [discoveryReady, setDiscoveryReady] = useState(false)
+  const [spotGuideOpen, setSpotGuideOpen] = useState(false)
   const [done, setDone] = useState<{ text: string; place?: MapPlaceTarget; plan?: boolean } | null>(null)
   // 앵커 이동: 지연 렌더 챕터를 먼저 펼친 뒤 한 번 더 스크롤한다.
   const [jump, setJump] = useState<{ id: string; key: number } | null>(null)
@@ -175,7 +177,7 @@ export function TripHome({ trip, state, update, onBack, onOpenMap, onOpenVault, 
   }, [city])
 
   const closePick = () => { pickReq.current++; setPick(null) }
-  const changeCity = (id: string) => { setCityId(id); setCat('all'); setQuery(''); setLive(null); setJump(null); req.current++; closePick() }
+  const changeCity = (id: string) => { setSpotGuideOpen(false); setDiscoveryReady(false); setDiscovery(null); setCityId(id); setCat('all'); setQuery(''); setLive(null); setJump(null); req.current++; closePick() }
 
   useEffect(() => {
     if (!jump) return
@@ -466,8 +468,13 @@ export function TripHome({ trip, state, update, onBack, onOpenMap, onOpenVault, 
     // 기준일: 이번 접속에서 Google Places 로 확인한 날짜. 실시간 캐시만 쓰므로 오늘을 넘기지 않는다.
     return info?.rating != null && info.ratingCount != null ? { value: info.rating, count: info.ratingCount, checkedAt: today } : undefined
   }
-  // SNS NOW 가 먼저 보여 주는 장소는 아래 발견 피드에서 한 번 더 그리지 않는다(우선순위 1회 노출).
-  const snsReserved = useMemo(() => discovery?.sns ? snsPreviewSpots(discovery.sns).map(toSpot) : [], [discovery])
+  // NOW의 SNS 카드와 상단 SNS 피드가 같은 DB 장소를 중복해 보여 주지 않는다.
+  const snsFeed = useMemo(() => {
+    if (!discovery?.sns) return undefined
+    const nowKeys = new Set(discovery.sections.filter(section => section.category === 'sns' || section.category === 'new').flatMap(section => section.items.map(item => item.key)))
+    return { ...discovery.sns, sections: discovery.sns.sections.map(section => ({ ...section, items: section.items.filter(item => !nowKeys.has(item.key)) })) }
+  }, [discovery])
+  const snsReserved = useMemo(() => snsFeed ? snsPreviewSpots(snsFeed).map(toSpot) : [], [snsFeed])
 
   // 쇼핑은 내 사올 것 요약을 먼저 두고, 전체 상품은 별도 도구로 보낸다.
   // 편의점 미리보기는 기존 4개 카드만 남겨 홈 길이를 줄인다.
@@ -569,11 +576,11 @@ export function TripHome({ trip, state, update, onBack, onOpenMap, onOpenVault, 
         )}
         {city && !term && cat === 'all' && discoveryReady && (
           <>
-            {discovery?.sns && <SnsTrendSection key={city.id + '-sns'} cityName={city.name} feed={discovery.sns}
+            {snsFeed && <SnsTrendSection key={city.id + '-sns'} cityName={city.name} feed={snsFeed}
               actions={actions} today={today} dayLabel={`${day + 1}일차`} rating={rating} />}
             <InstagramSection key={city.id + '-ig'} cityName={city.name} posts={discovery?.instagram ?? []} />
             <DiscoveryFeed key={city.id + '-feed'} city={city} today={today} rating={rating} actions={actions} live={discovery ?? undefined}
-              hideSocial={!!discovery?.sns} reserved={snsReserved}
+              reserved={snsReserved} spotGuide={<KansaiSpotGuide city={city.id} open={spotGuideOpen} onToggle={() => setSpotGuideOpen(value => !value)} onSearch={(name, label) => searchTheme(name, label, 'shopping')} />}
               shoppingSummary={shoppingSummary} jumpTarget={jump?.id}
               onPage={page => setDiscovery(previous => previous ? appendDiscoveryPage(previous, page) : previous)}
               dishes={guide?.dishes ?? []} onDish={setDishGuide} restaurantGuide={<KansaiGourmetGuide key="gourmet" city={city.id} initialCategory="" onSearch={(name, label) => searchTheme(name, label, 'food')} />} nearby={nearby} plannedCount={planned.length}

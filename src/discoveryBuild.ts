@@ -197,7 +197,7 @@ export const DISCOVERY_CATEGORIES: readonly CategoryMeta[] = [
   {
     id: 'new', label: () => '새로 문을 연', title: '개업일을 확인한 장소',
     deck: '공식 발표나 현지 보도로 오픈 날짜를 확인한 장소.',
-    criteria: '확인된 오픈 날짜 · 음식점·카페·쇼핑·관광 포함', basis: '근거 확인', priority: 4,
+    criteria: '오픈 180일 이내 · 오픈 날짜 출처 확인', basis: '근거 확인', priority: 4,
   },
 ]
 
@@ -391,7 +391,9 @@ export function buildDiscoveryFeed(input: {
       const all = byPlace.get(place.place_key) ?? []
       // 인기 근거는 별도 DB 행이 아니라 최근 SNS 근거에서 조건을 만족할 때만 파생한다.
       const rows = meta.id === 'trending' ? all.filter(row => row.category === 'sns')
-        : all.filter(row => row.category === meta.id)
+        : meta.id === 'sns' ? all.filter(row => row.category === 'sns' && row.published_at &&
+          Number.isFinite(Date.parse(row.published_at)) && row.published_at <= today && daysBetween(row.published_at, today) <= 120)
+          : all.filter(row => row.category === meta.id)
       if (!rows.length) continue
       const awards = meta.id === 'award'
         ? awardsOfSources(rows.map(row => ({
@@ -410,7 +412,7 @@ export function buildDiscoveryFeed(input: {
       // 신상은 오픈일이 확인된 장소만. 확인되지 않은 날짜는 만들지 않는다.
       if (meta.id === 'new') {
         const opened = place.opened_at ? daysBetween(place.opened_at, today) : NaN
-        if (!Number.isFinite(opened) || opened < 0 || opened > 365) continue
+        if (!Number.isFinite(opened) || !place.opened_at || place.opened_at > today || opened > 180) continue
       }
       const publishers = signal?.publishers ?? new Set(rows.map(row => row.publisher.trim().toLowerCase()).filter(Boolean)).size
       const bestKind = Math.max(...rows.map(row => KIND_RANK[row.source_kind]))

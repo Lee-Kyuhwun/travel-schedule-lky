@@ -1,0 +1,59 @@
+import { expect, test } from '@playwright/test'
+import AxeBuilder from '@axe-core/playwright'
+
+test.use({ serviceWorkers: 'block' })
+
+test('DB 후보 검색과 검증된 NOW 장소를 연결한다', async ({ page }, info) => {
+  await page.addInitScript(() => localStorage.setItem('pinlog.placeQuotaUntil', '1900000000000'))
+  await page.goto('/login?account=1')
+  await page.getByRole('button', { name: '계정이 없나요? 회원가입' }).click()
+  await page.getByLabel('이메일').fill(`spots-${info.project.name}-${Date.now()}@example.com`)
+  await page.getByLabel('비밀번호').fill('e2e-kansai-spots-local-1234')
+  await page.getByRole('button', { name: '가입하기', exact: true }).click()
+  await page.getByRole('button', { name: '새 여행 만들기' }).first().click()
+  await page.getByLabel('여행 이름').fill('간사이 장소 확인')
+  await page.getByLabel('여행 도시').fill('오사카 · 교토 · 나라')
+  await page.getByLabel('시작일').fill('2026-12-06')
+  await page.getByLabel('종료일').fill('2026-12-08')
+  await page.getByRole('button', { name: '저장', exact: true }).click()
+  await expect(page.locator('[data-sync]')).toHaveAttribute('data-sync', 'saved')
+
+  const opening = page.getByRole('region', { name: '새로 문을 연 장소' })
+  const social = page.getByRole('region', { name: 'SNS에서 소개된 장소' })
+  const tower = opening.locator('[data-spot="osaka:yodoyabashi-gate-tower"]')
+  const forest = social.locator('[data-spot="osaka:umekita-forest"]')
+  await expect(tower).toBeVisible()
+  await expect(forest).toBeVisible()
+  await forest.getByText('정보 출처').click()
+  await expect(forest.getByRole('link', { name: /원본 영상/ })).toHaveAttribute('href', 'https://www.youtube.com/watch?v=VhSKsOq0Fws')
+  await forest.getByRole('button', { name: /저장/ }).click()
+  await expect(forest.getByRole('button', { name: /저장/ })).toHaveAttribute('aria-pressed', 'true')
+  await tower.getByRole('button', { name: /일정 추가/ }).click()
+  await expect(page.locator('.ui-toast')).toContainText('일차에')
+  await expect(page.locator('[data-sync]')).toHaveAttribute('data-sync', 'saved')
+  const candidates = page.getByRole('region', { name: '첨부한 간사이 장소' })
+  await candidates.getByRole('button', { name: '장소 목록 보기' }).click()
+  await expect(candidates.getByRole('status')).toHaveText('223곳')
+  await candidates.getByRole('searchbox', { name: '간사이 장소 검색' }).fill('요도야바시 게이트타워')
+  await expect(candidates.getByRole('status')).toHaveText('1곳')
+  await expect(candidates.getByRole('button', { name: '장소 검색' })).toBeVisible()
+  if (info.project.name === 'desktop') {
+    for (const width of [320, 390, 673, 841, 1024, 1280, 1440, 2560]) {
+      await page.setViewportSize({ width, height: 900 })
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${width}px`).toBeLessThanOrEqual(0)
+      if (width === 390 || width === 1280) {
+        const result = await new AxeBuilder({ page }).include('#discover-trend').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()
+        expect(result.violations).toEqual([])
+      }
+    }
+  }
+  await page.reload()
+  await expect(social.locator('[data-spot="osaka:umekita-forest"]').getByRole('button', { name: /저장/ })).toHaveAttribute('aria-pressed', 'true')
+  for (const [city, count] of [['kyoto', '224곳'], ['nara', '123곳']]) {
+    await page.getByLabel('여행 도시 변경').selectOption(city)
+    const guide = page.getByRole('region', { name: '첨부한 간사이 장소' })
+    await expect(guide).toHaveAttribute('data-city', city)
+    await guide.getByRole('button', { name: '장소 목록 보기' }).click()
+    await expect(guide.getByRole('status')).toHaveText(count)
+  }
+})

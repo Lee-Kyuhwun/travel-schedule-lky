@@ -1,8 +1,8 @@
 ---
 title: 지속 수집·검증 맛집 추천 파이프라인
 type: concept
-updated: 2026-11-30
-sources: [supabase/migrations/20261130120000_discovery_social_integrity.sql, supabase/migrations/20261129120000_discovery_pipeline.sql, supabase/migrations/20261129123000_discovery_rederive.sql, src/discoveryOsm.ts, src/discoveryOsm.test.ts, src/discoveryBuild.ts, src/discovery.test.ts, src/awards.ts, src/awards.test.ts, src/app/api/v1/discovery/route.ts, src/lib/discovery.ts, src/TripDiscovery.tsx, src/TripHome.tsx, src/jaKo.ts, src/recentFoods.ts, src/placeName.tsx, scripts/collect-discovery.mjs, scripts/audit-discovery-merges.mjs, scripts/derive-discovery.mjs, scripts/curate-discovery.mjs, scripts/curateVerify.mjs, scripts/eval-discovery.mjs, scripts/report-discovery.mjs, scripts/seed-discovery.mjs, data/curation/official-guides-2026-11.json, data/curation/official-lists-2026-11.json, data/curation/sources/michelin-2026-ja.json, data/curation/verified-award-2026-11.json, data/eval/gold-set.json, .github/workflows/discovery-collect.yml, tests/e2e/trip-discovery.spec.ts, tests/e2e/discovery-pagination.spec.ts, tests/e2e/award-filters.spec.ts]
+updated: 2026-12-05
+sources: [supabase/migrations/20261205100000_kansai_spot_candidates.sql, scripts/import-kansai-spots.mjs, supabase/migrations/20261130120000_discovery_social_integrity.sql, supabase/migrations/20261129120000_discovery_pipeline.sql, supabase/migrations/20261129123000_discovery_rederive.sql, src/discoveryOsm.ts, src/discoveryOsm.test.ts, src/discoveryBuild.ts, src/discovery.test.ts, src/awards.ts, src/awards.test.ts, src/app/api/v1/discovery/route.ts, src/lib/discovery.ts, src/TripDiscovery.tsx, src/TripHome.tsx, src/jaKo.ts, src/recentFoods.ts, src/placeName.tsx, scripts/collect-discovery.mjs, scripts/audit-discovery-merges.mjs, scripts/derive-discovery.mjs, scripts/curate-discovery.mjs, scripts/curateVerify.mjs, scripts/eval-discovery.mjs, scripts/report-discovery.mjs, scripts/seed-discovery.mjs, data/curation/official-guides-2026-11.json, data/curation/official-lists-2026-11.json, data/curation/sources/michelin-2026-ja.json, data/curation/verified-award-2026-11.json, data/eval/gold-set.json, .github/workflows/discovery-collect.yml, tests/e2e/trip-discovery.spec.ts, tests/e2e/discovery-pagination.spec.ts, tests/e2e/award-filters.spec.ts]
 ---
 
 # 지속 수집·검증 맛집 추천 파이프라인
@@ -68,7 +68,7 @@ DB 근거 + 장소 ──→ buildDiscoveryFeed ──→ /api/v1/discovery(커�
 - 2026-11-29 후속 작업에서 `sns`·`trending`·`new` 를 **메인 DB 피드로 이동**했다. NOW 챕터도 정적 큐레이션 대신 DB 근거를 우선 쓰고, DB 가 없을 때만 이전 정적 목록으로 폴백한다. `buildSnsTrendFeed` 의 요구 콘텐츠 파생은 별도 경로로 유지한다.
 - `sns`: 최근 120일 원본 링크·플랫폼이 확인된 행만. 관광지·쇼핑도 포함한다(음식만이 아니다).
 - `trending`: SNS 근거에서 **파생**한다. 최근 120일 **서로 다른 발행처 2곳 이상**이거나 30일 이내 확인된 반응(좋아요·조회수 등 실측값)이 있을 때만 포함하고, `basis` 를 `인기 근거 확인` 으로 표시한다. 단순 소개 1건은 인기 근거가 아니다.
-- `new`: `opened_at` 이 DB 에 확인돼 있고 평가일 기준 365일 이내인 장소만. 근거 행에 `category=new` 라는 claim 이 있어도 오픈일이 없으면 표시하지 않는다. 현재 DB 에는 `opened_at` 이 있는 장소가 1곳뿐이라 `new` 는 1곳만 노출된다(데이터 한계, 알고리즘이 날짜를 만들지 않음).
+- `new`: `opened_at` 이 DB에 확인돼 있고 평가일 기준 개장 후 180일 이내인 장소만. 미래 날짜와 개장일이 없는 `category=new` 근거는 표시하지 않는다. 2026-12-05 간사이 핫플레이스 DB 전환에서 정적 화면의 180일 기준에 맞추고, 이전 날짜 차이 계산이 미래 날짜를 0으로 다루던 오류를 막았다. `sns`도 게시 후 120일 이내의 날짜가 있는 행만 후보에 넣는다.
 - 수집·점수·한계는 [SNS 트렌드 장소 발견·갱신](sns-trend-discovery.md).
 
 ## 카테고리 기준

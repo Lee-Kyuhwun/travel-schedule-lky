@@ -407,3 +407,12 @@ test('별칭 없이 저장된 장소의 일정을 수정할 수 있다', async (
   await sheet.getByRole('button', { name: '저장', exact: true }).click()
   await expect(alias).toBeHidden()
 })
+
+test('일차마다 지도 핀·일차 점 색이 서로 달라 한눈에 구분된다', async ({ page }) => {
+  await openFixture(page, `/trip/${DESIGN_TRIP_ID}/plan`)
+  const dots = page.locator('.daydot')
+  await expect(dots.first()).toBeVisible()
+  const colors = await dots.evaluateAll(els => els.map(e => getComputedStyle(e).backgroundColor))
+  expect(colors.length).toBeGreaterThan(1)
+  expect(new Set(colors).size).toBe(colors.length)
+})

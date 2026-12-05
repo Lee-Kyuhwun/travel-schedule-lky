@@ -135,7 +135,7 @@ export function TripHome({ trip, state, update, onBack, onOpenMap, onOpenVault, 
     setPick({ spot, placeId: fallbackSpotId(spot), status: 'ok' })
   }
   const nowCard = (x: NowItem) => <NowCard key={x.k} x={x} onOpen={openNowItem} onSearch={(name, label) => searchTheme(name, label, 'shopping')} />
-  const nowExtra = nowData ? { fresh: nowData.fresh.map(nowCard), social: [...nowData.rising, ...nowData.buzz.filter(b => !nowData.rising.some(r => r.k === b.k))].map(nowCard), night: nowData.night.map(nowCard), korean: nowData.korean.map(nowCard), cafe: nowData.cafe.map(nowCard), dessert: nowData.dessert.map(nowCard) } : undefined
+  const nowExtra = nowData ? { fresh: nowData.fresh.map(nowCard), social: [...nowData.rising, ...nowData.buzz.filter(b => !nowData.rising.some(r => r.k === b.k))].map(nowCard), night: nowData.night.map(nowCard), korean: nowData.korean.map(nowCard), cafe: nowData.cafe.map(nowCard), dessert: nowData.dessert.map(nowCard), tamnik: (nowData.tamnik ?? []).map(nowCard) } : undefined
   const [done, setDone] = useState<{ text: string; place?: MapPlaceTarget; plan?: boolean } | null>(null)
   // 앵커 이동: 지연 렌더 챕터를 먼저 펼친 뒤 한 번 더 스크롤한다.
   const [jump, setJump] = useState<{ id: string; key: number } | null>(null)

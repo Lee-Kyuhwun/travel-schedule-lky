@@ -204,8 +204,10 @@ export type Trip = {
 export type AppState = { version: 2; trips: Trip[]; vault: PlaceRef[]; collections: Collection[]; lastTripId?: string }
 
 // DAY_COLORS: 일차별 색상 상수 배열 (static final List<String>)
-// 일차 구분 색: 지도 핀·타임라인 데이터 시각화 전용 팔레트. design-tokens.css 의 파랑·틸·슬레이트 범위 안에서만 고른다.
-export const DAY_COLORS = ['#1e40af', '#0369a1', '#0f766e', '#475569', '#1d4ed8', '#0e7490', '#334155']
+// 일차 구분 색: 지도 핀·타임라인 데이터 시각화 전용 팔레트. design-tokens.css 의 --color-day-1~7 과 같은 값.
+// 일차 색: 지도에서 1·2·3일차를 바로 구분하도록 색상(hue)이 서로 다른 7색. 흰 번호 글자 대비 4.9:1 이상.
+// 사용자 결정(2026-12-06): 기존 파랑·틸·슬레이트 계열은 일차끼리 구분이 어려워 교체.
+export const DAY_COLORS = ['#1d4ed8', '#c2410c', '#15803d', '#7e22ce', '#be123c', '#0f766e', '#a16207']
 // uid: 랜덤 8자리 id 생성 (36진수 문자열 변환 후 잘라냄, UUID 대용)
 export const uid = (): string => crypto.randomUUID() // DB 기본키가 UUID 이므로 (Java 의 UUID.randomUUID())
 

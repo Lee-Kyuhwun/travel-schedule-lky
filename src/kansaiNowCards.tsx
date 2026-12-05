@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
+import { CAT_ICON, Icon } from './Cover'
 
 /** 사용자가 넣은 간사이 패키지에서 만든 NOW 후보. buzz=화제도 상위, fresh=🆕 신규 명소, rising=🔥 SNS 급상승 */
 export type NowItem = { k: string; ko: string; ja: string; area?: string; cat?: string; why?: string; buzz?: number; photo?: string; url?: string; sns?: boolean; l?: string; lat?: number; lng?: number }
-export type NowKind = 'buzz' | 'fresh' | 'rising' | 'night' | 'korean' | 'cafe' | 'dessert'
+export type NowKind = 'buzz' | 'fresh' | 'rising' | 'night' | 'korean' | 'cafe' | 'dessert' | 'tamnik'
 
 /** 데이터(약 100KB)는 NOW 가 처음 그려질 때 동적 import 한다. */
 export function useKansaiNow(city: string) {
@@ -22,7 +23,9 @@ export function NowCard({ x, onSearch, onOpen }: { x: NowItem; onSearch: (name: 
   const [broken, setBroken] = useState(false)
   return (
     <article className="discover-dish" data-now={x.k}>
-      {x.photo && !broken && <img className="discover-card-photo is-rail" src={x.photo} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setBroken(true)} />}
+      {x.photo && !broken
+        ? <img className="discover-card-photo is-rail" src={x.photo} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setBroken(true)} />
+        : <span className="kn-photo-empty" aria-hidden="true"><Icon d={CAT_ICON[x.k.startsWith('t:') || x.k.startsWith('g:') ? 'restaurant' : 'sight']} size={28} /></span>}
       {onOpen && x.lat != null
         ? <h4><button type="button" onClick={() => onOpen(x)} aria-label={`${x.ko} 상세 보기`}>{x.ko}</button></h4>
         : <h4><button type="button" onClick={() => onSearch(x.ja, x.ko)} aria-label={`${x.ko} 장소 검색`}>{x.ko}</button></h4>}

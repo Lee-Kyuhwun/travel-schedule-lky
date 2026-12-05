@@ -68,6 +68,14 @@
   --color-map-bg: #e8eaed;
   --color-map-me: #1a73e8;
   --color-map-me-halo: rgba(26, 115, 232, 0.25);
+  /* 일차 구분 데이터 시각화(지도 핀·일차 점). src/logic.ts DAY_COLORS 와 값이 같아야 한다. 사용자 결정 2026-12-06 */
+  --color-day-1: #1d4ed8;
+  --color-day-2: #c2410c;
+  --color-day-3: #15803d;
+  --color-day-4: #7e22ce;
+  --color-day-5: #be123c;
+  --color-day-6: #0f766e;
+  --color-day-7: #a16207;
   --color-map-label: #1c1e20;
   --color-media-bg: #eef1f4;
   --color-photo-shade: rgba(15, 23, 34, 0.78);

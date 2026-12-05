@@ -59,6 +59,9 @@ test('DB 후보 검색과 검증된 NOW 장소를 연결한다', async ({ page }
   await pickDialog.getByRole('button', { name: '뒤로' }).click()
   await expect(pickDialog).toBeHidden()
   await expect(page).not.toHaveURL(/\/place$/)
+  // 첨부 탐닉 맛집(영상 평가) 선반: 극찬 맛집이 먼저 나온다
+  const tamnik = page.getByRole('region', { name: '유튜버가 먹어 보고 평가한 맛집' })
+  await expect(tamnik.locator('[data-now]').first()).toContainText('극찬')
   const opening = page.getByRole('region', { name: '새로 문을 연 장소' })
   const social = page.getByRole('region', { name: 'SNS에서 소개된 장소' })
   const tower = opening.locator('[data-spot="osaka:yodoyabashi-gate-tower"]')

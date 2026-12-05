@@ -263,7 +263,7 @@ Tailwind는 이 프로젝트에 도입되어 있지 않으므로 새 의존성�
 
 - 카드마다 20~32px 반경, 두꺼운 그림자, 유리 효과, 보라/주황/민트 테마.
 - 파란 CTA 위 흰 글자에 `#368FFF`를 그대로 쓰는 작은 버튼(3.22:1).
-- 보라·핑크·오렌지 일차 색, 임의 hue 그라데이션 표지.
+- 임의 hue 그라데이션 표지. (일차 색은 아래 `DAY_COLORS` 예외만 허용)
 - 장식용 배지·이모지·과한 애니메이션·3D 버튼.
 - 관리자 대시보드형 KPI 카드/표를 사용자 여행 화면에 넣는 것.
 - 트리플 로고·스크린샷·리뷰·지도 타일·콘텐츠를 복제하는 것.
@@ -310,7 +310,7 @@ Google Maps JavaScript API가 기본이자 유일한 대화형 지도 Provider�
 
 - `src/design-tokens.css`: 토큰 정의 자체.
 - `src/designPalette.ts`: Canvas 테마 미러. 토큰과 값이 같아야 한다.
-- `src/logic.ts`: `DAY_COLORS` 데이터 시각화 팔레트(파랑·틸·슬레이트만).
+- `src/logic.ts`: `DAY_COLORS` 데이터 시각화 팔레트. 사용자 결정(2026-12-06)으로 일차 구분용 7색(파랑 `#1d4ed8`·주황 `#c2410c`·초록 `#15803d`·보라 `#7e22ce`·장미 `#be123c`·틸 `#0f766e`·황토 `#a16207`)을 쓴다. 흰 번호 글자 대비 4.9:1 이상이며, 지도 핀·일차 점·일정 목록 일차 강조에만 쓴다.
 - `src/MapView.tsx`, `src/GoogleMap.tsx`: Google Maps 타일·라벨·커스텀 핀. 다른 지도 Provider 파일은 허용하지 않는다.
 - `src/exportImage.ts`, `src/image.ts`: Canvas 출력.
 - `src/app/layout.tsx`: metadata themeColor.

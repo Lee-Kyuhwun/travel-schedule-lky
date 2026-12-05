@@ -1028,3 +1028,10 @@ append-only. 항상 맨 아래에 추가한다. 형식은 [SCHEMA](SCHEMA.md#log
 - `TripHome` 장소 상세: 바텀시트 모달 → `th-place-page`(화면 전체, 상단 고정 바 "← 뒤로" + 장소명, 본문 최대 760px). 열 때 `history.pushState` 로 `#/trip/<id>/place` 를 쌓아 브라우저·기기 뒤로가기로 닫힘, 새로고침 시 `/place` 는 정리. 네이티브 dialog 는 유지해 포커스 트랩·`dialog "장소 상세"` 테스트 호환.
 - 카드 전체 클릭: `.discover-card`·`.discover-dish` 의 h4 버튼 `::after` 를 카드 전체로 늘리고 다른 버튼·링크는 `z-index:1` 로 위에 둔다(사진을 눌러도 상세).
 - 검증: `npm run check` 307, `kansai-spots`(사진 클릭·전체 화면 크기·URL·뒤로가기)·`place-detail-nearby` E2E 통과. `award-filters` E2E 는 변경 전에도 실패(기존 문제).
+
+## [2026-12-06] ingest | 통합 패키지 신규분(쇼핑 770~900·탐닉 맛집)과 일차 색 구분
+- `kansai_all_data_package.zip` 비교: 명소 570·맛집 543 JSON은 기존과 동일(cmp). 신규는 쇼핑 131개(770~900, 기존 1~769 내용 변경 0)와 @space_tamnik 맛집 145곳.
+- 쇼핑: `supabase/manual/japan_shopping_catalog_770_900.sql`(기존 ID 충돌 시 중단, 덮어쓰기 없음). 이미지는 첨부 HTML `ITEMS[].img` 내장 JPEG를 `public/convini/trend-770~900.jpg` 로 추출(JPEG 시그니처 확인). **운영 DB 적용은 수동 실행 필요(미적용).**
+- 탐닉: `kansaiNow.json` 에 도시별 `tamnik`(극찬→추천(good)→보통, 아쉬움(negative 6곳) 제외; 오사카 85·교토 52·나라 2). NOW `유튜버가 먹어 보고 평가한 맛집` 선반, 카드 링크는 원본 영상. 좌표가 있어 바로 상세. 사진 없는 첨부 카드는 아이콘 자리표시(`.kn-photo-empty`).
+- 일차 색: 사용자 결정으로 `DAY_COLORS` 를 파랑·틸·슬레이트 계열에서 hue가 다른 7색(파랑·주황·초록·보라·장미·틸·황토)으로 교체, `--color-day-1~7` 토큰과 DESIGN.md 금지/예외 문구 갱신. 단위 테스트(중복 0·흰 글자 대비 4.5:1↑), E2E(일차 점 색 모두 다름).
+- `japan-shopping` E2E "비로그인 여행…새로고침 후 유지"는 변경 전에도 실패(기존 문제).

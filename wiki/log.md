@@ -1023,3 +1023,8 @@ append-only. 항상 맨 아래에 추가한다. 형식은 [SCHEMA](SCHEMA.md#log
 ## [2026-12-05] ingest | 첨부 장소 바로 상세 열기와 포트폴리오 UX 사례 문서
 - NOW·CAFE 첨부 카드: 좌표가 있으면(`kansaiNow.json` 명소 190/298건에 lat·lng 추가) 이름을 눌러 검색 목록 없이 바로 상세 모달(`openNowItem`, 폴백 ID, Google 호출 0회). 좌표 없는 첨부 맛집은 기존 장소 검색 유지.
 - `docs/PORTFOLIO_UX_DOGFOODING.md`: 직접 사용하며 고친 UX 8건(불편→원인→해결→결과, 커밋 근거) 정리. `docs/INTERVIEW_QA.md` 에서 링크.
+
+## [2026-12-05] ingest | 장소 상세를 전체 화면 페이지로, 카드 전체 클릭
+- `TripHome` 장소 상세: 바텀시트 모달 → `th-place-page`(화면 전체, 상단 고정 바 "← 뒤로" + 장소명, 본문 최대 760px). 열 때 `history.pushState` 로 `#/trip/<id>/place` 를 쌓아 브라우저·기기 뒤로가기로 닫힘, 새로고침 시 `/place` 는 정리. 네이티브 dialog 는 유지해 포커스 트랩·`dialog "장소 상세"` 테스트 호환.
+- 카드 전체 클릭: `.discover-card`·`.discover-dish` 의 h4 버튼 `::after` 를 카드 전체로 늘리고 다른 버튼·링크는 `z-index:1` 로 위에 둔다(사진을 눌러도 상세).
+- 검증: `npm run check` 307, `kansai-spots`(사진 클릭·전체 화면 크기·URL·뒤로가기)·`place-detail-nearby` E2E 통과. `award-filters` E2E 는 변경 전에도 실패(기존 문제).

@@ -40,11 +40,25 @@ test('DB 후보 검색과 검증된 NOW 장소를 연결한다', async ({ page }
   const nightKeys = await night.locator('[data-now]').evaluateAll(els => els.map(e => e.getAttribute('data-now')))
   expect(nightKeys.filter(k => socialKeys.includes(k))).toEqual([])
   // 첨부 장소 이름을 누르면 검색 목록을 거치지 않고 바로 상세가 열린다
-  await buzz.getByRole('button', { name: '오사카성 천수각 상세 보기' }).click()
+  // 이름이 아니라 사진(카드 아무 곳)을 눌러도 상세 페이지가 열린다
+  const castle = buzz.locator('[data-now]').filter({ hasText: '오사카성 천수각' })
+  await castle.locator('img').click({ force: true })
   const pickDialog = page.getByRole('dialog', { name: '장소 상세' })
   await expect(pickDialog.locator('.pd-title')).toContainText('오사카성')
-  await pickDialog.getByRole('button', { name: /닫기/ }).first().click()
+  // 바텀시트가 아니라 화면 전체를 쓰는 페이지, 주소에 /place 가 붙는다
+  const vp = page.viewportSize()!
+  const box2 = await pickDialog.boundingBox()
+  expect(box2!.width).toBeGreaterThanOrEqual(vp.width - 1)
+  expect(box2!.height).toBeGreaterThanOrEqual(vp.height - 1)
+  await expect(page).toHaveURL(/\/place$/)
+  // 브라우저 뒤로가기로 닫히고, 다시 열면 상단 ‘뒤로’ 버튼으로도 닫힌다
+  await page.goBack()
   await expect(pickDialog).toBeHidden()
+  await expect(page).not.toHaveURL(/\/place$/)
+  await castle.locator('img').click({ force: true })
+  await pickDialog.getByRole('button', { name: '뒤로' }).click()
+  await expect(pickDialog).toBeHidden()
+  await expect(page).not.toHaveURL(/\/place$/)
   const opening = page.getByRole('region', { name: '새로 문을 연 장소' })
   const social = page.getByRole('region', { name: 'SNS에서 소개된 장소' })
   const tower = opening.locator('[data-spot="osaka:yodoyabashi-gate-tower"]')

@@ -35,6 +35,8 @@ import { VaultScreen } from './Vault'
 import { UsageScreen } from './Usage'
 // 도시 카탈로그 (해시 라우팅에서 id 로 찾기)
 import { cityOf } from './cities'
+import { citiesOfTrip } from './curation'
+import { homeTrips, timeZoneOfCountry, todayInZone, tripStatus, type TripPhase, type TripStatus } from './tripPhase'
 // 모바일 공유로 받은 URL을 로그인 전후에 이어 주는 저장소
 import { takeShareUrl } from './lib/share'
 import { decodeTripShare } from './lib/tripShare'
@@ -355,10 +357,36 @@ function Home(p: {
 }) {
   // 상태에서 여행 목록과 마지막 열람 id 꺼내기
   const { trips, lastTripId } = p.state
-  // 최근 여행: lastTripId 와 일치하는 것, 없으면 첫 번째 (?? = orElse)
-  const recent = trips.find(t => t.id === lastTripId) ?? trips[0]
+  // 여행마다 목적지 시간대 기준 상태(전·중·후·미정)를 한 번만 계산한다 (Map = HashMap 캐시)
+  const statuses = new Map(trips.map(t => [t.id, statusOf(t)]))
+  const st = (t: Trip) => statuses.get(t.id)!
+  // 트리플식 배치: 지금 필요한 여행(여행 중 > 가까운 예정)을 히어로로, 목록은 다가오는/지난 여행으로 나눈다
+  const { hero, upcoming, past } = homeTrips(trips, st, lastTripId)
+  const heroStatus = hero && st(hero)
   // 숨겨진 파일 input 참조 (변경 가능한 멤버 필드)
   const file = useRef<HTMLInputElement>(null)
+  // 여행 카드 하나 (다가오는/지난 여행 목록에서 같은 마크업을 쓴다)
+  const card = (t: Trip) => (
+    <article key={t.id} className="trip-card" role="link" tabIndex={0} aria-label={`${t.name} 열기`}
+      onClick={() => p.onOpen(t.id)} onKeyDown={e => { if (e.key === 'Enter' && e.target === e.currentTarget) p.onOpen(t.id) }}>
+      {/* 카드 표지 그림 */}
+      <Cover seed={t.city + t.name} />
+      <div className="trip-top">
+        {/* 상태 표시: D-n / 여행 중 n일차 / 다녀온 여행 / 날짜 미정 */}
+        <span className="pill glass">{phaseLabel(st(t))}</span>
+        {/* 수정/삭제 버튼 영역 (클릭이 카드로 전파되지 않게 막음) */}
+        <span className="trip-acts" onClick={e => e.stopPropagation()}>
+          <button type="button" className="btn glass" aria-label={`${t.name} 수정`} onClick={() => p.onEdit(t)}><Icon d={I.edit} size={15} /></button>
+          <Del onDelete={() => p.onDelete(t.id)} />
+        </span>
+      </div>
+      <div className="trip-info">
+        <p className="eyebrow">{where(t)}</p>
+        <h3>{t.name}</h3>
+        <Stats t={t} />
+      </div>
+    </article>
+  )
   return (
     <div className="home">
       {/* 상단 헤더: 로고와 새 여행 버튼 */}
@@ -377,30 +405,29 @@ function Home(p: {
         </div>
       </header>
 
-      {/* 인사 문구 영역 */}
+      {/* 인사 문구: 여행 상태가 문구를 바꾼다 (여행 중이면 오늘 일차를 먼저 말한다) */}
       <div className="home-lead">
-        {/* 작은 라벨 */}
         <p className="eyebrow">내 여행</p>
-        {/* 큰 제목 (br 은 줄바꿈) */}
-        <h1>다음 여행,<br />어디로 떠날까요?</h1>
+        {heroStatus?.phase === 'during'
+          ? <h1>즐거운 여행 중,<br />오늘은 {(heroStatus.dayIndex ?? 0) + 1}일차예요</h1>
+          : heroStatus?.phase === 'before'
+            ? <h1>떠나기 {heroStatus.daysUntil}일 전,<br />준비를 이어가요</h1>
+            : <h1>다음 여행,<br />어디로 떠날까요?</h1>}
       </div>
 
-      {/* 최근 여행이 있으면 히어로 카드, 없으면 빈 상태 카드 */}
-      {recent ? (
-        <section className="hero" aria-label="최근 여행">
-          {/* 도시+이름으로 표지 그림 생성 */}
-          <Cover seed={recent.city + recent.name} />
-          {/* 배지와 D-day 표시 */}
-          <div className="hero-top"><Badge tone="action">최근 여행</Badge><span className="pill glass">{dday(recent)}</span></div>
+      {/* 히어로: 상태별 배지·요약·행동 1개. 여행이 없으면 빈 상태 카드 */}
+      {hero && heroStatus ? (
+        <section className="hero" aria-label="지금 볼 여행">
+          <Cover seed={hero.city + hero.name} />
+          <div className="hero-top"><Badge tone="action">{HERO_BADGE[heroStatus.phase]}</Badge><span className="pill glass">{phaseLabel(heroStatus)}</span></div>
           <div className="hero-body">
-            {/* 도시명 */}
-            <p className="eyebrow">{where(recent)}</p>
-            {/* 여행 이름 */}
-            <h2>{recent.name}</h2>
-            {/* 기간/일수/장소수 요약 */}
-            <Stats t={recent} />
-            {/* 이어서 편집 버튼 */}
-            <button type="button" className="btn primary big" onClick={() => p.onOpen(recent.id)}>이어서 편집<Icon d={I.arrow} size={18} /></button>
+            <p className="eyebrow">{where(hero)}</p>
+            <h2>{hero.name}</h2>
+            {heroStatus.phase === 'during'
+              // 여행 중: 기간 대신 오늘 일정 수를 보여준다 (일정이 없으면 다음 행동을 안내)
+              ? <p>{todayPlaces(hero, heroStatus) ? `오늘 일정 ${todayPlaces(hero, heroStatus)}곳이 있어요.` : '오늘 일정이 비어 있어요. 갈 곳을 담아보세요.'}</p>
+              : <Stats t={hero} />}
+            <button type="button" className="btn primary big" onClick={() => p.onOpen(hero.id)}>{HERO_CTA[heroStatus.phase]}<Icon d={I.arrow} size={18} /></button>
           </div>
         </section>
       ) : (
@@ -416,59 +443,43 @@ function Home(p: {
         </section>
       )}
 
-      {/* 전체 여행 섹션 제목과 개수 */}
-      <h2 className="section-title">모든 여행 <small>{trips.length}</small></h2>
-      {/* 여행 카드 목록 */}
-      <div className="cards">
-        {/* 여행 배열을 카드로 변환 (Stream.map). key 는 리스트 항목 식별자 */}
-        {trips.map(t => (
-          <article key={t.id} className="trip-card" role="link" tabIndex={0} aria-label={`${t.name} 열기`}
-            onClick={() => p.onOpen(t.id)} onKeyDown={e => { if (e.key === 'Enter' && e.target === e.currentTarget) p.onOpen(t.id) }}>
-            {/* 카드 표지 그림 */}
-            <Cover seed={t.city + t.name} />
-            <div className="trip-top">
-              {/* D-day 표시 */}
-              <span className="pill glass">{dday(t)}</span>
-              {/* 수정/삭제 버튼 영역 (클릭이 카드로 전파되지 않게 막음) */}
-              <span className="trip-acts" onClick={e => e.stopPropagation()}>
-                {/* 수정 버튼 */}
-                <button type="button" className="btn glass" aria-label={`${t.name} 수정`} onClick={() => p.onEdit(t)}><Icon d={I.edit} size={15} /></button>
-                {/* 삭제 버튼 (확인 후 onDelete 호출) */}
-                <Del onDelete={() => p.onDelete(t.id)} />
-              </span>
-            </div>
-            {/* 카드 하단 정보 */}
-            <div className="trip-info">
-              {/* 도시명 */}
-              <p className="eyebrow">{where(t)}</p>
-              {/* 여행 이름 */}
-              <h3>{t.name}</h3>
-              {/* 요약 정보 */}
-              <Stats t={t} />
-            </div>
-          </article>
-        ))}
-        {/* 새 여행 만들기 카드 버튼 */}
-        <button type="button" className="trip-new" onClick={p.onNew}><Icon d={I.plus} size={22} />새 여행 만들기</button>
-      </div>
+      {/* 다가오는 여행: 여행 중 → 출발 임박 → 날짜 미정. 새 여행 카드는 항상 여기 둔다 */}
+      {trips.length > 0 && (
+        <section className="home-group" aria-labelledby="home-upcoming">
+          <h2 className="section-title" id="home-upcoming">다가오는 여행 <small>{upcoming.length}</small></h2>
+          <div className="cards">
+            {upcoming.map(card)}
+            <button type="button" className="trip-new" onClick={p.onNew}><Icon d={I.plus} size={22} />새 여행 만들기</button>
+          </div>
+        </section>
+      )}
+      {/* 지난 여행: 최근에 끝난 순. 없으면 섹션을 그리지 않는다 */}
+      {past.length > 0 && (
+        <section className="home-group" aria-labelledby="home-past">
+          <h2 className="section-title" id="home-past">지난 여행 <small>{past.length}</small></h2>
+          <div className="cards">{past.map(card)}</div>
+        </section>
+      )}
 
       {/* 하단 푸터 */}
       <footer className="home-foot">
         {/* 저장 방식 안내 문구 */}
         <p>{p.guest ? '여행·일정·보관함은 이 기기에 저장돼요. 다른 기기로 옮기려면 JSON으로 내보내세요.' : '여행·일정·보관함은 내 계정에 자동 저장되어 다른 기기에서도 이어서 볼 수 있어요.'} 장소는 ID만 저장하고 이름·평점은 열 때마다 다시 불러와요.</p>
-        <div className="chips">
-          {/* JSON 내보내기 버튼 */}
-          <button type="button" className="btn" onClick={p.onVault}>보관함 ({p.state.vault.length})</button>
-          {/* 개발자용: 앱이 집계한 Google 호출/한도/차단 내역 */}
-          <button type="button" className="btn" onClick={p.onUsage}>API 사용량</button>
-          <button type="button" className="btn" onClick={p.onExport}>JSON 내보내기</button>
-          {p.guest && <a className="btn" href="/login?account=1">기존 계정 로그인 (선택)</a>}
-          {/* 가져오기 버튼: 숨겨진 파일 input 을 대신 클릭 (?. = null-safe) */}
-          <button type="button" className="btn" onClick={() => file.current?.click()}>JSON 가져오기</button>
+        {/* 데이터 관리: 자주 쓰지 않는 백업·개발자 도구는 접어 둔다 (네이티브 details = 키보드·스크린리더 기본 지원) */}
+        <details className="home-data">
+          <summary>데이터 관리</summary>
+          <div className="chips">
+            <button type="button" className="btn" onClick={p.onExport}>JSON 내보내기</button>
+            {/* 가져오기 버튼: 숨겨진 파일 input 을 대신 클릭 (?. = null-safe) */}
+            <button type="button" className="btn" onClick={() => file.current?.click()}>JSON 가져오기</button>
+            {p.guest && <a className="btn" href="/login?account=1">기존 계정 로그인 (선택)</a>}
+            {/* 개발자용: 앱이 집계한 Google 호출/한도/차단 내역 */}
+            <button type="button" className="btn" onClick={p.onUsage}>API 사용량</button>
+          </div>
           {/* 숨겨진 파일 선택 input. ref 로 위 버튼에서 접근 */}
           <input ref={file} type="file" accept="application/json,.json" hidden
             onChange={e => { const f = e.target.files?.[0]; if (f) p.onImport(f); e.target.value = '' }} />
-        </div>
+        </details>
         {/* 가져오기 결과 알림 (있을 때만, ok 여부로 스타일 분기) */}
         {p.notice && <p className={p.notice.ok ? 'ok' : 'error'} role="status">{p.notice.text}</p>}
       </footer>
@@ -481,18 +492,19 @@ function Home(p: {
   )
 }
 
-/** D-day 표시: 시작일까지 카운트다운하거나 여행의 현재 상태를 알려준다. */
-// 여행 시작일까지 남은 일수/상태 문자열을 반환
-function dday(t: Trip) {
-  // 현재 시각
-  const now = new Date()
-  // 로컬 시간대 기준 오늘 날짜(YYYY-MM-DD) 문자열
-  const today = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10)
-  // 오늘~시작일 사이 남은 일수
-  const left = dayCount(today, t.start) - 1
-  // 남았으면 D-n, 종료 전이면 여행 중, 아니면 다녀온 여행
-  return left > 0 ? `D-${left}` : today <= t.end ? '여행 중' : '다녀온 여행'
+/** 여행 상태: 목적지 시간대의 오늘로 판정한다 (여행 홈 TripHome 과 같은 기준). */
+const statusOf = (t: Trip) => tripStatus(t.start, t.end, todayInZone(timeZoneOfCountry(citiesOfTrip(t.city)[0]?.code)))
+/** 카드·히어로의 상태 pill 문구 */
+function phaseLabel(s: TripStatus) {
+  return s.phase === 'before' ? `D-${s.daysUntil}`
+    : s.phase === 'during' ? `여행 중 · ${(s.dayIndex ?? 0) + 1}일차`
+      : s.phase === 'after' ? '다녀온 여행' : '날짜 미정'
 }
+/** 히어로 배지·CTA: 상태가 문구를 바꾸고, 문구가 행동을 바꾼다 */
+const HERO_BADGE: Record<TripPhase, string> = { during: '여행 중', before: '다가오는 여행', after: '최근 여행', unknown: '최근 여행' }
+const HERO_CTA: Record<TripPhase, string> = { during: '오늘 일정 보기', before: '일정 이어서 짜기', after: '여행 기록 보기', unknown: '이어서 편집' }
+/** 여행 중 오늘 일차의 장소 수 */
+const todayPlaces = (t: Trip, s: TripStatus) => (s.dayIndex != null ? t.days[s.dayIndex] ?? [] : []).filter(i => i.kind === 'place').length
 // 여행 요약(기간/일수/장소 수) 컴포넌트. { t } 는 props 구조분해
 // 카드에 표시할 여행지: '국가 · 도시' (국가가 없으면 도시만)
 const where = (t: Trip) => [t.country, t.city].filter(Boolean).join(' · ')

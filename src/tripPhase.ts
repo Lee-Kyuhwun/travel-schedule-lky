@@ -87,3 +87,34 @@ export function tripStatus(start: string, end: string, today: string): TripStatu
   if (t > e) return { phase: 'after', today, daysUntil: null, dayIndex: null, totalDays }
   return { phase: 'during', today, daysUntil: null, dayIndex: t - s, totalDays }
 }
+
+/** 메인 홈 배치 결과: 히어로 1개 + 다가오는 여행 + 지난 여행 */
+export type HomeTrips<T> = {
+  hero: T | undefined
+  /** 여행 중 → 출발이 가까운 순 → 날짜 미정 */
+  upcoming: T[]
+  /** 최근에 끝난 순 */
+  past: T[]
+}
+
+/**
+ * 메인 홈의 히어로와 목록 순서를 정한다 (트리플식: 지금 필요한 여행을 먼저).
+ * 히어로 우선순위: 여행 중(남은 일수가 적은 순) > 가장 가까운 예정 > 최근 연 여행 > 첫 여행.
+ * Java 대응: Comparator 체인으로 정렬한 뒤 findFirst().orElse(...) 하는 static 메서드.
+ */
+export function homeTrips<T extends { id: string; end: string }>(
+  trips: readonly T[], statusOf: (t: T) => TripStatus, lastTripId?: string,
+): HomeTrips<T> {
+  const rows = trips.map(t => ({ t, s: statusOf(t) }))
+  // 정렬 키: 여행 중(0, 남은 일수) → 예정(1, D-n) → 날짜 미정(2)
+  const rank = (s: TripStatus): [number, number] =>
+    s.phase === 'during' ? [0, (s.totalDays ?? 0) - (s.dayIndex ?? 0)]
+      : s.phase === 'before' ? [1, s.daysUntil ?? 0]
+        : [2, 0]
+  const upcoming = rows.filter(r => r.s.phase !== 'after')
+    .sort((a, b) => { const x = rank(a.s), y = rank(b.s); return x[0] - y[0] || x[1] - y[1] })
+  const past = rows.filter(r => r.s.phase === 'after').sort((a, b) => b.t.end.localeCompare(a.t.end))
+  const live = upcoming.find(r => r.s.phase === 'during' || r.s.phase === 'before')
+  const hero = live?.t ?? trips.find(t => t.id === lastTripId) ?? trips[0]
+  return { hero, upcoming: upcoming.map(r => r.t), past: past.map(r => r.t) }
+}

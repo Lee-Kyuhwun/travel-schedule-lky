@@ -957,3 +957,9 @@ append-only. 항상 맨 아래에 추가한다. 형식은 [SCHEMA](SCHEMA.md#log
 - `design-browser.spec.ts`가 실제 Google SDK에 의존해 Demo Key 쿼터 console error → Next 개발 오버레이에 가려지던 문제를 분리했다. 지도 요청을 abort하고 오류 카드 상태에서 320/344/673/841/1280px 홈·일정·보관함을 확인해 Firefox/WebKit **2/2** 통과.
 - 쿼터 소진 시 SDK가 로드되면 지도 안에 Google 자체 한도 문구가 남고 `data-map-status=ready`가 될 수 있음을 확인했다. 비공개 Google DOM 클래스 감지로 우리 오류 카드에 덮어쓰지 않았고, 운영 빌드의 동일 쿼터 화면은 미확인으로 남겼다.
 - 근거: tests/e2e/design-browser.spec.ts, src/GoogleMap.tsx, docs/ui-ux-audit/STATUS.md, docs/PROJECT_ARCHITECTURE.md, wiki/features/ui-ux-audit-2026-12.md
+
+## [2026-12-05] ingest | 메인 홈 트리플식 상태별 개편
+- 트리플 사례(상태별 문구·행동, 여행 중 가이드)와 dev-team 4관점 리뷰를 바탕으로 `#/` 홈을 고쳤다. 히어로를 여행 중>가까운 예정>최근 연 여행 순으로 고르고, 상태별 h1·배지·CTA를 바꾸며, 목록을 `다가오는/지난 여행`으로 나누고, 푸터 관리 버튼을 `데이터 관리` details로 접었다.
+- 여행 홈과 같은 `tripStatus`+목적지 시간대를 재사용하고 기기 로컬 기준 `dday()`를 삭제했다. 새 색·컴포넌트 없음.
+- 검증: `npm run check` 303/303, `design:check` 통과, 게스트 브라우저 375/1280px 넘침 0·CTA 이동 확인. E2E 전체·axe·Visual 스냅샷은 미검증.
+- 근거: src/App.tsx, src/tripPhase.ts, src/tripPhase.test.ts, src/ui-system.css, DESIGN.md, wiki/features/main-home.md

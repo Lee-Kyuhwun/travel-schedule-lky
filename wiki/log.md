@@ -1035,3 +1035,13 @@ append-only. 항상 맨 아래에 추가한다. 형식은 [SCHEMA](SCHEMA.md#log
 - 탐닉: `kansaiNow.json` 에 도시별 `tamnik`(극찬→추천(good)→보통, 아쉬움(negative 6곳) 제외; 오사카 85·교토 52·나라 2). NOW `유튜버가 먹어 보고 평가한 맛집` 선반, 카드 링크는 원본 영상. 좌표가 있어 바로 상세. 사진 없는 첨부 카드는 아이콘 자리표시(`.kn-photo-empty`).
 - 일차 색: 사용자 결정으로 `DAY_COLORS` 를 파랑·틸·슬레이트 계열에서 hue가 다른 7색(파랑·주황·초록·보라·장미·틸·황토)으로 교체, `--color-day-1~7` 토큰과 DESIGN.md 금지/예외 문구 갱신. 단위 테스트(중복 0·흰 글자 대비 4.5:1↑), E2E(일차 점 색 모두 다름).
 - `japan-shopping` E2E "비로그인 여행…새로고침 후 유지"는 변경 전에도 실패(기존 문제).
+
+## [2026-12-06] ingest | 쇼핑 770~900 SQL을 SQL Editor 호환으로 수정
+- 증상: Supabase SQL Editor 실행 시 `relation "pinlog_new_products" does not exist`. 원인: `on commit drop` 임시 테이블이 문장 단위 커밋으로 다음 문장 전에 사라짐.
+- 조치: `supabase/manual/japan_shopping_catalog_770_900.sql` 을 임시 테이블 없는 단일 `DO` 블록(충돌 검사 → `on conflict do nothing` → 추가 수 notice)과 확인 쿼리로 교체. 로컬 Postgres 에서 begin/rollback 으로 실행해 131행·max 900 확인. 같은 패턴의 `japan_shopping_catalog_704_769.sql` 도 같은 문제가 있을 수 있음(미확인).
+- 같은 날: 사용자가 여전히 같은 오류를 받음(수정 전 사본 실행으로 판단, 수정본엔 해당 이름 0건). `japan_shopping_catalog_704_769.sql` 도 같은 DO 블록 방식으로 교체, 로컬에서 두 파일 연속 실행(704~769 66개 + 770~900 131개) 확인.
+
+## [2026-12-06] ingest | 가로 스크롤 칩 아래 테두리 잘림 수정
+- 증상: 맛집 탭·음식 종류 칩(선택된 "고기요리" 등) 아래 테두리 1px이 잘림. 원인: `styles.css` 의 예전 밑줄 탭 규칙 `.discover-tabs button { margin-bottom: -1px }` 이 남아, 공통 칩 컨테이너의 `overflow-y: hidden` 이 아래 1px을 잘랐다.
+- 조치(`src/ui-system.css` 공통 칩 계약): 버튼 `margin: 0`, 컨테이너 `padding: 3px 0`(테두리·포커스 링 여유).
+- 전수 검토: `tests/e2e/scroll-clip.spec.ts` 가 여행 홈·일정·탐색·도구·쇼핑·보관함·도시 탐색·홈에서 overflow 컨테이너 안 테두리 있는 컨트롤의 세로 잘림을 검사. 수정 전 커밋에서는 여행 홈 맛집 칩 15건 이상 검출, 수정 후 0건(데스크톱·모바일).

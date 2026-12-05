@@ -1,9 +1,9 @@
--- 769개판 추가분: 기존 1~703번과 사용자 개인 데이터는 수정하지 않습니다.
--- 운영 DB 적용 전 대상과 기존 자료를 확인하세요. 같은 ID는 덮어쓰지 않습니다.
-begin;
-create temporary table pinlog_new_products (id integer primary key, data jsonb not null) on commit drop;
-insert into pinlog_new_products (id, data)
-select (item->>'no')::integer, item from jsonb_array_elements($pinlog$[
+-- 769개판 추가분(704~769번): 기존 1~703번과 사용자 개인 데이터는 수정하지 않습니다.
+-- Supabase SQL Editor 에서 그대로 실행할 수 있도록 임시 테이블 없이 DO 블록 하나로 처리합니다.
+-- 같은 ID에 다른 내용이 있으면 아무것도 넣지 않고 중단하며, 기존 상품은 덮어쓰지 않습니다. 여러 번 실행해도 안전합니다.
+do $body$
+declare
+  items jsonb := $pinlog$[
   {
     "no": 704,
     "kr": "칼디 오리지널 바냐카우다 소스",
@@ -1820,13 +1820,23 @@ select (item->>'no')::integer, item from jsonb_array_elements($pinlog$[
     "cons": "",
     "src": "https://www.muji.com/jp/ja/store/cmdty/detail/4550583880477"
   }
-]$pinlog$::jsonb) as rows(item);
-do $$
+]$pinlog$::jsonb;
+  added integer;
 begin
-  if exists (select 1 from pinlog_new_products n join public.japan_shopping_products p on p.id = n.id where p.data is distinct from n.data) then
+  if exists (
+    select 1 from jsonb_array_elements(items) as rows(item)
+    join public.japan_shopping_products p on p.id = (item->>'no')::integer
+    where p.data is distinct from item
+  ) then
     raise exception '기존 상품 ID와 새 상품 내용이 충돌합니다. 수동 확인이 필요합니다.';
   end if;
-end $$;
-insert into public.japan_shopping_products (id, data)
-select id, data from pinlog_new_products on conflict (id) do nothing;
-commit;
+  insert into public.japan_shopping_products (id, data)
+  select (item->>'no')::integer, item from jsonb_array_elements(items) as rows(item)
+  on conflict (id) do nothing;
+  get diagnostics added = row_count;
+  raise notice '추가된 상품: %개', added;
+end
+$body$;
+
+-- 확인: 770~900 추가 전이면 769, 추가 후면 900
+select count(*) as total, max(id) as max_id from public.japan_shopping_products;

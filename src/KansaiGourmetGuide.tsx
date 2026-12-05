@@ -13,7 +13,7 @@ function GourmetEntry({ place, onSearch }: { place: GourmetRestaurant; onSearch:
   return (
     <li className="jt-article">
       <details onToggle={event => setOpen(event.currentTarget.open)}>
-        <summary><b>{place.nameKr}</b> · {place.category} · {place.area}</summary>
+        <summary>{place.photoUrl && !photoFailed && <img className="jt-thumb" src={place.photoUrl} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setPhotoFailed(true)} />}<b>{place.nameKr}</b> · {place.category} · {place.area}</summary>
         <p lang="ja">{place.nameJp}</p>
         {open && place.photoUrl && !photoFailed && <figure><img className="jt-photo" src={place.photoUrl} alt={`${place.nameKr} 타베로그 사진`} loading="lazy" referrerPolicy="no-referrer" onError={() => setPhotoFailed(true)} /><figcaption>사진: 타베로그 · 링크 만료 가능</figcaption></figure>}
         <p>타베로그 {place.tabelogScore}점{place.tabelogReviews != null && ` · 리뷰 ${place.tabelogReviews}개`} · {place.checkedAt} 기준</p>

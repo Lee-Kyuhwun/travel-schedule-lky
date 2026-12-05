@@ -2,7 +2,7 @@
 
 질문에 답할 때는 이 파일을 먼저 읽고 관련 페이지로 들어간다. 규칙은 [SCHEMA](SCHEMA.md), 시간순 기록은 [log](log.md).
 
-> 2026-12-05 간사이 핫플레이스: [여행 홈](features/trip-home.md)에 후보 570건의 DB 보관·도시별 검색과 검증된 신상·영상 각 1곳의 DB 피드 연결을 기록했다. 로컬 적용 완료, 운영 적용 대기.
+> 2026-12-05 간사이 핫플레이스: [여행 홈](features/trip-home.md)에 후보 570건의 DB 보관·도시별 검색, 검증된 추천 2곳의 DB 피드 연결, `canonical_url` 컬럼 부재 시 수정 SQL 재실행 방법을 기록했다. 수정본의 운영 적용은 미확인이다.
 새 페이지를 만들거나 요약이 바뀌면 이 파일을 갱신한다. (마지막 갱신: 2026-12-03, index/log 제외 페이지 70개)
 
 > 2026-12-03 Manus UI/UX 감사 후속: [감사 후속](features/ui-ux-audit-2026-12.md)에 P0/P1 대조, PLAN-003 더보기 `메모`·`지도 보기`·`삭제`·`약 N분`, 마커 예외 격리, RESP-005 11개 폭 게이트, 미제공 원본·실기기 한계를 기록했다. `npm run check` 301/301·build·focused E2E 7/7·Firefox/WebKit 레이아웃 2/2·axe 0.
@@ -37,7 +37,7 @@
 - [항공사 이름·비행 시간](features/flight-info.md) — 편명 접두어로 항공사, 공항 시간대(DST)로 비행 시간 (84db17d)
 - [가게 설명 한국어화](features/korean-translation.md) — 번역 라우트(gtx → MyMemory ja|ko), 정적 사전, OSM만 Supabase 캐시·Google/Hot Pepper는 메모리, 실패 시 숨김 (2026-11-29)
 - [숙소 여러 일차 표시](features/stay-multi-day.md) — `day_indexes` 다중 선택, 체크인~체크아웃 자동 선택, 일차별 숙소 줄, 지도 침대 마커 상시 표시 (20261127120000, 2026-11-29)
-- [장소 상세 카드와 사진 갤러리](features/place-detail-and-gallery.md) — 스와이프 갤러리·출처 표기·저장/일정/길찾기·이름/현지 원문 복사, 9곳 공식 실용 정보(영업시간·휴무·예약·결제·혼밥·메뉴·입장료·역)와 버튼을 눌렀을 때만 DB에서 찾는 주변 대체 장소, Google 0회 검증 (src/PlaceDetail.tsx, src/placePractical.ts, src/lib/nearbyAlternatives.ts, 2026-12-01)
+- [장소 상세 카드와 사진 갤러리](features/place-detail-and-gallery.md) — 2026-12-05 첨부 간사이 사진 1,087장 표시(사용자 결정: 개인 저장용 가능), 2026-12-05 NOL 상세 순서(평점|지역·사진 1/N·`이 근처 맛집·명소` DB 가까운 순 6곳·기본정보·리뷰 펼침) 적용, 스와이프 갤러리·출처 표기·저장/일정/길찾기·이름/현지 원문 복사, 9곳 공식 실용 정보(영업시간·휴무·예약·결제·혼밥·메뉴·입장료·역)와 버튼을 눌렀을 때만 DB에서 찾는 주변 대체 장소, Google 0회 검증 (src/PlaceDetail.tsx, src/placePractical.ts, src/lib/nearbyAlternatives.ts, 2026-12-01)
 - [음식 종류별 아이콘·한글 라벨·대체 사진](features/cuisine-icons-and-photos.md) — Google `types` 기반 한국어 세부 라벨(추가 API 0회)·12종 아이콘·이름 보조 규칙·필터 검토, Google 사진 없으면 Wikimedia Commons (2026-11-28)
 - [보관함과 지도 연동](features/vault-map.md) — 카테고리 마커·필터·클러스터·선택 동기화, L2 좌표 폴백·카테고리 변경 카메라 유지, ≥840px 필터·목록/지도 2단 (#/vault) (2026-11-28)
 - [여행 탐색 홈과 도시 상세](features/explore-home.md) — 실사진 도시 카드·계절 추천·홈 인기 명소/맛집, 도시 검색 평점·평가 수 필터와 오사카 3권역 조회 (#/explore)

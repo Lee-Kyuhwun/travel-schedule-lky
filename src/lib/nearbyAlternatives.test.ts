@@ -8,7 +8,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
   distanceMeters, formatDistance, loadNearbyAlternatives, nearbyBounds,
-  pickNearbyAlternatives, practicalKindOf, type NearbyPoi,
+  loadNearbyPicks, pickNearbyAlternatives, pickNearbyPicks, practicalKindOf, type NearbyPoi,
 } from './nearbyAlternatives.ts'
 
 const current = { name: '현재 라멘집', lat: 34.69, lng: 135.5, cat: 'restaurant', cuisine: 'ramen' }
@@ -83,4 +83,21 @@ test('nearby-pois 를 bbox·limit 로 호출하고 후보를 거른다', async (
   assert.match(called, /north=/)
   assert.match(called, /limit=200/)
   assert.deepEqual(result.map(p => p.key), ['ramen'])
+})
+
+test('상세 근처 추천: 음식점·명소만, 자기 자신 제외, 가까운 순', () => {
+  const picks = pickNearbyPicks([
+    poi({ key: 'self', name: '현재 라멘집', lat: 34.6901, lng: 135.5 }),
+    poi({ key: 'shop', kind: 'shopping', lat: 34.6905, lng: 135.5 }),
+    poi({ key: 'far-sight', kind: 'sight', lat: 34.699, lng: 135.5 }),
+    poi({ key: 'near-cafe', kind: 'cafe', lat: 34.6906, lng: 135.5 }),
+    poi({ key: 'mid-food', kind: 'restaurant', lat: 34.693, lng: 135.5 }),
+  ], current, 3)
+  assert.deepEqual(picks.map(p => p.key), ['near-cafe', 'mid-food', 'far-sight'])
+})
+
+test('게스트: 로그인 페이지(HTML)나 401 이 오면 LoginRequired 로 구분한다', async () => {
+  for (const res of [new Response('', { status: 401 }), new Response('<html>', { status: 200, headers: { 'content-type': 'text/html' } })]) {
+    await assert.rejects(loadNearbyPicks(current, { fetcher: async () => res }), { name: 'LoginRequired' })
+  }
 })

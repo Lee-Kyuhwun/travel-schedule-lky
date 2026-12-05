@@ -1188,3 +1188,6 @@ input[type='file'] { padding: var(--space-2); font-size: var(--type-meta); }
 .pd-pick-card:focus-visible { outline: 2px solid var(--color-action); outline-offset: 2px; border-radius: var(--radius-md); }
 /* 첨부 자료 카드 사진: 원본 비율과 무관하게 정사각형으로 잘라 캐러셀 높이를 맞춘다 */
 img.discover-card-photo { display: block; width: 100%; height: auto; aspect-ratio: 1 / 1; object-fit: cover; border-radius: var(--radius-md); background: var(--color-surface); }
+/* 첨부 자료 카드: 설명 길이가 달라도 원본 링크를 카드 아래쪽에 맞춘다 */
+.discover-dish:has(> img.discover-card-photo) { display: flex; flex-direction: column; }
+.discover-dish:has(> img.discover-card-photo) > .kn-link:last-child { margin-top: auto; align-self: flex-start; }

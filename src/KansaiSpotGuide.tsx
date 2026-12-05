@@ -65,17 +65,24 @@ export function KansaiSpotGuide({ city, open, onToggle, onSearch }: { city: stri
 type NowItem = { k: string; ko: string; ja: string; area?: string; cat?: string; why?: string; buzz?: number; photo?: string; url?: string; sns?: boolean }
 
 /** NOW 의 첨부 자료 선반: 사용자가 넣은 간사이 패키지에서 SNS 화제도 상위 명소 + SNS 인기 맛집. 데이터는 처음 렌더 때 동적 import. */
-export function KansaiNowShelf({ city, onSearch }: { city: string; onSearch: (name: string, label: string) => void }) {
+const NOW_KINDS = {
+  buzz: { title: 'SNS에서 화제인 장소', criteria: ' 내가 넣은 간사이 패키지의 SNS 화제도 점수 순 · 맛집은 SNS 게시글이 있는 곳' },
+  fresh: { title: '새로 생긴 명소', criteria: ' 패키지의 🆕 신규 명소 태그 · 오픈 시기는 원본에서 확인' },
+  rising: { title: 'SNS에서 뜨는 중', criteria: ' 패키지의 🔥 SNS 급상승 태그 · 화제도 순' },
+} as const
+export type NowKind = keyof typeof NOW_KINDS
+
+export function KansaiNowShelf({ city, kind = 'buzz', onSearch }: { city: string; kind?: NowKind; onSearch: (name: string, label: string) => void }) {
   const [items, setItems] = useState<NowItem[] | null>(null)
   const [broken, setBroken] = useState<string[]>([])
   useEffect(() => {
     let on = true
-    void import('./kansaiNow.json').then(m => { if (on) setItems(((m.default ?? m) as Record<string, NowItem[]>)[city] ?? []) }, () => { if (on) setItems([]) })
+    void import('./kansaiNow.json').then(m => { if (on) setItems(((m.default ?? m) as Record<string, Record<NowKind, NowItem[]>>)[city]?.[kind] ?? []) }, () => { if (on) setItems([]) })
     return () => { on = false }
-  }, [city])
+  }, [city, kind])
   if (!items?.length) return null
   return (
-    <DiscoveryShelf title="SNS에서 화제인 장소" basis="첨부 자료" criteria=" 내가 넣은 간사이 패키지의 SNS 화제도 점수 순 · 맛집은 SNS 게시글이 있는 곳" layout="rail" preview={6} wide>
+    <DiscoveryShelf title={NOW_KINDS[kind].title} basis="첨부 자료" criteria={NOW_KINDS[kind].criteria} layout="rail" preview={6} wide>
       {items.map(x => (
         <article key={x.k} className="discover-dish">
           {x.photo && !broken.includes(x.k) && <img className="discover-card-photo is-rail" src={x.photo} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setBroken(b => [...b, x.k])} />}

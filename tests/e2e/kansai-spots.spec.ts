@@ -28,6 +28,9 @@ test('DB 후보 검색과 검증된 NOW 장소를 연결한다', async ({ page }
   const box = await buzzImg.boundingBox()
   expect(Math.abs((box?.width ?? 0) - (box?.height ?? 1))).toBeLessThanOrEqual(1)
   await buzz.screenshot({ path: `test-results/now-buzz-${info.project.name}.png` })
+  // 패키지 태그로 만든 신규·급상승 선반도 함께 보인다
+  await expect(page.getByRole('region', { name: '새로 생긴 명소' }).locator('article').first()).toBeVisible()
+  await expect(page.getByRole('region', { name: 'SNS에서 뜨는 중' }).locator('article').first()).toBeVisible()
   const opening = page.getByRole('region', { name: '새로 문을 연 장소' })
   const social = page.getByRole('region', { name: 'SNS에서 소개된 장소' })
   const tower = opening.locator('[data-spot="osaka:yodoyabashi-gate-tower"]')

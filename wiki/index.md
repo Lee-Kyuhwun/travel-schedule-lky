@@ -98,3 +98,5 @@
 
 ## Raw 소스 (위키가 수정하지 않음)
 `docs/database.md`(ERD·RLS 원본), `docs/adr-0001-nextjs-supabase.md`(결정 배경), `README.md`, `supabase/migrations/`, git 이력.
+
+- 포트폴리오용 UX 개선 사례: `docs/PORTFOLIO_UX_DOGFOODING.md` (raw 문서, 2026-12-05)

@@ -89,3 +89,6 @@ Google Maps 가 자체 DOM/캔버스를 관리하기 때문입니다. React 가 
 
 **Q26. 이 구조의 한계는?**
 ① 두 기기 동시 편집 시 마지막 저장이 이깁니다(버전 컬럼 없음) ② 컴포넌트 단위 테스트 부재 ③ ESLint 미설정 ④ 거리 계산이 직선 ⑤ 첫 로딩이 CSR 이라 느립니다. 다음 단계는 `updated_at` 기반 충돌 감지, RTL 도입, lint 규칙 추가입니다.
+
+## 포트폴리오
+- 직접 사용하며 고친 UX 사례 정리: [PORTFOLIO_UX_DOGFOODING.md](PORTFOLIO_UX_DOGFOODING.md)

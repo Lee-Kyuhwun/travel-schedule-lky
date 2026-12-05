@@ -115,8 +115,15 @@ export function TripHome({ trip, state, update, onBack, onOpenMap, onOpenVault, 
   const [spotGuideOpen, setSpotGuideOpen] = useState(false)
   // NOW 선반 뒤에 붙일 첨부 패키지 카드(근거 확인과 무관하게 보여 준다)
   const nowData = useKansaiNow(city?.id ?? '')
-  const nowCard = (x: NowItem) => <NowCard key={x.k} x={x} onSearch={(name, label) => searchTheme(name, label, 'shopping')} />
-  const nowExtra = nowData ? { fresh: nowData.fresh.map(nowCard), social: [...nowData.rising, ...nowData.buzz.filter(b => !nowData.rising.some(r => r.k === b.k))].map(nowCard) } : undefined
+  // 첨부 장소는 좌표가 있어 검색 목록을 거치지 않고 바로 상세를 연다(행사 카드와 같은 폴백 ID 방식, Google 호출 0회).
+  const openNowItem = (x: NowItem) => {
+    if (x.lat == null || x.lng == null || !city) return
+    const spot: Spot = { key: `kansai:${x.k}`, city: city.id, kind: 'sight', ko: x.ko, ja: x.ja, area: x.area ?? '', tag: x.cat ?? '', intro: x.why ?? '', lat: x.lat, lng: x.lng, source: { label: '첨부 자료', url: x.url ?? '' } }
+    setDone(null)
+    setPick({ spot, placeId: fallbackSpotId(spot), status: 'ok' })
+  }
+  const nowCard = (x: NowItem) => <NowCard key={x.k} x={x} onOpen={openNowItem} onSearch={(name, label) => searchTheme(name, label, 'shopping')} />
+  const nowExtra = nowData ? { fresh: nowData.fresh.map(nowCard), social: [...nowData.rising, ...nowData.buzz.filter(b => !nowData.rising.some(r => r.k === b.k))].map(nowCard), night: nowData.night.map(nowCard), korean: nowData.korean.map(nowCard), cafe: nowData.cafe.map(nowCard), dessert: nowData.dessert.map(nowCard) } : undefined
   const [done, setDone] = useState<{ text: string; place?: MapPlaceTarget; plan?: boolean } | null>(null)
   // 앵커 이동: 지연 렌더 챕터를 먼저 펼친 뒤 한 번 더 스크롤한다.
   const [jump, setJump] = useState<{ id: string; key: number } | null>(null)

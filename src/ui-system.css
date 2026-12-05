@@ -550,6 +550,10 @@ input[type='file'] { padding: var(--space-2); font-size: var(--type-meta); }
 }
 .trip-new:hover { border-color: var(--color-action); color: var(--color-action-ink); background: var(--color-action-soft); }
 .home-foot { padding-top: var(--space-5); border-top: 1px solid var(--color-border); color: var(--color-muted); font-size: var(--type-meta); }
+.home-group { display: grid; gap: var(--space-4); }
+/* 데이터 관리: 백업·개발자 도구는 접어 둔다. summary 는 44px 터치 목표 */
+.home-data summary { display: flex; align-items: center; min-height: var(--control-md); width: fit-content; color: var(--color-heading); font-weight: var(--weight-semibold); cursor: pointer; }
+.home-data .chips { padding-top: var(--space-2); }
 
 /* ---------- 6. Common surfaces ---------- */
 .card, .pcard, .vault-row, .hp-card, .cv-card, .th-course, .ex-mine-card, .usage-row, .usage-stats > div, .shop-summary {

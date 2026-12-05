@@ -17,6 +17,7 @@
 - [issues](issues.md) — 낡은 문서, 스키마·코드 불일치, 위험, 확인하지 못한 것
 
 ## 기능 (features)
+- [메인 홈 (여행 목록)](features/main-home.md) — 트리플식 상태별 히어로(여행 중>가까운 예정>최근 연 여행)·문구·CTA, `다가오는/지난 여행` 분리, 목적지 시간대 `tripStatus` 재사용(옛 `dday()` 삭제), 푸터 관리 버튼 `데이터 관리` details로 접기, unit 303/303·375/1280px 넘침 0 (2026-12-05)
 - [Manus UI/UX 감사 후속 (2026-12-03)](features/ui-ux-audit-2026-12.md) — P0/P1 대조, MAP-001 마커 예외·상세 z-index, PLAN-003 더보기 3액션·직선 `약 N분`·390px 제목 폭 296px, RESP-005 11개 폭·3화면, `npm run check` 301/301·build·focused 7/7·axe 0, 원본 03/05/07/09·실기기·Lighthouse 미검증
 - [첨부 간사이 맛집 목록](features/kansai-gourmet-package.md) — 믿고 가는 맛집의 기본 `추가 맛집` 탭에 오사카 310·교토 171·나라 62곳, 로컬 DB·정적 대체, 운영 DB는 인증 대기 (2026-12-03)
 - [첨부 일본 쇼핑 목록](features/japan-shopping-list.md) — 769개 중 기존 필터에 맞는 편의점 상품 139개를 홈에서도 제공, 공식 도감과 출처 구분·사올 것 연결 (2026-12-03)

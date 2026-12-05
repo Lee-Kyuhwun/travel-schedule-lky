@@ -27,3 +27,16 @@ test('도시와 음식 종류 및 한일 상호 검색을 함께 적용한다', 
   assert.deepEqual(filterGourmet(entries, 'osaka', '카레', '店'), [entries[0]])
   assert.deepEqual(filterGourmet(entries, 'osaka', '라멘', ''), [])
 })
+
+test('첨부 맛집을 맛집 탭 기준별로 나눠 채운다', async () => {
+  const { gourmetForTab, GOURMET_TABS } = await import('./kansaiGourmet.ts')
+  const { default: data } = await import('./kansaiGourmet.json', { with: { type: 'json' } })
+  for (const tab of Object.keys(GOURMET_TABS)) {
+    const list = gourmetForTab(data as any, 'osaka', tab)
+    assert.ok(list.length >= 10, `${tab} ${list.length}`)
+    assert.ok(list.every(p => p.city === 'osaka'))
+  }
+  const queue = gourmetForTab(data as any, 'osaka', 'queue')
+  assert.ok(queue.every((p, i) => i === 0 || (queue[i - 1].tabelogReviews ?? 0) >= (p.tabelogReviews ?? 0)))
+  assert.deepEqual(gourmetForTab(data as any, 'osaka', 'unknown'), [])
+})

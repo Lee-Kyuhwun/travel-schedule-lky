@@ -7,6 +7,12 @@ sources: [data/curation/kansai-spots-candidates-2026-12.json, tests/e2e/kansai-s
 
 # 여행 홈 (여행 선택 후 첫 화면)
 
+### NOW에 첨부 자료 선반 `SNS에서 화제인 장소` (2026-12-05)
+- 원인: NOW의 `새로 문을 연 장소`·`SNS에서 소개된 장소`는 DB `discovery_places`에서 근거(오픈 발표·공개 방문 영상)가 확인된 곳만 그린다. 첨부 570곳·543곳은 그 테이블이 아니라 접힌 `첨부한 간사이 장소`(후보 테이블)와 EAT의 `추가 맛집`에만 있어서 NOW에 나오지 않았다.
+- 조치: `src/kansaiNow.json`(도시별 명소 화제도 `snsBuzz` 상위 12곳 + `snsPopular=true` 맛집 10곳: 오사카 19·교토 13·나라 14)을 만들고 `KansaiNowShelf`가 NOW 안에 `SNS에서 화제인 장소`(기준 표기 `첨부 자료`)로 사진과 함께 보여 준다. 이름을 누르면 기존 `장소 검색`, 링크는 지도(명소)·SNS 원문(맛집, X).
+- 기준 차이: 화제도는 **첨부 패키지가 매긴 점수**이고, 명소의 SNS 링크는 해시태그 검색뿐이다. 그래서 기존 `근거 확인` 선반과 섞지 않고 별도 선반·`첨부 자료` 표기로 구분했다.
+- 검증: E2E `kansai-spots` desktop/mobile 2/2(오사카성 천수각 표시·사진 로드·8개 폭 넘침 0·axe 390/1280 위반 0, 링크 44px로 target-size 위반 수정).
+
 ### 첨부 간사이 핫플레이스 초기 정제 (2026-12-05, 아래 DB 전환으로 대체)
 
 - `kansai_spots_package.zip`의 570곳(오사카 223·교토 224·나라 123)은 이름·도시·지역·종류·제공된 Google Place ID만 `data/curation/kansai-spots-candidates-2026-12.json`에 검토 대기 후보로 정리했다. ID·일본어 이름의 원본 내부 중복은 각각 0건이지만 실제 장소 대조는 전체에 실시하지 않았다. 원본 좌표·평점·가격·임의 인기 점수와 해시태그 검색 링크는 제외했다. 원본 사진은 처음엔 제외했으나 2026-12-05 사용자 결정(개인 저장용, 가능)으로 `src/kansaiPhotos.json`에 넣어 표시한다 → [장소 상세](place-detail-and-gallery.md). Google ID는 첨부 자료의 매칭 결과이며 독립적인 ID 조회는 미검증이다.
@@ -329,3 +335,8 @@ sources: [data/curation/kansai-spots-candidates-2026-12.json, tests/e2e/kansai-s
 - 각 발견 섹션은 가로 스크롤 카드 캐러셀(최대 5~6개 + 전체보기)로 표시한다.
 - `SpotDeduper`가 SNS NOW → NOW → 믿고 가는 맛집 → 카페 → 걷기 → 내 일정 순서로 key/placeId/정규화 이름+80m 기준 1회 노출한다.
 - 맛집·장소 카드는 3줄 실용 정보(상호/일본어 원문+복사, 권역·카테고리·평점/리뷰, 대표 메뉴 가격·영업/휴무·예약 배지)로 압축했다. 내부 면책 문구는 `CRITERIA.social`에서 조회수·좋아요 clause를 제거했고, 필요한 안내는 출처 링크로 남긴다.
+
+
+## 맛집 탭의 첨부 맛집 (2026-12-05)
+- 검증 후보가 1~3곳뿐인 탭에 `gourmetForTab` 규칙으로 첨부 맛집 캐러셀을 덧붙인다. 규칙은 근사치라 기준 문구를 선반에 표시하고 '첨부 자료'로 구분한다(`src/kansaiGourmet.ts`).
+- 장소 상세의 근처 추천은 누르면 같은 모달 안에서 그 장소 상세로 바뀐다(`src/PlaceDetail.tsx` `sub`).

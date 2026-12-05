@@ -37,3 +37,24 @@ export function filterGourmet<T extends Searchable>(items: readonly T[], city: s
     && (!term || [item.nameKr, item.nameJp, item.area, item.category, item.subCategory]
       .some(value => value.normalize('NFKC').toLocaleLowerCase().includes(term))))
 }
+
+const firstYen = (place: GourmetRestaurant) => Number((place.priceLunch || place.priceDinner || '').replace(/[,，]/g, '').match(/\d+/)?.[0] ?? NaN)
+const TOURIST_AREA = /난바|도톤보리|우메다|신사이바시|기온|가와라마치|교토역|나라공원|나라마치|긴테쓰나라/
+const LOCAL_TABLE: Record<string, string[]> = { osaka: ['분식', '쿠시카츠', '튀김', '면류'], kyoto: ['일본요리', '소바', '우동', '덴푸라', '장어'], nara: ['일본요리', '소바', '우동', '정식'] }
+const byReviews = (a: GourmetRestaurant, b: GourmetRestaurant) => (b.tabelogReviews ?? 0) - (a.tabelogReviews ?? 0)
+const byScore = (a: GourmetRestaurant, b: GourmetRestaurant) => b.tabelogScore - a.tabelogScore
+
+/** 맛집 탭(현지인·한국인·줄 서는…)에 첨부 맛집을 채우는 규칙. 패키지에 탭 분류가 없어 필드로 근사한다. */
+export const GOURMET_TABS: Record<string, { criteria: string; pick: (place: GourmetRestaurant) => boolean; sort: typeof byScore }> = {
+  local: { criteria: '리뷰 1,000개 미만 · 타베로그 3.6점 이상', pick: p => (p.tabelogReviews ?? 0) < 1000 && p.tabelogScore >= 3.6, sort: byScore },
+  korean: { criteria: '번화가·관광 동선에 있는 리뷰 많은 곳', pick: p => TOURIST_AREA.test(p.area) || !!p.snsSources?.length, sort: byReviews },
+  queue: { criteria: '예약 불가 · 리뷰 많은 순', pick: p => /불가/.test(p.reservation ?? ''), sort: byReviews },
+  award: { criteria: '타베로그 어워드·백명점 선정 이력 많은 순', pick: p => !!p.awards?.length, sort: (a, b) => (b.awards?.length ?? 0) - (a.awards?.length ?? 0) || byScore(a, b) },
+  budget: { criteria: '한 끼 최저 가격대 ¥1,000 이하부터', pick: p => firstYen(p) <= 1000, sort: byScore },
+  table: { criteria: '지역 대표 음식 종류', pick: p => (LOCAL_TABLE[p.city] ?? []).includes(p.category), sort: byScore },
+}
+
+export function gourmetForTab(items: readonly GourmetRestaurant[], city: string, tab: string, limit = 20): GourmetRestaurant[] {
+  const rule = GOURMET_TABS[tab]
+  return rule ? items.filter(p => p.city === city && rule.pick(p)).sort(rule.sort).slice(0, limit) : []
+}

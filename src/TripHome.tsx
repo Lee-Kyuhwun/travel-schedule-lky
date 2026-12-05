@@ -60,6 +60,7 @@ import { timeZoneOfCountry, todayInZone, tripStatus } from './tripPhase'
 
 const KansaiGourmetGuide = dynamic(() => import('./KansaiGourmetGuide').then(module => module.KansaiGourmetGuide))
 const KansaiSpotGuide = dynamic(() => import('./KansaiSpotGuide').then(module => module.KansaiSpotGuide))
+const KansaiNowShelf = dynamic(() => import('./KansaiSpotGuide').then(module => module.KansaiNowShelf))
 
 type Update = (fn: (d: AppState) => void) => void
 /** 지도 화면의 하위 화면 (Editor 의 screen 과 같은 값) */
@@ -580,10 +581,10 @@ export function TripHome({ trip, state, update, onBack, onOpenMap, onOpenVault, 
               actions={actions} today={today} dayLabel={`${day + 1}일차`} rating={rating} />}
             <InstagramSection key={city.id + '-ig'} cityName={city.name} posts={discovery?.instagram ?? []} />
             <DiscoveryFeed key={city.id + '-feed'} city={city} today={today} rating={rating} actions={actions} live={discovery ?? undefined}
-              reserved={snsReserved} spotGuide={<KansaiSpotGuide city={city.id} open={spotGuideOpen} onToggle={() => setSpotGuideOpen(value => !value)} onSearch={(name, label) => searchTheme(name, label, 'shopping')} />}
+              reserved={snsReserved} spotGuide={<><KansaiNowShelf city={city.id} onSearch={(name, label) => searchTheme(name, label, 'shopping')} /><KansaiSpotGuide city={city.id} open={spotGuideOpen} onToggle={() => setSpotGuideOpen(value => !value)} onSearch={(name, label) => searchTheme(name, label, 'shopping')} /></>}
               shoppingSummary={shoppingSummary} jumpTarget={jump?.id}
               onPage={page => setDiscovery(previous => previous ? appendDiscoveryPage(previous, page) : previous)}
-              dishes={guide?.dishes ?? []} onDish={setDishGuide} restaurantGuide={<KansaiGourmetGuide key="gourmet" city={city.id} initialCategory="" onSearch={(name, label) => searchTheme(name, label, 'food')} />} nearby={nearby} plannedCount={planned.length}
+              dishes={guide?.dishes ?? []} onDish={setDishGuide} restaurantGuide={tab => <KansaiGourmetGuide key={tab} city={city.id} tab={tab === 'gourmet' ? undefined : tab} onSearch={(name, label) => searchTheme(name, label, 'food')} />} nearby={nearby} plannedCount={planned.length}
               courses={courses.map(c => <CourseCard key={c.id} course={c} options={dayOptions} busy={!!courseBusy} onAdd={d => void addCourse(c, d)} onSpot={k => { const s = spotOf(k); if (s) void openSpot(s) }} />)}
               areas={guide && <AreaSection guide={guide} spots={spots} onSpot={actions.onOpen} />} />
             <section className="discover-section discover-live-entry">

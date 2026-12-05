@@ -916,6 +916,7 @@ input[type='file'] { padding: var(--space-2); font-size: var(--type-meta); }
 .discover-tabs button[aria-selected='true'] { border-color: var(--color-brand); background: var(--color-action-soft); color: var(--color-action-ink); }
 .discover-tab-criteria { margin-top: var(--space-3); }
 .discover-dish { gap: var(--space-1); }
+.kn-link { display: inline-flex; align-items: center; justify-self: start; min-height: var(--control-md); color: var(--color-action-ink); font-size: var(--type-meta); }
 .discover-dish:not(:has(.discover-card-photo)) { border-top-color: var(--color-border); }
 .discover-rail { grid-auto-columns: minmax(170px, 62%); }
 .discover-social { grid-auto-columns: minmax(190px, 64%); }
@@ -1175,3 +1176,13 @@ input[type='file'] { padding: var(--space-2); font-size: var(--type-meta); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
+.jt-gourmet summary { display: flex; align-items: center; min-height: var(--control-md); color: var(--color-action-ink); font-size: var(--type-meta); cursor: pointer; }
+.jt-gourmet details[open] { display: grid; gap: var(--space-1); }
+/* 근처 추천: 사진 썸네일 위·이름 아래의 가로 캐러셀 */
+.pd-pick-rail { display: grid; grid-auto-flow: column; grid-auto-columns: 120px; gap: var(--space-3); overflow-x: auto; padding: 0 0 var(--space-2); margin: 0; list-style: none; scroll-snap-type: x mandatory; }
+.pd-pick-rail li { scroll-snap-align: start; }
+.pd-pick-card { display: grid; gap: var(--space-1); width: 100%; padding: 0; border: 0; background: none; color: var(--color-text); text-align: left; cursor: pointer; }
+.pd-pick-card .pd-pick-tile { width: 120px; height: 120px; border-radius: var(--radius-md); }
+.pd-pick-card b { font-size: var(--type-meta); line-height: 1.35; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.pd-pick-card span:last-child { color: var(--color-muted); font-size: var(--type-meta); }
+.pd-pick-card:focus-visible { outline: 2px solid var(--color-action); outline-offset: 2px; border-radius: var(--radius-md); }

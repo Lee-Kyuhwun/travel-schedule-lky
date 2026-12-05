@@ -18,6 +18,12 @@ test('DB 후보 검색과 검증된 NOW 장소를 연결한다', async ({ page }
   await page.getByRole('button', { name: '저장', exact: true }).click()
   await expect(page.locator('[data-sync]')).toHaveAttribute('data-sync', 'saved')
 
+  // NOW: 첨부 패키지의 SNS 화제 장소(오사카성 천수각 화제도 98 등)가 사진과 함께 보인다
+  const buzz = page.getByRole('region', { name: 'SNS에서 화제인 장소' })
+  await expect(buzz.getByRole('button', { name: '오사카성 천수각 장소 검색' })).toBeVisible()
+  const buzzImg = buzz.locator('img').first()
+  await buzzImg.scrollIntoViewIfNeeded()
+  await expect.poll(() => buzzImg.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0), { timeout: 15_000 }).toBe(true)
   const opening = page.getByRole('region', { name: '새로 문을 연 장소' })
   const social = page.getByRole('region', { name: 'SNS에서 소개된 장소' })
   const tower = opening.locator('[data-spot="osaka:yodoyabashi-gate-tower"]')

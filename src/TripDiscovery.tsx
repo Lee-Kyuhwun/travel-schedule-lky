@@ -635,7 +635,7 @@ export type FeedProps = {
   city: City; today: string; rating: Rating; openNow?: (spot: Spot) => boolean | undefined; actions: PlaceActions
   dishes: Dish[]; onDish: (d: Dish) => void; restaurantGuide?: (tab: string) => ReactNode; spotGuide?: ReactNode
   /** 근거 확인 여부와 무관하게 NOW 선반 뒤에 붙이는 첨부 자료 카드 */
-  nowExtra?: { fresh: ReactNode[]; social: ReactNode[]; night: ReactNode[]; korean: ReactNode[]; cafe: ReactNode[]; dessert: ReactNode[] }
+  nowExtra?: { fresh: ReactNode[]; social: ReactNode[]; night: ReactNode[]; korean: ReactNode[]; cafe: ReactNode[]; dessert: ReactNode[]; tamnik: ReactNode[] }
   nearby: NearbyPick[]; plannedCount: number
   courses: ReactNode[]; areas: ReactNode
   /** DB 수집 피드. 없거나 비어 있으면 아래 정적 큐레이션으로 폴백한다. */
@@ -780,6 +780,7 @@ export function DiscoveryFeed({ city, today, rating, openNow, actions, dishes, o
           basis="근거 확인·첨부 자료" layout="rail" preview={6} wide>
           {[...social.map(card('social')), ...socialExtra]}
         </DiscoveryShelf>}
+        <DiscoveryShelf title="유튜버가 먹어 보고 평가한 맛집" criteria=" @space_tamnik 영상 설명·고정 댓글 기준 · 극찬 → 추천 → 보통 순, 아쉬움 평가는 제외" basis="첨부 자료" layout="rail" preview={6} wide>{nowExtra?.tamnik ?? []}</DiscoveryShelf>
         {/* 위 선반과 겹치지 않는 다른 테마(첨부 패키지 태그) */}
         <DiscoveryShelf title="야경이 예쁜 곳" criteria=" 패키지의 🌙 야경 명소 태그 · 위 선반과 겹치지 않는 곳" basis="첨부 자료" layout="rail" preview={5} wide>{nowExtra?.night ?? []}</DiscoveryShelf>
         <DiscoveryShelf title="한국인 여행객이 많이 가는 곳" criteria=" 패키지의 🇰🇷 한국인 인기 태그 · 위 선반과 겹치지 않는 곳" basis="첨부 자료" layout="rail" preview={5} wide>{nowExtra?.korean ?? []}</DiscoveryShelf>

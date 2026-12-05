@@ -480,3 +480,10 @@ test('역 유형의 짧은 한국어 이름에는 역을 붙이되 기존 이름
   assert.equal(placeDisplayName('Nara', ['train_station']), 'Nara')
   assert.equal(placeDisplayName('서울역 KTX 승강장', ['train_station']), '서울역 KTX 승강장')
 })
+
+test('일차 색 7개는 서로 다르고 흰 번호 글자 대비 4.5:1 이상', async () => {
+  const { DAY_COLORS } = await import('./logic.ts')
+  const lum = (h: string) => { const c = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(v => v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2] }
+  assert.equal(new Set(DAY_COLORS).size, DAY_COLORS.length)
+  for (const c of DAY_COLORS) assert.ok(1.05 / (lum(c) + 0.05) >= 4.5, c)
+})

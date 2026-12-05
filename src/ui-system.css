@@ -1201,3 +1201,4 @@ img.discover-card-photo { display: block; width: 100%; height: auto; aspect-rati
 .discover-card, .discover-dish { position: relative; }
 .discover-card h4 button::after, .discover-dish h4 button::after { content: ''; position: absolute; inset: 0; }
 .discover-card :is(a, button, details, select, input):not(h4 button), .discover-dish :is(a, button, details, select, input):not(h4 button) { position: relative; z-index: 1; }
+.kn-photo-empty { display: grid; place-items: center; width: 100%; aspect-ratio: 1 / 1; border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-muted); }

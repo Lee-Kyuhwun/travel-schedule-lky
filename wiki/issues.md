@@ -298,3 +298,5 @@ sources: [README.md, docs/database.md, src/, src/discoverySocial.ts, src/SnsTren
 
 - [2026-12-05] `tests/e2e/kansai-gourmet.spec.ts` 가 design-fixture 화면에서 `추가 맛집` 탭을 찾지 못해 실패(변경 전 커밋에서도 재현). 원인 미확인.
 - [2026-12-05] `tests/e2e/award-filters.spec.ts` 가 변경 전 커밋에서도 실패. 원인 미확인.
+- [2026-12-06] `tests/e2e/japan-shopping.spec.ts:77` (비로그인 여행 새로고침 유지) 가 변경 전에도 실패. 원인 미확인.
+- [2026-12-06] 쇼핑 770~900 추가 SQL(`supabase/manual/japan_shopping_catalog_770_900.sql`) 운영 DB 미적용.

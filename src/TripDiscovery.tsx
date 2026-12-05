@@ -635,7 +635,7 @@ export type FeedProps = {
   city: City; today: string; rating: Rating; openNow?: (spot: Spot) => boolean | undefined; actions: PlaceActions
   dishes: Dish[]; onDish: (d: Dish) => void; restaurantGuide?: (tab: string) => ReactNode; spotGuide?: ReactNode
   /** 근거 확인 여부와 무관하게 NOW 선반 뒤에 붙이는 첨부 자료 카드 */
-  nowExtra?: { fresh: ReactNode[]; social: ReactNode[] }
+  nowExtra?: { fresh: ReactNode[]; social: ReactNode[]; night: ReactNode[]; korean: ReactNode[]; cafe: ReactNode[]; dessert: ReactNode[] }
   nearby: NearbyPick[]; plannedCount: number
   courses: ReactNode[]; areas: ReactNode
   /** DB 수집 피드. 없거나 비어 있으면 아래 정적 큐레이션으로 폴백한다. */
@@ -763,7 +763,7 @@ export function DiscoveryFeed({ city, today, rating, openNow, actions, dishes, o
 
   return (
     <div className="discover-feed">
-      {(opening.length + recent.length + social.length + freshExtra.length + socialExtra.length > 0 || spotGuide) && <Chapter id="discover-trend" kicker="NOW" title={`지금 ${city.name}에서`}>
+      {(opening.length + recent.length + social.length + freshExtra.length + socialExtra.length + (nowExtra?.night.length ?? 0) > 0 || spotGuide) && <Chapter id="discover-trend" kicker="NOW" title={`지금 ${city.name}에서`}>
         <DiscoveryShelf title="새로 문을 연 장소"
           criteria=" 근거 확인 장소 먼저 · 이어서 첨부 자료(🆕 신규 명소)"
           basis="근거 확인·첨부 자료" layout="rail" preview={5} wide>
@@ -780,6 +780,9 @@ export function DiscoveryFeed({ city, today, rating, openNow, actions, dishes, o
           basis="근거 확인·첨부 자료" layout="rail" preview={6} wide>
           {[...social.map(card('social')), ...socialExtra]}
         </DiscoveryShelf>}
+        {/* 위 선반과 겹치지 않는 다른 테마(첨부 패키지 태그) */}
+        <DiscoveryShelf title="야경이 예쁜 곳" criteria=" 패키지의 🌙 야경 명소 태그 · 위 선반과 겹치지 않는 곳" basis="첨부 자료" layout="rail" preview={5} wide>{nowExtra?.night ?? []}</DiscoveryShelf>
+        <DiscoveryShelf title="한국인 여행객이 많이 가는 곳" criteria=" 패키지의 🇰🇷 한국인 인기 태그 · 위 선반과 겹치지 않는 곳" basis="첨부 자료" layout="rail" preview={5} wide>{nowExtra?.korean ?? []}</DiscoveryShelf>
         {live?.attribution && <p className="discover-attribution">{live.attribution}</p>}
         {spotGuide}
       </Chapter>}
@@ -801,13 +804,13 @@ export function DiscoveryFeed({ city, today, rating, openNow, actions, dishes, o
         </Chapter>
       </Lazy>}
 
-      {(cafes.length + desserts.length) > 0 && <Lazy id="discover-cafe" force={forceAll}>
+      {(cafes.length + desserts.length + (nowExtra?.cafe.length ?? 0) + (nowExtra?.dessert.length ?? 0)) > 0 && <Lazy id="discover-cafe" force={forceAll}>
         <Chapter id="discover-cafe" kicker="CAFE" title="카페와 디저트">
-          <DiscoveryShelf title="분위기 좋은 감성 카페" criteria="공식 가이드·매장 정보로 고른 카페" basis="일반 추천" layout="rail" preview={5} wide>
-            {cafes.map(card('rail'))}
+          <DiscoveryShelf title="분위기 좋은 감성 카페" criteria=" 공식 가이드·매장 정보로 고른 카페 · 이어서 첨부 자료" basis="일반 추천·첨부 자료" layout="rail" preview={5} wide>
+            {[...cafes.map(card('rail')), ...(nowExtra?.cafe ?? [])]}
           </DiscoveryShelf>
-          <DiscoveryShelf title="디저트·베이커리" criteria="대표 메뉴를 확인한 디저트·베이커리" basis="일반 추천" layout="rail" preview={5} wide>
-            {desserts.map(card('rail'))}
+          <DiscoveryShelf title="디저트·베이커리" criteria=" 대표 메뉴를 확인한 디저트·베이커리 · 이어서 첨부 맛집(타베로그 점수 순)" basis="일반 추천·첨부 자료" layout="rail" preview={5} wide>
+            {[...desserts.map(card('rail')), ...(nowExtra?.dessert ?? [])]}
           </DiscoveryShelf>
         </Chapter>
       </Lazy>}

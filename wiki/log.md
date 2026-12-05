@@ -1015,3 +1015,11 @@ append-only. 항상 맨 아래에 추가한다. 형식은 [SCHEMA](SCHEMA.md#log
 ## [2026-12-05] ingest | NOW 근거 확인 제한 해제 (사용자 결정)
 - 사용자 결정: "근거가 확인된 곳만" 규칙을 없애고 우선 보여 준다. `새로 문을 연 장소`·`요즘 뜨는 장소`·`SNS에서 소개된 장소`는 DB 근거 목록 + 정적 큐레이션을 합치고(이전: DB 있으면 DB만), 뒤에 첨부 패키지 카드를 붙인다(신규 명소 → 새로 문을 연 장소, SNS 급상승·화제 → SNS에서 소개된 장소). 기준 표기는 `근거 확인·첨부 자료`.
 - 별도 첨부 선반 3개와 `KansaiNowShelf` 제거, 카드·로더는 `src/kansaiNowCards.tsx`(`useKansaiNow`, `NowCard`, 카드 메타에 "첨부 자료" 표기).
+
+## [2026-12-05] ingest | NOW 다른 테마 선반과 CAFE 첨부 데이터
+- `src/kansaiNow.json` 에 도시별 `night`(🌙 야경 명소)·`korean`(🇰🇷 한국인 인기, 둘 다 buzz·fresh·rising·서로와 겹치지 않게 제외)·`cafe`(명소 카페 + 첨부 맛집 `카페`)·`dessert`(첨부 맛집 디저트·스위츠·베이커리, 타베로그 점수 순) 추가.
+- NOW에 `야경이 예쁜 곳`·`한국인 여행객이 많이 가는 곳` 선반, CAFE 두 선반 뒤에 첨부 카드. 맛집 카드는 `타베로그 원본 ↗` 링크(`NowItem.l`). E2E에서 야경 선반과 SNS 선반 키가 겹치지 않음을 검사.
+
+## [2026-12-05] ingest | 첨부 장소 바로 상세 열기와 포트폴리오 UX 사례 문서
+- NOW·CAFE 첨부 카드: 좌표가 있으면(`kansaiNow.json` 명소 190/298건에 lat·lng 추가) 이름을 눌러 검색 목록 없이 바로 상세 모달(`openNowItem`, 폴백 ID, Google 호출 0회). 좌표 없는 첨부 맛집은 기존 장소 검색 유지.
+- `docs/PORTFOLIO_UX_DOGFOODING.md`: 직접 사용하며 고친 UX 8건(불편→원인→해결→결과, 커밋 근거) 정리. `docs/INTERVIEW_QA.md` 에서 링크.

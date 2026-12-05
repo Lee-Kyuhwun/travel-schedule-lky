@@ -21,7 +21,7 @@ test('DB 후보 검색과 검증된 NOW 장소를 연결한다', async ({ page }
   // NOW: 첨부 패키지의 SNS 화제 장소(오사카성 천수각 화제도 98 등)가 사진과 함께 보인다
   const buzz = page.getByRole('region', { name: 'SNS에서 소개된 장소' })
   await buzz.getByRole('button', { name: /전체보기/ }).click()
-  await expect(buzz.getByRole('button', { name: '오사카성 천수각 장소 검색' })).toBeAttached()
+  await expect(buzz.getByRole('button', { name: '오사카성 천수각 상세 보기' })).toBeAttached()
   const buzzImg = buzz.locator('[data-now] img').first()
   await buzzImg.scrollIntoViewIfNeeded()
   await expect.poll(() => buzzImg.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0), { timeout: 15_000 }).toBe(true)
@@ -33,6 +33,18 @@ test('DB 후보 검색과 검증된 NOW 장소를 연결한다', async ({ page }
   const fresh = page.getByRole('region', { name: '새로 문을 연 장소' })
   await fresh.getByRole('button', { name: /전체보기/ }).click()
   await expect(fresh.locator('[data-now]').first()).toBeAttached()
+  // 다른 테마 선반은 위 선반과 같은 장소를 보여 주지 않는다
+  const night = page.getByRole('region', { name: '야경이 예쁜 곳' })
+  await expect(night.locator('[data-now]').first()).toBeVisible()
+  const socialKeys = await page.getByRole('region', { name: 'SNS에서 소개된 장소' }).locator('[data-now]').evaluateAll(els => els.map(e => e.getAttribute('data-now')))
+  const nightKeys = await night.locator('[data-now]').evaluateAll(els => els.map(e => e.getAttribute('data-now')))
+  expect(nightKeys.filter(k => socialKeys.includes(k))).toEqual([])
+  // 첨부 장소 이름을 누르면 검색 목록을 거치지 않고 바로 상세가 열린다
+  await buzz.getByRole('button', { name: '오사카성 천수각 상세 보기' }).click()
+  const pickDialog = page.getByRole('dialog', { name: '장소 상세' })
+  await expect(pickDialog.locator('.pd-title')).toContainText('오사카성')
+  await pickDialog.getByRole('button', { name: /닫기/ }).first().click()
+  await expect(pickDialog).toBeHidden()
   const opening = page.getByRole('region', { name: '새로 문을 연 장소' })
   const social = page.getByRole('region', { name: 'SNS에서 소개된 장소' })
   const tower = opening.locator('[data-spot="osaka:yodoyabashi-gate-tower"]')

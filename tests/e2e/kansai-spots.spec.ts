@@ -19,9 +19,10 @@ test('DB 후보 검색과 검증된 NOW 장소를 연결한다', async ({ page }
   await expect(page.locator('[data-sync]')).toHaveAttribute('data-sync', 'saved')
 
   // NOW: 첨부 패키지의 SNS 화제 장소(오사카성 천수각 화제도 98 등)가 사진과 함께 보인다
-  const buzz = page.getByRole('region', { name: 'SNS에서 화제인 장소' })
-  await expect(buzz.getByRole('button', { name: '오사카성 천수각 장소 검색' })).toBeVisible()
-  const buzzImg = buzz.locator('img').first()
+  const buzz = page.getByRole('region', { name: 'SNS에서 소개된 장소' })
+  await buzz.getByRole('button', { name: /전체보기/ }).click()
+  await expect(buzz.getByRole('button', { name: '오사카성 천수각 장소 검색' })).toBeAttached()
+  const buzzImg = buzz.locator('[data-now] img').first()
   await buzzImg.scrollIntoViewIfNeeded()
   await expect.poll(() => buzzImg.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0), { timeout: 15_000 }).toBe(true)
   // 사진은 원본 비율과 무관하게 정사각형으로 보인다
@@ -29,8 +30,9 @@ test('DB 후보 검색과 검증된 NOW 장소를 연결한다', async ({ page }
   expect(Math.abs((box?.width ?? 0) - (box?.height ?? 1))).toBeLessThanOrEqual(1)
   await buzz.screenshot({ path: `test-results/now-buzz-${info.project.name}.png` })
   // 패키지 태그로 만든 신규·급상승 선반도 함께 보인다
-  await expect(page.getByRole('region', { name: '새로 생긴 명소' }).locator('article').first()).toBeVisible()
-  await expect(page.getByRole('region', { name: 'SNS에서 뜨는 중' }).locator('article').first()).toBeVisible()
+  const fresh = page.getByRole('region', { name: '새로 문을 연 장소' })
+  await fresh.getByRole('button', { name: /전체보기/ }).click()
+  await expect(fresh.locator('[data-now]').first()).toBeAttached()
   const opening = page.getByRole('region', { name: '새로 문을 연 장소' })
   const social = page.getByRole('region', { name: 'SNS에서 소개된 장소' })
   const tower = opening.locator('[data-spot="osaka:yodoyabashi-gate-tower"]')

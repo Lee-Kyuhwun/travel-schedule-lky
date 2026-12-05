@@ -634,6 +634,8 @@ const SEASON_OF_MONTH = ['겨울', '겨울', '봄', '봄', '봄', '여름', '여
 export type FeedProps = {
   city: City; today: string; rating: Rating; openNow?: (spot: Spot) => boolean | undefined; actions: PlaceActions
   dishes: Dish[]; onDish: (d: Dish) => void; restaurantGuide?: (tab: string) => ReactNode; spotGuide?: ReactNode
+  /** 근거 확인 여부와 무관하게 NOW 선반 뒤에 붙이는 첨부 자료 카드 */
+  nowExtra?: { fresh: ReactNode[]; social: ReactNode[] }
   nearby: NearbyPick[]; plannedCount: number
   courses: ReactNode[]; areas: ReactNode
   /** DB 수집 피드. 없거나 비어 있으면 아래 정적 큐레이션으로 폴백한다. */
@@ -650,7 +652,7 @@ export type FeedProps = {
 }
 
 /** 챕터별 컴팩트 가로 카로셀(우선순위 1회 노출). */
-export function DiscoveryFeed({ city, today, rating, openNow, actions, dishes, onDish, restaurantGuide, spotGuide, nearby, plannedCount, courses, areas, live, onPage, reserved, shoppingSummary, jumpTarget }: FeedProps) {
+export function DiscoveryFeed({ city, today, rating, openNow, actions, dishes, onDish, restaurantGuide, spotGuide, nowExtra, nearby, plannedCount, courses, areas, live, onPage, reserved, shoppingSummary, jumpTarget }: FeedProps) {
   // 앵커 이동은 화면 위쪽 챕터들의 높이가 바뀌면 목적지를 놓친다.
   // 사용자가 직접 이동을 요청한 경우에만 모든 지연 챕터를 먼저 펼쳐 높이를 고정한다.
   const forceAll = Boolean(jumpTarget)
@@ -675,9 +677,11 @@ export function DiscoveryFeed({ city, today, rating, openNow, actions, dishes, o
   const dbCards = (category: DiscoveryCategory) => (liveByCategory.get(category)?.items ?? [])
     .map(item => ({ spot: toSpot(item), reason: item.reason }))
   const dbNew = dbCards('new'), dbTrending = dbCards('trending'), dbSns = dbCards('sns')
-  const opening = takeUnique((dbNew.length ? dbNew : ranked(bySuffix('new'))) as any)
-  const recent = takeUnique((dbTrending.length ? dbTrending : ranked(bySuffix('recent'))) as any)
-  const social = takeUnique((dbSns.length ? dbSns : ranked(bySuffix('clips'))) as any)
+  // 근거가 확인된 DB 목록과 정적 큐레이션을 합쳐 보여 준다(사용자 결정: 근거 유무로 숨기지 않는다).
+  const opening = takeUnique([...dbNew, ...ranked(bySuffix('new'))] as any)
+  const recent = takeUnique([...dbTrending, ...ranked(bySuffix('recent'))] as any)
+  const social = takeUnique([...dbSns, ...ranked(bySuffix('clips'))] as any)
+  const freshExtra = nowExtra?.fresh ?? [], socialExtra = nowExtra?.social ?? []
   const entryOf = (item: DiscoveryItem): TabEntry => {
     const spot = toSpot(item)
     const awards = item.awards ?? (item.award ? [item.award] : [])
@@ -759,11 +763,11 @@ export function DiscoveryFeed({ city, today, rating, openNow, actions, dishes, o
 
   return (
     <div className="discover-feed">
-      {(opening.length + recent.length + social.length > 0 || spotGuide) && <Chapter id="discover-trend" kicker="NOW" title={`지금 ${city.name}에서`}>
+      {(opening.length + recent.length + social.length + freshExtra.length + socialExtra.length > 0 || spotGuide) && <Chapter id="discover-trend" kicker="NOW" title={`지금 ${city.name}에서`}>
         <DiscoveryShelf title="새로 문을 연 장소"
-          criteria={dbNew.length ? liveByCategory.get('new')!.criteria : CRITERIA.opening}
-          basis={dbNew.length ? liveByCategory.get('new')!.basis : '근거 확인'} layout="rail" preview={5} wide>
-          {opening.map(card('rail'))}
+          criteria=" 근거 확인 장소 먼저 · 이어서 첨부 자료(🆕 신규 명소)"
+          basis="근거 확인·첨부 자료" layout="rail" preview={5} wide>
+          {[...opening.map(card('rail')), ...freshExtra]}
         </DiscoveryShelf>
         <DiscoveryShelf title="요즘 뜨는 장소"
           criteria={dbTrending.length ? liveByCategory.get('trending')!.criteria : CRITERIA.recent}
@@ -771,10 +775,10 @@ export function DiscoveryFeed({ city, today, rating, openNow, actions, dishes, o
           {recent.map((x: any, i) => <DiscoveryCard key={x.spot.key} spot={x.spot} reason={x.reason} variant="rail" rank={i + 1}
             rating={rating(x.spot)} openNow={openNow?.(x.spot)} {...actions} />)}
         </DiscoveryShelf>
-        {social.length > 0 && <DiscoveryShelf title="SNS에서 소개된 장소"
-          criteria={dbSns.length ? liveByCategory.get('sns')!.criteria : CRITERIA.social}
-          basis={dbSns.length ? liveByCategory.get('sns')!.basis : '근거 확인'} layout="rail" preview={6} wide>
-          {social.map(card('social'))}
+        {social.length + socialExtra.length > 0 && <DiscoveryShelf title="SNS에서 소개된 장소"
+          criteria=" 방문 영상 확인 장소 먼저 · 이어서 첨부 자료(SNS 화제·급상승)"
+          basis="근거 확인·첨부 자료" layout="rail" preview={6} wide>
+          {[...social.map(card('social')), ...socialExtra]}
         </DiscoveryShelf>}
         {live?.attribution && <p className="discover-attribution">{live.attribution}</p>}
         {spotGuide}

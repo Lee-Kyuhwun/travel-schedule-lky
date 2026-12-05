@@ -340,3 +340,7 @@ sources: [data/curation/kansai-spots-candidates-2026-12.json, tests/e2e/kansai-s
 ## 맛집 탭의 첨부 맛집 (2026-12-05)
 - 검증 후보가 1~3곳뿐인 탭에 `gourmetForTab` 규칙으로 첨부 맛집 캐러셀을 덧붙인다. 규칙은 근사치라 기준 문구를 선반에 표시하고 '첨부 자료'로 구분한다(`src/kansaiGourmet.ts`).
 - 장소 상세의 근처 추천은 누르면 같은 모달 안에서 그 장소 상세로 바뀐다(`src/PlaceDetail.tsx` `sub`).
+
+
+## NOW 근거 제한 해제 (2026-12-05, 사용자 결정)
+- NOW 선반은 근거 확인 장소를 먼저, 이어서 첨부 패키지 카드(`src/kansaiNowCards.tsx`)를 같은 선반에 보여 준다. 첨부 카드는 메타 줄에 `첨부 자료`를 표기해 구분한다. 이전 별도 선반(`SNS에서 화제인 장소` 등)은 없앴다.

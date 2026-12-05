@@ -57,10 +57,10 @@ import { tripRecord } from './tripRecord'
 import { SeasonalEvents } from './SeasonalEvents'
 import { EVENT_CATEGORY_LABEL, type KansaiEvent } from './events'
 import { timeZoneOfCountry, todayInZone, tripStatus } from './tripPhase'
+import { NowCard, useKansaiNow, type NowItem } from './kansaiNowCards'
 
 const KansaiGourmetGuide = dynamic(() => import('./KansaiGourmetGuide').then(module => module.KansaiGourmetGuide))
 const KansaiSpotGuide = dynamic(() => import('./KansaiSpotGuide').then(module => module.KansaiSpotGuide))
-const KansaiNowShelf = dynamic(() => import('./KansaiSpotGuide').then(module => module.KansaiNowShelf))
 
 type Update = (fn: (d: AppState) => void) => void
 /** 지도 화면의 하위 화면 (Editor 의 screen 과 같은 값) */
@@ -113,6 +113,10 @@ export function TripHome({ trip, state, update, onBack, onOpenMap, onOpenVault, 
   // 이미 보이던 피드가 아래로 밀린다(CLS). 성공·실패가 확정된 뒤 한 번만 그린다.
   const [discoveryReady, setDiscoveryReady] = useState(false)
   const [spotGuideOpen, setSpotGuideOpen] = useState(false)
+  // NOW 선반 뒤에 붙일 첨부 패키지 카드(근거 확인과 무관하게 보여 준다)
+  const nowData = useKansaiNow(city?.id ?? '')
+  const nowCard = (x: NowItem) => <NowCard key={x.k} x={x} onSearch={(name, label) => searchTheme(name, label, 'shopping')} />
+  const nowExtra = nowData ? { fresh: nowData.fresh.map(nowCard), social: [...nowData.rising, ...nowData.buzz.filter(b => !nowData.rising.some(r => r.k === b.k))].map(nowCard) } : undefined
   const [done, setDone] = useState<{ text: string; place?: MapPlaceTarget; plan?: boolean } | null>(null)
   // 앵커 이동: 지연 렌더 챕터를 먼저 펼친 뒤 한 번 더 스크롤한다.
   const [jump, setJump] = useState<{ id: string; key: number } | null>(null)
@@ -581,7 +585,7 @@ export function TripHome({ trip, state, update, onBack, onOpenMap, onOpenVault, 
               actions={actions} today={today} dayLabel={`${day + 1}일차`} rating={rating} />}
             <InstagramSection key={city.id + '-ig'} cityName={city.name} posts={discovery?.instagram ?? []} />
             <DiscoveryFeed key={city.id + '-feed'} city={city} today={today} rating={rating} actions={actions} live={discovery ?? undefined}
-              reserved={snsReserved} spotGuide={<><KansaiNowShelf city={city.id} kind="fresh" onSearch={(name, label) => searchTheme(name, label, 'shopping')} /><KansaiNowShelf city={city.id} kind="buzz" onSearch={(name, label) => searchTheme(name, label, 'shopping')} /><KansaiNowShelf city={city.id} kind="rising" onSearch={(name, label) => searchTheme(name, label, 'shopping')} /><KansaiSpotGuide city={city.id} open={spotGuideOpen} onToggle={() => setSpotGuideOpen(value => !value)} onSearch={(name, label) => searchTheme(name, label, 'shopping')} /></>}
+              reserved={snsReserved} nowExtra={nowExtra} spotGuide={<><KansaiSpotGuide city={city.id} open={spotGuideOpen} onToggle={() => setSpotGuideOpen(value => !value)} onSearch={(name, label) => searchTheme(name, label, 'shopping')} /></>}
               shoppingSummary={shoppingSummary} jumpTarget={jump?.id}
               onPage={page => setDiscovery(previous => previous ? appendDiscoveryPage(previous, page) : previous)}
               dishes={guide?.dishes ?? []} onDish={setDishGuide} restaurantGuide={tab => <KansaiGourmetGuide key={tab} city={city.id} tab={tab === 'gourmet' ? undefined : tab} onSearch={(name, label) => searchTheme(name, label, 'food')} />} nearby={nearby} plannedCount={planned.length}

@@ -1001,3 +1001,6 @@ append-only. 항상 맨 아래에 추가한다. 형식은 [SCHEMA](SCHEMA.md#log
 - `KansaiGourmetGuide`: 목록(`li` 펼침)을 `discover-rail` 카드로 교체, 영업 정보는 카드 안 `details`. `restaurantGuide` 는 `(tab) => ReactNode`.
 - `PlaceDetail` 근처 추천: 120px 썸네일 가로 캐러셀, 누르면 Google 지도 대신 그 장소 상세(`pinlog-` 최소 카드)로 전환, "← 원래 장소" 버튼으로 복귀.
 - 검증: `npm run check` 307/307, `place-detail-nearby`·`kansai-spots` E2E 통과. `kansai-gourmet` E2E는 변경 전에도 `추가 맛집` 탭을 못 찾아 실패(기존 문제, 미해결).
+
+## [2026-12-05] ingest | 첨부 자료 카드 사진 정사각형
+- `img.discover-card-photo`(NOW "SNS에서 화제인 장소"·첨부 맛집 카드)에 `aspect-ratio: 1/1; object-fit: cover`. 기존 규칙은 래퍼(`.discover-card-photo > img`)만 잡아 `<img>` 직접 사용 시 원본 비율로 늘어났다(`src/ui-system.css`). `kansai-spots` E2E에 정사각형 검사 추가.

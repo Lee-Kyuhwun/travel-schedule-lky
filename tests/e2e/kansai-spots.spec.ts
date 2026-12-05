@@ -24,6 +24,10 @@ test('DB 후보 검색과 검증된 NOW 장소를 연결한다', async ({ page }
   const buzzImg = buzz.locator('img').first()
   await buzzImg.scrollIntoViewIfNeeded()
   await expect.poll(() => buzzImg.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0), { timeout: 15_000 }).toBe(true)
+  // 사진은 원본 비율과 무관하게 정사각형으로 보인다
+  const box = await buzzImg.boundingBox()
+  expect(Math.abs((box?.width ?? 0) - (box?.height ?? 1))).toBeLessThanOrEqual(1)
+  await buzz.screenshot({ path: `test-results/now-buzz-${info.project.name}.png` })
   const opening = page.getByRole('region', { name: '새로 문을 연 장소' })
   const social = page.getByRole('region', { name: 'SNS에서 소개된 장소' })
   const tower = opening.locator('[data-spot="osaka:yodoyabashi-gate-tower"]')

@@ -113,6 +113,18 @@ export function TripHome({ trip, state, update, onBack, onOpenMap, onOpenVault, 
   // 이미 보이던 피드가 아래로 밀린다(CLS). 성공·실패가 확정된 뒤 한 번만 그린다.
   const [discoveryReady, setDiscoveryReady] = useState(false)
   const [spotGuideOpen, setSpotGuideOpen] = useState(false)
+  useEffect(() => {
+    if (!pick || pickPushed.current) return
+    pickPushed.current = true
+    history.pushState({ pinlogPlace: true }, '', location.hash.replace(/\/place$/, '') + '/place')
+  }, [pick])
+  useEffect(() => {
+    // 새로고침으로 /place 에 들어오면 상세 상태가 없으므로 여행 홈 주소로 정리한다.
+    if (location.hash.endsWith('/place')) history.replaceState(history.state, '', location.hash.replace(/\/place$/, ''))
+    const onPop = () => { if (pickPushed.current) { pickPushed.current = false; pickReq.current++; setPick(null) } }
+    addEventListener('popstate', onPop)
+    return () => removeEventListener('popstate', onPop)
+  }, [])
   // NOW 선반 뒤에 붙일 첨부 패키지 카드(근거 확인과 무관하게 보여 준다)
   const nowData = useKansaiNow(city?.id ?? '')
   // 첨부 장소는 좌표가 있어 검색 목록을 거치지 않고 바로 상세를 연다(행사 카드와 같은 폴백 ID 방식, Google 호출 0회).
@@ -188,7 +200,13 @@ export function TripHome({ trip, state, update, onBack, onOpenMap, onOpenVault, 
     return () => { dead = true }
   }, [city])
 
-  const closePick = () => { pickReq.current++; setPick(null) }
+  // 상세는 트리플처럼 별도 페이지로 보인다. 열 때 히스토리를 한 칸 쌓아 브라우저·기기 뒤로가기로 닫히게 한다.
+  const pickPushed = useRef(false)
+  const closePick = () => {
+    pickReq.current++
+    if (pickPushed.current) { pickPushed.current = false; history.back() }
+    setPick(null)
+  }
   const changeCity = (id: string) => { setSpotGuideOpen(false); setDiscoveryReady(false); setDiscovery(null); setCityId(id); setCat('all'); setQuery(''); setLive(null); setJump(null); req.current++; closePick() }
 
   useEffect(() => {
@@ -644,7 +662,11 @@ export function TripHome({ trip, state, update, onBack, onOpenMap, onOpenVault, 
         <button type="button" className="btn" onClick={() => setDishGuide(null)}>닫기</button>
       </UiModal>}
       {pick && (
-        <UiModal label="장소 상세" onClose={closePick}>
+        <UiModal label="장소 상세" className="th-place-page" onClose={closePick}>
+            <div className="th-place-bar">
+              <button type="button" className="icon" aria-label="뒤로" onClick={closePick}><Icon d={I.back} size={20} /></button>
+              <b>{pick.spot?.ko ?? pick.hp?.name ?? '장소 상세'}</b>
+            </div>
             {pick.spot && <SpotEvidence spot={pick.spot} today={today}
               showPhoto={!pick.placeId || !infoOf(get(pick.placeId))} />}
             {pick.hp && <HpIntro shop={pick.hp} />}
@@ -659,7 +681,6 @@ export function TripHome({ trip, state, update, onBack, onOpenMap, onOpenVault, 
                 onAdd={alias => { add(pick.placeId!, alias, pick.spot); closePick() }}
                 onMap={() => onOpenMap('plan', mapTarget(pick.placeId!, pick.spot))} />
             )}
-            <button type="button" className="btn th-close" onClick={closePick}>닫기</button>
         </UiModal>
       )}
     </div>

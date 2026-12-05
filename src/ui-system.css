@@ -1191,3 +1191,13 @@ img.discover-card-photo { display: block; width: 100%; height: auto; aspect-rati
 /* 첨부 자료 카드: 설명 길이가 달라도 원본 링크를 카드 아래쪽에 맞춘다 */
 .discover-dish:has(> img.discover-card-photo) { display: flex; flex-direction: column; }
 .discover-dish:has(> img.discover-card-photo) > .kn-link:last-child { margin-top: auto; align-self: flex-start; }
+/* 장소 상세 페이지: 바텀시트 대신 화면 전체를 쓰는 별도 페이지(트리플식). 상단 바는 스크롤해도 고정 */
+.th-modal.th-place-page { width: 100%; max-width: none; height: 100dvh; max-height: none; margin: 0; border-radius: 0; box-shadow: none; }
+.th-place-page > .th-modal-body { width: 100%; max-width: 760px; margin-inline: auto; padding-top: 0; }
+.th-place-bar { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: var(--space-2); min-height: 56px; margin-inline: calc(var(--space-5) * -1); padding-inline: var(--space-3); border-bottom: 1px solid var(--color-border); background: var(--color-bg); }
+.th-place-bar b { overflow: hidden; font-size: var(--type-card-title); text-overflow: ellipsis; white-space: nowrap; }
+.th-place-bar .icon { min-width: var(--control-md); min-height: var(--control-md); }
+/* 카드 전체 클릭: 이름 버튼의 클릭 영역을 카드 전체로 넓히고, 카드 안 다른 버튼·링크는 그 위에 둔다 */
+.discover-card, .discover-dish { position: relative; }
+.discover-card h4 button::after, .discover-dish h4 button::after { content: ''; position: absolute; inset: 0; }
+.discover-card :is(a, button, details, select, input):not(h4 button), .discover-dish :is(a, button, details, select, input):not(h4 button) { position: relative; z-index: 1; }

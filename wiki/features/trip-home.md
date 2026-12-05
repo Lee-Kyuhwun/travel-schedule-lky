@@ -344,3 +344,7 @@ sources: [data/curation/kansai-spots-candidates-2026-12.json, tests/e2e/kansai-s
 
 ## NOW 근거 제한 해제 (2026-12-05, 사용자 결정)
 - NOW 선반은 근거 확인 장소를 먼저, 이어서 첨부 패키지 카드(`src/kansaiNowCards.tsx`)를 같은 선반에 보여 준다. 첨부 카드는 메타 줄에 `첨부 자료`를 표기해 구분한다. 이전 별도 선반(`SNS에서 화제인 장소` 등)은 없앴다.
+
+## 장소 상세 페이지 (2026-12-05)
+- 상세는 전체 화면 페이지(`th-place-page`)이며 `#/trip/<id>/place` 히스토리 항목으로 뒤로가기에 닫힌다. 주소만으로 상세를 복원하지는 않는다(새로고침 시 여행 홈).
+- 카드는 어디를 눌러도 상세가 열린다(stretched button 패턴, `src/ui-system.css`).

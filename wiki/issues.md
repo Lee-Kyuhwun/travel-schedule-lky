@@ -297,3 +297,4 @@ sources: [README.md, docs/database.md, src/, src/discoverySocial.ts, src/SnsTren
 - 2026-12-05 첨부 간사이 사진(Google 지도 사용자 사진 546·타베로그 543)을 사용자 결정(개인 저장용, 가능)으로 원격 URL 표시 중. 링크 만료·호스트 차단 시 사진이 사라지며, 공개 배포로 바꾸면 원 서비스 약관을 다시 확인해야 한다. 근거: src/kansaiPhotos.json, wiki/features/place-detail-and-gallery.md
 
 - [2026-12-05] `tests/e2e/kansai-gourmet.spec.ts` 가 design-fixture 화면에서 `추가 맛집` 탭을 찾지 못해 실패(변경 전 커밋에서도 재현). 원인 미확인.
+- [2026-12-05] `tests/e2e/award-filters.spec.ts` 가 변경 전 커밋에서도 실패. 원인 미확인.

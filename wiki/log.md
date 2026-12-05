@@ -958,6 +958,18 @@ append-only. 항상 맨 아래에 추가한다. 형식은 [SCHEMA](SCHEMA.md#log
 - 쿼터 소진 시 SDK가 로드되면 지도 안에 Google 자체 한도 문구가 남고 `data-map-status=ready`가 될 수 있음을 확인했다. 비공개 Google DOM 클래스 감지로 우리 오류 카드에 덮어쓰지 않았고, 운영 빌드의 동일 쿼터 화면은 미확인으로 남겼다.
 - 근거: tests/e2e/design-browser.spec.ts, src/GoogleMap.tsx, docs/ui-ux-audit/STATUS.md, docs/PROJECT_ARCHITECTURE.md, wiki/features/ui-ux-audit-2026-12.md
 
+## [2026-12-05] ingest | 간사이 핫플레이스 정제와 NOW 연결
+- 첨부 570곳을 검토 대기 후보로 정리했다. 사진·Google 좌표·평점·가격·추정 점수는 제외했고 이름·ID 매칭은 전체 개별 확인 전이다.
+- 공식 개장 발표와 OSM 좌표를 확인한 요도야바시 게이트타워, 개원 발표·공개 방문 영상·OSM 좌표를 확인한 우메키타의 숲을 각각 NOW 신상과 SNS에 추가했다. 우메키타 개장월의 원본 오류를 바로잡고 DB 피드가 있어도 편집 후보가 보이게 했다.
+- 검증: `npm run check` 302/302, Playwright DB 피드·폴백 데스크톱/모바일 4/4, 8개 뷰포트 가로 넘침 0, NOW 영역 axe 390/1280 위반 0. 운영 DB·실기기·Google ID의 개별 대조는 미검증이다.
+- 근거: data/curation/kansai-spots-candidates-2026-12.json, src/discoveryEvidence.ts, src/discoveryPlaceIds.ts, src/curation.ts, src/trend.ts, src/TripDiscovery.tsx, src/trend.test.ts, tests/e2e/kansai-spots.spec.ts, wiki/features/trip-home.md
+
+## [2026-12-05] ingest | 간사이 핫플레이스 DB 전환
+- 정적 추천으로 넣었던 두 장소를 기존 discovery DB·근거·Place ID 경로로 옮기고, SNS 상단 피드의 중복 선점 때문에 NOW에서 빠지던 문제를 고쳤다. 신상은 오픈 후 180일·SNS는 게시 후 120일만 허용하며 미래 날짜는 제외한다.
+- 별도 검토 후보 테이블에 570건을 보관하고 로그인 사용자는 도시·이름 등으로 검색할 수 있다. 후보와 검증된 추천을 구분하며 로그인 사용자는 후보를 직접 쓸 수 없다. 로컬 DB에서 마이그레이션·후보 입력을 각각 두 번 실행해 기존 데이터 보존과 후보 570건·추천 2곳을 확인했다.
+- 검증: `npm run check` 302/302, `npm run test:rls` 15/15, 로컬 DB 로그인 E2E 데스크톱·모바일 2/2, 8개 폭 가로 넘침 0·NOW axe 390/1280 위반 0. 운영 Supabase CLI에 접근 토큰이 없어 운영 적용·데이터 적재는 미실행, Google ID 개별 검증과 실기기 검사는 미확인이다.
+- 근거: supabase/migrations/20261205100000_kansai_spot_candidates.sql, scripts/import-kansai-spots.mjs, src/KansaiSpotGuide.tsx, src/TripDiscovery.tsx, src/TripHome.tsx, src/discoveryBuild.ts, src/discovery.test.ts, tests/rls.test.ts, tests/e2e/kansai-spots.spec.ts, wiki/features/trip-home.md, wiki/concepts/recommendation-pipeline.md
+
 ## [2026-12-05] ingest | 메인 홈 트리플식 상태별 개편
 - 트리플 사례(상태별 문구·행동, 여행 중 가이드)와 dev-team 4관점 리뷰를 바탕으로 `#/` 홈을 고쳤다. 히어로를 여행 중>가까운 예정>최근 연 여행 순으로 고르고, 상태별 h1·배지·CTA를 바꾸며, 목록을 `다가오는/지난 여행`으로 나누고, 푸터 관리 버튼을 `데이터 관리` details로 접었다.
 - 여행 홈과 같은 `tripStatus`+목적지 시간대를 재사용하고 기기 로컬 기준 `dday()`를 삭제했다. 새 색·컴포넌트 없음.

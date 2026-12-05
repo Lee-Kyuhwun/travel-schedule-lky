@@ -23,6 +23,12 @@ export type Database = {
           }
         },"public": {
           Tables: {
+            "kansai_spot_candidates": {
+                  Row: { id: string; city: string; name_ko: string; name_ja: string; area: string; category: string; google_place_id: string; review_status: string }
+                  Insert: { id: string; city: string; name_ko: string; name_ja: string; area: string; category: string; google_place_id: string; review_status?: string }
+                  Update: { id?: string; city?: string; name_ko?: string; name_ja?: string; area?: string; category?: string; google_place_id?: string; review_status?: string }
+                  Relationships: []
+                },
             "kansai_gourmet_catalog": {
                   Row: { id: string; city: string; data: Json }
                   Insert: { id: string; city: string; data: Json }

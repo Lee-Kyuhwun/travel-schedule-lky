@@ -90,6 +90,22 @@ const awardEvidence = (key: string, label: string, claim: string, url = 'https:/
   published_at: null, checked_at: '2026-11-29', claim,
 })
 
+test('DB 신상은 개장 후 180일, SNS는 게시 후 120일 범위만 포함한다', () => {
+  const places = [
+    { ...place('new', '키타', '쇼핑', 'shopping'), opened_at: '2026-07-09' },
+    { ...place('future', '키타', '쇼핑', 'shopping'), opened_at: '2026-12-06' },
+    { ...place('old', '키타', '쇼핑', 'shopping'), opened_at: '2026-06-01' },
+    place('video', '키타', '공원', 'sight'),
+    place('stale-video', '키타', '공원', 'sight'),
+  ]
+  const rows = [evidence('new', 'new'), evidence('future', 'new'), evidence('old', 'new'),
+    evidence('video', 'sns', '영상', 'social'),
+    { ...evidence('stale-video', 'sns', '영상', 'social'), published_at: '2026-06-01' }]
+  const sections = buildDiscoveryFeed({ city: 'osaka', cityName: '오사카', places, evidence: rows, today: '2026-12-05' }).sections
+  assert.deepEqual(sections.find(section => section.category === 'new')?.items.map(item => item.key), ['new'])
+  assert.deepEqual(sections.find(section => section.category === 'sns')?.items.map(item => item.key), ['video'])
+})
+
 const item = (key: string, area: string, tag: string): DiscoveryItem => ({
   key, city: 'osaka', kind: 'food', ko: key, ja: key, area, tag, intro: '', lat: 0, lng: 0,
   source: { label: 'OSM', url: 'https://www.openstreetmap.org/node/1' }, checkedAt: '2026-11-29',

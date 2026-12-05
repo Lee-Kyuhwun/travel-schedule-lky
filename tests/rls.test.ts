@@ -206,6 +206,13 @@ test('SNS 수집 상태는 안전한 컬럼만 읽고 내부 오류·통계는 �
   assert.ok(rpc.error)
 })
 
+test('간사이 후보는 로그인 사용자만 읽고 직접 쓰기는 할 수 없다', async () => {
+  assert.ok((await anon.from('kansai_spot_candidates').select('id').limit(1)).error)
+  const read = await a.from('kansai_spot_candidates').select('id,city').eq('city', 'osaka').limit(1)
+  assert.equal(read.error, null, read.error?.message)
+  assert.ok((await a.from('kansai_spot_candidates').insert({ id: `forged-${run}`, city: 'osaka', name_ko: '위조', name_ja: '偽', area: '키타', category: '명소', google_place_id: 'test-place-id' })).error)
+})
+
 test('공용 장소 식별자 행은 아무도 수정·삭제할 수 없다', async () => {
   const upd = await b.from('places').update({ provider_place_id: 'hijack' }).eq('provider_place_id', P2).select('id')
   assert.deepEqual(upd.data ?? [], [])

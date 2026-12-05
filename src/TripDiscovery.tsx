@@ -631,7 +631,7 @@ const SEASON_OF_MONTH = ['겨울', '겨울', '봄', '봄', '봄', '여름', '여
 
 export type FeedProps = {
   city: City; today: string; rating: Rating; openNow?: (spot: Spot) => boolean | undefined; actions: PlaceActions
-  dishes: Dish[]; onDish: (d: Dish) => void; restaurantGuide?: ReactNode
+  dishes: Dish[]; onDish: (d: Dish) => void; restaurantGuide?: ReactNode; spotGuide?: ReactNode
   nearby: NearbyPick[]; plannedCount: number
   courses: ReactNode[]; areas: ReactNode
   /** DB 수집 피드. 없거나 비어 있으면 아래 정적 큐레이션으로 폴백한다. */
@@ -639,7 +639,6 @@ export type FeedProps = {
   /** 더 보기로 받은 페이지를 상위 상태(추천 목록 검색)에도 반영한다. */
   onPage?: (page: DiscoveryPage) => void
   /** 상단 SNS NOW가 같은 원본을 보여 줄 때 같은 4:5 카드 섹션을 한 번 더 그리지 않는다. */
-  hideSocial?: boolean
   /** 상단 SNS NOW 미리보기처럼 피드보다 먼저 노출되는 장소. 이 장소들은 아래 섹션에서 다시 그리지 않는다. */
   reserved?: DedupSpot[]
   /** 관광 챕터 뒤, 내 일정 주변 앞에 놓는 쇼핑 요약. */
@@ -649,7 +648,7 @@ export type FeedProps = {
 }
 
 /** 챕터별 컴팩트 가로 카로셀(우선순위 1회 노출). */
-export function DiscoveryFeed({ city, today, rating, openNow, actions, dishes, onDish, restaurantGuide, nearby, plannedCount, courses, areas, live, onPage, hideSocial, reserved, shoppingSummary, jumpTarget }: FeedProps) {
+export function DiscoveryFeed({ city, today, rating, openNow, actions, dishes, onDish, restaurantGuide, spotGuide, nearby, plannedCount, courses, areas, live, onPage, reserved, shoppingSummary, jumpTarget }: FeedProps) {
   // 앵커 이동은 화면 위쪽 챕터들의 높이가 바뀌면 목적지를 놓친다.
   // 사용자가 직접 이동을 요청한 경우에만 모든 지연 챕터를 먼저 펼쳐 높이를 고정한다.
   const forceAll = Boolean(jumpTarget)
@@ -676,7 +675,7 @@ export function DiscoveryFeed({ city, today, rating, openNow, actions, dishes, o
   const dbNew = dbCards('new'), dbTrending = dbCards('trending'), dbSns = dbCards('sns')
   const opening = takeUnique((dbNew.length ? dbNew : ranked(bySuffix('new'))) as any)
   const recent = takeUnique((dbTrending.length ? dbTrending : ranked(bySuffix('recent'))) as any)
-  const social = !hideSocial ? takeUnique((dbSns.length ? dbSns : ranked(bySuffix('clips'))) as any) : []
+  const social = takeUnique((dbSns.length ? dbSns : ranked(bySuffix('clips'))) as any)
   const entryOf = (item: DiscoveryItem): TabEntry => {
     const spot = toSpot(item)
     const awards = item.awards ?? (item.award ? [item.award] : [])
@@ -758,7 +757,7 @@ export function DiscoveryFeed({ city, today, rating, openNow, actions, dishes, o
 
   return (
     <div className="discover-feed">
-      {(opening.length + recent.length + social.length) > 0 && <Chapter id="discover-trend" kicker="NOW" title={`지금 ${city.name}에서`}>
+      {(opening.length + recent.length + social.length > 0 || spotGuide) && <Chapter id="discover-trend" kicker="NOW" title={`지금 ${city.name}에서`}>
         <DiscoveryShelf title="새로 문을 연 장소"
           criteria={dbNew.length ? liveByCategory.get('new')!.criteria : CRITERIA.opening}
           basis={dbNew.length ? liveByCategory.get('new')!.basis : '근거 확인'} layout="rail" preview={5} wide>
@@ -770,11 +769,13 @@ export function DiscoveryFeed({ city, today, rating, openNow, actions, dishes, o
           {recent.map((x: any, i) => <DiscoveryCard key={x.spot.key} spot={x.spot} reason={x.reason} variant="rail" rank={i + 1}
             rating={rating(x.spot)} openNow={openNow?.(x.spot)} {...actions} />)}
         </DiscoveryShelf>
-        {!hideSocial && <DiscoveryShelf title="SNS에서 소개된 장소"
+        {social.length > 0 && <DiscoveryShelf title="SNS에서 소개된 장소"
           criteria={dbSns.length ? liveByCategory.get('sns')!.criteria : CRITERIA.social}
           basis={dbSns.length ? liveByCategory.get('sns')!.basis : '근거 확인'} layout="rail" preview={6} wide>
           {social.map(card('social'))}
         </DiscoveryShelf>}
+        {live?.attribution && <p className="discover-attribution">{live.attribution}</p>}
+        {spotGuide}
       </Chapter>}
 
       {(restaurantGuide || tabs.some(t => t.entries.length) || dishes.length > 0) && <Lazy id="discover-eat" force={forceAll}>

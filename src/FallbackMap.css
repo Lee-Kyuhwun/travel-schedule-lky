@@ -1,0 +1,2 @@
+/* 대체 지도(Leaflet) 마커: 0×0 기준점에서 원 중심을 좌표에 맞춘다. translate 는 .pin.sel 의 transform 과 따로 합쳐진다. */
+.leaflet-marker-icon.pin-wrap > * { translate: -50% -50%; cursor: pointer; }

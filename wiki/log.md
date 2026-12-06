@@ -1073,3 +1073,6 @@ append-only. 항상 맨 아래에 추가한다. 형식은 [SCHEMA](SCHEMA.md#log
 
 ## [2026-12-06] ingest | Google 지도 인증·할당량 실패 감지
 - `gm_authFailure` 가 로드 뒤에 와도 지도 오류 카드로 바뀌게 수정(`src/places.ts`, `src/GoogleMap.tsx`, 사용자 승인 후 `map:lock` 갱신). E2E `map-auth-failure.spec.ts` 추가. [오프라인·장애 UX](concepts/offline-and-failure-ux.md), [issues](issues.md) 갱신.
+
+## [2026-12-06] ingest | Google 실패 시 대체 지도(Leaflet + OSM)
+- 사용자 승인으로 MAP LOCK 예외 추가(`AGENTS.md`·`DESIGN.md`·`CLAUDE.md`·`FREEBUFF.md`, `scripts/check-map.mjs`). `src/FallbackMap.tsx`·`src/FallbackMap.css` 신규, `GoogleMap.tsx` 오류 분기에서 dynamic import, `leaflet` 의존성 추가. 장애 E2E 3개 갱신. [지도 잠금](concepts/map-architecture-lock.md), [대안 검토](concepts/map-api-alternatives.md), [오프라인·장애 UX](concepts/offline-and-failure-ux.md) 갱신.

@@ -297,6 +297,7 @@ Google Maps JavaScript API가 기본이자 유일한 대화형 지도 Provider�
 성능·비용·장애 대응보다 우선하며, 상세 강제 규칙은 `AGENTS.md`의 같은 제목 절을 따른다.
 
 - Google Maps 이외의 Provider(MapLibre, OpenFreeMap, Leaflet, OSM 래스터)를 추가·자동 전환하지 않는다.
+  예외(사용자 승인 2026-12-06): Google 지도가 실패해 오류 상태가 된 경우에만 `src/FallbackMap.tsx`(Leaflet + OpenStreetMap 타일)로 저장된 좌표의 일정 핀·동선을 표시한다.
 - 사용자 요청 없이 주변 POI 자동 조회·표시, 추천 레이어, 커스텀 POI 라벨, 클러스터를 추가하지 않는다.
 - 지도 스타일, 마커, 확대 수준, fit/포커스 카메라, 일정 경로의 핵심 UX를 임의로 바꾸지 않는다.
 - 변경이 필요하면 이유·대안·영향도를 보고하고 사용자 승인을 먼저 받는다.

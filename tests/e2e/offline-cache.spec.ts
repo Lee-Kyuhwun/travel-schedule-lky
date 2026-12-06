@@ -100,7 +100,7 @@ test('외부 콘텐츠 수집 실패는 정적 추천으로 폴백하고 화면�
   await expect(page.getByText('추천을 불러오는 중…')).toHaveCount(0)
 })
 
-test('Google 지도 장애는 일정 목록을 지우거나 다른 Provider로 전환하지 않는다', async ({ page }, info) => {
+test('Google 지도 장애 + 표시할 좌표 없음: 일정 목록을 지우지 않고 대체 지도도 띄우지 않는다', async ({ page }, info) => {
   await signUpAndCreate(page, `map-fail-${info.project.name}-${Date.now()}@example.com`)
   const tripId = page.url().split('/trip/')[1].split('/')[0]
   const fallback: string[] = []

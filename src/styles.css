@@ -353,6 +353,9 @@ input[type='checkbox'] { width: 18px; min-height: 18px; height: 18px; padding: 0
 .map-error-actions .btn { min-height: 44px; text-decoration: none; }
 /* 로딩·빈 상태: 지도 영역 안에서만 안내하고 목록·탭은 그대로 조작할 수 있다. */
 .map-state { position: absolute; z-index: 1000; left: 50%; bottom: calc(30px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: grid; justify-items: center; gap: var(--s-1); width: min(420px, calc(100% - 32px)); padding: var(--s-3) var(--s-4); border: 1px solid var(--line); border-radius: var(--r-md); background: var(--bg); color: var(--text); text-align: center; box-shadow: var(--shadow-floating); pointer-events: none; }
+/* Google 실패 시 대체 지도 위 안내: 버튼을 눌러야 하므로 포인터를 받는다. z-index:1 로 대체 지도 내부 레이어를 지도 영역 안에 가둔다. */
+.map-fallback { position: absolute; inset: 0; z-index: 1; background: var(--color-map-bg); }
+.map-state.is-fallback { pointer-events: auto; }
 .map-state b { font-size: var(--fs-sm); }
 .map-state p { color: var(--muted); font-size: var(--fs-xs); }
 .map-loading { top: 50%; bottom: auto; transform: translate(-50%, -50%); }

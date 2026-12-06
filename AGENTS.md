@@ -31,6 +31,8 @@
 - **Google Maps JavaScript API**를 기본 지도 Provider로 고정한다.
 - 사용자의 명시적 승인 없이 다른 지도 Provider로 변경하지 않는다.
 - MapLibre, OpenFreeMap, Leaflet, OSM 래스터 등으로 자동 전환하지 않는다.
+  예외(사용자 승인 2026-12-06): Google 지도가 실패해 오류 상태가 된 경우에만 `src/FallbackMap.tsx`(Leaflet + OpenStreetMap 타일)로 저장된 좌표의 일정 핀·동선을 표시한다.
+  정상일 때는 항상 Google 지도이며, 대체 지도는 GoogleMap 오류 분기에서만 동적으로 불러온다.
   Google SDK·키·할당량·네트워크 장애 시에도 오류 안내, 재시도, 일정 목록과 저장된 좌표로 대응한다.
 - 사용자 요청 없이 주변 POI 자동 조회·표시 기능을 추가하지 않는다.
   지도에는 일정 장소, 선택한 숙소, 검색 결과, 선택 카테고리 결과, 명시적으로 고른 보관함 장소,

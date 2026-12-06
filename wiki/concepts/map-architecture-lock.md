@@ -1,8 +1,8 @@
 ---
 title: Google Maps 복구와 지도 아키텍처 잠금
 type: concept
-updated: 2026-12-03
-sources: [src/Editor.tsx, src/Vault.tsx, src/GoogleMap.tsx, src/MapView.tsx, src/lib/mapFallback.ts, src/lib/mapFallback.test.ts, src/places.ts, src/app/api/v1/nearby-pois/route.ts, scripts/check-map.mjs, scripts/map-lock.json, docs/PROJECT_ARCHITECTURE.md, AGENTS.md, DESIGN.md, CLAUDE.md, FREEBUFF.md]
+updated: 2026-12-06
+sources: [src/FallbackMap.tsx, src/FallbackMap.css, src/Editor.tsx, src/Vault.tsx, src/GoogleMap.tsx, src/MapView.tsx, src/lib/mapFallback.ts, src/lib/mapFallback.test.ts, src/places.ts, src/app/api/v1/nearby-pois/route.ts, scripts/check-map.mjs, scripts/map-lock.json, docs/PROJECT_ARCHITECTURE.md, AGENTS.md, DESIGN.md, CLAUDE.md, FREEBUFF.md]
 ---
 
 # Google Maps 복구와 지도 아키텍처 잠금
@@ -157,3 +157,12 @@ React 루트까지 전파되어 일정 화면 전체가 “This page couldn’t 
 - **Google 실제 쿼터 소진**: 403·429 는 Playwright route 로 모사했다. 실제 Google Cloud 일일 쿼터·
   결제 계정 상태를 소진시키지 않았다.
 - **지도 없이 핀**: Google 지도 장애 시 의도적으로 지도 마커를 그리지 않는다. 일정 목록·좌표·보관함은 남는다.
+
+## 예외: Google 실패 시 대체 지도 (2026-12-06, 사용자 승인)
+- 사용자 요청("대체 지도 진행")으로 잠금 규칙에 예외를 하나 두었다. **Google 지도가 오류 상태이고 표시할 좌표가 있을 때만** `src/FallbackMap.tsx`(Leaflet + OpenStreetMap 타일)로 저장 좌표의 일정 번호 핀·일차별 점선 동선·숙소·검색 결과를 그린다. 정상일 때는 항상 Google 지도다.
+- 구조: `GoogleMap.tsx` 오류 분기에서 `next/dynamic` 으로만 불러온다 → Leaflet(운영 빌드 약 150KB 청크)은 평소 번들에 없다. 좌표가 없으면 기존 오류 카드(다시 시도·일정 목록 계속·외부 지도).
+- 안내: 지도 아래쪽 `.map-state.is-fallback`(원인, Google 지도 다시 시도, 외부 지도, 안내 닫기). 모바일에서 안내가 핀을 가려 "안내 닫기"를 두었다.
+- 마커는 기존 `pinHtml/stayHtml/rpinHtml` 을 그대로 쓰고 `src/FallbackMap.css` 의 `translate: -50% -50%` 로 원 중심을 좌표에 맞춘다(`.pin.sel` 의 transform 과 충돌하지 않음). 확대 버튼은 axe target-size 위반이라 끔(휠·핀치·키보드 확대).
+- 검사: `scripts/check-map.mjs` 는 Leaflet·OSM 타일을 `src/FallbackMap.tsx`·`src/FallbackMap.css`, 의존성 `leaflet`·`@types/leaflet` 에만 허용하고, GoogleMap 오류 분기의 dynamic import 만 허용한다. MapLibre·OpenFreeMap·자동 POI 금지는 그대로.
+- 한계: Google Places 로 얻은 좌표를 비 Google 지도에 표시하는 것은 Google 약관 위반 소지가 있다([대안 검토](map-api-alternatives.md)). 개인 비영리 앱이라는 전제에서 사용자가 승인했다. OSM 타일 정책상 출처 표기가 필수이며 대량 사용은 안 된다. 대체 지도에는 장소 검색·Google POI 클릭이 없다.
+- 근거: E2E `tests/e2e/google-offline.spec.ts`(403·429·네트워크 → 핀 2개·안내·재시도·핀 클릭), `map-auth-failure.spec.ts`(gm_authFailure → 대체 지도), `offline-cache.spec.ts`(좌표 없음 → 오류 카드).

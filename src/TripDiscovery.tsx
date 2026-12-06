@@ -396,16 +396,11 @@ type Tab = { id: string; label: string; criteria: string; basis: string; total: 
  * 맛집 큐레이션 탭: 근거 종류가 다른 목록을 한 블록에 모은다.
  * 미리보기는 다른 탭·상위 섹션과 겹치지 않게 고르고, 전체보기는 카테고리의 모든 검증 후보를 10개씩 보여준다.
  */
-function CurationTabs({ tabs, previews, attribution, cityId, feed, actions, rating, openNow, onPage, restaurantGuide }: {
+function CurationTabs({ tabs, previews, attribution, cityId, feed, actions, rating, openNow, onPage }: {
   tabs: Tab[]; previews: Map<string, TabEntry[]>; attribution?: string; cityId?: string; feed?: DiscoveryFeedData; actions: PlaceActions
   rating?: Rating; openNow?: (spot: Spot) => boolean | undefined; onPage?: (page: DiscoveryPage) => void
-  restaurantGuide?: (tab: string) => ReactNode
 }) {
-  const live: Tab[] = [
-    ...(restaurantGuide ? [{ id: 'gourmet', label: '추가 맛집', criteria: '제공받은 맛집 자료 · 영업 정보는 방문 전 확인', basis: '제공 자료', total: 0, entries: [{ key: 'gourmet', node: restaurantGuide('gourmet') }] }] : []),
-    // 첨부 맛집이 있으면 검증 후보가 적거나 없는 탭도 첨부 자료 캐러셀로 채워 보여 준다.
-    ...tabs.filter(t => t.entries.length || restaurantGuide),
-  ]
+  const live: Tab[] = tabs.filter(t => t.entries.length)
   const [cur, setCur] = useState(live[0]?.id ?? '')
   const [open, setOpen] = useState(false)
   const [shown, setShown] = useState(PAGE)
@@ -485,7 +480,7 @@ function CurationTabs({ tabs, previews, attribution, cityId, feed, actions, rati
     : tab.entries
   // 미리보기는 DiscoveryFeed 가 우선순위(상단 NOW → 맛집 탭 → 카페·산책)대로 미리 선점해 둔다.
   // 여기서 다시 deduper 로 거르면, 아래 섹션이 먼저 가져간 장소 때문에 목록이 비어 fallback 중복이 생긴다.
-  const preview = tab.id === 'gourmet' ? entries : activeAward ? entries.slice(0, 3) : (previews.get(tab.id) ?? []).slice(0, 3)
+  const preview = activeAward ? entries.slice(0, 3) : (previews.get(tab.id) ?? []).slice(0, 3)
   const visible = open ? entries.slice(0, shown) : preview
   const choose = (id: string) => { setCur(id); setOpen(false); setShown(PAGE) }
   const chooseAward = (filter: AwardFilter) => {
@@ -550,7 +545,7 @@ function CurationTabs({ tabs, previews, attribution, cityId, feed, actions, rati
         {live.map(t => (
           <button key={t.id} id={base + t.id} type="button" role="tab" aria-selected={t === tab} aria-controls={base + 'panel'}
             tabIndex={t === tab ? 0 : -1} onClick={() => choose(t.id)}>
-            {t.label} {t.id !== 'gourmet' && <small>{t.total}</small>}
+            {t.label} <small>{t.total}</small>
           </button>
         ))}
       </div>
@@ -603,7 +598,6 @@ function CurationTabs({ tabs, previews, attribution, cityId, feed, actions, rati
           <p className="discover-tab-note">이 기준의 후보는 위 섹션에서 먼저 소개했어요. 전체보기에서 확인할 수 있어요.</p>
         )}
         <div className="discover-items discover-ranking" key={tab.id + (open ? '-all' : '-preview')}>{visible.map(entry => entry.node)}</div>
-        {tab.id !== 'gourmet' && restaurantGuide?.(tab.id)}
         {(total > 3 || (!preview.length && total > 0)) && (
           <button type="button" className="discover-more" aria-expanded={open}
             onClick={() => { setOpen(value => !value); setShown(PAGE) }}>
@@ -633,7 +627,8 @@ const SEASON_OF_MONTH = ['겨울', '겨울', '봄', '봄', '봄', '여름', '여
 
 export type FeedProps = {
   city: City; today: string; rating: Rating; openNow?: (spot: Spot) => boolean | undefined; actions: PlaceActions
-  dishes: Dish[]; onDish: (d: Dish) => void; restaurantGuide?: (tab: string) => ReactNode; spotGuide?: ReactNode
+  dishes: Dish[]; onDish: (d: Dish) => void; /** 첨부 맛집 자료가 있는 도시는 검증 후보 탭 대신 이 탭 목록을 보여 준다. */
+  restaurantGuide?: ReactNode; spotGuide?: ReactNode
   /** 근거 확인 여부와 무관하게 NOW 선반 뒤에 붙이는 첨부 자료 카드 */
   nowExtra?: { fresh: ReactNode[]; social: ReactNode[]; night: ReactNode[]; korean: ReactNode[]; cafe: ReactNode[]; dessert: ReactNode[]; tamnik: ReactNode[] }
   nearby: NearbyPick[]; plannedCount: number
@@ -780,7 +775,6 @@ export function DiscoveryFeed({ city, today, rating, openNow, actions, dishes, o
           basis="근거 확인·첨부 자료" layout="rail" preview={6} wide>
           {[...social.map(card('social')), ...socialExtra]}
         </DiscoveryShelf>}
-        <DiscoveryShelf title="유튜버가 먹어 보고 평가한 맛집" criteria=" @space_tamnik 영상 설명·고정 댓글 기준 · 극찬 → 추천 → 보통 순, 아쉬움 평가는 제외" basis="첨부 자료" layout="rail" preview={6} wide>{nowExtra?.tamnik ?? []}</DiscoveryShelf>
         {/* 위 선반과 겹치지 않는 다른 테마(첨부 패키지 태그) */}
         <DiscoveryShelf title="야경이 예쁜 곳" criteria=" 패키지의 🌙 야경 명소 태그 · 위 선반과 겹치지 않는 곳" basis="첨부 자료" layout="rail" preview={5} wide>{nowExtra?.night ?? []}</DiscoveryShelf>
         <DiscoveryShelf title="한국인 여행객이 많이 가는 곳" criteria=" 패키지의 🇰🇷 한국인 인기 태그 · 위 선반과 겹치지 않는 곳" basis="첨부 자료" layout="rail" preview={5} wide>{nowExtra?.korean ?? []}</DiscoveryShelf>
@@ -790,8 +784,8 @@ export function DiscoveryFeed({ city, today, rating, openNow, actions, dishes, o
 
       {(restaurantGuide || tabs.some(t => t.entries.length) || dishes.length > 0) && <Lazy id="discover-eat" force={forceAll}>
         <Chapter id="discover-eat" kicker="EAT" title="믿고 가는 맛집">
-          <CurationTabs tabs={tabs} previews={tabPreviews} cityId={city.id} feed={live} actions={actions} rating={rating} openNow={openNow} onPage={onPage} restaurantGuide={restaurantGuide}
-            attribution={live?.attribution} />
+          {restaurantGuide ?? <CurationTabs tabs={tabs} previews={tabPreviews} cityId={city.id} feed={live} actions={actions} rating={rating} openNow={openNow} onPage={onPage}
+            attribution={live?.attribution} />}
           <DiscoveryShelf title={`${city.name}에서 꼭 먹어볼 음식`} criteria="음식을 선택해 대표 맛집 후보와 주변 검색을 확인하세요" layout="rail" preview={6} wide>
             {dishes.map(d => (
               <article key={d.name} className="discover-dish">

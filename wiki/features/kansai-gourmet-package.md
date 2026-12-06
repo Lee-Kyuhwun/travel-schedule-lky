@@ -1,11 +1,25 @@
 ---
 title: 첨부 간사이 맛집 목록
 type: feature
-updated: 2026-12-05
+updated: 2026-12-06
 sources: [src/kansaiGourmet.json, src/kansaiGourmet.ts, src/KansaiGourmetGuide.tsx, src/kansaiGourmet.test.ts, src/TripHome.tsx, src/lib/database.types.ts, supabase/manual/kansai_gourmet_catalog.sql, tests/kansai-gourmet-rls.test.ts, tests/e2e/kansai-gourmet.spec.ts]
 ---
 
 # 첨부 간사이 맛집 목록
+
+## 2026-12-06 맛집 탭을 패키지 분류로 채움 (사용자 결정)
+- **사용자 결정(2026-12-06): 맛집 탭(현지인 추천·줄 서는 맛집·가성비 등)은 다른 곳(검증 후보 DB `discovery`, 큐레이션)이 아니라 보내 준 맛집 데이터의 분류로 필터링한다.** 이전의 "현지인 추천 플래그는 검증하지 않아 표시하지 않는다"는 판단을 대체한다.
+- 원인: 원본 `kansai_all_data_package-2.zip` 의 `kansai_restaurants_all.json` 에는 `localRecommended`·`priceTier`·`hiddenGem`·`snsPopular`·`why`·`prosCons` 가 있었으나 `src/kansaiGourmet.json` 으로 옮길 때 빠졌다(id 543/543 일치). 탭 숫자(현지인 3·한국인 2…)는 검증 후보 DB에서, 첨부 맛집은 탭 아래 "첨부 맛집에서 더 보기"에 추정 규칙(리뷰 수·관광지 지역)으로만 붙어 있었다.
+- 조치: 6개 필드를 `kansaiGourmet.json` 에 추가(`true` 플래그만, `priceTier` 미확인 제외, dict 형태 `prosCons` 는 "장점: … / 단점: …" 문자열로). `GOURMET_TABS`(`src/kansaiGourmet.ts`) 규칙:
+  - 현지인 추천 = `localRecommended === true` (198곳: 오사카 131·교토 57·나라 10)
+  - 줄 서는 맛집 = `prosCons` 의 단점 부분에 대기·줄·웨이팅·행렬 (67곳: 9·44·14)
+  - 가성비 = `priceTier` 초가성비·가성비 (344곳: 185·116·43)
+  - 미쉐린·타베로그 선정 = `awards` 있음, ○○식 한 끼 = 지역 대표 음식 종류(패키지에 분류 없음)
+  - 한국인 여행객 = 맛집 543곳에는 분류가 없어 같이 보낸 탐닉(@space_tamnik, 한국인 맛집 유튜버) 자료로 채움(85·52·2). NOW의 "유튜버가 먹어 보고 평가한 맛집" 선반은 중복을 막으려고 이 탭으로 합쳤다.
+- 화면: 간사이 도시는 `TripDiscovery` 의 검증 후보 탭(`CurationTabs`) 대신 `GourmetTabs`(`src/KansaiGourmetGuide.tsx`, 같은 tablist 마크업·키보드 이동)를 그린다. 탭 숫자는 패키지 기준, 20개씩 더 보기, 마지막 `전체` 탭은 기존 검색 목록. 다른 도시는 기존 탭 그대로. 예전에는 다른 도시에도 빈 `추가 맛집` 탭이 넘어가던 조건을 `hasGourmetCity` 로 막았다.
+- DB: 운영 DB 행에는 새 필드가 없으므로 `fetchCatalog` 가 같은 id 의 앱 JSON 값을 채운다(DB 값 우선). 탭·전체·음식 가이드의 같은 도시 조회는 `sharedRequest` 로 1회로 합친다.
+- 잃은 것: 오사카의 미쉐린 빕 구르망·스타 필터(검증 DB `awardFacets`)는 간사이 탭에서 사라졌다. 패키지 `awards` 에는 타베로그 어워드·백명점만 있다. `tests/e2e/award-filters.spec.ts`(실제 로그인 필요, 이전부터 실패)는 갱신하지 않았다.
+- 검증: `src/kansaiGourmet.test.ts`(198/344/67 집계), `tests/e2e/kansai-gourmet.spec.ts` 데스크톱·모바일(DB 실패·분류 없는 DB 성공 모두 같은 숫자, 탭 전환·더 보기·검색·키보드, 320/390/1280 가로 넘침 0, axe 0, 교토·나라 숫자), `kansai-spots`·`gourmet-list` E2E 통과.
 
 ## 2026-12-05 첨부 사진 표시 (사용자 결정: 가능)
 - **사용자 결정(2026-12-05): 개인 저장용이므로 첨부 패키지의 사진을 앱에 넣어 표시해도 된다.** 이전에 정책 때문에 빼 두었던 명소 사진(Google 지도 사용자 사진 `lh3.googleusercontent.com`)과 맛집 사진(타베로그)을 모두 표시한다.

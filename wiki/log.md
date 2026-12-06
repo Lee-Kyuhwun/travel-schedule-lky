@@ -1054,3 +1054,12 @@ append-only. 항상 맨 아래에 추가한다. 형식은 [SCHEMA](SCHEMA.md#log
 ## [2026-12-06] ingest | 맛집 탭을 트리플식 한 줄 목록으로
 - `PINLOG 추천 맛집` 대신 첨부 맛집 카탈로그를 도시·지역·정렬 필터가 있는 한 줄 목록(`GourmetList`)으로 표시. DB 조회는 `useGourmetCatalog` 훅으로 묶어 기존 `KansaiGourmetGuide` 와 공유. 자세한 결정은 [trip-home](features/trip-home.md).
 - E2E `design-rich.spec.ts` 의 3건(100·282·381행)은 변경 전 커밋에서도 실패함을 확인.
+
+## [2026-12-06] query | 첫 로그인 후 메인 화면 3초 로딩 원인 조사
+- 코드 수정 없음. 로컬 측정·코드 추적·dev-team 4역할·ECC performance-optimizer 리뷰 결과를 [초기 로딩 분석](concepts/initial-load-performance.md)에 정리.
+- 핵심: 프록시와 클라이언트가 각각 `getUser()` 로 Auth 서버를 왕복한 뒤에야 `loadState` 실행. 호스팅 프로젝트는 대칭 키라 `getClaims()` 전환만으로는 효과 없음. `city-image`·`place-image`·`place-link`·`translate` 는 프록시만이 인증 보호.
+- 운영 빌드 기준선은 미측정.
+
+## [2026-12-06] ingest | 맛집 탭을 보내 준 패키지 분류로 필터링
+- 탭 숫자가 검증 후보 DB에서 오던 것을 원본 패키지의 `localRecommended`·`priceTier`·`prosCons`(단점의 대기·줄) 분류로 바꿈. 한국인 여행객은 탐닉 자료. 자세한 결정·숫자는 [첨부 간사이 맛집 목록](features/kansai-gourmet-package.md).
+- 오사카 미쉐린 필터(검증 DB)는 간사이 탭에서 빠짐 → [issues](issues.md).

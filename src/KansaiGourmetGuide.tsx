@@ -1,10 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState, type ReactNode } from 'react'
 import fallbackRestaurants from './kansaiGourmet.json'
 import earlierCandidates from './restaurantCandidates.json'
 import { filterGourmet, gourmetForTab, GOURMET_TABS, isGourmetRestaurant, type GourmetRestaurant } from './kansaiGourmet'
-import { DiscoveryShelf } from './TripDiscovery'
 import { Icon, iconOf } from './Cover'
 import { getSupabase } from './lib/supabase/client'
+import { sharedRequest, type CacheEntry } from './lib/requestCache'
 import { Button, FilterChip, SearchInput, SectionTitle } from './ui'
 
 /** 맛집 카드: 다른 NOW·맛집 선반과 같은 가로 캐러셀 카드. 긴 영업 정보는 카드 안에서 펼친다. */
@@ -38,6 +38,16 @@ function GourmetCard({ place, onSearch }: { place: GourmetRestaurant; onSearch: 
   )
 }
 
+// DB 행에 아직 분류 필드(현지인 추천·가격 등급 등)가 없으면 앱 JSON 의 같은 id 값으로 채운다. DB 값이 우선이다.
+const bundled = new Map((fallbackRestaurants as GourmetRestaurant[]).map(place => [place.id, place]))
+// 탭·전체 목록·음식 가이드가 같은 도시를 동시에 열어도 DB 조회는 한 번만 한다(실패하면 캐시에서 빠져 재시도된다).
+const catalogCache = new Map<string, CacheEntry<GourmetRestaurant[]>>()
+const fetchCatalog = (city: string) => sharedRequest(catalogCache, city, 5 * 60_000, async () => {
+  const { data, error } = await getSupabase().from('kansai_gourmet_catalog').select('id,city,data').eq('city', city).order('id').limit(1000)
+  if (error || !data?.length || data.some(row => !isGourmetRestaurant(row.data) || row.id !== row.data.id || row.city !== row.data.city)) throw new Error('catalog unavailable')
+  return data.flatMap(row => isGourmetRestaurant(row.data) ? [{ ...bundled.get(row.id), ...row.data }] : [])
+})
+
 /** 첨부 맛집 카탈로그: DB 를 먼저 읽고, 실패하면 앱에 들어 있는 JSON 으로 대체한다. */
 function useGourmetCatalog(city: string) {
   const [restaurants, setRestaurants] = useState<GourmetRestaurant[]>([])
@@ -48,9 +58,8 @@ function useGourmetCatalog(city: string) {
     setStatus('loading')
     void (async () => {
       try {
-        const { data, error } = await getSupabase().from('kansai_gourmet_catalog').select('id,city,data').eq('city', city).order('id').limit(1000)
-        if (error || !data?.length || data.some(row => !isGourmetRestaurant(row.data) || row.id !== row.data.id || row.city !== row.data.city)) throw new Error('catalog unavailable')
-        if (active) { setRestaurants(data.flatMap(row => isGourmetRestaurant(row.data) ? [row.data] : [])); setStatus('ready') }
+        const list = await fetchCatalog(city)
+        if (active) { setRestaurants(list); setStatus('ready') }
       } catch {
         if (active) {
           setRestaurants(fallbackRestaurants.filter(isGourmetRestaurant))
@@ -63,9 +72,63 @@ function useGourmetCatalog(city: string) {
   return { restaurants, status, reload: () => setRetry(n => n + 1) }
 }
 
-/** tab 을 주면 해당 맛집 탭 기준의 캐러셀 한 줄만, 없으면 검색·종류 필터가 있는 전체 목록을 그린다. */
-export function KansaiGourmetGuide({ city, initialCategory = '', tab, onSearch }: {
-  city: string; initialCategory?: string; tab?: string; onSearch: (name: string, label: string) => void
+const TAB_ORDER = ['local', 'korean', 'queue', 'award', 'budget', 'table', 'all']
+
+/** 맛집 탭: 보내 준 패키지의 분류로 나눈 목록. korean 은 탐닉(한국인 유튜버) 카드, all 은 검색 가능한 전체 목록이다. */
+export function GourmetTabs({ city, cityName, korean, onSearch }: { city: string; cityName: string; korean: ReactNode[]; onSearch: (name: string, label: string) => void }) {
+  const { restaurants, status, reload } = useGourmetCatalog(city)
+  const [cur, setCur] = useState('local')
+  const [limit, setLimit] = useState(20)
+  const base = useId()
+  const lists = Object.fromEntries(Object.keys(GOURMET_TABS).map(id => [id, gourmetForTab(restaurants, city, id)]))
+  const total = restaurants.filter(place => place.city === city).length
+  const tabs = TAB_ORDER.map(id => id === 'korean'
+    ? { id, label: '한국인 여행객', criteria: '한국인 맛집 유튜버 @space_tamnik 영상 자료 · 극찬 → 추천 → 보통 순', count: korean.length }
+    : id === 'all'
+      ? { id, label: '전체', criteria: '보내 준 맛집 자료 전체 · 영업 정보는 방문 전 확인', count: total }
+      : { id, label: id === 'table' ? cityName + GOURMET_TABS[id].label : GOURMET_TABS[id].label, criteria: GOURMET_TABS[id].criteria, count: lists[id].length })
+  const tab = tabs.find(t => t.id === cur) ?? tabs[0]
+  const choose = (id: string) => { setCur(id); setLimit(20) }
+  const move = (dir: number) => {
+    const next = tabs[(tabs.indexOf(tab) + dir + tabs.length) % tabs.length]
+    choose(next.id)
+    document.getElementById(base + next.id)?.focus()
+  }
+  const items = lists[tab.id] ?? []
+  return (
+    <section className="discover-section is-wide discover-curation" aria-label="맛집 선정 기준별 목록">
+      <div className="discover-tabs" role="tablist" aria-label="맛집 선정 기준"
+        onKeyDown={e => {
+          const dir = { ArrowRight: 1, ArrowLeft: -1, Home: -tabs.indexOf(tab), End: tabs.length - 1 - tabs.indexOf(tab) }[e.key]
+          if (dir === undefined) return
+          e.preventDefault(); move(dir)
+        }}>
+        {tabs.map(t => (
+          <button key={t.id} id={base + t.id} type="button" role="tab" aria-selected={t === tab} aria-controls={base + 'panel'}
+            tabIndex={t === tab ? 0 : -1} onClick={() => choose(t.id)}>
+            {t.label} <small>{status === 'loading' && t.id !== 'korean' ? '…' : t.count}</small>
+          </button>
+        ))}
+      </div>
+      <div id={base + 'panel'} role="tabpanel" aria-labelledby={base + tab.id}>
+        <p className="discover-tab-criteria"><b className="discover-basis">첨부 자료</b> {tab.criteria}</p>
+        {status === 'fallback' && tab.id !== 'all' && <p role="alert">DB에서 맛집을 불러오지 못해 저장된 목록을 보여드려요. <Button onClick={reload}>다시 시도</Button></p>}
+        {tab.id === 'all' ? <KansaiGourmetGuide city={city} onSearch={onSearch} />
+          : tab.id === 'korean' ? <div className="discover-items discover-rail">{korean}</div>
+          : status === 'loading' ? <p role="status">맛집을 불러오는 중…</p>
+          : items.length ? <div className="discover-items discover-rail">{items.slice(0, limit).map(place => <GourmetCard key={place.id} place={place} onSearch={onSearch} />)}</div>
+          : <p className="discover-tab-note">이 기준에 해당하는 가게가 자료에 없어요.</p>}
+        {tab.id !== 'all' && tab.id !== 'korean' && limit < items.length && (
+          <button type="button" className="discover-more" onClick={() => setLimit(limit + 20)}>더 보기 ({limit}/{items.length})</button>
+        )}
+      </div>
+    </section>
+  )
+}
+
+/** 검색·음식 종류 필터가 있는 전체 첨부 맛집 목록 */
+export function KansaiGourmetGuide({ city, initialCategory = '', onSearch }: {
+  city: string; initialCategory?: string; onSearch: (name: string, label: string) => void
 }) {
   const [category, setCategory] = useState(initialCategory)
   const [query, setQuery] = useState('')
@@ -73,12 +136,6 @@ export function KansaiGourmetGuide({ city, initialCategory = '', tab, onSearch }
   const { restaurants, status, reload } = useGourmetCatalog(city)
   const categories = [...new Set(restaurants.filter(place => place.city === city).map(place => place.category))].sort()
   const list = filterGourmet(restaurants, city, category, query)
-  if (tab) {
-    const picks = gourmetForTab(restaurants, city, tab)
-    return <DiscoveryShelf title="첨부 맛집에서 더 보기" criteria={GOURMET_TABS[tab]?.criteria} basis="첨부 자료" layout="rail" preview={6}>
-      {picks.map(place => <GourmetCard key={place.id} place={place} onSearch={onSearch} />)}
-    </DiscoveryShelf>
-  }
   return (
     <>
       <p>영업 여부와 가격은 방문 전 원본에서 확인해 주세요.</p>

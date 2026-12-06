@@ -1,8 +1,8 @@
 ---
 title: 지도 장소 카드·검색
 type: feature
-updated: 2026-11-28
-sources: [1fed483, 6173ae3, src/Editor.tsx, src/Sheet.tsx, src/SearchControls.tsx, src/places.ts, src/PlaceDetail.tsx, src/Explore.tsx, src/logic.ts, src/logic.test.ts, src/googleUsage.ts, src/lib/requestCache.ts, src/styles.css, README.md]
+updated: 2026-12-06
+sources: [1fed483, 6173ae3, src/Editor.tsx, src/lib/nearbyAlternatives.ts, src/app/api/v1/nearby-pois/route.ts, tests/e2e/map-saved-nearby.spec.ts, src/Sheet.tsx, src/SearchControls.tsx, src/places.ts, src/PlaceDetail.tsx, src/Explore.tsx, src/logic.ts, src/logic.test.ts, src/googleUsage.ts, src/lib/requestCache.ts, src/styles.css, README.md]
 ---
 
 # 지도 장소 카드·검색
@@ -115,3 +115,13 @@ sources: [1fed483, 6173ae3, src/Editor.tsx, src/Sheet.tsx, src/SearchControls.ts
 ## 2026-12-02 별칭 없는 일정 장소명 복원
 
 로컬 브라우저에서 Google 검색의 나라역 응답이 `나라`인 것과 GU Nara Family가 새로고침 뒤 `저장된 장소`로 바뀌는 것을 재현했다. Google의 철도역·지하철역 유형에서 한 단어 한국어 이름에만 `역`을 붙이고, 별칭·자체 이름이 없는 장소는 화면 요청당 최대 10개를 기존 할당량 관리자와 직렬 큐를 거쳐 다시 조회해 메모리에서 표시한다. 기존 별칭은 보존한다. Google 이름 영구 저장은 하지 않는다. 실패·할당량 초과 시 기존 정보가 유지되며, 10개를 초과한 항목은 일차 탭을 선택하면 추가 조회할 수 있으며, 한 번에 보이는 이름 없는 항목이 10개를 넘으면 나머지는 자동 복원이 보장되지 않는다. 로컬 브라우저에서 나라역과 GU Nara Family 추가 및 새로고침을 확인했다. `npm run check` 292개 통과, `npm run build`와 `npm run wiki:check` 통과. 운영 배포 후 동작과 실기기는 미확인이다. 성능 전후는 측정하지 않았다. 근거: `src/logic.ts`, `src/places.ts`, `src/Editor.tsx`.
+
+## '이 지역 찾기'·카테고리 칩 = 저장 장소만 (2026-12-06)
+- 사용자 요청: 지도에서 이 근방 장소를 찾을 때 Google 검색 대신 그동안 저장한 데이터만. 텍스트 검색창은 그대로 Google.
+- 흐름: `Editor.run({ kind: 'nearby' })` → `loadSavedInView(cat, view.bounds)`(`src/lib/nearbyAlternatives.ts`) → `GET /api/v1/nearby-pois?cat=` → `discovery_places` 를 화면 영역·kind 로 읽어 화면 중심 가까운 순 60곳. Google Places 호출 0회, '더 불러오기'(Google `searchMore`) 꺼짐.
+- 카테고리 → DB: 음식점=food, 카페=cafe·dessert, 쇼핑=shopping, 관광=sight. 술집·빵집·마트는 kind + tag 정규식(이자카야/bar·pub, 빵/베이커리, 마트/편의점/드럭)으로 거르며 저장 데이터가 적어 거의 비어 있다. 숙소·공항은 빈 결과.
+- 결과는 `pinlog-<key>` id 의 minimal PlaceInfo → 추천 카드와 같은 id 라 일정·보관함에 넣어도 Google 상세를 조회하지 않는다. 목록 머리말은 "PINLOG에 저장한 장소 · 화면 중심에서 가까운 순", 저장 결과에는 '현재 영업중' 필터와 '평점 없음'을 숨긴다.
+- 왜 RPC 가 아닌 표 직접 조회: `nearby_discovery_places` RPC 는 kind 조건 없이 가까운 120곳만 돌려줘 카페·관광지가 거의 남지 않는다. 표 조회는 PostgREST 1,000행 한도라 아주 촘촘한 영역에서는 일부만 보고 거리순으로 자른다(`ponytail:` 주석).
+- MAP LOCK: 지도 이동만으로는 조회하지 않는다(버튼·칩을 눌렀을 때만). `map-google.spec.ts` 는 `cat=` 요청만 사용자 요청으로 허용.
+- 한계: 숙소 시트의 '주변 숙소'는 여전히 Google 주변 검색. Google 지도 실패 시 대체 지도는 화면 영역을 알려 주지 않아 '이 지역 찾기'를 쓸 수 없다. 이름이 일본어로만 저장된 장소는 일본어로 보인다.
+- 근거: E2E `tests/e2e/map-saved-nearby.spec.ts`(SDK 스텁, Places 호출 0회·결과·일정 추가).

@@ -1082,3 +1082,6 @@ append-only. 항상 맨 아래에 추가한다. 형식은 [SCHEMA](SCHEMA.md#log
 
 ## [2026-12-06] ingest | 모바일 일정 순서 터치 드래그
 - HTML5 draggable 이 터치에서 동작하지 않아 레일 포인터 드래그 추가(`src/Editor.tsx`, `src/styles.css`). E2E `reorder.spec.ts`. [일차 이동](features/itinerary-day-move.md).
+
+## [2026-12-06] ingest | 지도 '이 지역 찾기'를 저장 장소(DB)로
+- 카테고리·'이 지역 찾기'가 Google Places 대신 `/api/v1/nearby-pois?cat=`(discovery_places)만 조회. `src/Editor.tsx`, `src/Sheet.tsx`, `src/lib/nearbyAlternatives.ts`, `src/app/api/v1/nearby-pois/route.ts`. E2E `map-saved-nearby.spec.ts`, `map-google.spec.ts` 조정. [지도 장소 카드·검색](features/map-place-card-and-search.md).

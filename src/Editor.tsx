@@ -12,12 +12,15 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 // 도메인 로직 유틸 함수/상수와 타입들 (Java의 static 유틸 + DTO import)
 import {
-  DAY_COLORS, addDays, catOf, dayCount, dirUrl, distance, fmtDay, fmtDist, fmtPeriod, legs, moveItemsToDay, routeLength, saveToVault, sortResults, stayDayIndexes, suggestOrder, uid,
+  DAY_COLORS, addDays, catOf, dayCount, dirUrl, distance, fmtDay, fmtDist, fmtPeriod, legs, moveItemsToDay, routeLength, saveToVault, stayDayIndexes, suggestOrder, uid,
   type AppState, type Cat, type Item, type LatLng, type PlaceInfo, type Stop, type Trip, type View,
 } from './logic'
 // 장소 정보 조회/캐시/검색 관련 함수들 (서비스 계층과 유사)
 import { MORE_PAGES, ensure, ensurePlaceNames, infoOf, placeQuotaDead, remember, retryFailed, seedPlaces, searchErrorMessage, searchMore, searchNearby, searchText, usePlaces, type MoreQuery, type PlaceSeed } from './places'
 import { curatedSpotForId } from './lib/curatedPlace'
+// 지도 '이 지역 찾기'는 Google 대신 저장 장소(DB)만 조회한다
+import { loadSavedInView, type NearbyPoi } from './lib/nearbyAlternatives'
+import { minimalPlaceInfo } from './lib/placeHydration'
 import { citiesOfTrip } from './curation'
 import { cachedPlaceCoord, loadPlaceCoords } from './lib/placeCoordCache'
 import type { PlaceCoord } from './lib/placeCoord'
@@ -118,6 +121,17 @@ function viewAround(list: PlaceInfo[], fallback: View): View {
 }
 
 // 여행 편집 화면 컴포넌트. props 를 구조분해로 받음
+/**
+ * 저장 장소(DB) → 지도·목록용 최소 PlaceInfo. id 는 추천 카드와 같은 `pinlog-<key>` 라
+ * 일정·보관함에 넣어도 Google 상세를 조회하지 않고 저장된 이름·좌표로 표시된다.
+ */
+function savedPlaceInfos(list: readonly NearbyPoi[], cat: Cat): PlaceInfo[] {
+  return list.flatMap(poi => {
+    const info = minimalPlaceInfo({ id: 'pinlog-' + poi.key.replace(/[^a-z0-9-]/gi, '-'), name: poi.name, address: [poi.area, poi.tag].filter(Boolean).join(' · '), lat: poi.lat, lng: poi.lng, cat, country: 'JP', area: poi.area })
+    return info ? [info] : []
+  })
+}
+
 export function Editor({ trip, state, update, onBack, onEditTrip, initialScreen = 'plan', initialShoppingSheet = false, showPlace, onShowPlaceDone, initialShare, onShareDone }: Props) {
   // 일차 수
   const n = trip.days.length
@@ -500,7 +514,7 @@ export function Editor({ trip, state, update, onBack, onEditTrip, initialScreen 
   // 탐색 결과를 지도용 핀 형태로 변환 (캐시). 필터가 켜지면 영업 중인 곳만 남기되,
   // '지도에서 보기'로 직접 고른 장소는 필터와 무관하게 항상 표시한다.
   const results = useMemo(() => {
-    const shown = explore.items.filter(p => !openOnly || p.openNow === true || p.id === selResult)
+    const shown = explore.items.filter(p => !openOnly || p.minimal || p.openNow === true || p.id === selResult)
     const picked = selResult ? explore.items.find(p => p.id === selResult) : undefined
     const all = picked && !shown.some(p => p.id === picked.id) ? [...shown, picked] : shown
     return all.map(p => ({ lat: p.lat, lng: p.lng, id: p.id, cat: p.cat, cuisine: p.cuisine, name: p.name }))
@@ -673,9 +687,10 @@ export function Editor({ trip, state, update, onBack, onEditTrip, initialScreen 
     lastView.current = v
     // 새 검색은 더 불러오기를 처음 칸부터 다시 시작한다
     morePage.current = 0
-    setMore('idle')
+    // 주변(카테고리) 검색은 저장 데이터 한 번에 끝난다 → Google '더 불러오기'를 쓰지 않는다.
+    setMore(query.kind === 'nearby' ? 'done' : 'idle')
     // 결과 제목: 텍스트 검색이면 검색어, 주변 검색이면 카테고리 문구
-    const title = query.kind === 'text' ? `‘${query.q}’ 검색` : `이 지역 ${catOf(query.cat)!.find}`
+    const title = query.kind === 'text' ? `‘${query.q}’ 검색` : `이 지역 저장된 ${catOf(query.cat)!.find}`
     // 로딩 상태로 전환
     setExplore({ status: 'loading', title, items: [] })
     // 선택 해제 및 이동 플래그 초기화
@@ -685,7 +700,8 @@ export function Editor({ trip, state, update, onBack, onEditTrip, initialScreen 
     // 예외 처리 시작 (try-catch)
     try {
       // 질의 종류별로 비동기 검색 (await = 완료까지 대기), 주변 검색은 정렬
-      const list = query.kind === 'text' ? await searchText(query.q, v) : sortResults(await searchNearby(query.cat, v), query.cat)
+      // 주변(카테고리) 검색은 Google 대신 PINLOG 에 저장한 장소(discovery_places)만, 화면 중심 가까운 순으로 보여준다.
+      const list = query.kind === 'text' ? await searchText(query.q, v) : savedPlaceInfos(await loadSavedInView(query.cat, v.bounds), query.cat)
       // 그 사이 새 요청이 있었다면 이 응답은 버림
       if (my !== req.current) return
       // 텍스트 검색은 결과 주변을, 주변 검색은 지도 영역을 칸으로 나눠 더 불러온다

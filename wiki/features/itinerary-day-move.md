@@ -1,8 +1,8 @@
 ---
 title: 일정 장소 일차 이동
 type: feature
-updated: 2026-12-03
-sources: [src/Editor.tsx, src/Sheet.tsx, src/logic.ts, src/logic.test.ts, src/optimizer.ts, src/styles.css, src/Cover.tsx, src/store.ts, src/lib/db.ts, tests/e2e/plan-actions.spec.ts, tests/e2e/audit-responsive.spec.ts, docs/ui-ux-audit/STATUS.md, supabase/migrations/20261128130000_shopping_taxfree.sql]
+updated: 2026-12-06
+sources: [src/Editor.tsx, src/Sheet.tsx, src/logic.ts, src/logic.test.ts, src/optimizer.ts, src/styles.css, src/Cover.tsx, src/store.ts, src/lib/db.ts, tests/e2e/plan-actions.spec.ts, tests/e2e/reorder.spec.ts, tests/e2e/audit-responsive.spec.ts, docs/ui-ux-audit/STATUS.md, supabase/migrations/20261128130000_shopping_taxfree.sql]
 ---
 
 # 일정 장소 일차 이동
@@ -55,3 +55,11 @@ sources: [src/Editor.tsx, src/Sheet.tsx, src/logic.ts, src/logic.test.ts, src/op
 - `src/Cover.tsx`: `I.more`
 - `src/styles.css`: `.move-menu`, `.move-actions`, `.bulk-move`, `.move-undo`, `.move-notice`, 카드 한 열·좁은 화면 액션 배치
 - `src/ui-system.css`: `.leg-time`, `.move-actions`, `.move-menu-sub`, 오류 원인 대비
+
+## 같은 일차 안 순서 변경 — 모바일 터치 드래그 (2026-12-06)
+- 증상: 모바일에서 일정 행을 손가락으로 끌어도 순서가 안 바뀜. 원인: 행이 HTML5 `draggable` 만 썼는데, 터치는 `dragstart/drop` 을 만들지 않는다. 데스크톱 마우스 드래그·위/아래 버튼·새로고침 뒤 저장은 정상이었다(로컬 계정으로 재현).
+- 수정: `src/Editor.tsx` 행 왼쪽 번호(`.rail`)를 터치·펜 손잡이로. `pointerdown` 에서 포인터를 잡고, `pointermove` 마다 `elementFromPoint` 로 손가락 아래 `[data-day][data-idx]` 행을 찾아 기존 `move()` 로 바로 옮긴다(실시간 재정렬이라 별도 드래그 스타일 없음). 마우스는 기존 HTML5 드래그 그대로.
+- `src/styles.css`: `.row[draggable='true'] > .rail { touch-action: none; }` — 레일에서 시작한 터치는 스크롤 대신 드래그. 레일 밖은 그대로 스크롤된다.
+- 길게 누르기(선택 모드)와의 충돌: 10px 넘게 움직이면 `Hold` 가 취소한다. 가만히 450ms 누르면 여전히 선택 모드.
+- 한계: 터치 드래그는 같은 일차 안에서만. 다른 일차로는 기존 "더보기 → 일차 이동".
+- 근거: E2E `tests/e2e/reorder.spec.ts`(데스크톱 마우스·모바일 CDP 터치, 새로고침 유지). 수정 전 모바일 실패·수정 후 통과.

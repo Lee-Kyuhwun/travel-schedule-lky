@@ -153,6 +153,8 @@ export function Editor({ trip, state, update, onBack, onEditTrip, initialScreen 
   const [moveNotice, setMoveNotice] = useState('')
   // 드래그 중인 항목 위치 (렌더링과 무관한 변경 가능 필드)
   const drag = useRef<{ day: number; idx: number } | null>(null)
+  // 터치 드래그: HTML5 draggable 은 모바일 터치에서 동작하지 않아 왼쪽 번호(레일)를 손잡이로 직접 처리한다.
+  const touchDrag = useRef<{ day: number; id: string } | null>(null)
 
   // 공유받은 링크는 일정 화면의 장소 시트를 자동으로 열고, 현재 여행의 선택 일차를 기본값으로 쓴다.
   // 같은 여행 화면에서 다시 공유해도 at 이 다르면 새 요청으로 처리한다.
@@ -1106,7 +1108,7 @@ export function Editor({ trip, state, update, onBack, onEditTrip, initialScreen 
                         </li>
                       )}
                       {/* 항목 행: 드래그 앤 드롭으로 순서 변경 가능 (선택 모드에서는 끔) */}
-                      <Hold id={'it-' + it.id} className={'row' + (sel === it.id && !picking ? ' sel' : '') + (picked.includes(it.id) ? ' picked' : '')} draggable={!picking}
+                      <Hold id={'it-' + it.id} data-day={d} data-idx={i} className={'row' + (sel === it.id && !picking ? ' sel' : '') + (picked.includes(it.id) ? ' picked' : '')} draggable={!picking}
                         onDragStart={ev => { drag.current = { day: d, idx: i }; ev.dataTransfer.effectAllowed = 'move' }}
                         onDragEnd={() => { drag.current = null }}
                         onDragOver={ev => { if (drag.current && (drag.current.day === d || tab === 'all')) { ev.preventDefault(); ev.dataTransfer.dropEffect = 'move' } }}
@@ -1123,7 +1125,24 @@ export function Editor({ trip, state, update, onBack, onEditTrip, initialScreen 
                         }}
                         onHold={() => { setMoveMenu(null); setPicking(true); setPicked(p => (p.includes(it.id) ? p : [...p, it.id])) }}>
                         {/* 왼쪽 레일: 선택 모드면 체크박스, 아니면 장소 번호/점 */}
-                        <span className="rail">
+                        <span className="rail"
+                          // 터치·펜으로 번호를 끌면 손가락 아래 행 위치로 바로 옮긴다(마우스는 위 HTML5 드래그).
+                          onPointerDown={ev => {
+                            if (picking || ev.pointerType === 'mouse') return
+                            touchDrag.current = { day: d, id: it.id }
+                            ev.currentTarget.setPointerCapture(ev.pointerId)
+                          }}
+                          onPointerMove={ev => {
+                            const t = touchDrag.current
+                            if (!t) return
+                            const row = document.elementFromPoint(ev.clientX, ev.clientY)?.closest<HTMLElement>('[data-day][data-idx]')
+                            if (!row || Number(row.dataset.day) !== t.day) return
+                            const from = trip.days[t.day].findIndex(x => x.id === t.id)
+                            const to = Number(row.dataset.idx)
+                            if (from >= 0 && from !== to) move(t.day, from, to)
+                          }}
+                          onPointerUp={() => { touchDrag.current = null }}
+                          onPointerCancel={() => { touchDrag.current = null }}>
                           {picking
                             ? <input type="checkbox" checked={picked.includes(it.id)} onChange={() => togglePick(it.id)} aria-label="항목 선택" />
                             : num ? <span className="num">{num}</span> : <span className="dot" />}

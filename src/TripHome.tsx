@@ -60,6 +60,9 @@ import { timeZoneOfCountry, todayInZone, tripStatus } from './tripPhase'
 import { NowCard, useKansaiNow, type NowItem } from './kansaiNowCards'
 
 const KansaiGourmetGuide = dynamic(() => import('./KansaiGourmetGuide').then(module => module.KansaiGourmetGuide))
+const GourmetList = dynamic(() => import('./KansaiGourmetGuide').then(module => module.GourmetList))
+// 첨부 맛집 카탈로그가 있는 도시(KansaiGourmetGuide 의 GOURMET_CITIES 와 같다)
+const hasGourmetCity = (id: string) => ['osaka', 'kyoto', 'nara'].includes(id)
 const KansaiSpotGuide = dynamic(() => import('./KansaiSpotGuide').then(module => module.KansaiSpotGuide))
 
 type Update = (fn: (d: AppState) => void) => void
@@ -625,11 +628,14 @@ export function TripHome({ trip, state, update, onBack, onOpenMap, onOpenVault, 
         )}
 
         {/* 카테고리 선택: 편집 추천 + Google 실시간 */}
-        {city && !term && kinds && (cat === 'food' || cat === 'cafe'
-          ? <Section title={`PINLOG 추천 ${HOME_CATS.find(c => c.id === cat)?.label}`} layout="list"
-              note={cat === 'food' && recommendedFood.length > 11 ? `검증된 후보 ${recommendedFood.length}곳 · 매일 다른 순서로 보여드려요` : undefined}>
-              {(cat === 'food' ? recommendedFood : spotsOf(city.id, kinds)).map(row)}
-            </Section>
+        {/* 맛집: 'PINLOG 추천' 대신 첨부 맛집 전체를 트리플식 한 줄 목록(도시·지역·정렬 필터)으로 보여 준다 */}
+        {city && !term && cat === 'food' && hasGourmetCity(city.id) && !live && (
+          <GourmetList key={city.id} city={city.id} onSearch={(name, label) => searchTheme(name, label, 'food')} />
+        )}
+        {city && !term && kinds && (cat === 'food'
+          ? (hasGourmetCity(city.id) ? null : <Section title="PINLOG 추천 맛집" layout="list">{recommendedFood.map(row)}</Section>)
+          : cat === 'cafe'
+          ? <Section title={`PINLOG 추천 ${HOME_CATS.find(c => c.id === cat)?.label}`} layout="list">{spotsOf(city.id, kinds).map(row)}</Section>
           : <Section title={`PINLOG 추천 ${HOME_CATS.find(c => c.id === cat)?.label}`} layout="grid">{spotsOf(city.id, kinds).map(card)}</Section>)}
 
         {city && !term && LIVE_CAT[cat] && !live && <section className="th-section">

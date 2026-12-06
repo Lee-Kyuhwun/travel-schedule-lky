@@ -3,8 +3,9 @@ import fallbackRestaurants from './kansaiGourmet.json'
 import earlierCandidates from './restaurantCandidates.json'
 import { filterGourmet, gourmetForTab, GOURMET_TABS, isGourmetRestaurant, type GourmetRestaurant } from './kansaiGourmet'
 import { DiscoveryShelf } from './TripDiscovery'
+import { Icon, iconOf } from './Cover'
 import { getSupabase } from './lib/supabase/client'
-import { Button, FilterChip, SearchInput } from './ui'
+import { Button, FilterChip, SearchInput, SectionTitle } from './ui'
 
 /** 맛집 카드: 다른 NOW·맛집 선반과 같은 가로 캐러셀 카드. 긴 영업 정보는 카드 안에서 펼친다. */
 function GourmetCard({ place, onSearch }: { place: GourmetRestaurant; onSearch: (name: string, label: string) => void }) {
@@ -37,13 +38,8 @@ function GourmetCard({ place, onSearch }: { place: GourmetRestaurant; onSearch: 
   )
 }
 
-/** tab 을 주면 해당 맛집 탭 기준의 캐러셀 한 줄만, 없으면 검색·종류 필터가 있는 전체 목록을 그린다. */
-export function KansaiGourmetGuide({ city, initialCategory = '', tab, onSearch }: {
-  city: string; initialCategory?: string; tab?: string; onSearch: (name: string, label: string) => void
-}) {
-  const [category, setCategory] = useState(initialCategory)
-  const [query, setQuery] = useState('')
-  const [limit, setLimit] = useState(20)
+/** 첨부 맛집 카탈로그: DB 를 먼저 읽고, 실패하면 앱에 들어 있는 JSON 으로 대체한다. */
+function useGourmetCatalog(city: string) {
   const [restaurants, setRestaurants] = useState<GourmetRestaurant[]>([])
   const [status, setStatus] = useState<'loading' | 'ready' | 'fallback'>('loading')
   const [retry, setRetry] = useState(0)
@@ -64,6 +60,17 @@ export function KansaiGourmetGuide({ city, initialCategory = '', tab, onSearch }
     })()
     return () => { active = false }
   }, [city, retry])
+  return { restaurants, status, reload: () => setRetry(n => n + 1) }
+}
+
+/** tab 을 주면 해당 맛집 탭 기준의 캐러셀 한 줄만, 없으면 검색·종류 필터가 있는 전체 목록을 그린다. */
+export function KansaiGourmetGuide({ city, initialCategory = '', tab, onSearch }: {
+  city: string; initialCategory?: string; tab?: string; onSearch: (name: string, label: string) => void
+}) {
+  const [category, setCategory] = useState(initialCategory)
+  const [query, setQuery] = useState('')
+  const [limit, setLimit] = useState(20)
+  const { restaurants, status, reload } = useGourmetCatalog(city)
   const categories = [...new Set(restaurants.filter(place => place.city === city).map(place => place.category))].sort()
   const list = filterGourmet(restaurants, city, category, query)
   if (tab) {
@@ -76,7 +83,7 @@ export function KansaiGourmetGuide({ city, initialCategory = '', tab, onSearch }
     <>
       <p>영업 여부와 가격은 방문 전 원본에서 확인해 주세요.</p>
       {status === 'loading' && <p role="status">맛집을 불러오는 중…</p>}
-      {status === 'fallback' && <p role="alert">DB에서 맛집을 불러오지 못해 저장된 목록을 보여드려요. <Button onClick={() => setRetry(n => n + 1)}>다시 시도</Button></p>}
+      {status === 'fallback' && <p role="alert">DB에서 맛집을 불러오지 못해 저장된 목록을 보여드려요. <Button onClick={reload}>다시 시도</Button></p>}
       {status !== 'loading' && <>
       <SearchInput label="맛집 검색" placeholder="이름, 지역, 음식 검색" value={query} onChange={event => { setQuery(event.target.value); setLimit(20) }} onClear={() => { setQuery(''); setLimit(20) }} />
       <div className="jt-chips discover-tabs" role="group" aria-label="음식 종류">
@@ -87,5 +94,82 @@ export function KansaiGourmetGuide({ city, initialCategory = '', tab, onSearch }
       {limit < list.length && <Button onClick={() => setLimit(limit + 20)}>더 보기 ({Math.min(limit, list.length)}/{list.length})</Button>}
       </>}
     </>
+  )
+}
+
+const GOURMET_CITIES = [{ id: 'osaka', name: '오사카' }, { id: 'kyoto', name: '교토' }, { id: 'nara', name: '나라' }]
+const LIST_SORTS = [
+  { id: 'score', label: '평점순', sort: (a: GourmetRestaurant, b: GourmetRestaurant) => b.tabelogScore - a.tabelogScore },
+  { id: 'reviews', label: '리뷰 많은순', sort: (a: GourmetRestaurant, b: GourmetRestaurant) => (b.tabelogReviews ?? 0) - (a.tabelogReviews ?? 0) },
+]
+const PAGE = 20
+// 타베로그 원문에서 온 메뉴 이름에 남은 HTML 엔티티(&lt; &gt; &#39;)를 글자로 되돌린다.
+const unescape = (text: string) => text.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#39;/g, "'").replace(/&amp;/g, '&')
+
+const hasGourmetCity = (city: string) => GOURMET_CITIES.some(c => c.id === city)
+
+/** 맛집 홈 목록: 트리플 목록처럼 도시 → 지역 → 정렬 필터 아래 한 줄에 한 곳씩. Google 호출은 행을 눌렀을 때만. */
+export function GourmetList({ city: initialCity, onSearch }: { city: string; onSearch: (name: string, label: string) => void }) {
+  const [city, setCity] = useState(hasGourmetCity(initialCity) ? initialCity : 'osaka')
+  const [area, setArea] = useState('')
+  const [sort, setSort] = useState(LIST_SORTS[0].id)
+  const [limit, setLimit] = useState(PAGE)
+  const { restaurants, status, reload } = useGourmetCatalog(city)
+  const inCity = restaurants.filter(place => place.city === city)
+  // 지역 칩은 그 도시에서 가게가 많은 순 상위 8곳만 보여 준다.
+  const counts = new Map<string, number>()
+  for (const place of inCity) counts.set(place.area, (counts.get(place.area) ?? 0) + 1)
+  const areas = [...counts].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([name]) => name)
+  const list = inCity.filter(place => !area || place.area === area).sort(LIST_SORTS.find(o => o.id === sort)!.sort)
+  const cityName = GOURMET_CITIES.find(c => c.id === city)!.name
+  const pickCity = (id: string) => { setCity(id); setArea(''); setLimit(PAGE) }
+  return (
+    <section className="th-section" aria-label={`${cityName} 맛집 목록`}>
+      <SectionTitle className="th-head" title={`${cityName} 맛집`} note={status === 'loading' ? undefined : `${list.length}곳 · 타베로그 기준`} />
+      <div className="th-filters" role="group" aria-label="도시">
+        {GOURMET_CITIES.map(c => <FilterChip key={c.id} active={city === c.id} onClick={() => pickCity(c.id)}>{c.name}</FilterChip>)}
+      </div>
+      {areas.length > 1 && <div className="th-filters" role="group" aria-label="지역">
+        {['', ...areas].map(name => <FilterChip key={name} active={area === name} onClick={() => { setArea(name); setLimit(PAGE) }}>{name || '전체'}</FilterChip>)}
+      </div>}
+      <div className="th-filters" role="group" aria-label="정렬">
+        {LIST_SORTS.map(o => <FilterChip key={o.id} active={sort === o.id} onClick={() => { setSort(o.id); setLimit(PAGE) }}>{o.label}</FilterChip>)}
+      </div>
+      {status === 'loading' && <p className="empty" role="status">맛집을 불러오는 중…</p>}
+      {status === 'fallback' && <p className="hint">DB에서 불러오지 못해 저장된 목록을 보여드려요. <button type="button" className="link" onClick={reload}>다시 시도</button></p>}
+      {status !== 'loading' && !list.length && <p className="empty">이 지역에 등록된 맛집이 없어요.</p>}
+      {status !== 'loading' && list.length > 0 && <ul className="th-rows">
+        {list.slice(0, limit).map(place => <GourmetRow key={place.id} place={place} onOpen={() => onSearch(place.nameJp, place.nameKr)} />)}
+      </ul>}
+      {limit < list.length && <Button className="th-more" onClick={() => setLimit(limit + PAGE)}>더 보기 ({limit}/{list.length})</Button>}
+    </section>
+  )
+}
+
+function GourmetRow({ place, onOpen }: { place: GourmetRestaurant; onOpen: () => void }) {
+  const [broken, setBroken] = useState(false)
+  const menu = place.signatureMenus?.[0]
+  const price = place.priceDinner || place.priceLunch
+  return (
+    <li className="th-row-item" data-gourmet-row={place.id}>
+      <button type="button" className="th-row-main" onClick={onOpen}>
+        <span className="th-row-body">
+          <b className="th-row-name">{place.nameKr}</b>
+          <small className="pd-native" lang="ja">{place.nameJp}</small>
+          {menu && <span className="th-row-desc">대표 메뉴 {unescape(menu.nameKr ?? menu.name ?? '')}{menu.priceJpy != null && ` ¥${menu.priceJpy.toLocaleString('ko-KR')}`}</span>}
+          <small className="th-row-meta">{place.category} · {place.area}</small>
+          <small className="th-row-rating"><span aria-hidden="true">★</span> {place.tabelogScore.toFixed(2)} <span>({(place.tabelogReviews ?? 0).toLocaleString('ko-KR')}) · 타베로그</span></small>
+          {(price || place.awards?.length) && <span className="th-chips">
+            {price && <em>{price}</em>}
+            {!!place.awards?.length && <em className="src">선정 {place.awards.length}회</em>}
+          </span>}
+        </span>
+        <span className="th-thumb">
+          {place.photoUrl && !broken
+            ? <img src={place.photoUrl} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setBroken(true)} />
+            : <Icon d={iconOf({ cat: 'restaurant' })} size={26} />}
+        </span>
+      </button>
+    </li>
   )
 }

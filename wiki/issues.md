@@ -300,3 +300,5 @@ sources: [README.md, docs/database.md, src/, src/discoverySocial.ts, src/SnsTren
 - [2026-12-05] `tests/e2e/award-filters.spec.ts` 가 변경 전 커밋에서도 실패. 원인 미확인.
 - [2026-12-06] `tests/e2e/japan-shopping.spec.ts:77` (비로그인 여행 새로고침 유지) 가 변경 전에도 실패. 원인 미확인.
 - [2026-12-06] 쇼핑 770~900 추가 SQL(`supabase/manual/japan_shopping_catalog_770_900.sql`) 운영 DB 미적용.
+- [2026-12-06] `public/tamnik/*.jpg`(탐닉 맛집 매장 사진 137장) 출처 미확인. Google Places 사진이면 서버 저장·재배포가 Google Maps Platform 약관에 걸릴 수 있음. 출처 확인 전까지 주의, 문제 시 `kansaiNow.json` tamnik `photo` 를 YouTube 썸네일로 되돌리면 됨.
+- [2026-12-06] `tests/e2e/design-rich.spec.ts` 100·282·381행(rich fixture·convini 시각 기준·"믿고 가는 맛집" 링크)이 변경 전 커밋에서도 실패. 원인 미확인.

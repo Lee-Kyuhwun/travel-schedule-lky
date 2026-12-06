@@ -1,0 +1,48 @@
+import AxeBuilder from '@axe-core/playwright'
+import { expect, test } from '@playwright/test'
+import { DESIGN_STATE, DESIGN_TRIP_ID } from './fixtures/design-state'
+
+test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' })
+
+test('맛집 탭은 PINLOG 추천 대신 도시·지역·정렬 필터가 있는 한 줄 목록을 보여 준다', async ({ page }, testInfo) => {
+  await page.addInitScript(value => {
+    ;(window as Window & { __PINLOG_DESIGN_FIXTURE__?: unknown }).__PINLOG_DESIGN_FIXTURE__ = value
+  }, DESIGN_STATE)
+  // DB 실패 → 앱에 들어 있는 첨부 맛집 JSON 으로 대체
+  await page.route('**/rest/v1/kansai_gourmet_catalog*', route => route.fulfill({ status: 503, json: { message: 'unavailable' } }))
+  await page.goto(`/design-fixture#/trip/${DESIGN_TRIP_ID}`)
+  await page.getByRole('navigation', { name: '여행 홈 카테고리' }).getByRole('button', { name: '맛집' }).click()
+
+  await expect(page.getByText('PINLOG 추천 맛집')).toHaveCount(0)
+  const list = page.getByRole('region', { name: '오사카 맛집 목록' })
+  await expect(list.locator('[data-gourmet-row]')).toHaveCount(20)
+  await expect(list.getByText('310곳 · 타베로그 기준')).toBeVisible()
+
+  // 평점순: 위에서부터 점수가 내려간다
+  const scores = await list.locator('.th-row-rating').allInnerTexts()
+  const values = scores.map(text => Number(text.match(/\d\.\d\d/)?.[0]))
+  expect(values).toEqual([...values].sort((a, b) => b - a))
+
+  // 지역 칩: 우메다만
+  await list.getByRole('group', { name: '지역' }).getByRole('button', { name: '우메다', exact: true }).click()
+  await expect(list.getByText('41곳 · 타베로그 기준')).toBeVisible()
+  await expect(list.locator('.th-row-meta').first()).toContainText('우메다')
+
+  // 도시 칩: 교토로 바꾸면 지역 필터가 풀리고 교토 지역 칩으로 바뀐다
+  await list.getByRole('group', { name: '도시' }).getByRole('button', { name: '교토' }).click()
+  const kyoto = page.getByRole('region', { name: '교토 맛집 목록' })
+  await expect(kyoto.getByText('171곳 · 타베로그 기준')).toBeVisible()
+  await expect(kyoto.getByRole('group', { name: '지역' }).getByRole('button', { name: '전체' })).toHaveAttribute('aria-pressed', 'true')
+  await kyoto.getByRole('button', { name: '더 보기 (20/171)' }).click()
+  await expect(kyoto.locator('[data-gourmet-row]')).toHaveCount(40)
+  await expect(kyoto.getByText(/&lt;|&gt;|&#39;/)).toHaveCount(0)
+
+  for (const width of [320, 390, 1280]) {
+    await page.setViewportSize({ width, height: 900 })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${width}px`).toBeLessThanOrEqual(0)
+    await kyoto.evaluate(element => { element.scrollIntoView({ block: 'start' }); scrollBy(0, -140) })
+    await page.screenshot({ path: testInfo.outputPath(`gourmet-list-${width}.png`) })
+  }
+  const result = await new AxeBuilder({ page }).include('[aria-label="교토 맛집 목록"]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()
+  expect(result.violations).toEqual([])
+})

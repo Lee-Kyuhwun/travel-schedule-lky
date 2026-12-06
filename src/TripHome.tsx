@@ -60,6 +60,7 @@ import { timeZoneOfCountry, todayInZone, tripStatus } from './tripPhase'
 import { NowCard, useKansaiNow, type NowItem } from './kansaiNowCards'
 
 const KansaiGourmetGuide = dynamic(() => import('./KansaiGourmetGuide').then(module => module.KansaiGourmetGuide))
+const GourmetTabs = dynamic(() => import('./KansaiGourmetGuide').then(module => module.GourmetTabs))
 const GourmetList = dynamic(() => import('./KansaiGourmetGuide').then(module => module.GourmetList))
 // 첨부 맛집 카탈로그가 있는 도시(KansaiGourmetGuide 의 GOURMET_CITIES 와 같다)
 const hasGourmetCity = (id: string) => ['osaka', 'kyoto', 'nara'].includes(id)
@@ -616,7 +617,7 @@ export function TripHome({ trip, state, update, onBack, onOpenMap, onOpenVault, 
               reserved={snsReserved} nowExtra={nowExtra} spotGuide={<><KansaiSpotGuide city={city.id} open={spotGuideOpen} onToggle={() => setSpotGuideOpen(value => !value)} onSearch={(name, label) => searchTheme(name, label, 'shopping')} /></>}
               shoppingSummary={shoppingSummary} jumpTarget={jump?.id}
               onPage={page => setDiscovery(previous => previous ? appendDiscoveryPage(previous, page) : previous)}
-              dishes={guide?.dishes ?? []} onDish={setDishGuide} restaurantGuide={tab => <KansaiGourmetGuide key={tab} city={city.id} tab={tab === 'gourmet' ? undefined : tab} onSearch={(name, label) => searchTheme(name, label, 'food')} />} nearby={nearby} plannedCount={planned.length}
+              dishes={guide?.dishes ?? []} onDish={setDishGuide} restaurantGuide={hasGourmetCity(city.id) ? <GourmetTabs key={city.id} city={city.id} cityName={city.name} korean={nowExtra?.tamnik ?? []} onSearch={(name, label) => searchTheme(name, label, 'food')} /> : undefined} nearby={nearby} plannedCount={planned.length}
               courses={courses.map(c => <CourseCard key={c.id} course={c} options={dayOptions} busy={!!courseBusy} onAdd={d => void addCourse(c, d)} onSpot={k => { const s = spotOf(k); if (s) void openSpot(s) }} />)}
               areas={guide && <AreaSection guide={guide} spots={spots} onSpot={actions.onOpen} />} />
             <section className="discover-section discover-live-entry">

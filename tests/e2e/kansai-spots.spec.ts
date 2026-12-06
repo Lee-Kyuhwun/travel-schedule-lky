@@ -59,10 +59,11 @@ test('DB 후보 검색과 검증된 NOW 장소를 연결한다', async ({ page }
   await pickDialog.getByRole('button', { name: '뒤로' }).click()
   await expect(pickDialog).toBeHidden()
   await expect(page).not.toHaveURL(/\/place$/)
-  // 첨부 탐닉 맛집(영상 평가) 선반: 극찬 맛집이 먼저 나온다
-  const tamnik = page.getByRole('region', { name: '유튜버가 먹어 보고 평가한 맛집' })
+  // 첨부 탐닉 맛집(영상 평가)은 맛집 탭의 '한국인 여행객'으로 옮겼다: 극찬 맛집이 먼저, 패키지 실사 사진
+  await page.locator('#discover-eat').scrollIntoViewIfNeeded()
+  await page.getByRole('tablist', { name: '맛집 선정 기준' }).getByRole('tab', { name: /^한국인 여행객/ }).click()
+  const tamnik = page.getByRole('tabpanel')
   await expect(tamnik.locator('[data-now]').first()).toContainText('극찬')
-  // 패키지에 사진이 없어 원본 영상의 YouTube 썸네일을 쓴다
   await expect(tamnik.locator('[data-now] img').first()).toHaveAttribute('src', /^\/tamnik\/[\w-]{12}\.jpg$/)
   const opening = page.getByRole('region', { name: '새로 문을 연 장소' })
   const social = page.getByRole('region', { name: 'SNS에서 소개된 장소' })

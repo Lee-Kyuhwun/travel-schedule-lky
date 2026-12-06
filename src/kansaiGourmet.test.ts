@@ -28,15 +28,19 @@ test('도시와 음식 종류 및 한일 상호 검색을 함께 적용한다', 
   assert.deepEqual(filterGourmet(entries, 'osaka', '라멘', ''), [])
 })
 
-test('첨부 맛집을 맛집 탭 기준별로 나눠 채운다', async () => {
+test('맛집 탭은 패키지 분류 필드(현지인 추천·가격 등급·장단점)로 나눈다', async () => {
   const { gourmetForTab, GOURMET_TABS } = await import('./kansaiGourmet.ts')
   const { default: data } = await import('./kansaiGourmet.json', { with: { type: 'json' } })
-  for (const tab of Object.keys(GOURMET_TABS)) {
-    const list = gourmetForTab(data as any, 'osaka', tab)
-    assert.ok(list.length >= 10, `${tab} ${list.length}`)
-    assert.ok(list.every(p => p.city === 'osaka'))
-  }
-  const queue = gourmetForTab(data as any, 'osaka', 'queue')
+  const all = data as any[]
+  const count = (city: string, tab: string) => gourmetForTab(all, city, tab).length
+  // 원본 패키지 집계와 같아야 한다: 현지인 추천 198곳, 초가성비 124 + 가성비 220곳, 단점에 대기·줄 67곳
+  assert.equal(['osaka', 'kyoto', 'nara'].reduce((n, c) => n + count(c, 'local'), 0), 198)
+  assert.equal(['osaka', 'kyoto', 'nara'].reduce((n, c) => n + count(c, 'budget'), 0), 344)
+  assert.equal(['osaka', 'kyoto', 'nara'].reduce((n, c) => n + count(c, 'queue'), 0), 67)
+  assert.ok(gourmetForTab(all, 'osaka', 'local').every(p => p.localRecommended === true && p.city === 'osaka'))
+  assert.ok(gourmetForTab(all, 'kyoto', 'queue').every(p => /대기|줄|웨이팅|행렬/.test(p.prosCons?.split('단점')[1] ?? '')))
+  assert.ok(!('korean' in GOURMET_TABS), '한국인 여행객은 탐닉 자료로 채운다')
+  const queue = gourmetForTab(all, 'kyoto', 'queue')
   assert.ok(queue.every((p, i) => i === 0 || (queue[i - 1].tabelogReviews ?? 0) >= (p.tabelogReviews ?? 0)))
-  assert.deepEqual(gourmetForTab(data as any, 'osaka', 'unknown'), [])
+  assert.deepEqual(gourmetForTab(all, 'osaka', 'unknown'), [])
 })

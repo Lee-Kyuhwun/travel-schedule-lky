@@ -21,7 +21,7 @@
 ## 기능 (features)
 - [메인 홈 (여행 목록)](features/main-home.md) — 트리플식 상태별 히어로(여행 중>가까운 예정>최근 연 여행)·문구·CTA, `다가오는/지난 여행` 분리, 목적지 시간대 `tripStatus` 재사용(옛 `dday()` 삭제), 푸터 관리 버튼 `데이터 관리` details로 접기, unit 303/303·375/1280px 넘침 0 (2026-12-05)
 - [Manus UI/UX 감사 후속 (2026-12-03)](features/ui-ux-audit-2026-12.md) — P0/P1 대조, MAP-001 마커 예외·상세 z-index, PLAN-003 더보기 3액션·직선 `약 N분`·390px 제목 폭 296px, RESP-005 11개 폭·3화면, `npm run check` 301/301·build·focused 7/7·axe 0, 원본 03/05/07/09·실기기·Lighthouse 미검증
-- [첨부 간사이 맛집 목록](features/kansai-gourmet-package.md) — 믿고 가는 맛집의 기본 `추가 맛집` 탭에 오사카 310·교토 171·나라 62곳, 로컬 DB·정적 대체, 운영 DB는 인증 대기 (2026-12-03)
+- [첨부 간사이 맛집 목록](features/kansai-gourmet-package.md) — 맛집 탭을 패키지 분류(현지인 추천·장단점의 대기·가격 등급, 한국인=탐닉)로 채움, 오사카 310·교토 171·나라 62곳, DB 행에 없는 분류는 앱 JSON으로 보충 (2026-12-06)
 - [첨부 일본 쇼핑 목록](features/japan-shopping-list.md) — 769개 중 기존 필터에 맞는 편의점 상품 139개를 홈에서도 제공, 공식 도감과 출처 구분·사올 것 연결 (2026-12-03)
 - [일본 긴급·안전 정보와 상황별 일본어 (여행 도구)](features/jp-emergency-and-phrases.md) — 공식 확인(2026-12-01) 긴급 전화 7개·총영사관(관할·운영시간·오시는 길)·여권 분실 5단계·지진·재난·외국인 의료기관·관광 지원·공식 링크, 8상황 41표현(한국어·일본어·발음), 기존 공통 `copyText`·`Toast`·`Modal` 복사·큰 글자, 새 API·AI 번역 없이 정적·unit 10·E2E desktop/mobile 2/2
 - [여행 기록 요약 (여행 종료 후)](features/trip-record.md) — 여행 후에만 여행 홈 아래에 읽기 전용 카드, 기간·일차별 등록 일정(이름·장소/메모 수)·통화별 경비·구매 n/m·메모·다음 여행 후보(보관함·사지 않은 사올 것), 방문 완료·사진은 저장된 값이 없어 `기록 없음`(추정 금지), 새 테이블 없이 기존 `trip.days`·`expenses`·`shopping`·`vault` 재사용, unit 10·E2E desktop/mobile 3/3 (2026-12-01)
@@ -72,6 +72,7 @@
 - [Google 장애와 무관한 일정·마커](concepts/google-independent-schedule.md) — 저장 일정과 외부 장소 정보 분리, `place_snapshots` 사용자 소유 값, 기존 좌표 backfill, 429/403·재로그인·다른 기기 검증. FreeMap 핀 14/14는 2026-11-29 과거 이력이고 현재는 Google 장애 시 지도 마커 없이 일정 목록 유지 (2026-12-01 갱신)
 - [지도 기본 POI 클릭과 장소 상세·일정 추가 (과거 실험)](concepts/map-poi-click.md) — **2026-12-01 현재 미사용·코드 삭제.** 2026-11-29 MapLibre 6.20+OpenFreeMap 벡터 전환, `queryRenderedFeatures`의 OSM type+id, DB→Overpass→manual 무료 조회, zoom별 0~300/라벨 120, 1,000후보 벤치 기록. 현재 구조는 map-architecture-lock 참고
 - [Google 장소 좌표 DB 캐시](concepts/google-place-cache.md) — 전체 응답 캐시는 약관상 제외, 허용된 place_id/lat/lng만 30일 L2 캐시, DB First 최소 카드의 좌표 소스
+- [첫 로그인 초기 로딩 분석](concepts/initial-load-performance.md) — 프록시·클라이언트 getUser 직렬 왕복, 호스팅 Supabase 대칭 키(getClaims 무효), 인증 없는 4개 API 라우트, 첫 화면 정적 import, 중복 요청, 오프라인 캐시 미활용; 운영 빌드 미측정 (2026-12-06)
 - [성능·비용 성과 지표](concepts/performance-and-cost-metrics.md) — 측정/계산/추정 구분, GetPlace 18/100 스냅샷·비교 한계와 조건부 20→10 계산·포트폴리오 문장, `npm run bench:perf` (2026-11-28)
 - [폴더블·대화면 적응형 레이아웃](concepts/adaptive-foldable-layout.md) — 600/840/1200, 레일·좌측 검색/결과·보관함 2단·지도 확장, 목록 35–40/지도 60–65%, 힌지 2종, 접기/펼치기 0 API·0 React 커밋·CLS 0·34.6–40.4ms, CDP 힌지 검증과 실기기 한계 (2026-11-28)
 - [동선 최적화](concepts/itinerary-optimization.md) — 순수 재배치, 고정 없음 2~8곳 전수·9~14곳 Held-Karp, 고정 포함 2~10곳 전수, 그 외 NN+2-opt+relocate+swap+SA, 3모드(거리/시간/추천)·누락 0 대체 금지, 4~100곳 9시나리오 계산 벤치마크·정확해 Gap·P95·한계 (2026-11-28)

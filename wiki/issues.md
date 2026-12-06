@@ -302,3 +302,4 @@ sources: [README.md, docs/database.md, src/, src/discoverySocial.ts, src/SnsTren
 - [2026-12-06] 쇼핑 770~900 추가 SQL(`supabase/manual/japan_shopping_catalog_770_900.sql`) 운영 DB 미적용.
 - [2026-12-06] `public/tamnik/*.jpg`(탐닉 맛집 매장 사진 137장) 출처 미확인. Google Places 사진이면 서버 저장·재배포가 Google Maps Platform 약관에 걸릴 수 있음. 출처 확인 전까지 주의, 문제 시 `kansaiNow.json` tamnik `photo` 를 YouTube 썸네일로 되돌리면 됨.
 - [2026-12-06] `tests/e2e/design-rich.spec.ts` 100·282·381행(rich fixture·convini 시각 기준·"믿고 가는 맛집" 링크)이 변경 전 커밋에서도 실패. 원인 미확인.
+- (2026-12-06) 간사이 맛집 탭을 패키지 분류로 바꾸면서 오사카 미쉐린 빕 구르망·스타 필터(검증 DB `awardFacets`)가 화면에서 빠졌다. 필요하면 `GourmetTabs` 의 선정 탭에 검증 DB 필터를 다시 붙인다. `tests/e2e/award-filters.spec.ts` 는 실제 로그인이 필요해 이전부터 실패 상태이며 갱신하지 않았다.

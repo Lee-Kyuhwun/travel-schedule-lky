@@ -41,6 +41,8 @@ function walk(dir) {
   }
   return out
 }
+const FALLBACK0 = 'src/FallbackMap.tsx'
+const scanned0 = () => (existsSync(join(process.cwd(), 'src')) ? walk(join(process.cwd(), 'src')) : [])
 const rel = file => relative(ROOT, file).split(sep).join('/')
 
 // ── 1. Provider 고정 ────────────────────────────────────────────────────────
@@ -60,6 +62,10 @@ else fail('Vault 가 GoogleMap 을 사용하지 않는다')
 
 if (/new\s+google\.maps\.Map\s*\(/.test(google)) pass('GoogleMap: Maps JavaScript API 초기화')
 else fail('GoogleMap 에서 google.maps.Map 초기화를 찾지 못했다')
+
+if (/dynamic\(\s*\(\)\s*=>\s*import\(['"]\.\/FallbackMap['"]\)/.test(google) && /status === 'error' && hasPoints/.test(google) &&
+    !scanned0().some(f => rel(f) !== 'src/GoogleMap.tsx' && /FallbackMap/.test(readFileSync(f, 'utf8')) && rel(f) !== FALLBACK0 && rel(f) !== 'src/FallbackMap.css')) pass('대체 지도: GoogleMap 오류 분기에서만 동적 로드')
+else fail('FallbackMap 은 GoogleMap 오류 분기에서 dynamic import 로만 써야 한다')
 
 if (/clickableIcons\s*:\s*true/.test(google) && !/clickableIcons\s*:\s*false/.test(google)) pass('Google 기본 POI 클릭 허용')
 else fail('Google 기본 POI 클릭(clickableIcons: true)이 꺼져 있다')
@@ -84,11 +90,15 @@ const forbidden = [
 ]
 // 실제 실행 코드만 검사한다. E2E 의 장애 테스트는 금지 Provider 요청이 0건인지
 // 문자열로 감시하므로 테스트 파일은 예외다.
+// 예외(사용자 승인 2026-12-06): Google 실패 시 대체 지도 1개 파일만 Leaflet·OSM 타일을 쓸 수 있다.
+const FALLBACK = 'src/FallbackMap.tsx'
+const fallbackOnly = new Set(['Leaflet', 'OSM 래스터 타일'])
 const scanned = (exists('src') ? walk(join(ROOT, 'src')) : [])
   .filter(file => rel(file) !== 'scripts/check-map.mjs')
 for (const file of scanned) {
   const text = readFileSync(file, 'utf8')
   for (const rule of forbidden) {
+    if ((rel(file) === FALLBACK || rel(file) === 'src/FallbackMap.css') && fallbackOnly.has(rule.label)) continue
     if (rule.re.test(text)) fail(`${rel(file)}: 금지된 ${rule.label} 흔적`)
   }
 }
@@ -96,6 +106,7 @@ for (const file of scanned) {
 const pkg = JSON.parse(read('package.json'))
 const deps = { ...pkg.dependencies, ...pkg.devDependencies }
 for (const name of Object.keys(deps)) {
+  if (/^(@types\/)?leaflet$/.test(name)) continue // FallbackMap 전용(위 예외)
   if (/maplibre|leaflet|mapbox-gl|openlayers/i.test(name)) fail(`금지된 지도 의존성: ${name}`)
 }
 

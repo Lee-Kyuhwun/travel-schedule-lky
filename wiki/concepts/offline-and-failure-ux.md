@@ -118,3 +118,4 @@ sources: [src/lib/offlineCache.ts, src/store.ts, src/App.tsx, src/proxy.ts, src/
 - 수정: `src/places.ts` 의 `gm_authFailure` 가 사용자 문구를 저장(`googleAuthFailure()`)하고 `pinlog:google-auth-failure` 이벤트를 보낸다. `src/GoogleMap.tsx` 가 이벤트를 받거나 마운트 때 플래그를 보고 오류 카드(다시 시도·일정 목록 계속·외부 지도)를 보여준다.
 - 함정: 실패한 SDK 는 같은 페이지에서 재인증하지 않는다 → 이 경우 "다시 시도" 는 `location.reload()`.
 - 근거: E2E `tests/e2e/map-auth-failure.spec.ts`(SDK 스텁, 실제 키 사용 안 함). 수정 전 실패·수정 후 통과 확인. 실제 할당량 초과 상태에서 브라우저로도 오류 카드 표시 확인.
+- 후속(같은 날): 좌표가 있으면 오류 카드 대신 대체 지도(OpenStreetMap)를 띄운다 → [지도 잠금 예외](map-architecture-lock.md).

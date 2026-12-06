@@ -47,7 +47,7 @@ async function addDirect(page: Page, name: string, lat: string, lng: string) {
 const GOOGLE = /maps\.googleapis\.com|maps\.google\.com/
 const BOOTSTRAP = /maps\.googleapis\.com\/maps\/api\/js\?/
 
-test('Google Maps 403·429·네트워크 장애에서도 일정을 유지하고 다른 Provider로 전환하지 않는다', async ({ page }, info) => {
+test('Google Maps 403·429·네트워크 장애에서도 일정을 유지하고 저장 좌표를 대체 지도에 그린다', async ({ page }, info) => {
   const fallback: string[] = []
   const googleCalls: string[] = []
   page.on('request', request => {
@@ -56,6 +56,8 @@ test('Google Maps 403·429·네트워크 장애에서도 일정을 유지하고 
     if (/openfreemap|maplibre|leaflet|tile\.openstreetmap/i.test(url)) fallback.push(url)
   })
 
+  // 대체 지도 타일은 외부 OSM 서버에 보내지 않고 막는다(요청 발생만 확인).
+  await page.route(/tile\.openstreetmap\.org/, route => route.abort())
   // 첫 로드부터 Google 지도를 막아 오류 UI 를 확인한다.
   await page.route(GOOGLE, route => route.fulfill({ status: 403, contentType: 'text/plain', body: 'forbidden' }))
   await signUpAndTrip(page, `map-fail-${info.project.name}-${Date.now()}@example.com`)
@@ -65,22 +67,22 @@ test('Google Maps 403·429·네트워크 장애에서도 일정을 유지하고 
   const list = page.locator('.e-list')
   await expect(list).toContainText('장애 속 좌표 카페')
   await expect(list).toContainText('장애 속 두번째 식당')
-  await expect(page.locator('.map-error')).toHaveAttribute('role', 'alert')
-  await expect(page.getByText('Google 지도를 불러오지 못했어요')).toBeVisible()
-  await expect(page.getByText('일정 목록 편집과 길찾기 링크는 계속 사용할 수 있어요.')).toBeVisible()
-  // 오류 상태에서도 복구 경로 세 가지가 보여야 한다.
-  await expect(page.getByRole('button', { name: '다시 시도' })).toBeVisible()
-  await expect(page.getByRole('button', { name: '일정 목록 계속' })).toBeVisible()
-  await expect(page.getByRole('link', { name: /외부 지도 열기/ })).toHaveAttribute('href', /google\.com\/maps\/(dir|search)/)
-  // 재시도는 같은 오류 화면을 유지하더라도 실제 새 SDK 요청을 보내야 한다.
+  // 좌표가 있으면 오류 카드 대신 대체 지도(OpenStreetMap)에 저장 좌표 핀 2개를 그리고 작은 안내를 띄운다.
+  const notice = page.locator('.map-state.is-fallback')
+  await expect(notice).toHaveAttribute('role', 'alert')
+  await expect(notice).toContainText('Google 지도 대신 OpenStreetMap으로 보여드려요')
+  await expect(page.locator('.map-fallback .pin')).toHaveCount(2)
+  await expect(page.locator('.map-fallback')).toContainText('OpenStreetMap')
+  await expect(notice.getByRole('link', { name: /외부 지도 열기/ })).toHaveAttribute('href', /google\.com\/maps\/(dir|search)/)
+  // 재시도는 실제 새 SDK 요청을 보내고, 실패하면 대체 지도를 유지한다.
   const retried = page.waitForRequest(BOOTSTRAP, { timeout: 10_000 })
-  await page.getByRole('button', { name: '다시 시도' }).click()
+  await notice.getByRole('button', { name: 'Google 지도 다시 시도' }).click()
   await retried
-  await expect(page.locator('.map-error')).toBeVisible()
-  // 목록 계속은 지도 오류를 닫지 않고 일정 목록으로 초점을 옮긴다.
-  await page.getByRole('button', { name: '일정 목록 계속' }).click()
-  await expect(list).toBeFocused()
-  await expect(list).toContainText('장애 속 좌표 카페')
+  await expect(page.locator('.map-fallback .pin')).toHaveCount(2)
+  // 안내는 닫을 수 있고, 닫으면 가려졌던 핀도 누를 수 있다.
+  await notice.getByRole('button', { name: '안내 닫기' }).click()
+  await expect(notice).toHaveCount(0)
+  await page.locator('.map-fallback .pin').first().click()
   // 지도가 실패해도 일정 순서를 바꾸고 저장할 수 있어야 한다.
   await list.getByRole('button', { name: '위로 이동' }).nth(1).click()
   await saved(page)
@@ -93,11 +95,12 @@ test('Google Maps 403·429·네트워크 장애에서도 일정을 유지하고 
     await page.unroute(GOOGLE)
     await page.route(GOOGLE, handler)
     await page.reload()
-    await expect(page.getByText('Google 지도를 불러오지 못했어요'), `${label} 오류 안내`).toBeVisible({ timeout: 20_000 })
+    await expect(page.locator('.map-fallback .pin'), `${label} 대체 지도`).toHaveCount(2, { timeout: 20_000 })
     await expect(list, `${label} 후 일정 유지`).toContainText('장애 속 좌표 카페')
     await expect(list, `${label} 후 두번째 일정 유지`).toContainText('장애 속 두번째 식당')
   }
 
   expect(googleCalls.length, 'Google 지도 요청은 실제로 발생해야 한다').toBeGreaterThan(0)
-  expect(fallback, `금지 Provider 요청: ${fallback.join(', ')}`).toEqual([])
+  expect(fallback.some(url => /tile\.openstreetmap\.org/.test(url)), '대체 지도 타일 요청').toBe(true)
+  expect(fallback.filter(url => /openfreemap|maplibre/i.test(url)), `금지 Provider 요청`).toEqual([])
 })

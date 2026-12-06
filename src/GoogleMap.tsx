@@ -11,6 +11,8 @@
 // 지도: Google Maps JavaScript API + Advanced Markers.
 // React 훅 import: useEffect(라이프사이클 콜백), useRef(변경 가능한 멤버 필드), useState(상태 필드+setter)
 import { memo, useEffect, useRef, useState } from 'react'
+// Google 실패 때만 내려받는 대체 지도(FallbackMap). 평소 번들에는 들어가지 않는다.
+import dynamic from 'next/dynamic'
 // viewOf: 지도 영역 변환 함수, LatLng: 위경도 타입
 import { viewOf, type LatLng } from './logic'
 // 지도 실패 시 외부 지도 링크와 오류 문구를 만드는 순수 함수
@@ -19,6 +21,8 @@ import { externalMapUrl, mapLoadErrorMessage } from './lib/mapFallback'
 import { GOOGLE_AUTH_FAILURE_EVENT, GOOGLE_MAP_ID, googleAuthFailure, loadGoogle } from './places'
 // 핀 HTML 생성 함수들과 props/핀 타입
 import { ME_HTML, clusterHtml, pinHtml, rpinHtml, stayHtml, type MapProps, type Pin, type RPin, type StayPin } from './MapView'
+
+const FallbackMap = dynamic(() => import('./FallbackMap'), { ssr: false })
 
 // 그려진 객체: 마커 또는 폴리라인 중 하나 (유니온 타입 = sealed interface 와 유사)
 type Drawn = { marker: google.maps.marker.AdvancedMarkerElement } | { line: google.maps.Polyline }
@@ -51,6 +55,8 @@ function MapCanvas(props: MapProps) {
   const [error, setError] = useState('')
   // 마커 effect가 쓰는 준비 완료 파생값
   const ready = status === 'ready'
+  // 대체 지도 위 안내 표시 여부 (닫으면 지도를 가리지 않는다)
+  const [fallbackNotice, setFallbackNotice] = useState(true)
 
   // 마운트·재시도 시 실행. attempt 가 바뀌면 이전 시도의 콜백은 dead 로 무시한다.
   useEffect(() => {
@@ -115,6 +121,8 @@ function MapCanvas(props: MapProps) {
   // 숙소는 일정 핀과 별도 레이어다. 일차 탭·검색 필터와 무관하게 이 배열을 그대로 그린다.
   const stays = props.stays ?? NO_STAYS
   // 외부 지도 링크: 일정 핀·숙소를 우선하고, 없으면 검색 결과 좌표를 쓴다.
+  // 대체 지도에 그릴 좌표가 있는지 (없으면 대체 지도 대신 기존 오류 카드)
+  const hasPoints = pins.length > 0 || stays.length > 0 || results.length > 0
   const fallbackUrl = externalMapUrl(pins.length || stays.length ? [...pins, ...stays] : results)
   // 재시도: 같은 지도 DOM을 재사용하고 SDK 로더의 실패 캐시만 새 시도로 넘긴다.
   // 인증·할당량 실패 뒤에는 같은 페이지의 SDK 가 다시 인증하지 않으므로 새로고침으로 재시도한다.
@@ -285,8 +293,24 @@ function MapCanvas(props: MapProps) {
           <p>일정 목록은 아래에서 바로 확인하고 편집할 수 있어요.</p>
         </div>
       )}
-      {/* 오류: 원인, 재시도, 목록 계속, 외부 지도라는 세 가지 복구 경로를 제공한다. */}
-      {status === 'error' && (
+      {/* 오류 + 표시할 좌표 있음: 저장된 좌표로 대체 지도(OpenStreetMap)를 그리고 작은 안내만 띄운다. (사용자 승인 2026-12-06) */}
+      {status === 'error' && hasPoints && (
+        <>
+          <FallbackMap {...props} stays={stays} />
+          {fallbackNotice && <div className="map-state is-fallback" role="alert">
+            <b>Google 지도 대신 OpenStreetMap으로 보여드려요</b>
+            <p className="map-error-cause">{error}</p>
+            <div className="map-error-actions">
+              <button type="button" className="btn" onClick={retry}>Google 지도 다시 시도</button>
+              <a className="btn" href={fallbackUrl} target="_blank" rel="noreferrer">외부 지도 열기 ↗</a>
+              {/* 모바일에서 안내가 지도를 많이 가리므로 읽은 뒤 닫을 수 있다. */}
+              <button type="button" className="btn ghost" onClick={() => setFallbackNotice(false)}>안내 닫기</button>
+            </div>
+          </div>}
+        </>
+      )}
+      {/* 오류 + 좌표 없음: 원인, 재시도, 목록 계속, 외부 지도라는 세 가지 복구 경로를 제공한다. */}
+      {status === 'error' && !hasPoints && (
         <div className="map-error" role="alert">
           <b>Google 지도를 불러오지 못했어요</b>
           <p className="map-error-cause">{error}</p>

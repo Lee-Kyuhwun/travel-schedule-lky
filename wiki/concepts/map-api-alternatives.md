@@ -10,6 +10,7 @@ sources: [src/places.ts, package.json, google-places-policy.md, Google Places �
 > **현재 정책(2026-12-01):** Google Maps JavaScript API가 기본이자 유일한 대화형 지도 Provider다.
 > 이 문서의 MapLibre/OpenFreeMap 전환 검토는 **과거 조사**이며, 현재는 사용자 승인 없이 전환할 수 없다.
 > [MAP ARCHITECTURE LOCK](map-architecture-lock.md)을 따른다.
+> **2026-12-06:** Google 실패 시에만 Leaflet + OSM 타일 대체 지도를 쓰는 예외가 승인됐다(정상 시 전환 아님).
 
 외부 글이 추천한 "OpenFreeMap + MapLibre + Geoapify + Hot Pepper" 조합을 이 프로젝트 기준으로 따져 본 결과. 웹 검색으로 확인한 것과 확인하지 못한 것을 구분한다.
 

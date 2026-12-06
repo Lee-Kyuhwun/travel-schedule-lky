@@ -6,7 +6,7 @@ Freebuff(Codebuff)로 작업할 때의 지침. 지도 기반 여행 일정 앱 (
 
 Google Maps JavaScript API가 기본이자 유일한 대화형 지도 Provider다. `AGENTS.md`의
 [MAP ARCHITECTURE LOCK] 8개 규칙이 모든 디자인·성능·비용·리팩토링·장애 대응·자율 개선보다
-우선한다. MapLibre·OpenFreeMap·Leaflet·OSM 래스터로 자동 전환하거나 주변 POI 자동 조회·표시를
+우선한다. MapLibre·OpenFreeMap·Leaflet·OSM 래스터로 자동 전환하거나(예외: Google 실패 시 `FallbackMap` 대체 지도, 2026-12-06 승인) 주변 POI 자동 조회·표시를
 추가하지 않는다. Provider나 지도 핵심 UX 변경은 이유·대안·영향도를 보고하고 사용자 승인을 먼저 받는다.
 `npm run map:check`가 자동 검사하며 `npm run check`에 포함된다. 보호 파일 변경은 승인 후
 `npm run map:lock`으로 지문을 갱신한다(실수 방지 장치이며 완전한 보안 경계는 아니다).

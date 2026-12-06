@@ -17,6 +17,11 @@ test('맛집 탭은 PINLOG 추천 대신 도시·지역·정렬 필터가 있는
   const list = page.getByRole('region', { name: '오사카 맛집 목록' })
   await expect(list.locator('[data-gourmet-row]')).toHaveCount(20)
   await expect(list.getByText('310곳 · 타베로그 기준')).toBeVisible()
+  // 사진은 원격 URL 대신 앱에 들어 있는 로컬 파일을 먼저 쓰고, 실제로 그려진다.
+  const thumb = list.locator('[data-gourmet-row] .th-thumb img').first()
+  await thumb.scrollIntoViewIfNeeded()
+  await expect(thumb).toHaveAttribute('src', /^\/kansai\/gourmet\/[\w-]+\.jpg$/)
+  await expect.poll(() => thumb.evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)
 
   // 평점순: 위에서부터 점수가 내려간다
   const scores = await list.locator('.th-row-rating').allInnerTexts()

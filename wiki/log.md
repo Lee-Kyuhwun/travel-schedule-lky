@@ -1100,3 +1100,6 @@ append-only. 항상 맨 아래에 추가한다. 형식은 [SCHEMA](SCHEMA.md#log
 
 ## [2026-12-06] ingest | 대체 지도 검색 결과 핀 표시
 - `src/FallbackMap.tsx` 가 이동마다 `onView`, `focus` 이동 처리. dev-team(PM·Architect·Developer·QA) 검토 반영. E2E `map-auth-failure.spec.ts` 추가. [오프라인·장애 UX](concepts/offline-and-failure-ux.md).
+
+## [2026-12-06] ingest | 첨부 패키지-3 로컬 사진·탐닉·트렌드 915
+- `kansai_all_data_package-3.zip`·`PINLOG_DATA_MAP.md`·`PINLOG_UIUX_TRIPLE_AUDIT.md` 의 P0 3건 반영: 로컬 이미지 번들(`public/kansai/{gourmet,spots}`, 탐닉 +8장, 트렌드 901~915), `kansaiPhotos.json` 1,087건·`kansaiNow.json` 300카드 로컬 경로, 탐닉 6곳 추가, `japan_shopping_catalog_901_915.sql`, 쇼핑 헤더 같은 모집단 숫자, 맛집 DB 실패 문구 완화. [첨부 간사이 맛집](features/kansai-gourmet-package.md), [일본 쇼핑 목록](features/japan-shopping-list.md), [장소 상세](features/place-detail-and-gallery.md), [issues](issues.md).

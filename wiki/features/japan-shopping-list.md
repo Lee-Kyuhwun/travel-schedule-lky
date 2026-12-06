@@ -52,3 +52,9 @@ sources: [src/JapanShopping.tsx, supabase/manual/japan_shopping_catalog.sql, src
 - `savedOnly` 토글로 담은 상품만 모아본다. 필터바는 sticky 2줄 이내로 고정했다.
 - 상품 액션 라벨은 `사올 것 담기`로 통일했다. `ConviniScreen.tsx`도 같은 라벨을 쓴다.
 - 13개 대분류 그룹은 기존 `GROUPS`를 유지한다.
+
+## 915개판·같은 모집단 숫자 (2026-12-06)
+
+- 첨부 패키지-3 트렌드 915종의 `no` 1~900 은 기존 카탈로그와 같은 상품(1번 확인)이고, 901~915 15종이 새로 생겼다. 이미지는 `public/convini/trend-901~915.jpg`, 데이터는 `supabase/manual/japan_shopping_catalog_901_915.sql`(770~900 파일과 같은 DO 블록, 충돌 시 중단·재실행 안전). 로컬 Postgres 에서 테이블을 임시로 만들어 두 번 실행해 15건·두 번째 0건을 확인하고 롤백했다. 운영 DB 적용은 미확인(사용자 실행 필요).
+- 패키지의 새 필드(`channel`·`storeGroup`·`priceJpy`·`themeTags`)는 기존 스키마에 없어 SQL 에 넣지 않았다.
+- 화면마다 숫자가 32/256/899 로 갈리던 문제(감사 문서 P0): 쇼핑 목록 헤더를 `전체 N개 · 편의점 M개 · 13개 대분류`, 편의점 화면을 `편의점 M개 · 전체 N개 중` 으로 같은 `data`(제외 품목 뺀 모집단)에서 계산한다(`isConvenience`, `src/JapanShopping.tsx`). 공식 도감 32개(`CONVINI_PRODUCTS`)는 출처가 다른 별도 목록이라 합치지 않았다.

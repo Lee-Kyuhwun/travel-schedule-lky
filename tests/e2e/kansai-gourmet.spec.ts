@@ -39,8 +39,8 @@ test('맛집 탭을 보내 준 패키지 분류로 채운다', async ({ page }, 
   // DB 실패 → 앱 JSON. 원본 패키지 집계(오사카)와 같은 숫자.
   await expect(tab('현지인 추천')).toHaveAttribute('aria-selected', 'true')
   const panel = page.getByRole('tabpanel')
-  await expect(panel.getByRole('alert')).toContainText('저장된 목록을 보여드려요')
-  for (const [name, count] of [['현지인 추천', 131], ['한국인 여행객', 85], ['줄 서는 맛집', 9], ['미쉐린·타베로그 선정', 251], ['가성비', 185], ['오사카식 한 끼', 118], ['전체', 310]] as const) {
+  await expect(panel.getByRole('status').filter({ hasText: '저장된 목록으로 보는 중' })).toBeVisible()
+  for (const [name, count] of [['현지인 추천', 131], ['한국인 여행객', 86], ['줄 서는 맛집', 9], ['미쉐린·타베로그 선정', 251], ['가성비', 185], ['오사카식 한 끼', 118], ['전체', 310]] as const) {
     await expect(tab(name).locator('small')).toHaveText(String(count))
   }
   await expect(panel.locator('[data-gourmet]')).toHaveCount(20)
@@ -80,7 +80,7 @@ test('맛집 탭을 보내 준 패키지 분류로 채운다', async ({ page }, 
   const result = await new AxeBuilder({ page }).include('.discover-curation').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()
   expect(result.violations).toEqual([])
 
-  for (const [city, local, korean] of [['kyoto', '57', '52'], ['nara', '10', '2']]) {
+  for (const [city, local, korean] of [['kyoto', '57', '57'], ['nara', '10', '2']]) {
     await page.getByLabel('여행 도시 변경').selectOption(city)
     await reachEat()
     await expect(tab('현지인 추천').locator('small')).toHaveText(local)

@@ -9,7 +9,7 @@ sources: [src/PlaceDetail.tsx, src/placePractical.ts, src/lib/nearbyAlternatives
 
 ## 2026-12-05 첨부 사진 표시 (사용자 결정: 가능)
 - **사용자 결정(2026-12-05): 개인 저장용이므로 첨부 패키지의 사진을 앱에 넣어 표시해도 된다.** 이전에 정책 때문에 빼 두었던 명소 사진(Google 지도 사용자 사진 `lh3.googleusercontent.com`)과 맛집 사진(타베로그)을 모두 표시한다.
-- 데이터: `src/kansaiPhotos.json` 1,087건(명소 546 + 맛집 543, 필드 Place ID·한/일 이름·좌표·URL·출처). 처음 필요할 때만 동적 import(약 290KB). 매칭 `findKansaiPhoto`: Place ID 일치 → 한·일 이름 일치 + 300m.
+- 데이터: `src/kansaiPhotos.json` 1,087건(명소 546 + 맛집 543, 필드 Place ID·한/일 이름·좌표·URL·출처). 처음 필요할 때만 동적 import. 2026-12-06 부터 `u` 는 패키지-3 로컬 파일(`/kansai/spots|gourmet/<id>.jpg`, 1,087/1,087)이고, `src/kansaiPhotos.test.ts` 가 JSON 이 가리키는 로컬 경로가 모두 `public/` 에 있는지 검사한다. 매칭 `findKansaiPhoto`: Place ID 일치 → 한·일 이름 일치 + 300m.
 - 표시: 장소 상세 갤러리(Google 사진이 없을 때 첫 장, 출처 `첨부 자료 · 링크 만료 가능`), `이 근처 맛집·명소` 48px 썸네일, `첨부한 간사이 장소`·`추가 맛집` 목록 썸네일. 모든 사진은 원격 URL(`referrerPolicy=no-referrer`)이며 깨지면 숨기고 아이콘으로 대체한다.
 - 남은 위험: 링크 만료(토큰), 원격 호스트 차단, 공개 배포 시 원 서비스 약관 문제. 2026-12-05 표본 3건은 200.
 

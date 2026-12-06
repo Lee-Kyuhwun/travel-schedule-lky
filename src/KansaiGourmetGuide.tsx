@@ -5,17 +5,26 @@ import { filterGourmet, gourmetForTab, GOURMET_TABS, isGourmetRestaurant, type G
 import { Icon, iconOf } from './Cover'
 import { getSupabase } from './lib/supabase/client'
 import { sharedRequest, type CacheEntry } from './lib/requestCache'
-import { Button, FilterChip, MoreButton, SearchInput, SectionTitle } from './ui'
+import { FilterChip, MoreButton, SearchInput, SectionTitle } from './ui'
+
+/**
+ * 사진: 첨부 패키지-3 의 로컬 파일(public/kansai/gourmet/<id>.jpg)을 먼저 쓰고, 없으면 원격 타베로그 URL, 그것도 깨지면 숨긴다.
+ * 원격 URL 은 만료될 수 있어서다. DB 행과 JSON 대체 목록의 id 가 같으므로 둘 다 같은 규칙을 탄다.
+ */
+function useGourmetPhoto(place: GourmetRestaurant) {
+  const [src, setSrc] = useState<string | undefined>(/^[\w-]+$/.test(place.id) ? `/kansai/gourmet/${place.id}.jpg` : place.photoUrl)
+  return [src, () => setSrc(s => (s !== place.photoUrl ? place.photoUrl : undefined))] as const
+}
 
 /** 맛집 카드: 다른 NOW·맛집 선반과 같은 가로 캐러셀 카드. 긴 영업 정보는 카드 안에서 펼친다. */
 function GourmetCard({ place, onSearch }: { place: GourmetRestaurant; onSearch: (name: string, label: string) => void }) {
-  const [photoFailed, setPhotoFailed] = useState(false)
+  const [photo, photoFailed] = useGourmetPhoto(place)
   const previous = earlierCandidates.find(item => item.tabelogUrl.replace(/\/$/, '') === place.tabelogUrl.replace(/\/$/, ''))
   const sources = [...new Set([...(place.snsSources ?? []).map(source => source.url), previous?.snsSource].filter(Boolean))]
   const price = [place.priceLunch && `점심 ${place.priceLunch}`, place.priceDinner && `저녁 ${place.priceDinner}`].filter(Boolean).join(' · ')
   return (
     <article className="discover-dish jt-gourmet" data-gourmet={place.id}>
-      {place.photoUrl && !photoFailed && <img className="discover-card-photo is-rail" src={place.photoUrl} alt={`${place.nameKr} 타베로그 사진`} loading="lazy" referrerPolicy="no-referrer" onError={() => setPhotoFailed(true)} />}
+      {photo && <img className="discover-card-photo is-rail" src={photo} alt={`${place.nameKr} 타베로그 사진`} loading="lazy" referrerPolicy="no-referrer" onError={photoFailed} />}
       <h4><button type="button" aria-label={`${place.nameKr} 장소 검색`} onClick={() => onSearch(place.nameJp, place.nameKr)}>{place.nameKr}</button></h4>
       <p><span lang="ja">{place.nameJp}</span> · {place.category} · {place.area}</p>
       <p>타베로그 {place.tabelogScore}점{place.tabelogReviews != null && ` · 리뷰 ${place.tabelogReviews}개`}{price && ` · ${price}`}</p>
@@ -112,7 +121,7 @@ export function GourmetTabs({ city, cityName, korean, onSearch }: { city: string
       </div>
       <div id={base + 'panel'} role="tabpanel" aria-labelledby={base + tab.id}>
         <p className="discover-tab-criteria"><b className="discover-basis">첨부 자료</b> {tab.criteria}</p>
-        {status === 'fallback' && tab.id !== 'all' && <p role="alert">DB에서 맛집을 불러오지 못해 저장된 목록을 보여드려요. <Button onClick={reload}>다시 시도</Button></p>}
+        {status === 'fallback' && tab.id !== 'all' && <p className="hint" role="status">저장된 목록으로 보는 중 · <button type="button" className="link" onClick={reload}>다시 시도</button></p>}
         {tab.id === 'all' ? <KansaiGourmetGuide city={city} onSearch={onSearch} />
           : tab.id === 'korean' ? <div className="discover-items discover-rail">{korean}</div>
           : status === 'loading' ? <p role="status">맛집을 불러오는 중…</p>
@@ -141,7 +150,7 @@ export function KansaiGourmetGuide({ city, initialCategory = '', onSearch }: {
     <>
       <p>영업 여부와 가격은 방문 전 원본에서 확인해 주세요.</p>
       {status === 'loading' && <p role="status">맛집을 불러오는 중…</p>}
-      {status === 'fallback' && <p role="alert">DB에서 맛집을 불러오지 못해 저장된 목록을 보여드려요. <Button onClick={reload}>다시 시도</Button></p>}
+      {status === 'fallback' && <p className="hint" role="status">저장된 목록으로 보는 중 · <button type="button" className="link" onClick={reload}>다시 시도</button></p>}
       {status !== 'loading' && <>
       <SearchInput label="맛집 검색" placeholder="이름, 지역, 음식 검색" value={query} onChange={event => { setQuery(event.target.value); setLimit(20) }} onClear={() => { setQuery(''); setLimit(20) }} />
       <div className="jt-chips discover-tabs" role="group" aria-label="음식 종류">
@@ -194,7 +203,7 @@ export function GourmetList({ city: initialCity, onSearch }: { city: string; onS
         {LIST_SORTS.map(o => <FilterChip key={o.id} active={sort === o.id} onClick={() => { setSort(o.id); setLimit(PAGE) }}>{o.label}</FilterChip>)}
       </div>
       {status === 'loading' && <p className="empty" role="status">맛집을 불러오는 중…</p>}
-      {status === 'fallback' && <p className="hint">DB에서 불러오지 못해 저장된 목록을 보여드려요. <button type="button" className="link" onClick={reload}>다시 시도</button></p>}
+      {status === 'fallback' && <p className="hint" role="status">저장된 목록으로 보는 중 · <button type="button" className="link" onClick={reload}>다시 시도</button></p>}
       {status !== 'loading' && !list.length && <p className="empty">이 지역에 등록된 맛집이 없어요.</p>}
       {status !== 'loading' && list.length > 0 && <ul className="th-rows">
         {list.slice(0, limit).map(place => <GourmetRow key={place.id} place={place} onOpen={() => onSearch(place.nameJp, place.nameKr)} />)}
@@ -205,7 +214,7 @@ export function GourmetList({ city: initialCity, onSearch }: { city: string; onS
 }
 
 function GourmetRow({ place, onOpen }: { place: GourmetRestaurant; onOpen: () => void }) {
-  const [broken, setBroken] = useState(false)
+  const [photo, photoFailed] = useGourmetPhoto(place)
   const menu = place.signatureMenus?.[0]
   const price = place.priceDinner || place.priceLunch
   return (
@@ -223,8 +232,8 @@ function GourmetRow({ place, onOpen }: { place: GourmetRestaurant; onOpen: () =>
           </span>}
         </span>
         <span className="th-thumb">
-          {place.photoUrl && !broken
-            ? <img src={place.photoUrl} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setBroken(true)} />
+          {photo
+            ? <img src={photo} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={photoFailed} />
             : <Icon d={iconOf({ cat: 'restaurant' })} size={26} />}
         </span>
       </button>

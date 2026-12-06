@@ -13,3 +13,13 @@ test('간사이 사진: Place ID 우선, 없으면 이름+300m, 멀거나 이름
   assert.equal(findKansaiPhoto(idx, { names: ['今井本店'], lat: 34.70, lng: 135.50 }), undefined)
   assert.equal(findKansaiPhoto(idx, { names: ['다른 가게'], lat: 34.6686, lng: 135.5025 }), undefined)
 })
+
+test('간사이 사진: JSON 이 가리키는 로컬 사진(/…)은 모두 public/ 에 있다', async () => {
+  const { existsSync } = await import('node:fs')
+  const { default: photos } = await import('./kansaiPhotos.json', { with: { type: 'json' } })
+  const { default: now } = await import('./kansaiNow.json', { with: { type: 'json' } })
+  const cards = Object.values(now as Record<string, Record<string, { photo?: string }[]>>).flatMap(city => Object.values(city).flat())
+  const paths = [...(photos as KansaiPhoto[]).map(x => x.u), ...cards.map(c => c.photo ?? '')].filter(u => u.startsWith('/'))
+  assert.ok(paths.length > 1300)
+  assert.deepEqual(paths.filter(u => !existsSync(new URL(`../public${u}`, import.meta.url))), [])
+})

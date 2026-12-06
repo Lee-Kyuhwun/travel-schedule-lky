@@ -1045,3 +1045,12 @@ append-only. 항상 맨 아래에 추가한다. 형식은 [SCHEMA](SCHEMA.md#log
 - 증상: 맛집 탭·음식 종류 칩(선택된 "고기요리" 등) 아래 테두리 1px이 잘림. 원인: `styles.css` 의 예전 밑줄 탭 규칙 `.discover-tabs button { margin-bottom: -1px }` 이 남아, 공통 칩 컨테이너의 `overflow-y: hidden` 이 아래 1px을 잘랐다.
 - 조치(`src/ui-system.css` 공통 칩 계약): 버튼 `margin: 0`, 컨테이너 `padding: 3px 0`(테두리·포커스 링 여유).
 - 전수 검토: `tests/e2e/scroll-clip.spec.ts` 가 여행 홈·일정·탐색·도구·쇼핑·보관함·도시 탐색·홈에서 overflow 컨테이너 안 테두리 있는 컨트롤의 세로 잘림을 검사. 수정 전 커밋에서는 여행 홈 맛집 칩 15건 이상 검출, 수정 후 0건(데스크톱·모바일).
+
+## [2026-12-06] ingest | 탐닉 맛집 카드에 YouTube 썸네일
+- 원인: @space_tamnik 패키지(JSON·GeoJSON·지도 HTML)에 사진 필드가 없고, 기존 첨부 사진(`kansaiPhotos.json`)과 Place ID 일치도 0/145건.
+- 조치: 원본 영상 ID로 `https://i.ytimg.com/vi/<id>/hqdefault.jpg`(API 키·호출 없음, 약 14KB, 쇼츠도 양옆이 흐린 배경이라 정사각 크롭 가능)를 `kansaiNow.json` tamnik 139건 `photo` 에 채움. `oardefault`(세로 1080×1920, 약 260KB)는 용량 때문에 제외.
+- 같은 날 갱신: 사용자가 사진이 들어간 새 패키지(`space_tamnik_kansai_package.zip`)를 줌. 식당 145곳·필드는 이전과 동일, `photo`/`thumb`(base64)·`imageFile` 만 추가(143/145). 매장 실사(240px, 약 17KB, 총 2.3MB)를 `public/tamnik/<placeId 앞 12자>.jpg` 로 복사하고 tamnik 137건 `photo` 를 로컬 경로로 교체, 사진 없는 2건만 YouTube 썸네일 유지. 사진 출처는 패키지에 명시 없음(미확인) — 링크가 Google Places 라 Google 사진일 가능성이 있어 사용자에게 알리고 승인받아 적용.
+
+## [2026-12-06] ingest | 맛집 탭을 트리플식 한 줄 목록으로
+- `PINLOG 추천 맛집` 대신 첨부 맛집 카탈로그를 도시·지역·정렬 필터가 있는 한 줄 목록(`GourmetList`)으로 표시. DB 조회는 `useGourmetCatalog` 훅으로 묶어 기존 `KansaiGourmetGuide` 와 공유. 자세한 결정은 [trip-home](features/trip-home.md).
+- E2E `design-rich.spec.ts` 의 3건(100·282·381행)은 변경 전 커밋에서도 실패함을 확인.

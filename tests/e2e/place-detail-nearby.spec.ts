@@ -34,6 +34,8 @@ test('장소 상세에 DB 근처 맛집·명소를 가까운 순으로 보여 �
   await expect(picks.locator('.pd-pick-card .pd-pick-tile').first()).toBeVisible()
   const metas = await picks.locator('.pd-pick-card span:last-child').allInnerTexts()
   expect(metas.length).toBeGreaterThan(0)
+  // 사진 없는 DB 장소도 무엇을 파는지: OSM 영문 cuisine 값 대신 한국어 음식 종류 라벨(poiCuisineOf)
+  expect(metas.join(' ')).not.toMatch(/\b(barbecue|chinese|japanese|coffee_shop|beef_bowl)\b/)
   // 가까운 순: 거리 표기(m/km)가 오름차순
   const meters = metas.map(m => { const d = m.match(/([\d.]+)(k?m)$/); return d ? Number(d[1]) * (d[2] === 'km' ? 1000 : 1) : NaN })
   expect(meters).toEqual([...meters].sort((a, b) => a - b))

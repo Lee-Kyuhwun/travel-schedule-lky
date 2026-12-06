@@ -191,8 +191,9 @@ export async function GET(req: Request) {
     // 근거 1,700행 시대에 응답이 200KB를 넘어 모바일 첫 로딩을 해친다.
     // SNS·매체는 전체 후보 total 을 유지하되, 초기 응답에는 social/media 각 30장만 담는다.
     // 주제 칩은 6장 미리보기라 모바일 첫 응답이 커지지 않는다. '전체보기'는 최대 60장이 된다.
+    // SNS 피드는 날짜가 지난 근거도 보여 준다(만료 정책 대신 buildSnsTrendFeed 안의 YouTube API 30일 규칙만 적용).
     const sns = buildSnsTrendFeed({
-      city, places, evidence: currentEvidence, today,
+      city, places, evidence, today,
       limits: { social: 30, media: 30, topic: 6 }, sources: snsSources,
     })
 

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { getSupabase } from './lib/supabase/client'
 import type { Database } from './lib/database.types'
-import { Button, SearchInput } from './ui'
+import { Button, MoreButton, SearchInput } from './ui'
 import { loadKansaiPhotos, type KansaiPhoto } from './kansaiPhotos'
 
 type Candidate = Database['public']['Tables']['kansai_spot_candidates']['Row']
@@ -54,7 +54,7 @@ export function KansaiSpotGuide({ city, open, onToggle, onSearch }: { city: stri
             <b>{row.name_ko}</b> · {row.area} · {row.category} <span lang="ja">{row.name_ja}</span>{' '}
             <Button onClick={() => onSearch(row.name_ja, row.name_ko)}>장소 검색</Button>
           </li>)}</ul> : <p>일치하는 장소가 없어요.</p>}
-          {limit < filtered.length && <Button onClick={() => setLimit(n => n + 20)}>더 보기 ({limit}/{filtered.length})</Button>}
+          {limit < filtered.length && <MoreButton onMore={() => setLimit(n => n + 20)}>더 보기 ({limit}/{filtered.length})</MoreButton>}
         </>}
       </div>}
     </section>

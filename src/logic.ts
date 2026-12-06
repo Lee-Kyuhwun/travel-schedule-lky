@@ -511,7 +511,7 @@ const FOOD_NAME_LABELS: [RegExp, string][] = [
   [/(라멘|라면|ラーメン|らーめん|ramen)/i, '라멘'],
   [/(우나기|うなぎ|鰻|unagi)/i, '장어'],
   [/(카레|カレー|curry)/i, '카레'],
-  [/(규동|牛丼|gyudon)/i, '규동'],
+  [/(규동|牛丼|gyudon|beef_bowl)/i, '규동'],
   [/(가츠동|カツ丼|katsudon)/i, '가츠동'],
   [/(오야코동|親子丼|oyakodon)/i, '오야코동'],
 ]
@@ -555,6 +555,28 @@ export function cuisineLabelOf(types: string[], name = ''): string | undefined {
   const specific = withoutParents.filter(label => label !== '국수')
   const out = specific.length ? specific : withoutParents
   return out.length ? out.slice(0, 2).join('·') : undefined
+}
+
+// 이름 라벨 → 아이콘. 표에 없는 일식 메뉴(돈카츠·카레·규동 등)는 밥그릇.
+const NAME_LABEL_ICON: Record<string, Cuisine> = {
+  라멘: 'ramen', '돈코츠 라멘': 'ramen', 츠케멘: 'ramen', 우동: 'ramen', 소바: 'ramen',
+  스시: 'sushi', 회전초밥: 'sushi', 야키니쿠: 'bbq', 야키토리: 'bbq', 이자카야: 'beer', 장어: 'fish',
+}
+
+/**
+ * PINLOG DB(OpenStreetMap) 음식점의 아이콘·한국어 라벨. `cuisine` 값(예: "chinese", "ramen;japanese")을
+ * Google 타입 이름(chinese_restaurant)으로 맞춰 기존 표를 재사용하고, 값이 없으면 상호명(焼肉 등)으로 읽는다.
+ * 외부 호출 없음. 확인할 수 없으면 둘 다 undefined.
+ */
+export function poiCuisineOf(p: { cuisine?: string; name?: string; native?: string }): { cuisine?: Cuisine; cuisineLabel?: string } {
+  const osm = (p.cuisine ?? '').toLowerCase().split(/[;,]/).map(s => s.trim()).filter(Boolean)
+  const cuisineLabel = cuisineLabelOf(osm.flatMap(c => [c, `${c}_restaurant`]), [p.name, p.native, ...osm].filter(Boolean).join(' '))
+  const first = cuisineLabel?.split('·')[0]
+  const named = first ? NAME_LABEL_ICON[first] ?? (FOOD_NAME_LABELS.some(([, l]) => l === first) ? 'rice' : undefined) : undefined
+  const typed = cuisineOf(osm)
+  // 'japanese'처럼 넓은 값(밥그릇)보다 이름의 라멘·스시가 더 구체적이다.
+  const cuisine = typed && typed !== 'rice' ? typed : named ?? typed
+  return { ...(cuisine ? { cuisine } : {}), ...(cuisineLabel ? { cuisineLabel } : {}) }
 }
 
 /** Google 장소 유형을 우리 카테고리로 매핑. */

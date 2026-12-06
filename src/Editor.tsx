@@ -12,7 +12,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 // 도메인 로직 유틸 함수/상수와 타입들 (Java의 static 유틸 + DTO import)
 import {
-  DAY_COLORS, addDays, catOf, dayCount, dirUrl, distance, fmtDay, fmtDist, fmtPeriod, legs, moveItemsToDay, routeLength, saveToVault, stayDayIndexes, suggestOrder, uid,
+  CATS, DAY_COLORS, addDays, catOf, dayCount, dirUrl, distance, fmtDay, fmtDist, fmtPeriod, legs, moveItemsToDay, poiCuisineOf, routeLength, saveToVault, stayDayIndexes, suggestOrder, uid,
   type AppState, type Cat, type Item, type LatLng, type PlaceInfo, type Stop, type Trip, type View,
 } from './logic'
 // 장소 정보 조회/캐시/검색 관련 함수들 (서비스 계층과 유사)
@@ -128,7 +128,8 @@ function viewAround(list: PlaceInfo[], fallback: View): View {
 function savedPlaceInfos(list: readonly NearbyPoi[], cat: Cat): PlaceInfo[] {
   return list.flatMap(poi => {
     const info = minimalPlaceInfo({ id: 'pinlog-' + poi.key.replace(/[^a-z0-9-]/gi, '-'), name: poi.name, address: [poi.area, poi.tag].filter(Boolean).join(' · '), lat: poi.lat, lng: poi.lng, cat, country: 'JP', area: poi.area })
-    return info ? [info] : []
+    // 음식 카테고리면 DB cuisine·상호명으로 음식 종류 아이콘·라벨을 붙인다(사진이 없는 저장 장소용).
+    return info ? [CATS.find(c => c.id === cat)?.food ? { ...info, ...poiCuisineOf(poi) } : info] : []
   })
 }
 

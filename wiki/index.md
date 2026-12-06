@@ -38,7 +38,7 @@
 - [가게 설명 한국어화](features/korean-translation.md) — 번역 라우트(gtx → MyMemory ja|ko), 정적 사전, OSM만 Supabase 캐시·Google/Hot Pepper는 메모리, 실패 시 숨김 (2026-11-29)
 - [숙소 여러 일차 표시](features/stay-multi-day.md) — `day_indexes` 다중 선택, 체크인~체크아웃 자동 선택, 일차별 숙소 줄, 지도 침대 마커 상시 표시 (20261127120000, 2026-11-29)
 - [장소 상세 카드와 사진 갤러리](features/place-detail-and-gallery.md) — 2026-12-05 첨부 간사이 사진 1,087장 표시(사용자 결정: 개인 저장용 가능), 2026-12-05 NOL 상세 순서(평점|지역·사진 1/N·`이 근처 맛집·명소` DB 가까운 순 6곳·기본정보·리뷰 펼침) 적용, 스와이프 갤러리·출처 표기·저장/일정/길찾기·이름/현지 원문 복사, 9곳 공식 실용 정보(영업시간·휴무·예약·결제·혼밥·메뉴·입장료·역)와 버튼을 눌렀을 때만 DB에서 찾는 주변 대체 장소, Google 0회 검증 (src/PlaceDetail.tsx, src/placePractical.ts, src/lib/nearbyAlternatives.ts, 2026-12-01)
-- [음식 종류별 아이콘·한글 라벨·대체 사진](features/cuisine-icons-and-photos.md) — Google `types` 기반 한국어 세부 라벨(추가 API 0회)·12종 아이콘·이름 보조 규칙·필터 검토, Google 사진 없으면 Wikimedia Commons (2026-11-28)
+- [음식 종류별 아이콘·한글 라벨·대체 사진](features/cuisine-icons-and-photos.md) — Google `types` 기반 한국어 세부 라벨(추가 API 0회)·12종 아이콘·이름 보조 규칙·필터 검토, Google 사진 없으면 Wikimedia Commons (2026-11-28), DB 장소 `poiCuisineOf`(OSM cuisine·상호명) (2026-12-06)
 - [보관함과 지도 연동](features/vault-map.md) — 카테고리 마커·필터·클러스터·선택 동기화, L2 좌표 폴백·카테고리 변경 카메라 유지, ≥840px 필터·목록/지도 2단 (#/vault) (2026-11-28)
 - [여행 탐색 홈과 도시 상세](features/explore-home.md) — 실사진 도시 카드·계절 추천·홈 인기 명소/맛집, 도시 검색 평점·평가 수 필터와 오사카 3권역 조회 (#/explore)
 - [지역별 여행 가이드와 테마 추천 코스](features/area-guides-and-courses.md) — 여행 홈 `지역·코스` 카테고리, 오사카 6·교토 6·나라 5개 지역의 성격·목적·관광지·먹거리·쇼핑·주요 역·연계 지역, 기존 `SPOTS` key 8개 테마 코스(대표 관광·쇼핑·먹거리·전통 거리·말차·나라 당일치기·빈티지), 장소별 체크 선택→일차 지정→기존 일정 뒤에 추가, 이미 있는 장소 제외·덮어쓰기 없음, 이동 시간 추정 표기·체류시간 조건 없음, 우지 카탈로그 공백 유지, unit 5·281/281·18 routes·1280/390px 넘침 0 (2026-12-01)
@@ -83,7 +83,8 @@
 - [추천 장소 데이터 소스와 UI 레퍼런스](concepts/recommendation-data-sources.md) — 트리플 UI 분석(2026-11 서비스 종료·NOL 통합), Google/Hot Pepper/OSM/타베로그/관광청/SNS 약관 판정, 도시별 목업·인접 사례 비교, 날짜·독립 출처·가격 근거, 공개 영상 링크와 SNS 인기 구분, ID 전용 무료 요청, 2026-11 본문 문자열 실검증 14건·거부 사유 (2026-11-29)
 - [지속 수집·검증 맛집 추천 파이프라인](concepts/recommendation-pipeline.md) — 로컬 16,350곳·근거 1,732행·추천 1,070곳, 공식 목록 4종+GLT 한국어, 미쉐린 536·타베로그 검증 3(약관상 대량 수집 금지), award facet·서버 필터·가격대 연결, 타일 분할·백오프·체크포인트(나라 2/6 partial), 본문 문자열 근거 검증, 9탭+NOW DB 피드, 커서 페이지네이션(오사카 payload 84.4% 감소), MMR λ=0.6, SNS 후속 무결성 Migration·RLS 14/14·unit 201/201·E2E 49/1, 골드 holdout F1 0.6571·저근거 카테고리 한계 (2026-11-30)
 - [수집 워크플로 운영 (discovery-collect)](concepts/discovery-collect-operations.md) — `prod` 환경 secret 선언, social(주간)·osm(월간) job 분리, 키 종류 점검·키 없으면 skip, Overpass 지연 실측(0.02° 타일 44초), 2026-11-30 로컬 7소스/85글/신규 0/중복 2/검증 실패 49·출처 상태 RPC, Actions·원격 DB 미검증 (2026-11-30)
-- [SNS 트렌드 장소 발견·갱신](concepts/sns-trend-discovery.md) — 공식 YouTube RSS·Lmaga·Kyoto Side·관광국 7소스, canonical/복합 UNIQUE·광고 3상태·engagement 검증·보존/backoff/RPC 후속 Migration, 1,732 근거 보존, 반복 수집 신규 0/중복 2/검증 실패 49, 7/30/90일 UI 필터, API 평균 30.5~56.1ms·P95 43.9~77.1ms, 외부 SNS 0회, engagement 0·인기 미표시 (2026-11-30)
+- [더 보기 자동 불러오기](concepts/auto-load-more.md) — 공통 `MoreButton`(IntersectionObserver, 버튼은 접근성용으로 유지), 페이지 '더 보기' 전부 적용, '전체보기' 토글은 수동 (2026-12-06)
+- [SNS 트렌드 장소 발견·갱신](concepts/sns-trend-discovery.md) — 2026-12-06 날짜 관문 폐지(원본 링크만 있으면 노출, YouTube API 30일 규칙 유지), 공식 YouTube RSS·Lmaga·Kyoto Side·관광국 7소스, canonical/복합 UNIQUE·광고 3상태·engagement 검증·보존/backoff/RPC 후속 Migration, 1,732 근거 보존, 반복 수집 신규 0/중복 2/검증 실패 49, 7/30/90일 UI 필터, API 평균 30.5~56.1ms·P95 43.9~77.1ms, 외부 SNS 0회, engagement 0·인기 미표시 (2026-11-30)
 - [맛집 추천순 알고리즘](concepts/restaurant-ranking.md) — 개선 전 문제(저리뷰 고평점·종류 무관·좌표 병합·부분 정렬), 경험적 베이즈 보정 평점, 종류 일치 그룹·폐업 제외·출처별 백분위, 가나 음역 병합, 시뮬레이션·민감도, 날짜 기반 `dailyDiverseOrder`(브랜드 1회·지역 3회·최근 노출 뒤로), 실데이터 15조회, 타베로그 불가 판단 (2026-11-29)
 - [학습용 주석과 docs 7문서](concepts/learning-comments-and-docs.md) — `@file` 헤더 규칙, 문서 목록, 사실 관계 원칙
 

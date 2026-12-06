@@ -96,12 +96,14 @@ test('중복 게시물은 외부 ID·추적 파라미터 제거 URL·재게시 �
   assert.equal(dedupeEvidence(rows).length, 2)
 })
 
-test('최근성·독립 발행처·확인된 반응만 점수에 넣고 120일이 지나면 제외한다', () => {
+test('최근성·독립 발행처·확인된 반응만 점수에 넣고, 오래된 글은 보이되 점수가 낮다', () => {
   const fresh = snsTrendSignals(place('a', '新店', '신점'), [evidence('a')], TODAY)
   const stale = snsTrendSignals(place('a', '新店', '신점'), [evidence('a', { published_at: '2026-07-01' })], TODAY)
   assert.equal(fresh.eligible, true)
   assert.ok(fresh.score > 0)
-  assert.equal(stale.eligible, false)
+  assert.equal(stale.eligible, true)
+  assert.ok(stale.score < fresh.score)
+  assert.ok(stale.missing.includes('최근 소개 날짜'))
   assert.ok(fresh.missing.includes('확인 가능한 반응'))
   assert.equal(fresh.popularityVerified, false)
 
@@ -199,4 +201,14 @@ test('YouTube API 결과는 제목·링크·게시일·채널·실측 조회수�
   assert.equal(entries[1]?.engagement, undefined) // 조회수를 숨긴 영상에 반응 수치를 만들지 않는다
   assert.equal(entries[1]?.publisher, 'YouTube')
   assert.equal(isAllowedOriginalUrl('youtube', entries[0]!.url), true)
+})
+
+test('SNS 피드: 날짜가 오래된 원본 글도 보여 주고, 확인 30일이 지난 YouTube API 행만 뺀다', () => {
+  const places = [place('osaka:old', '老舗', '오래된 집'), place('osaka:yt', '動画', '영상 집')]
+  const rows: EvidenceRow[] = [
+    evidence('osaka:old', { published_at: '2025-01-10', platform: 'reddit', source_url: 'https://www.reddit.com/r/test/2', publisher: '여행자', external_id: null }),
+    evidence('osaka:yt', { checked_at: '2026-10-01', published_at: '2026-09-30' }),
+  ]
+  const social = buildSnsTrendFeed({ city: 'osaka', places, evidence: rows, today: TODAY }).sections.find(section => section.id === 'social')!
+  assert.deepEqual(social.items.map(item => item.key), ['osaka:old'])
 })

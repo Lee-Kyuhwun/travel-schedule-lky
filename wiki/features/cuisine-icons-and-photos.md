@@ -119,5 +119,17 @@ sources: [src/logic.ts, src/logic.test.ts, src/places.ts, src/Sheet.tsx, src/Exp
 - `poiCuisineOf({ cuisine, name, native })`(`src/logic.ts`): OSM `cuisine` 값(`chinese`, `ramen;japanese`)을 `${값}_restaurant` 로 바꿔 기존 Google 타입 표(`cuisineLabelOf`)를 재사용하고, 상호명·OSM 값에 이름 규칙(焼肉→야키니쿠, `beef_bowl`→규동 등)을 적용. 아이콘은 `cuisineOf` 결과가 넓은 '밥그릇'이면 이름 라벨(라멘·스시·야키니쿠 등)로 구체화.
 - 표시: `src/PlaceDetail.tsx` 근처 카드 썸네일 아이콘·라벨(사진이 있으면 사진 우선), 카드에서 연 상세(`cuisine`/`cuisineLabel` 전달), `src/Editor.tsx` `savedPlaceInfos`(지도 저장 장소 결과 카드 아이콘·`pcard-cuisine`).
 - 예: 千日前 やすだや(chinese) → 밥그릇 · 중식, 炭火焼肉肉八(cuisine 없음) → 고기구이 · 야키니쿠. 로컬 DB 오사카에는 `cuisine` 없는 음식점이 많아(전체 8,978행이 null) 이름에도 단서가 없으면 기존처럼 '음식점'.
-- 대표 사진(음식 종류별 스톡 사진)은 넣지 않았다: 실제 가게 사진으로 오해될 수 있고 라이선스 표기가 필요하다. 외부 호출 0회.
+- ~~대표 사진은 넣지 않았다~~ → 2026-12-06 사용자 요청으로 추가(아래 「음식 종류 대표 사진」).
 - 테스트: `logic.test.ts` 'poiCuisineOf'.
+
+## 음식 종류 대표 사진 (2026-12-06, 사용자 요청 "이거 넣어야해")
+- `src/cuisinePhotos.ts`: 한국어 라벨 49개 → 사진 44장, 라벨이 없으면 아이콘 분류(`Cuisine`) → 사진. `rice`(일반 일식)·`other` 는 대표할 사진이 없어 아이콘 유지. `cuisinePhotoOf({ cuisineLabel, cuisine })`.
+- 출처 선정: 각 음식 영문 Wikipedia 문서의 대표 이미지 → Commons API `extmetadata` 로 라이선스·저작자 확인(2026-12-06). 제외: GFDL(샐러드, 전문 첨부 의무), 조리 과정 사진(페이스트리), 저작자 여럿 콜라주(이탈리안 → 피자 CC0), 사람이 크게 나온 사진(베트남 → 쌀국수), 음식이 작게 보이는 사진(타코야키 교체), 맥락이 맞지 않는 사진(영국 펍 외관 → 맥주잔). 문서 이미지가 없는 태국 음식은 팟타이, 규카츠·텐동은 돈카츠·텐푸라.
+- 이미지: Commons 표준 썸네일 **330px** 핫링크(Wikimedia 허용, 2026년 표준 크기만 캐시). 44개 URL HEAD 200 확인(2026-12-06), 장당 약 50KB. 로딩 실패 시 기존 `brokenPhotos` 로 아이콘 복귀. 로컬 파일로 내려받지 않았다.
+- 오해 방지(실제 가게 사진 아님):
+  - 근처 카드 글에 '대표 사진', 썸네일 대체 텍스트 "OO 대표 사진(실제 가게 사진 아님)".
+  - 목록 아래 `.pd-credit`: "'대표 사진'은 음식 종류를 보여 주는 예시로 이 가게의 사진이 아니에요. 사진: 저작자 · 라이선스(파일 페이지 링크)".
+  - 상세 갤러리: Google·첨부 간사이·Commons 장소 사진이 **하나도 없을 때만** 대표 사진 1장, 캡션 "음식 대표 사진(이 가게 아님) · 저작자 · 라이선스".
+- 우선순위: 실제 가게 사진(첨부 간사이 패키지) > 음식 대표 사진 > 아이콘.
+- 미적용: 지도 검색 결과 카드(`Sheet.tsx` `PlaceCard`)는 원래 사진 없이 아이콘 타일만 쓰는 구조라 그대로 두었다(카드를 열면 상세 갤러리에 대표 사진).
+- 검증: `logic.test.ts` 'cuisinePhotoOf'(라벨·대체 규칙, 모든 항목 출처·라이선스·비 GFDL), E2E `place-detail-nearby` 대표 사진 로드·'대표 사진' 표기·Commons 링크.

@@ -119,3 +119,11 @@ sources: [src/lib/offlineCache.ts, src/store.ts, src/App.tsx, src/proxy.ts, src/
 - 함정: 실패한 SDK 는 같은 페이지에서 재인증하지 않는다 → 이 경우 "다시 시도" 는 `location.reload()`.
 - 근거: E2E `tests/e2e/map-auth-failure.spec.ts`(SDK 스텁, 실제 키 사용 안 함). 수정 전 실패·수정 후 통과 확인. 실제 할당량 초과 상태에서 브라우저로도 오류 카드 표시 확인.
 - 후속(같은 날): 좌표가 있으면 오류 카드 대신 대체 지도(OpenStreetMap)를 띄운다 → [지도 잠금 예외](map-architecture-lock.md).
+
+## 대체 지도에서 검색 결과 핀이 안 뜨던 문제 (2026-12-06)
+- 증상(사용자 스크린샷): Google 실패로 대체 지도(OSM)일 때 '카페' 칩 → 시트에 저장 장소 60곳, 지도에는 결과 핀 없음(일정 핀 주변만 보임).
+- 원인: `src/FallbackMap.tsx` 가 ① `onView` 를 한 번도 호출하지 않아 `Editor` 의 `view.current` 가 Google 실패 전/기본 영역에 머물렀고 검색이 화면과 다른 지역(미나미)을 조회 ② `focus` 를 무시하고 일정 핀에만 맞춰 결과 핀이 화면 밖에 그려짐.
+- 수정: Leaflet `moveend` 마다 `onView(viewOf(bounds, center, zoom))`(Google `idle` 과 같은 계약), `focus.key` 변경 시 Google 과 같은 줌 규칙(1점 15, 여러 점 fit·최대 16)으로 이동. 보호 파일(`GoogleMap.tsx`·`MapView.tsx`) 변경 없음, `map:check` 통과.
+- 루프 없음 근거: `Editor.onMapView` 는 영역을 저장하고 '이 지역 찾기' 버튼만 띄운다(자동 재검색 없음). 그래서 이동 → 영역 보고 → 검색 → 이동 순환이 생기지 않는다(dev-team 검토에서 4역할 중 3역할이 지적한 위험을 코드로 확인).
+- E2E `map-auth-failure.spec.ts` '대체 지도에서 카테고리 검색 결과 핀이 보이는 영역 안에 뜬다': Google 요청 abort → 칩 → 요청 영역 중앙에 3곳 스텁 → 결과 핀 3개가 대체 지도 박스 안. 수정 전 코드로는 검색 요청 0건으로 실패, 수정 후 desktop·mobile 통과.
+- 미적용: 대체 지도의 '내 위치' 표시(`me`)와 결과 묶음(cluster)은 여전히 Google 전용.

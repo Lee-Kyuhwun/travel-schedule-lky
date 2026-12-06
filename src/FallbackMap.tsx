@@ -12,8 +12,9 @@ import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import './FallbackMap.css'
 import { pinHtml, rpinHtml, stayHtml, type MapProps, type Pin } from './MapView'
+import { viewOf } from './logic'
 
-type Props = Pick<MapProps, 'pins' | 'results' | 'stays' | 'selectedId' | 'selectedResultId' | 'selectedStayId' | 'fitKey' | 'onPin' | 'onResult' | 'onStay'>
+type Props = Pick<MapProps, 'pins' | 'results' | 'stays' | 'selectedId' | 'selectedResultId' | 'selectedStayId' | 'fitKey' | 'focus' | 'onPin' | 'onResult' | 'onStay' | 'onView'>
 
 // 기존 핀 HTML 을 그대로 쓰는 마커 아이콘. 0×0 기준점에서 CSS(.pin-wrap > *)가 원을 좌표 중심에 맞춘다.
 const icon = (html: string) => L.divIcon({ html, className: 'pin-wrap', iconSize: [0, 0] })
@@ -35,10 +36,16 @@ export default function FallbackMap(props: Props) {
     }).addTo(m)
     map.current = m
     layer.current = L.layerGroup().addTo(m)
+    // Google 지도의 idle 과 같은 계약: 이동이 끝날 때마다 보이는 영역을 알린다. 부모는 저장만 하고
+    // '이 지역 찾기'·카테고리 검색 때 이 영역으로 DB 를 조회한다(자동 재검색 없음 → 이동↔검색 루프 없음).
+    m.on('moveend', () => {
+      const b = m.getBounds(), c = m.getCenter()
+      latest.current.onView(viewOf({ north: b.getNorth(), south: b.getSouth(), east: b.getEast(), west: b.getWest() }, { lat: c.lat, lng: c.lng }, m.getZoom()))
+    })
     return () => { m.remove(); map.current = null; layer.current = null }
   }, [])
 
-  const { pins, results, selectedId, selectedResultId, selectedStayId, fitKey } = props
+  const { pins, results, selectedId, selectedResultId, selectedStayId, fitKey, focus } = props
   const stays = props.stays
   // 마커·동선 다시 그리기
   useEffect(() => {
@@ -68,6 +75,15 @@ export default function FallbackMap(props: Props) {
     else m.fitBounds(L.latLngBounds(points), { paddingTopLeft: [40, 100], paddingBottomRight: [40, 56], maxZoom: 16 })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fitKey, pins.length, stays?.length])
+
+  // 텍스트 검색 등 부모의 이동 요청(focus.key 변경)이 오면 그 좌표들로 이동한다. Google 지도와 같은 줌 규칙.
+  useEffect(() => {
+    const m = map.current
+    const points = focus?.points.map(p => L.latLng(p.lat, p.lng)) ?? []
+    if (!m || !points.length) return
+    if (points.length === 1) m.setView(points[0], 15)
+    else m.fitBounds(L.latLngBounds(points), { paddingTopLeft: [40, 100], paddingBottomRight: [40, 56], maxZoom: 16 })
+  }, [focus?.key])
 
   return <div ref={el} className="map-fallback" role="region" aria-label="대체 지도(OpenStreetMap)" />
 }

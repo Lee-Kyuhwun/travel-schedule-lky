@@ -35,6 +35,31 @@ export function Button({ variant = 'default', size = 'md', block = false, classN
   return <button type={type} className={classes} {...rest} />
 }
 
+/**
+ * '더 보기' 버튼. 스크롤로 화면에 **들어오는 순간** 자동으로 눌려 다음 항목을 붙인다(무한 스크롤).
+ * 관찰자는 버튼이 있는 동안 하나만 두어, 붙인 뒤에도 버튼이 계속 보이면 다시 누르지 않는다
+ * (이미지 로딩 전 짧은 행 때문에 전체를 연쇄로 불러오던 문제 방지). 다시 스크롤해 들어오면 또 불러온다.
+ * 버튼 자체는 키보드·보조기기·IntersectionObserver 미지원 환경을 위해 그대로 남긴다.
+ */
+export function MoreButton({ onMore, disabled, className = 'btn', children }: {
+  onMore: () => void
+  disabled?: boolean
+  className?: string
+  children: ReactNode
+}) {
+  const ref = useRef<HTMLButtonElement>(null)
+  const latest = useRef(onMore)
+  latest.current = onMore
+  useEffect(() => {
+    const el = ref.current
+    if (disabled || !el || typeof IntersectionObserver === 'undefined') return
+    const io = new IntersectionObserver(([entry]) => { if (entry?.isIntersecting) latest.current() }, { rootMargin: '0px 0px 200px 0px' })
+    io.observe(el)
+    return () => io.disconnect()
+  }, [disabled])
+  return <button ref={ref} type="button" className={className} disabled={disabled} onClick={onMore}>{children}</button>
+}
+
 type IconButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   label: string
 }

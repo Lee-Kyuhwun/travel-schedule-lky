@@ -12,7 +12,7 @@ import { sharedRequest, type CacheEntry } from './lib/requestCache'
 import { getSupabase } from './lib/supabase/client'
 import type { Json } from './lib/database.types'
 import { uid, type AppState, type Trip } from './logic'
-import { Button, EmptyState, Modal, PlaceCard, PlaceList, SearchInput, Toast } from './ui'
+import { Button, EmptyState, MoreButton, Modal, PlaceCard, PlaceList, SearchInput, Toast } from './ui'
 
 type Product = { no: number; kr: string; jp: string; store: string; badge: string; group: string; price: string; desc: string; region: string[]; cat?: string; brand?: string; avail?: string; storage?: string; serve?: string; korea?: string; why?: string; pros?: string; cons?: string; src?: string }
 function isProduct(value: Json): value is Product & { [key: string]: Json | undefined } {
@@ -116,7 +116,7 @@ export function JapanShopping({ trip, update, onBack, onOpenShopping, convenienc
     {loadStatus === 'ready' && (results.length
       ? <PlaceList label="쇼핑 상품">{results.slice(0, embedded ? 4 : limit).map(p => <PlaceCard key={p.no} media={<img src={photoOf(p)} alt="" loading="lazy" />} title={p.kr} meta={`${p.badge} · ${p.price || '가격 미확인'}`} description={p.jp} onOpen={() => setDetail(p)} action={<Button onClick={() => add(p)} disabled={trip.shopping.some(x => x.text === p.kr)}>{trip.shopping.some(x => x.text === p.kr) ? '담음' : '사올 것 담기'}</Button>} />)}</PlaceList>
       : <EmptyState title={savedOnly ? '아직 담은 상품이 없어요.' : '조건에 맞는 상품이 없어요.'} description={savedOnly ? '마음에 드는 상품을 사올 것에 담아 보세요.' : undefined} />)}
-    {!embedded && limit < results.length && <Button onClick={() => setLimit(n => n + 30)}>더 보기</Button>}
+    {!embedded && limit < results.length && <MoreButton onMore={() => setLimit(n => n + 30)}>더 보기</MoreButton>}
     {detail && <Modal label={`${detail.kr} 상세`} onClose={() => setDetail(null)}>
       <div className="cv-photo cv-photo-lg"><img src={photoOf(detail)} alt={`${detail.kr} 상품 사진`} /></div>
       <h2>{detail.kr}</h2><p lang="ja">{detail.jp}</p><p>{detail.store} · {detail.price || '가격 미확인'}</p>

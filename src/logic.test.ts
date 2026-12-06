@@ -13,7 +13,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 // 테스트 대상 함수/타입 import (Java의 static import, type = 타입 전용 import)
 import {
-  addDays, catOfTypes, placeDisplayName, cityTravelResults, cuisineLabelOf, cuisineOf, dayCount, placeUrl, dirUrl, distance, fmtDist, legs, ratingLabel, resizeDays, moveItemsToDay, saveToVault, sortResults,
+  addDays, catOfTypes, placeDisplayName, cityTravelResults, cuisineLabelOf, cuisineOf, poiCuisineOf, dayCount, placeUrl, dirUrl, distance, fmtDist, legs, ratingLabel, resizeDays, moveItemsToDay, saveToVault, sortResults,
   freshIds, legacyShopTotal, stayDayIndexes, suggestOrder, tabelogLink, validateState, viewOf, isOpenNow, type AppState, type Item, type LatLng, type OpenPeriod, type PlaceInfo,
 } from './logic.ts'
 // 상세 이름 복사 목록 (클립보드 호출 없이 순수 함수만 테스트)
@@ -486,4 +486,16 @@ test('일차 색 7개는 서로 다르고 흰 번호 글자 대비 4.5:1 이상'
   const lum = (h: string) => { const c = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(v => v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2] }
   assert.equal(new Set(DAY_COLORS).size, DAY_COLORS.length)
   for (const c of DAY_COLORS) assert.ok(1.05 / (lum(c) + 0.05) >= 4.5, c)
+})
+
+test('poiCuisineOf: DB(OpenStreetMap) cuisine 값·상호명으로 음식 종류 아이콘·라벨을 정한다', () => {
+  assert.deepEqual(poiCuisineOf({ cuisine: 'chinese', name: '千日前 やすだや 本店' }), { cuisine: 'rice', cuisineLabel: '중식' })
+  // cuisine 이 비어도 상호명의 焼肉 로 읽는다
+  assert.deepEqual(poiCuisineOf({ name: '炭火焼肉肉八' }), { cuisine: 'bbq', cuisineLabel: '야키니쿠' })
+  // 넓은 값(japanese)보다 이름의 라멘이 구체적이다, 여러 값(;)도 읽는다
+  assert.deepEqual(poiCuisineOf({ cuisine: 'japanese', name: '一蘭 ラーメン' }), { cuisine: 'ramen', cuisineLabel: '라멘' })
+  assert.deepEqual(poiCuisineOf({ cuisine: 'ramen;japanese', name: 'a' }), { cuisine: 'ramen', cuisineLabel: '라멘' })
+  assert.equal(poiCuisineOf({ cuisine: 'beef_bowl', name: 'すき家' }).cuisineLabel, '규동')
+  // 확인할 수 없으면 아무것도 만들지 않는다
+  assert.deepEqual(poiCuisineOf({ name: '喫茶店' }), {})
 })

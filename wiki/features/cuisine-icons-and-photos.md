@@ -113,3 +113,11 @@ sources: [src/logic.ts, src/logic.test.ts, src/places.ts, src/Sheet.tsx, src/Exp
 - 출처 표기: 사진마다 작성자 이름을 파일 설명 페이지 링크로 걸고, 카드 아래에 `사진: Wikimedia Commons · <라이선스>` 를 표시한다. 응답은 1일 캐시한다.
 - 매칭되는 사진이 없으면 갤러리 영역을 렌더하지 않고 `Google 지도에서 사진 보기` 링크만 둔다(2026-11-28). **없는 사진을 만들어 보여주지 않는다.**
 - 2026-11-27 확인: 카니도라쿠 도톤보리 본점(34.6685, 135.5012)은 사진 1장(CC BY 3.0), 존재하지 않는 상호는 0장.
+
+## PINLOG DB 장소의 음식 종류 표시 (2026-12-06)
+- 문제: 상세 '이 근처 맛집·명소'와 지도 저장 장소 결과는 DB(OpenStreetMap) 장소라 사진이 거의 없고, 아이콘이 모두 포크·나이프라 무엇을 파는지 알 수 없었다.
+- `poiCuisineOf({ cuisine, name, native })`(`src/logic.ts`): OSM `cuisine` 값(`chinese`, `ramen;japanese`)을 `${값}_restaurant` 로 바꿔 기존 Google 타입 표(`cuisineLabelOf`)를 재사용하고, 상호명·OSM 값에 이름 규칙(焼肉→야키니쿠, `beef_bowl`→규동 등)을 적용. 아이콘은 `cuisineOf` 결과가 넓은 '밥그릇'이면 이름 라벨(라멘·스시·야키니쿠 등)로 구체화.
+- 표시: `src/PlaceDetail.tsx` 근처 카드 썸네일 아이콘·라벨(사진이 있으면 사진 우선), 카드에서 연 상세(`cuisine`/`cuisineLabel` 전달), `src/Editor.tsx` `savedPlaceInfos`(지도 저장 장소 결과 카드 아이콘·`pcard-cuisine`).
+- 예: 千日前 やすだや(chinese) → 밥그릇 · 중식, 炭火焼肉肉八(cuisine 없음) → 고기구이 · 야키니쿠. 로컬 DB 오사카에는 `cuisine` 없는 음식점이 많아(전체 8,978행이 null) 이름에도 단서가 없으면 기존처럼 '음식점'.
+- 대표 사진(음식 종류별 스톡 사진)은 넣지 않았다: 실제 가게 사진으로 오해될 수 있고 라이선스 표기가 필요하다. 외부 호출 0회.
+- 테스트: `logic.test.ts` 'poiCuisineOf'.

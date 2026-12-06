@@ -24,7 +24,7 @@ import { daysSince, openingLabel, rankDiscovery } from './trend'
 import { loadAwardPage, loadDiscoveryPage, toSpot, type DiscoveryFeedData, type DiscoveryPage } from './lib/discovery'
 import type { AwardFacet, DiscoveryCategory, DiscoveryItem } from './discoveryBuild'
 import { AWARD_FILTERS, awardReason, awardSourceUrl, awardsOfSources, type AwardFilter } from './awards'
-import { EmptyState, FilterChip, SearchInput } from './ui'
+import { EmptyState, FilterChip, MoreButton, SearchInput } from './ui'
 
 type Rating = (s: Spot) => { value: number; count: number; checkedAt?: string } | undefined
 export type PlaceActions = {
@@ -224,7 +224,7 @@ export function DiscoveryShelf({ id, title, criteria, basis, layout, preview = 3
       <div id={body} className={'discover-items discover-' + (open && layout === 'rail' ? 'grid' : layout)}>
         {children.slice(0, shown)}
       </div>
-      {open && children.length > shown && <button type="button" className="discover-more" onClick={() => setShown(n => n + PAGE)}>더 보기 ({shown}/{children.length})</button>}
+      {open && children.length > shown && <MoreButton className="discover-more" onMore={() => setShown(n => n + PAGE)}>더 보기 ({shown}/{children.length})</MoreButton>}
     </section>
   )
 }
@@ -605,14 +605,14 @@ function CurationTabs({ tabs, previews, attribution, cityId, feed, actions, rati
           </button>
         )}
         {open && entries.length > shown && (
-          <button type="button" className="discover-more" onClick={() => setShown(value => value + PAGE)}>
+          <MoreButton className="discover-more" onMore={() => setShown(value => value + PAGE)}>
             더 보기 ({shown}/{entries.length})
-          </button>
+          </MoreButton>
         )}
         {open && nextCursor && entries.length <= shown && (
-          <button type="button" className="discover-more" disabled={loading === tab.id || awardLoading} onClick={() => void more()}>
+          <MoreButton className="discover-more" disabled={loading === tab.id || awardLoading} onMore={() => void more()}>
             {loading === tab.id || awardLoading ? '불러오는 중…' : '검증된 다음 20곳 불러오기'}
-          </button>
+          </MoreButton>
         )}
         {open && total > entries.length && !nextCursor && (
           <p className="discover-tab-note">검증 {total}곳 중 {entries.length}곳을 표시합니다.</p>

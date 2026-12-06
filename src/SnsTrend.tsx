@@ -122,7 +122,7 @@ export function SnsTrendSection({ cityName, feed, actions, today, dayLabel, open
       <header className="sns-head">
         <p className="discover-kicker">SNS NOW</p>
         <h2 id="sns-trend-title">지금 SNS에서 뜨는 곳</h2>
-        <p className="sns-deck">Instagram·TikTok·YouTube·블로그 원본 링크와 확인 날짜가 있는 곳만 모았어요. 일본 현지 매체의 최근 소개도 함께 표시합니다.</p>
+        <p className="sns-deck">Instagram·TikTok·YouTube·블로그 원본 링크가 있는 곳을 모았어요. 날짜가 확인된 곳은 기간으로 좁힐 수 있어요. 일본 현지 매체의 최근 소개도 함께 표시합니다.</p>
         <p className="sns-basis"><b>{basis}</b>{range === 'all' ? '' : ` · 최근 ${range}일 게시·확인`}{dayLabel ? ` · ${dayLabel}에 추가` : ''}</p>
       </header>
 

@@ -47,7 +47,7 @@ import { JapanThemes } from './JapanThemes'
 import { broadcastSpotsOf } from './broadcastGuide'
 import { AreaCourseGuide } from './AreaCourseGuide'
 import type { ConviniBrand, ConviniTheme } from './convini'
-import { BottomNavigation, Button, EmptyState, Modal as UiModal, SectionTitle, Toast } from './ui'
+import { BottomNavigation, Button, EmptyState, Modal as UiModal, MoreButton, SectionTitle, Toast } from './ui'
 import { AIRPORT_GROUPS, ENDED_PASS_NOTE, KANSAI_PASSES, TRANSIT_MODES, TRANSPORT_CHECKED_AT, TRANSPORT_INTRO } from './transport'
 import { freshnessSuffix } from './freshness'
 import { TripStatusPanel } from './TripStatusPanel'
@@ -762,9 +762,9 @@ function Section({ title, note, layout = 'row', children }: { title: string; not
       } />
       <div className={'th-' + mode}>{shown}</div>
       {layout === 'list' && all && children.length > limit && (
-        <button type="button" className="btn th-more" onClick={() => setLimit(n => n + LIST_PAGE)}>
+        <MoreButton className="btn th-more" onMore={() => setLimit(n => n + LIST_PAGE)}>
           더 보기 ({Math.min(limit, children.length)}/{children.length})
-        </button>
+        </MoreButton>
       )}
     </section>
   )
@@ -1025,7 +1025,7 @@ function LiveSection({ live, date, saved, onOpen, onRetry, cityPick }: {
         </ul>
       )}
       {live.hp === 'error' && <p className="hint">Hot Pepper 정보를 불러오지 못해 Google 결과만 보여요.</p>}
-      {ordered.length > page && <button type="button" className="btn th-more" onClick={() => setPage(n => n + LIVE_PAGE_SIZE)}>더 보기 ({shown.length}/{ordered.length})</button>}
+      {ordered.length > page && <MoreButton className="btn th-more" onMore={() => setPage(n => n + LIVE_PAGE_SIZE)}>더 보기 ({shown.length}/{ordered.length})</MoreButton>}
       {hpShown && <HpCredit photo={live.items.some(m => m.hp?.photo)} />}
     </section>
   )

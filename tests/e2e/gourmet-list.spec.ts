@@ -33,7 +33,8 @@ test('맛집 탭은 PINLOG 추천 대신 도시·지역·정렬 필터가 있는
   const kyoto = page.getByRole('region', { name: '교토 맛집 목록' })
   await expect(kyoto.getByText('171곳 · 타베로그 기준')).toBeVisible()
   await expect(kyoto.getByRole('group', { name: '지역' }).getByRole('button', { name: '전체' })).toHaveAttribute('aria-pressed', 'true')
-  await kyoto.getByRole('button', { name: '더 보기 (20/171)' }).click()
+  // 더 보기는 스크롤로 버튼이 보이면 자동으로 붙는다(누르지 않음).
+  await kyoto.getByRole('button', { name: /더 보기 \(\d+\/171\)/ }).scrollIntoViewIfNeeded()
   await expect(kyoto.locator('[data-gourmet-row]')).toHaveCount(40)
   await expect(kyoto.getByText(/&lt;|&gt;|&#39;/)).toHaveCount(0)
 

@@ -12,9 +12,9 @@
 // 지도 카드·보관함·여행 탐색에서 같은 모양을 쓰도록 한 곳에 모았다.
 // 사진은 Google Places 사진 URL 을 그대로 쓰고(저장하지 않음), 출처(작성자)를 사진마다 표기한다.
 import { useEffect, useRef, useState } from 'react'
-import { catOf, placeUrl, ratingLabel, tabelogLink, type PlaceInfo } from './logic'
-import { CAT_ICON, I, Icon } from './Cover'
-import { SectionTitle } from './ui'
+import { catOf, placeUrl, poiCuisineOf, ratingLabel, tabelogLink, type PlaceInfo } from './logic'
+import { I, Icon, iconOf } from './Cover'
+import { MoreButton, SectionTitle } from './ui'
 import { findKansaiPhoto, loadKansaiPhotos, photoCredit, type KansaiPhoto } from './kansaiPhotos'
 import { nativeOf, placeQuotaDead, retryDetail, useDetail, PLACE_QUOTA_MESSAGE } from './places'
 import { useCommonsPhotos } from './photos'
@@ -355,24 +355,24 @@ export function PlaceDetail({ place: p, alias, saved, onToggleSave, onClose, add
               {(picksAll ? picks : picks.slice(0, 6)).map(a => {
                 const food = practicalKindOf(a.kind) === 'food'
                 const cat = food ? (a.kind === 'cafe' ? 'cafe' : 'restaurant') : 'sight'
+                // 사진이 없어도 무엇을 파는지 보이게: DB cuisine·상호명 → 음식 종류 아이콘·라벨
+                const dish = food ? poiCuisineOf(a) : {}
                 return (
                   <li key={a.key}>
                     <button type="button" className="pd-pick-card" aria-label={`${a.name} 상세 보기`}
                       onClick={() => setSub({ id: 'pinlog-' + a.key, name: a.name, address: a.address ?? a.area ?? '', lat: a.lat, lng: a.lng, cat, source: 'google',
-                        country: p.country, area: a.area, minimal: true, nativeName: a.native, priceLabel: a.price, openingHours: a.openingHours, sourceLabel: a.sourceLabel, sourceUrl: a.sourceUrl })}>
-                      <PickThumb url={kIdx ? findKansaiPhoto(kIdx, { names: [a.name, a.native], lat: a.lat, lng: a.lng })?.u : undefined} icon={CAT_ICON[cat]} />
+                        country: p.country, area: a.area, minimal: true, ...dish, nativeName: a.native, priceLabel: a.price, openingHours: a.openingHours, sourceLabel: a.sourceLabel, sourceUrl: a.sourceUrl })}>
+                      <PickThumb url={kIdx ? findKansaiPhoto(kIdx, { names: [a.name, a.native], lat: a.lat, lng: a.lng })?.u : undefined} icon={iconOf({ cat, cuisine: dish.cuisine })} />
                       <b>{a.name}</b>
-                      <span>{[food ? (a.tag ?? a.cuisine ?? '음식점') : (a.tag ?? '관광명소'), formatDistance(a.distanceM)].filter(Boolean).join(' · ')}</span>
+                      <span>{[food ? (dish.cuisineLabel ?? a.tag ?? '음식점') : (a.tag ?? '관광명소'), formatDistance(a.distanceM)].filter(Boolean).join(' · ')}</span>
                     </button>
                   </li>
                 )
               })}
             </ul>
-            {picks.length > 6 && (
-              <button type="button" className="btn pd-picks-more" aria-expanded={picksAll} onClick={() => setPicksAll(v => !v)}>
-                {picksAll ? '접기' : `더보기 (${picks.length - 6})`}
-              </button>
-            )}
+            {/* 펼치기는 스크롤로 자동, 접기는 직접 누른다 */}
+            {picks.length > 6 && !picksAll && <MoreButton className="btn pd-picks-more" onMore={() => setPicksAll(true)}>{`더보기 (${picks.length - 6})`}</MoreButton>}
+            {picks.length > 6 && picksAll && <button type="button" className="btn pd-picks-more" onClick={() => setPicksAll(false)}>접기</button>}
           </>
         )}
       </section>

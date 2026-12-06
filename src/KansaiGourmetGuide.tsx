@@ -5,7 +5,7 @@ import { filterGourmet, gourmetForTab, GOURMET_TABS, isGourmetRestaurant, type G
 import { Icon, iconOf } from './Cover'
 import { getSupabase } from './lib/supabase/client'
 import { sharedRequest, type CacheEntry } from './lib/requestCache'
-import { Button, FilterChip, SearchInput, SectionTitle } from './ui'
+import { Button, FilterChip, MoreButton, SearchInput, SectionTitle } from './ui'
 
 /** 맛집 카드: 다른 NOW·맛집 선반과 같은 가로 캐러셀 카드. 긴 영업 정보는 카드 안에서 펼친다. */
 function GourmetCard({ place, onSearch }: { place: GourmetRestaurant; onSearch: (name: string, label: string) => void }) {
@@ -118,8 +118,9 @@ export function GourmetTabs({ city, cityName, korean, onSearch }: { city: string
           : status === 'loading' ? <p role="status">맛집을 불러오는 중…</p>
           : items.length ? <div className="discover-items discover-rail">{items.slice(0, limit).map(place => <GourmetCard key={place.id} place={place} onSearch={onSearch} />)}</div>
           : <p className="discover-tab-note">이 기준에 해당하는 가게가 자료에 없어요.</p>}
+        {/* 가로 레일은 버튼이 늘 화면에 남아 자동 불러오기가 끝없이 돌므로 수동 버튼 */}
         {tab.id !== 'all' && tab.id !== 'korean' && limit < items.length && (
-          <button type="button" className="discover-more" onClick={() => setLimit(limit + 20)}>더 보기 ({limit}/{items.length})</button>
+          <button type="button" className="discover-more" onClick={() => setLimit(n => n + 20)}>더 보기 ({limit}/{items.length})</button>
         )}
       </div>
     </section>
@@ -148,7 +149,7 @@ export function KansaiGourmetGuide({ city, initialCategory = '', onSearch }: {
       </div>
       <p role="status">{list.length}곳</p>
       {list.length ? <div className="discover-items discover-rail">{list.slice(0, limit).map(place => <GourmetCard key={place.id} place={place} onSearch={onSearch} />)}</div> : <p>일치하는 가게가 없어요.</p>}
-      {limit < list.length && <Button onClick={() => setLimit(limit + 20)}>더 보기 ({Math.min(limit, list.length)}/{list.length})</Button>}
+      {limit < list.length && <MoreButton onMore={() => setLimit(n => n + 20)}>더 보기 ({Math.min(limit, list.length)}/{list.length})</MoreButton>}
       </>}
     </>
   )
@@ -198,7 +199,7 @@ export function GourmetList({ city: initialCity, onSearch }: { city: string; onS
       {status !== 'loading' && list.length > 0 && <ul className="th-rows">
         {list.slice(0, limit).map(place => <GourmetRow key={place.id} place={place} onOpen={() => onSearch(place.nameJp, place.nameKr)} />)}
       </ul>}
-      {limit < list.length && <Button className="th-more" onClick={() => setLimit(limit + PAGE)}>더 보기 ({limit}/{list.length})</Button>}
+      {limit < list.length && <MoreButton className="btn th-more" onMore={() => setLimit(n => n + PAGE)}>더 보기 ({limit}/{list.length})</MoreButton>}
     </section>
   )
 }

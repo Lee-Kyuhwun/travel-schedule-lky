@@ -18,7 +18,6 @@
 
 import type { CityId } from './discoveryOsm.ts'
 import { isAdEvidence, type EvidenceRow, type PlaceRow } from './discoveryBuild.ts'
-import { isCurrentEvidence } from './freshness.ts'
 
 export type SocialPlatform = 'youtube' | 'instagram' | 'tiktok' | 'naver_blog' | 'reddit' | 'x' | 'facebook' | 'web'
 
@@ -498,7 +497,8 @@ export function snsTrendSignals(
     const age = date ? daysSince(date, today) : NaN
     return Number.isNaN(age) ? [] : [age]
   }).filter(age => age >= 0 && age <= 120)
-  const eligible = organic.length > 0 && ages.length > 0
+  // 최근 날짜는 점수(최근성)에만 쓰고, 노출 조건은 광고가 아닌 원본 글이 있는지만 본다.
+  const eligible = organic.length > 0
   const adShare = rows.length ? rows.filter(isAdEvidence).length / rows.length : 0
 
   if (ages.length) {
@@ -626,7 +626,10 @@ export function buildSnsTrendFeed(input: {
   const byKey = new Map(places.map(place => [place.place_key, place]))
   // SNS 근거도 공통 만료 정책을 먼저 적용한다. 수집 실패로 남은 오래된 행은
   // 삭제하지 않지만 현재 트렌드 카드로 내보내지 않는다.
-  const currentEvidence = input.evidence.filter(row => isCurrentEvidence(row, today))
+  // 날짜가 없거나 오래돼도 원본 링크가 있으면 보여 준다(2026-12-06 사용자 결정). 날짜는 기간 칩·점수에만 쓴다.
+  // 단 YouTube Data API 로 받은 행(external_id)은 개발자 정책(30일 안에 갱신·삭제)상 확인 30일이 지나면 뺀다.
+  const currentEvidence = input.evidence.filter(row =>
+    !(platformOfRow(row) === 'youtube' && row.external_id && daysSince(row.checked_at, today) > 30))
   const byPlace = new Map<string, EvidenceRow[]>()
   for (const row of currentEvidence) {
     if (!byKey.has(row.place_key)) continue
@@ -643,7 +646,8 @@ export function buildSnsTrendFeed(input: {
     const valid = dedupeEvidence(rows).filter(row => {
       const date = evidenceDate(row)
       const age = date ? daysSince(date, today) : NaN
-      return age >= 0 && age <= 120 && !isAdEvidence(row)
+      // 날짜 없음(NaN)·오래된 글은 허용, 미래 날짜(잘못 읽은 날짜)와 광고만 뺀다.
+      return !(age < 0) && !isAdEvidence(row)
     })
     if (!valid.length) continue
     const socialRows = valid.filter(row => {
@@ -670,7 +674,7 @@ export function buildSnsTrendFeed(input: {
       const platform = platformOfRow(first)
       const topics = topicsOf(place, familyRows, family, signals, today)
       const reason = family === 'social'
-        ? `${PLATFORM_LABELS[platform]} 원본 ${familyRows.length}건 · 최근 ${newest}일 전`
+        ? `${PLATFORM_LABELS[platform]} 원본 ${familyRows.length}건${newest === 999 ? '' : ` · 최근 ${newest}일 전`}`
         : first.source_kind === 'award'
           ? `${first.publisher} 선정 · ${first.checked_at} 확인`
           : first.published_at

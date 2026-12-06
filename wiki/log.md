@@ -1085,3 +1085,12 @@ append-only. 항상 맨 아래에 추가한다. 형식은 [SCHEMA](SCHEMA.md#log
 
 ## [2026-12-06] ingest | 지도 '이 지역 찾기'를 저장 장소(DB)로
 - 카테고리·'이 지역 찾기'가 Google Places 대신 `/api/v1/nearby-pois?cat=`(discovery_places)만 조회. `src/Editor.tsx`, `src/Sheet.tsx`, `src/lib/nearbyAlternatives.ts`, `src/app/api/v1/nearby-pois/route.ts`. E2E `map-saved-nearby.spec.ts`, `map-google.spec.ts` 조정. [지도 장소 카드·검색](features/map-place-card-and-search.md).
+
+## [2026-12-06] ingest | DB 장소 음식 종류 아이콘·라벨
+- 사진 없는 근처 맛집·저장 장소 결과에 OSM cuisine·상호명 기반 아이콘·한국어 라벨(`poiCuisineOf`). `src/logic.ts`, `src/PlaceDetail.tsx`, `src/Editor.tsx`, `src/logic.test.ts`. [음식 종류 아이콘](features/cuisine-icons-and-photos.md).
+
+## [2026-12-06] ingest | SNS NOW 날짜 조건 완화
+- 원본 링크만 있으면 날짜 없음·120일 경과도 노출, YouTube API 행은 확인 30일 규칙 유지. `src/discoverySocial.ts`, `src/app/api/v1/discovery/route.ts`, `src/SnsTrend.tsx`, `src/discoverySocial.test.ts`. 운영 1곳 원인은 미확인. [SNS 트렌드](concepts/sns-trend-discovery.md).
+
+## [2026-12-06] ingest | 더 보기 자동 불러오기
+- 공통 `MoreButton`(`src/ui/index.tsx`)으로 페이지 '더 보기'를 스크롤 시 자동 실행. [더 보기 자동 불러오기](concepts/auto-load-more.md).

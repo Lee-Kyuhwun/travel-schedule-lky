@@ -38,7 +38,7 @@
 - [가게 설명 한국어화](features/korean-translation.md) — 번역 라우트(gtx → MyMemory ja|ko), 정적 사전, OSM만 Supabase 캐시·Google/Hot Pepper는 메모리, 실패 시 숨김 (2026-11-29)
 - [숙소 여러 일차 표시](features/stay-multi-day.md) — `day_indexes` 다중 선택, 체크인~체크아웃 자동 선택, 일차별 숙소 줄, 지도 침대 마커 상시 표시 (20261127120000, 2026-11-29)
 - [장소 상세 카드와 사진 갤러리](features/place-detail-and-gallery.md) — 2026-12-05 첨부 간사이 사진 1,087장 표시(사용자 결정: 개인 저장용 가능), 2026-12-05 NOL 상세 순서(평점|지역·사진 1/N·`이 근처 맛집·명소` DB 가까운 순 6곳·기본정보·리뷰 펼침) 적용, 스와이프 갤러리·출처 표기·저장/일정/길찾기·이름/현지 원문 복사, 9곳 공식 실용 정보(영업시간·휴무·예약·결제·혼밥·메뉴·입장료·역)와 버튼을 눌렀을 때만 DB에서 찾는 주변 대체 장소, Google 0회 검증 (src/PlaceDetail.tsx, src/placePractical.ts, src/lib/nearbyAlternatives.ts, 2026-12-01)
-- [음식 종류별 아이콘·한글 라벨·대체 사진](features/cuisine-icons-and-photos.md) — Google `types` 기반 한국어 세부 라벨(추가 API 0회)·12종 아이콘·이름 보조 규칙·필터 검토, Google 사진 없으면 Wikimedia Commons (2026-11-28), DB 장소 `poiCuisineOf`(OSM cuisine·상호명) (2026-12-06)
+- [음식 종류별 아이콘·한글 라벨·대체 사진](features/cuisine-icons-and-photos.md) — Google `types` 기반 한국어 세부 라벨(추가 API 0회)·12종 아이콘·이름 보조 규칙·필터 검토, Google 사진 없으면 Wikimedia Commons (2026-11-28), DB 장소 `poiCuisineOf`(OSM cuisine·상호명) (2026-12-06), 음식 종류 대표 사진 44장(Commons, '대표 사진' 표기·CC 출처) (2026-12-06)
 - [보관함과 지도 연동](features/vault-map.md) — 카테고리 마커·필터·클러스터·선택 동기화, L2 좌표 폴백·카테고리 변경 카메라 유지, ≥840px 필터·목록/지도 2단 (#/vault) (2026-11-28)
 - [여행 탐색 홈과 도시 상세](features/explore-home.md) — 실사진 도시 카드·계절 추천·홈 인기 명소/맛집, 도시 검색 평점·평가 수 필터와 오사카 3권역 조회 (#/explore)
 - [지역별 여행 가이드와 테마 추천 코스](features/area-guides-and-courses.md) — 여행 홈 `지역·코스` 카테고리, 오사카 6·교토 6·나라 5개 지역의 성격·목적·관광지·먹거리·쇼핑·주요 역·연계 지역, 기존 `SPOTS` key 8개 테마 코스(대표 관광·쇼핑·먹거리·전통 거리·말차·나라 당일치기·빈티지), 장소별 체크 선택→일차 지정→기존 일정 뒤에 추가, 이미 있는 장소 제외·덮어쓰기 없음, 이동 시간 추정 표기·체류시간 조건 없음, 우지 카탈로그 공백 유지, unit 5·281/281·18 routes·1280/390px 넘침 0 (2026-12-01)

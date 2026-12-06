@@ -1094,3 +1094,9 @@ append-only. 항상 맨 아래에 추가한다. 형식은 [SCHEMA](SCHEMA.md#log
 
 ## [2026-12-06] ingest | 더 보기 자동 불러오기
 - 공통 `MoreButton`(`src/ui/index.tsx`)으로 페이지 '더 보기'를 스크롤 시 자동 실행. [더 보기 자동 불러오기](concepts/auto-load-more.md).
+
+## [2026-12-06] ingest | 음식 종류 대표 사진
+- 사진 없는 근처 맛집·상세에 음식 종류별 Commons 대표 사진(330px 핫링크), '대표 사진'·실제 가게 아님 표기와 저작자·라이선스. `src/cuisinePhotos.ts`, `src/PlaceDetail.tsx`, `src/logic.test.ts`, `tests/e2e/place-detail-nearby.spec.ts`. [음식 종류 아이콘·사진](features/cuisine-icons-and-photos.md).
+
+## [2026-12-06] ingest | 대체 지도 검색 결과 핀 표시
+- `src/FallbackMap.tsx` 가 이동마다 `onView`, `focus` 이동 처리. dev-team(PM·Architect·Developer·QA) 검토 반영. E2E `map-auth-failure.spec.ts` 추가. [오프라인·장애 UX](concepts/offline-and-failure-ux.md).

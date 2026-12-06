@@ -16,6 +16,7 @@ import { catOf, placeUrl, poiCuisineOf, ratingLabel, tabelogLink, type PlaceInfo
 import { I, Icon, iconOf } from './Cover'
 import { MoreButton, SectionTitle } from './ui'
 import { findKansaiPhoto, loadKansaiPhotos, photoCredit, type KansaiPhoto } from './kansaiPhotos'
+import { cuisinePhotoCredit, cuisinePhotoOf, type CuisinePhoto } from './cuisinePhotos'
 import { nativeOf, placeQuotaDead, retryDetail, useDetail, PLACE_QUOTA_MESSAGE } from './places'
 import { useCommonsPhotos } from './photos'
 import { useKoText } from './translate'
@@ -59,10 +60,11 @@ const directionsUrl = (p: PlaceInfo) => p.id.startsWith('pinlog-')
 const brokenPhotos = new Set<string>()
 
 /** 근처 추천 썸네일: 첨부 사진이 있으면 48px 사진, 없거나 깨지면 아이콘 타일 */
-function PickThumb({ url, icon }: { url?: string; icon: string }) {
+function PickThumb({ url, icon, sample, label }: { url?: string; icon: string; sample?: boolean; label?: string }) {
   const [bad, setBad] = useState(false)
+  // 대표 사진은 카드 글에도 '대표 사진'이 있지만, 화면 낭독기에도 실제 가게 사진이 아님을 알린다.
   return url && !bad && !brokenPhotos.has(url)
-    ? <img className="pd-pick-tile" src={url} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => { brokenPhotos.add(url); setBad(true) }} />
+    ? <img className="pd-pick-tile" src={url} alt={sample ? `${label ?? '음식'} 대표 사진(실제 가게 사진 아님)` : ''} loading="lazy" referrerPolicy="no-referrer" onError={() => { brokenPhotos.add(url); setBad(true) }} />
     : <span className="pd-pick-tile"><Icon d={icon} size={22} /></span>
 }
 
@@ -130,10 +132,13 @@ export function PlaceDetail({ place: p, alias, saved, onToggleSave, onClose, add
   const commons = useCommonsPhotos(p, native, rd ? googlePhotos.length === 0 : rich === 'error' || p.minimal === true)
   // 갤러리 후보: Google 우선, 없으면 Commons. 두 소스를 같은 모양으로 맞춘다.
   // 갤러리 후보: Google 우선, 없으면 첨부 사진 → Commons 순서.
-  const shots: { url: string; credit?: string; page?: string; license?: string }[] = googlePhotos.length
+  const found: { url: string; credit?: string; page?: string; license?: string; sample?: true }[] = googlePhotos.length
     ? googlePhotos.map(ph => ({ url: ph.url, credit: ph.credit }))
     : [...(kp ? [{ url: kp.u, credit: photoCredit(kp) }] : []),
       ...(commons ?? []).map(ph => ({ url: ph.url, credit: ph.credit, page: ph.page, license: ph.license }))]
+  // 가게 사진이 하나도 없으면 음식 종류 대표 사진(예시). 실제 가게가 아니라고 캡션·대체 텍스트에 밝힌다.
+  const sample = found.length ? undefined : cuisinePhotoOf(p)
+  const shots = sample ? [{ url: sample.url, credit: `음식 대표 사진(이 가게 아님) · ${sample.credit}`, page: sample.page, license: sample.license, sample: true as const }] : found
   // 이 카드에서 로딩이 실패한 URL (모듈 Set 과 별개로 화면을 다시 그리기 위한 상태)
   const [broken, setBroken] = useState<string[]>([])
   // 다른 장소로 바뀌면 카드 단위 목록만 비운다 (앱 전체 brokenPhotos 는 유지)
@@ -154,6 +159,15 @@ export function PlaceDetail({ place: p, alias, saved, onToggleSave, onClose, add
   const [picks, setPicks] = useState<NearbyAlternative[] | 'loading' | 'error' | 'login'>('loading')
   const [picksAll, setPicksAll] = useState(false)
   const [picksTry, setPicksTry] = useState(0)
+  // 근처 음식점 카드의 대표 사진(가게 사진이 없을 때만). 출처는 목록 아래에 모아 표시한다.
+  const sampleOf = (key: string): CuisinePhoto | undefined => {
+    const a = Array.isArray(picks) ? picks.find(x => x.key === key) : undefined
+    return a && practicalKindOf(a.kind) === 'food' ? cuisinePhotoOf(poiCuisineOf(a)) : undefined
+  }
+  const realOf = (a: NearbyAlternative) => kIdx ? findKansaiPhoto(kIdx, { names: [a.name, a.native], lat: a.lat, lng: a.lng })?.u : undefined
+  const pickSamples = Array.isArray(picks)
+    ? [...new Set((picksAll ? picks : picks.slice(0, 6)).filter(a => !realOf(a)).flatMap(a => sampleOf(a.key) ?? []))]
+    : []
   const [sub, setSub] = useState<PlaceInfo | null>(null)
   useEffect(() => {
     const request = new AbortController()
@@ -257,7 +271,7 @@ export function PlaceDetail({ place: p, alias, saved, onToggleSave, onClose, add
           {usable.map((ph, i) => (
             <figure key={ph.url} className="pd-photo">
               {/* 지연 로딩: 화면 밖 사진은 스크롤할 때 받아온다 */}
-              <img src={ph.url} alt={`${title} 사진 ${i + 1}`} loading="lazy" decoding="async" referrerPolicy="no-referrer"
+              <img src={ph.url} alt={ph.sample ? `${p.cuisineLabel ?? '음식'} 대표 사진(실제 가게 사진 아님)` : `${title} 사진 ${i + 1}`} loading="lazy" decoding="async" referrerPolicy="no-referrer"
                 // 실패한 URL 은 목록에서 빼고, 앱 전체 Set 에 기록해 다음에는 요청하지 않는다
                 onError={() => { brokenPhotos.add(ph.url); setBroken(b => (b.includes(ph.url) ? b : [...b, ph.url])) }} />
               {/* 사진 제공자 표기: Google 은 작성자, Commons 는 파일 페이지로 연결 */}
@@ -274,7 +288,9 @@ export function PlaceDetail({ place: p, alias, saved, onToggleSave, onClose, add
         </div>
       )}
       {/* 사진 출처 고지: 실제로 그린 사진이 있을 때만 */}
-      {usable.length > 0 && (googlePhotos.length ? (
+      {usable.length > 0 && (sample ? (
+        <p className="pd-credit">음식 종류를 보여 주는 대표 사진이며 이 가게의 사진이 아니에요. 사진: <a href={sample.page} target="_blank" rel="noreferrer">Wikimedia Commons</a></p>
+      ) : googlePhotos.length ? (
         <p className="pd-credit">사진: Google 지도 사용자 제공</p>
       ) : kp && !commons?.length ? (
         <p className="pd-credit">{photoCredit(kp)} · 링크 만료 가능</p>
@@ -357,19 +373,29 @@ export function PlaceDetail({ place: p, alias, saved, onToggleSave, onClose, add
                 const cat = food ? (a.kind === 'cafe' ? 'cafe' : 'restaurant') : 'sight'
                 // 사진이 없어도 무엇을 파는지 보이게: DB cuisine·상호명 → 음식 종류 아이콘·라벨
                 const dish = food ? poiCuisineOf(a) : {}
+                // 실제 가게 사진(첨부 간사이 패키지)이 우선, 없으면 음식 대표 사진(예시)
+                const real = realOf(a)
                 return (
                   <li key={a.key}>
                     <button type="button" className="pd-pick-card" aria-label={`${a.name} 상세 보기`}
                       onClick={() => setSub({ id: 'pinlog-' + a.key, name: a.name, address: a.address ?? a.area ?? '', lat: a.lat, lng: a.lng, cat, source: 'google',
                         country: p.country, area: a.area, minimal: true, ...dish, nativeName: a.native, priceLabel: a.price, openingHours: a.openingHours, sourceLabel: a.sourceLabel, sourceUrl: a.sourceUrl })}>
-                      <PickThumb url={kIdx ? findKansaiPhoto(kIdx, { names: [a.name, a.native], lat: a.lat, lng: a.lng })?.u : undefined} icon={iconOf({ cat, cuisine: dish.cuisine })} />
+                      <PickThumb url={real ?? sampleOf(a.key)?.url} sample={!real && !!sampleOf(a.key)} label={dish.cuisineLabel} icon={iconOf({ cat, cuisine: dish.cuisine })} />
                       <b>{a.name}</b>
-                      <span>{[food ? (dish.cuisineLabel ?? a.tag ?? '음식점') : (a.tag ?? '관광명소'), formatDistance(a.distanceM)].filter(Boolean).join(' · ')}</span>
+                      <span>{[food ? [dish.cuisineLabel ?? a.tag ?? '음식점', !real && sampleOf(a.key) ? '대표 사진' : ''].filter(Boolean).join(' · ') : (a.tag ?? '관광명소'), formatDistance(a.distanceM)].filter(Boolean).join(' · ')}</span>
                     </button>
                   </li>
                 )
               })}
             </ul>
+            {/* 대표 사진 출처(CC 라이선스 표기). 실제 가게 사진이 아님을 함께 밝힌다. */}
+            {pickSamples.length > 0 && (
+              <p className="pd-credit">
+                &lsquo;대표 사진&rsquo;은 음식 종류를 보여 주는 예시로 이 가게의 사진이 아니에요. 사진: {pickSamples.map((ph, i) => (
+                  <span key={ph.url}>{i ? ', ' : ''}<a href={ph.page} target="_blank" rel="noreferrer">{cuisinePhotoCredit(ph)}</a></span>
+                ))} (Wikimedia Commons)
+              </p>
+            )}
             {/* 펼치기는 스크롤로 자동, 접기는 직접 누른다 */}
             {picks.length > 6 && !picksAll && <MoreButton className="btn pd-picks-more" onMore={() => setPicksAll(true)}>{`더보기 (${picks.length - 6})`}</MoreButton>}
             {picks.length > 6 && picksAll && <button type="button" className="btn pd-picks-more" onClick={() => setPicksAll(false)}>접기</button>}

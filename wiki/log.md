@@ -1067,3 +1067,9 @@ append-only. 항상 맨 아래에 추가한다. 형식은 [SCHEMA](SCHEMA.md#log
 ## [2026-12-06] ingest | 첫 로그인·재방문 로딩 개선 적용과 운영 빌드 측정
 - 운영 빌드(CPU 4배·왕복 150ms·10Mbps, 7회 중앙값): 첫 로그인 1,528→1,045ms, 재방문 995→494ms. 측정 스크립트 `npm run bench:load`. 자세한 내용·함정(App 안 Suspense)은 [초기 로딩 분석](concepts/initial-load-performance.md).
 - E2E: 변경 후 남은 실패 6건(`flow` 모바일, `offline-cache:60`, `shopping-list:29` 데스크톱·모바일 등)은 변경을 뺀 코드에서도 같은 6건 실패 → 기존 실패.
+
+## [2026-12-06] query | 모바일 일정 화면 Google 지도 미표시 원인
+- 원인: Maps JavaScript Demo Key 일일 할당량 소진(콘솔 메시지로 확인). 화면 크기와 무관(데스크톱도 동일). 앱이 오류를 감지하지 못하는 문제와 E2E 의 실제 키 사용은 [issues](issues.md)에 기록. 코드 변경 없음.
+
+## [2026-12-06] ingest | Google 지도 인증·할당량 실패 감지
+- `gm_authFailure` 가 로드 뒤에 와도 지도 오류 카드로 바뀌게 수정(`src/places.ts`, `src/GoogleMap.tsx`, 사용자 승인 후 `map:lock` 갱신). E2E `map-auth-failure.spec.ts` 추가. [오프라인·장애 UX](concepts/offline-and-failure-ux.md), [issues](issues.md) 갱신.

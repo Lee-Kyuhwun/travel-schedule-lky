@@ -169,6 +169,8 @@ input[type='checkbox'] { width: 18px; min-height: 18px; height: 18px; padding: 0
   .tl::before { left: 13px; }
 }
 .row[draggable='true'] { cursor: grab; }
+/* 터치로 번호(레일)를 끌어 순서를 바꾼다: 레일에서 시작한 터치는 스크롤 대신 드래그로 쓴다. */
+.row[draggable='true'] > .rail { touch-action: none; }
 
 /* 카드 아래로 펼치는 일차 이동 메뉴 (작은 화면에서도 잘리지 않게 흐름 안에 둔다) */
 .move-menu-item { list-style: none; }

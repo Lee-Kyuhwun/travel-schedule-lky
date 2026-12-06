@@ -1079,3 +1079,6 @@ append-only. 항상 맨 아래에 추가한다. 형식은 [SCHEMA](SCHEMA.md#log
 
 ## [2026-12-06] ingest | discovery 503 완화(수집 상태 조회 선택화)
 - 운영 DB 스키마 드리프트(`discovery_sources.last_status` 없음) 재확인. `src/app/api/v1/discovery/route.ts` 가 sources 조회 실패를 503 대신 빈 상태로 처리. 운영 배포에 대체 지도 코드(45e9475) 포함 확인. [discovery 503](concepts/discovery-schema-and-503-recovery.md).
+
+## [2026-12-06] ingest | 모바일 일정 순서 터치 드래그
+- HTML5 draggable 이 터치에서 동작하지 않아 레일 포인터 드래그 추가(`src/Editor.tsx`, `src/styles.css`). E2E `reorder.spec.ts`. [일차 이동](features/itinerary-day-move.md).

@@ -1076,3 +1076,6 @@ append-only. 항상 맨 아래에 추가한다. 형식은 [SCHEMA](SCHEMA.md#log
 
 ## [2026-12-06] ingest | Google 실패 시 대체 지도(Leaflet + OSM)
 - 사용자 승인으로 MAP LOCK 예외 추가(`AGENTS.md`·`DESIGN.md`·`CLAUDE.md`·`FREEBUFF.md`, `scripts/check-map.mjs`). `src/FallbackMap.tsx`·`src/FallbackMap.css` 신규, `GoogleMap.tsx` 오류 분기에서 dynamic import, `leaflet` 의존성 추가. 장애 E2E 3개 갱신. [지도 잠금](concepts/map-architecture-lock.md), [대안 검토](concepts/map-api-alternatives.md), [오프라인·장애 UX](concepts/offline-and-failure-ux.md) 갱신.
+
+## [2026-12-06] ingest | discovery 503 완화(수집 상태 조회 선택화)
+- 운영 DB 스키마 드리프트(`discovery_sources.last_status` 없음) 재확인. `src/app/api/v1/discovery/route.ts` 가 sources 조회 실패를 503 대신 빈 상태로 처리. 운영 배포에 대체 지도 코드(45e9475) 포함 확인. [discovery 503](concepts/discovery-schema-and-503-recovery.md).

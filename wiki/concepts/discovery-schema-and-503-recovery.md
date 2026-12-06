@@ -1,7 +1,7 @@
 ---
 title: Discovery 스키마 드리프트와 /api/v1/discovery 503 복구
 type: concept
-updated: 2026-12-01
+updated: 2026-12-06
 sources: [src/app/api/v1/discovery/route.ts, supabase/migrations/20261129210000_map_poi_lookup.sql, supabase/migrations/20261130120000_discovery_social_integrity.sql, supabase/migrations/20261130180000_explicit_table_privileges.sql, supabase/migrations/20261130190000_discovery_column_grants_restore.sql, supabase/migrations/20261201090000_discovery_schema_converge.sql, src/lib/database.types.ts]
 ---
 
@@ -100,3 +100,9 @@ curl -s -H "apikey: $PUB" -H "Authorization: Bearer $PUB" \
 - **원격 migration 이력 미확인**: 원격 `supabase_migrations.schema_migrations` 를 읽으려면 서비스 롤/CLI 링크가 필요해, 원격에 이 4개가 '적용됨으로 기록됐는지'는 확인하지 못했다. 그래서 이력 비의존 후속 Migration 을 준비했다.
 - **데이터 의존 단계**: `20261130120000` 의 canonical URL 중복 검사·`set not null`·`platform_host_check` 는 기존 행 데이터에 의존한다. 원격 적용 시 실패하면 트랜잭션 롤백 후 중복 원문을 정리해야 한다(로컬은 통과).
 - `src/lib/database.types.ts` 는 로컬(완전 적용) 스키마와 일치한다(생성 타입에 `last_status` 등 존재). 원격 미적용 상태에서는 타입과 실제가 어긋나지만, 타입은 DB 마이그레이션 후 재생성하면 유지된다.
+
+## 10. 2026-12-06 재발 확인과 코드 쪽 완화
+- 운영(`travel-schedule-lky.vercel.app`)에서 `/api/v1/discovery?city=osaka` 503 이 계속됨(사용자 콘솔). 원격 probe 결과 `discovery_sources.last_status` 가 여전히 `42703` → §7 원격 Migration 이 아직 적용되지 않았다.
+- 완화(코드): `route.ts` 에서 `discovery_sources` 조회는 SNS 수집 현황(`sources`)용 부가 정보라, 실패해도 503 으로 막지 않고 `console.warn` 후 빈 배열로 응답한다. evidence·runs·places 조회 실패는 여전히 503.
+- 검증: 로컬 DB 에서 `last_status` 이름을 잠시 바꿔 운영 드리프트를 재현 → 이전 코드 503, 수정 코드 200(섹션 9개). 컬럼 이름은 원래대로 되돌림.
+- 남은 것: 원격에 `20261201090000_discovery_schema_converge.sql` 적용(§7, 사용자 작업·승인 필요). 적용 전까지 SNS 수집 현황은 비고, evidence 의 canonical_url·ad_status·expires_at 등은 null 로 온다. 원격 로그인 세션으로 200 이 되는지는 배포 후 미검증.

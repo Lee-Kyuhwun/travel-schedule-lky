@@ -81,11 +81,15 @@ export async function GET(req: Request) {
       supabase.from('discovery_places').select('*', { count: 'exact', head: true }).eq('city', city).eq('active', true),
       supabase.from('discovery_sources').select('source_key,label,platform,city,last_success_at,last_status,next_attempt_at,items_seen,last_new_count,last_duplicate_count,last_invalid_count').eq('enabled', true),
     ])
-    const failed = [evidenceResult, runResult, countResult, sourceResult].find(result => result.error)
+    const failed = [evidenceResult, runResult, countResult].find(result => result.error)
     if (failed?.error) {
       console.error('discovery query failed', failed.error.message)
       return noStore({ error: 'discovery_unavailable' }, 503)
     }
+    // 수집 상태(sources)는 SNS 수집 현황 표시용 부가 정보다. 운영 DB 가 20261130120000 이후 Migration 을
+    // 적용하지 못해 last_status 등이 없으면(42703) 추천 전체를 503 으로 막지 않고 상태만 비운다.
+    // 근본 해결은 운영 DB 에 20261201090000_discovery_schema_converge.sql 적용(wiki/concepts/discovery-schema-and-503-recovery.md).
+    if (sourceResult.error) console.warn('discovery sources unavailable', sourceResult.error.code, sourceResult.error.message)
 
     const evidence: EvidenceRow[] = (evidenceResult.data ?? []).flatMap(row => {
       if (!isCategory(row.category) || !isSourceKind(row.source_kind)) return []
@@ -164,7 +168,7 @@ export async function GET(req: Request) {
       })
     }
 
-    const snsSources: SnsSourceStatus[] = (sourceResult.data ?? []).flatMap(row => {
+    const snsSources: SnsSourceStatus[] = (sourceResult.error ? [] : sourceResult.data ?? []).flatMap(row => {
       if (!isPlatform(row.platform)) return []
       return [{
         key: row.source_key,

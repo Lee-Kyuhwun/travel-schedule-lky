@@ -1,0 +1,76 @@
+/**
+ * @file map-saved-nearby.spec.ts — 지도 카테고리·'이 지역 찾기'는 Google 대신 저장 장소(DB)만 보여준다
+ *
+ * Google SDK 는 실제 키를 쓰지 않는 스텁(지도 idle 때 난바 주변 영역을 알려 준다).
+ * Places 주변 검색(searchNearby) 이 호출되면 실패로 기록한다.
+ */
+import { expect, test } from '@playwright/test'
+
+const PASSWORD = 'e2e-saved-nearby-1234'
+
+test('카테고리 검색이 /api/v1/nearby-pois?cat= 의 저장 장소만 보여주고 Google 주변 검색을 하지 않는다', async ({ page }, info) => {
+  // 난바(34.6655, 135.5013) 주변 약 2km 영역
+  await page.addInitScript(() => {
+    ;(window as Window & { __placesCalls?: string[] }).__placesCalls = []
+  })
+  await page.route(/tile\.openstreetmap\.org/, route => route.abort())
+  await page.route('**/maps.googleapis.com/maps/api/js*', route => route.fulfill({
+    contentType: 'text/javascript',
+    body: `
+      const calls = window.__placesCalls
+      const noop = () => new Proxy(() => {}, { get: (t, k) => k === 'then' ? undefined : noop(), apply: () => undefined, construct: () => noop() })
+      // 정한 속성은 그대로, 나머지는 아무것도 하지 않는 객체
+      const partial = obj => new Proxy(obj, { get: (t, k) => k in t ? t[k] : k === 'then' ? undefined : noop() })
+      const b = { north: 34.675, south: 34.656, east: 135.512, west: 135.490 }
+      class FakeMap {
+        constructor() { this.l = {} }
+        addListener(name, cb) { if (name === 'idle') setTimeout(cb, 50); return { remove() {} } }
+        getBounds() { return { toJSON: () => b, contains: () => true } }
+        getCenter() { return { toJSON: () => ({ lat: 34.6655, lng: 135.5013 }) } }
+        getZoom() { return 15 }
+        setZoom() {} fitBounds() {} panTo() {} setCenter() {}
+      }
+      const places = partial({ Place: partial({ searchNearby: async () => { calls.push('searchNearby'); return { places: [] } }, searchByText: async () => { calls.push('searchByText'); return { places: [] } } }), SearchNearbyRankPreference: {} })
+      window.google = { maps: partial({ Map: FakeMap, importLibrary: async name => name === 'places' ? places : ({}) }) }
+      window.__pinlogGm()
+    `,
+  }))
+  const pois: string[] = []
+  page.on('request', request => { if (request.url().includes('/api/v1/nearby-pois')) pois.push(request.url()) })
+
+  await page.goto('/login?account=1')
+  await page.getByRole('button', { name: '계정이 없나요? 회원가입' }).click()
+  await page.getByLabel('이메일').fill(`saved-nearby-${info.project.name}-${Date.now()}@example.com`)
+  await page.getByLabel('비밀번호').fill(PASSWORD)
+  await page.getByRole('button', { name: '가입하기', exact: true }).click()
+  await page.getByRole('button', { name: '새 여행 만들기' }).first().click()
+  await page.getByLabel('여행 이름').fill('저장 장소 찾기 여행')
+  await page.getByLabel('여행 도시').fill('오사카')
+  await page.getByLabel('시작일').fill('2027-10-01')
+  await page.getByLabel('종료일').fill('2027-10-01')
+  await page.getByRole('button', { name: '저장', exact: true }).click()
+  await page.getByRole('navigation', { name: '여행 메뉴' }).getByRole('button', { name: '일정', exact: true }).click()
+
+  // 모바일은 검색 컨트롤이 '탐색' 화면에 있다.
+  if (info.project.name === 'mobile') await page.getByRole('navigation', { name: '여행 메뉴' }).getByRole('button', { name: '탐색', exact: true }).click()
+  // ① '이 지역 찾기' 버튼(지도 idle 뒤 표시) → 저장 장소 조회
+  await page.locator('.map-find').click()
+  await expect.poll(() => pois.find(url => url.includes('cat=')) ?? '').toMatch(/cat=\w+/)
+  // ② 카테고리 칩 → 카페 저장 장소
+  await page.getByRole('group', { name: '카테고리' }).first().getByRole('button', { name: /카페/ }).click()
+  await expect.poll(() => pois.find(url => url.includes('cat=cafe')) ?? '').toContain('cat=cafe')
+  const hint = page.getByText('PINLOG에 저장한 장소 · 화면 중심에서 가까운 순')
+  await expect(hint).toBeVisible()
+  await expect(page.getByText('이 지역 저장된 카페').first()).toBeVisible()
+  // Google 전용 표시(영업중 필터·평점 없음)는 저장 장소 결과에 나오지 않는다.
+  await expect(page.getByRole('button', { name: '현재 영업중' })).toHaveCount(0)
+  await expect(page.getByText('평점 없음')).toHaveCount(0)
+  // 결과를 일정에 넣으면 저장된 이름으로 일정 행이 생긴다.
+  const name = (await page.locator('.pcard b').first().innerText()).trim()
+  await page.getByRole('button', { name: '+ 일정 추가' }).first().click()
+  await page.getByRole('button', { name: '이 날짜에 추가' }).click()
+  await page.getByRole('button', { name: '닫기', exact: true }).first().click().catch(() => {})
+  await page.getByRole('navigation', { name: '여행 메뉴' }).getByRole('button', { name: '일정', exact: true }).click()
+  await expect(page.locator('.e-list .row .card b').first()).toHaveText(name)
+  expect(await page.evaluate(() => (window as Window & { __placesCalls?: string[] }).__placesCalls)).toEqual([])
+})

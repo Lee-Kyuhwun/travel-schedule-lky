@@ -345,7 +345,8 @@ function PlaceResultCard({ c, id, selected, onSelect, inVault, picking, picked, 
         {p && <small>{catOf(p.cat)?.label ?? '장소'} · {p.address}</small>}
         {!p && saved && <small>{catOf(saved.cat)?.label ?? '저장한 장소'}{saved.address ? ` · ${saved.address}` : ''}</small>}
         {/* 평점 라벨 (평점이 없으면 'none' 클래스) */}
-        {p && <small className={'rating' + (p.rating == null ? ' none' : '')}>{ratingLabel(p)}</small>}
+        {/* 저장 데이터만으로 만든 카드(minimal)는 Google 평점을 조회하지 않았으므로 '평점 없음'을 쓰지 않는다 */}
+        {p && !(p.minimal && p.rating == null) && <small className={'rating' + (p.rating == null ? ' none' : '')}>{ratingLabel(p)}</small>}
         {/* 현재 영업 여부 (검색 시점의 Google 값) */}
         {p?.openNow !== undefined && <small className={'popen ' + (p.openNow ? 'on' : 'off')}>{p.openNow ? '영업 중' : '영업 종료'}</small>}
         {/* Gemini 후기 요약: 목록에서도 무엇을 하는 집인지 보여준다 (한국어만) */}
@@ -528,7 +529,9 @@ function PlaceTab({ c, explore, more, onLoadMore, openOnly, setOpenOnly, selecte
     return () => root.removeEventListener('scroll', onScroll)
   }, [peek, view, explore.status, more])
   // 필터가 켜지면 openNow === true 인 항목만 남긴다. 확인 불가(undefined)는 보수적으로 제외한다.
-  const visible = openOnly ? explore.items.filter(p => p.openNow === true) : explore.items
+  // 저장 장소(DB) 결과인지: 모두 minimal 이면 Google 평점·영업 상태가 없다
+  const savedOnly = explore.items.length > 0 && explore.items.every(p => p.minimal)
+  const visible = openOnly && !savedOnly ? explore.items.filter(p => p.openNow === true) : explore.items
   // 영업 여부를 확인하지 못한 항목 수 (빈 결과 안내에 사용)
   const unknown = explore.items.filter(p => p.openNow === undefined).length
   // 자동 조회가 표시 목록을 못 늘려 멈춘 상태 (같은 지역을 8칸까지 연달아 조회하지 않도록)
@@ -577,10 +580,11 @@ function PlaceTab({ c, explore, more, onLoadMore, openOnly, setOpenOnly, selecte
       {view === 'results' && (
         <>
           {/* 현재 영업중 필터: 검색 결과와 지도 핀이 같은 openOnly 상태를 쓴다 */}
-          <div className="place-filter">
+          {/* 저장 장소(DB) 결과에는 영업 상태가 없어 필터를 숨긴다 */}
+          {!savedOnly && <div className="place-filter">
             <button type="button" className={'btn' + (openOnly ? ' on' : '')} aria-pressed={openOnly} onClick={() => setOpenOnly(!openOnly)}>현재 영업중</button>
             {openOnly && <span className="hint">{visible.length}곳만 표시</span>}
-          </div>
+          </div>}
           {/* idle: 안내 문구 */}
           {explore.status === 'idle' && <p className="empty">검색창에서 가게·관광지·주소를 검색하거나, 지도를 움직인 뒤 <b>이 지역 찾기</b> 버튼을 눌러보세요.</p>}
           {/* loading: 로딩 문구 */}
@@ -598,7 +602,7 @@ function PlaceTab({ c, explore, more, onLoadMore, openOnly, setOpenOnly, selecte
           {explore.status === 'ok' && (
             <>
               {/* 결과 제목과 출처 안내 */}
-              <p className="hint"><b>{explore.title}</b> · 평점·평가 수 출처: Google · 영업 상태는 검색 시점 기준</p>
+              <p className="hint"><b>{explore.title}</b> · {savedOnly ? 'PINLOG에 저장한 장소 · 화면 중심에서 가까운 순' : '평점·평가 수 출처: Google · 영업 상태는 검색 시점 기준'}</p>
               {/* 결과를 PlaceCard로 변환해 목록 출력 (map = Stream.map) */}
               {visible.length
                 ? <ul className="list" ref={listRef}>{visible.map(p => <PlaceResultCard key={p.id} c={c} id={p.id} selected={p.id === selectedId} onSelect={() => onSelect(p.id)} />)}</ul>

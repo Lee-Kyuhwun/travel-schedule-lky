@@ -17,6 +17,8 @@ async function install(page: Page, forbidden: string[], google: string[]) {
   page.on('request', request => {
     const url = request.url()
     if (/maps\.googleapis\.com|maps\.google\.com/.test(url)) google.push(url)
+    // 카테고리 칩·'이 지역 찾기'를 누른 저장 장소 조회(cat=)는 사용자 요청이라 허용, 그 밖의 nearby-pois 는 자동 POI 로 본다.
+    if (/api\/v1\/nearby-pois/.test(url) && /[?&]cat=/.test(url)) return
     if (/openfreemap|maplibre|leaflet|tile\.openstreetmap|api\/v1\/nearby-pois|api\/v1\/poi-lookup/i.test(url)) forbidden.push(url)
   })
 }
@@ -89,7 +91,7 @@ test('Google 지도·일정 핀이 렌더되고 금지 Provider/자동 POI 요�
     const before = await camera(page)
     expect(before, 'Google 지도 카메라').not.toBeNull()
 
-    // 카테고리 변경은 주변 검색만 하고 지도 카메라를 흔들지 않는다.
+    // 카테고리 변경은 저장 장소 조회만 하고 지도 카메라를 흔들지 않는다.
     await page.getByRole('button', { name: '카페', exact: true }).click()
     await page.waitForTimeout(1200)
     const after = await camera(page)

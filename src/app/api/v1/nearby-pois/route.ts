@@ -23,6 +23,21 @@ const finite = (value: string | null) => {
   return Number.isFinite(n) ? n : null
 }
 
+/**
+ * '이 지역 찾기'(사용자가 누른 카테고리 검색)용 PINLOG 카테고리 → DB kind·tag 조건.
+ * Google 대신 저장된 discovery_places 만 보여준다. 숙소·공항은 저장 데이터가 없어 빈 결과.
+ */
+const CAT_FILTER: Record<string, { kinds: string[]; tag?: RegExp }> = {
+  restaurant: { kinds: ['food'] },
+  cafe: { kinds: ['cafe', 'dessert'] },
+  bakery: { kinds: ['cafe', 'dessert', 'food'], tag: /빵|베이커리|bakery|bread|パン/i },
+  bar: { kinds: ['food', 'cafe'], tag: /이자카야|izakaya|술집|(^|[^a-z])(bar|pub)([^a-z]|$)|wine/i },
+  shopping: { kinds: ['shopping'] },
+  supermarket: { kinds: ['shopping'], tag: /마트|슈퍼|super|편의점|convenience|드럭|drug/i },
+  sight: { kinds: ['sight'] },
+}
+const CAT_COLUMNS = 'place_key,name_ko,name_ja,area,kind,tag,intro,lat,lng,cuisine,price_range,source_label,source_url'
+
 export async function GET(req: Request) {
   const params = new URL(req.url).searchParams
   const north = finite(params.get('north'))
@@ -46,6 +61,38 @@ export async function GET(req: Request) {
     const supabase = await createClient()
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) return noStore({ error: 'unauthorized' }, 401)
+
+    // 카테고리 검색: 화면 영역 안의 해당 kind 를 읽어 화면 중심에서 가까운 순으로 자른다.
+    // RPC 는 kind 조건 없이 가까운 120곳만 돌려줘 카페·관광지가 거의 안 남으므로 표를 직접 읽는다.
+    const cat = params.get('cat')
+    if (cat !== null) {
+      const filter = CAT_FILTER[cat]
+      if (!filter) return noStore({ items: [] })
+      const centerLat = (north + south) / 2, centerLng = (east + west) / 2
+      const cos = Math.cos(centerLat * Math.PI / 180)
+      // ponytail: PostgREST 한 번에 최대 1,000행. 영역 안 후보가 더 많으면 일부만 보고 거리순으로 자른다.
+      const { data, error } = await supabase.from('discovery_places').select(CAT_COLUMNS)
+        .eq('active', true).in('kind', filter.kinds)
+        .gte('lat', south).lte('lat', north).gte('lng', west).lte('lng', east)
+        .limit(1000)
+      if (error) {
+        console.error('nearby pois (cat) failed', error.message)
+        return noStore({ error: 'pois_unavailable' }, 503)
+      }
+      const items = (data ?? [])
+        .filter(row => typeof row.name_ko === 'string' && row.name_ko.trim() && Number.isFinite(row.lat) && Number.isFinite(row.lng))
+        .filter(row => !filter.tag || filter.tag.test(`${row.tag ?? ''} ${row.name_ko}`))
+        .map(row => ({ row, d: (row.lat - centerLat) ** 2 + ((row.lng - centerLng) * cos) ** 2 }))
+        .sort((a, b) => a.d - b.d)
+        .slice(0, limit)
+        .map(({ row }) => ({
+          key: row.place_key, name: row.name_ko, native: row.name_ja ?? undefined, area: row.area ?? '',
+          kind: row.kind, tag: row.tag ?? '', cuisine: row.cuisine ?? undefined, price: row.price_range ?? undefined,
+          intro: row.intro ?? undefined, lat: row.lat, lng: row.lng,
+          sourceLabel: row.source_label ?? 'OpenStreetMap', sourceUrl: row.source_url ?? undefined,
+        }))
+      return noStore({ items })
+    }
 
     const { data, error } = await supabase.rpc('nearby_discovery_places', {
       p_north: north,

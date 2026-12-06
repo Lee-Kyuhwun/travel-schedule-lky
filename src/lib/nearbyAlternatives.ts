@@ -143,14 +143,29 @@ type LoadOptions = { limit?: number; signal?: AbortSignal; fetcher?: FetchLike }
 
 async function fetchNearbyPois(current: Pick<CurrentPlace, 'lat' | 'lng'>, options: LoadOptions): Promise<NearbyPoi[]> {
   const bounds = nearbyBounds(current)
-  const params = new URLSearchParams({
-    north: String(bounds.north),
-    south: String(bounds.south),
-    east: String(bounds.east),
-    west: String(bounds.west),
-    // 필터 후 6개를 남기려면 후보를 넉넉히 받는다 (API 최대 300).
-    limit: '200',
-  })
+  // 필터 후 6개를 남기려면 후보를 넉넉히 받는다 (API 최대 300).
+  return getPois(new URLSearchParams({ ...strBounds(bounds), limit: '200' }), options)
+}
+
+type Box = { north: number; south: number; east: number; west: number }
+const strBounds = (b: Box) => ({ north: String(b.north), south: String(b.south), east: String(b.east), west: String(b.west) })
+// API 가 받는 최대 영역(0.3도) 안쪽으로 화면 중심 기준 자른다.
+const MAX_SPAN = 0.29
+function clampBox(b: Box): Box {
+  const lat = (b.north + b.south) / 2, lng = (b.east + b.west) / 2
+  const h = Math.min(b.north - b.south, MAX_SPAN) / 2, w = Math.min(b.east - b.west, MAX_SPAN) / 2
+  return { north: lat + h, south: lat - h, east: lng + w, west: lng - w }
+}
+
+/**
+ * 지도 '이 지역 찾기'·카테고리 칩: Google 검색 대신 PINLOG 에 저장한 장소(discovery_places)만
+ * 화면 영역 안에서 중심 가까운 순으로 가져온다. Google 호출 0회.
+ */
+export async function loadSavedInView(cat: string, bounds: Box, options: LoadOptions = {}): Promise<NearbyPoi[]> {
+  return getPois(new URLSearchParams({ ...strBounds(clampBox(bounds)), cat, limit: String(options.limit ?? 60) }), options)
+}
+
+async function getPois(params: URLSearchParams, options: LoadOptions): Promise<NearbyPoi[]> {
   const fetcher = options.fetcher ?? fetch
   const res = await fetcher(`/api/v1/nearby-pois?${params.toString()}`, { signal: options.signal })
   // 비로그인(게스트)은 401 이거나 로그인 페이지로 돌려보내진다 → 호출한 쪽이 로그인 안내를 보여 주도록 구분한다

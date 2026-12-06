@@ -45,6 +45,8 @@ test('첨부 상품을 검색·필터·상세 확인한다', async ({ page }) =>
   await page.goto(`/design-fixture#/trip/${DESIGN_TRIP_ID}/japan-shopping`)
   await expect(page.getByRole('heading', { name: '일본 쇼핑 목록' })).toBeVisible()
   await expect(page.getByRole('status').filter({ hasText: '768개 상품' })).toBeVisible()
+  // 상단 숫자도 같은 모집단: 전체 = 목록 수, 편의점 = 편의점 화면 목록 수
+  await expect(page.getByText('전체 768개 · 편의점 139개 · 13개 대분류')).toBeVisible()
   for (const width of [320, 390, 673, 841, 1024, 1280, 1440, 2560]) {
     await page.setViewportSize({ width, height: 900 })
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), `${width}px`).toBeLessThanOrEqual(1)
@@ -72,6 +74,7 @@ test('첨부 상품을 검색·필터·상세 확인한다', async ({ page }) =>
   await page.goto(`/design-fixture#/trip/${DESIGN_TRIP_ID}/japan-shopping/convenience`)
   await expect(page.getByRole('heading', { name: '편의점 상품', exact: true })).toBeVisible()
   await expect(page.getByRole('status').filter({ hasText: '139개 상품' })).toBeVisible()
+  await expect(page.getByText('편의점 139개 · 전체 768개 중')).toBeVisible()
 })
 
 test('비로그인 여행은 이 기기에 저장되고 새로고침 후 유지된다', async ({ page }) => {

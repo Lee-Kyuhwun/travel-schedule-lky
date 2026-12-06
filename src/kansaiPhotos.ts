@@ -1,8 +1,9 @@
 /**
  * @file kansaiPhotos.ts — 첨부 간사이 패키지(명소 546·맛집 543)의 대표 사진 URL 조회
  *
- * 사용자 결정(2026-12-05): 개인 저장용이므로 첨부 사진 URL(Google 지도·타베로그)을 그대로 표시한다.
- * 원격 URL 이라 만료되면 onError 로 숨긴다. 색인(~290KB)은 처음 필요할 때만 동적 import 한다.
+ * 사용자 결정(2026-12-05): 개인 저장용이므로 첨부 사진(Google 지도·타베로그)을 그대로 표시한다.
+ * 2026-12-06: 패키지-3 의 로컬 파일(public/kansai/{spots,gourmet}/<id>.jpg)로 `u` 를 바꿔 원격 URL 만료를 피한다.
+ * 그래도 깨지면 onError 로 숨긴다. 색인은 처음 필요할 때만 동적 import 한다.
  * 매칭: Google Place ID 일치 → 아니면 한·일 이름 일치 + 300m 이내.
  */
 import { distanceMeters } from './lib/nearbyAlternatives.ts'

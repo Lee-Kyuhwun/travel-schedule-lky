@@ -30,6 +30,7 @@ const GROUPS = [
 ] as const
 const excludedGoods = (p: Product) => /(캐릭터.{0,6}굿즈|피규어|봉제 마스코트|의류|티셔츠|전자제품|ぬいぐるみ|ティーシャツ|Ｔシャツ)/i.test(p.kr + ' ' + (p.cat ?? '') + ' ' + p.jp)
 const photoOf = (p: Product) => `/convini/trend-${p.no}.jpg`
+const isConvenience = (p: Product) => ['seven', 'lawson', 'family', 'other_cvs'].includes(p.group) || p.store.includes('세이코마트')
 
 // 여행 홈의 편의점 미리보기와 전체 목록이 동시에 열려도 카탈로그 조회는 한 번만 한다(실패하면 캐시에서 빠져 재시도된다).
 const productCache = new Map<string, CacheEntry<Product[]>>()
@@ -57,6 +58,10 @@ export function JapanShopping({ trip, update, onBack, onOpenShopping, convenienc
     return () => { active = false }
   }, [retry])
   const regions = useMemo(() => [...new Set(data.flatMap(p => p.region))], [data])
+  const counts = useMemo(() => {
+    const shown = data.filter(p => !excludedGoods(p))
+    return { all: shown.length, convenience: shown.filter(isConvenience).length }
+  }, [data])
   const [query, setQuery] = useState('')
   const [region, setRegion] = useState('전체')
   const [group, setGroup] = useState('전체')
@@ -66,7 +71,7 @@ export function JapanShopping({ trip, update, onBack, onOpenShopping, convenienc
   const [notice, setNotice] = useState('')
   const results = useMemo(() => {
     const term = query.toLowerCase().replace(/\s/g, '')
-    return data.filter(p => (!convenienceOnly || (['seven', 'lawson', 'family', 'other_cvs'].includes(p.group) || p.store.includes('세이코마트'))) && !excludedGoods(p) &&
+    return data.filter(p => (!convenienceOnly || isConvenience(p)) && !excludedGoods(p) &&
       (region === '전체' || p.region.includes(region)) && (group === '전체' || p.group === group) &&
       (!savedOnly || trip.shopping.some(x => x.text === p.kr)) &&
       [p.kr, p.jp, p.store, p.badge, p.cat ?? '', p.brand ?? ''].some(v => v.toLowerCase().replace(/\s/g, '').includes(term)))
@@ -87,7 +92,9 @@ export function JapanShopping({ trip, update, onBack, onOpenShopping, convenienc
       {onOpenCatalog && <button type="button" className="link" onClick={onOpenCatalog}>전체보기 {results.length} <span aria-hidden="true">→</span></button>}
     </header> : <header className="cv-guide-head">
       <button type="button" className="link cv-back" onClick={onBack}>← 여행 홈</button>
-      <div className="cv-guide-title"><h1>{convenienceOnly ? '편의점 상품' : '일본 쇼핑 목록'}</h1><p>{data.length}개 상품 · 13개 대분류</p></div>
+      <div className="cv-guide-title"><h1>{convenienceOnly ? '편의점 상품' : '일본 쇼핑 목록'}</h1>
+        {/* 같은 카탈로그(모집단)의 필터 뷰임을 화면마다 같은 숫자로 보여 준다. */}
+        <p>{convenienceOnly ? `편의점 ${counts.convenience}개 · 전체 ${counts.all}개 중` : `전체 ${counts.all}개 · 편의점 ${counts.convenience}개 · 13개 대분류`}</p></div>
       <Button className="cv-shopping-link" onClick={onOpenShopping}>사올 것 {trip.shopping.length}</Button>
     </header>}
     <details className="cv-guide-note">

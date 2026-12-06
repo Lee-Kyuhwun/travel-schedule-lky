@@ -304,3 +304,10 @@ sources: [README.md, docs/database.md, src/, src/discoverySocial.ts, src/SnsTren
 - [2026-12-06] `tests/e2e/design-rich.spec.ts` 100·282·381행(rich fixture·convini 시각 기준·"믿고 가는 맛집" 링크)이 변경 전 커밋에서도 실패. 원인 미확인.
 - (2026-12-06) 간사이 맛집 탭을 패키지 분류로 바꾸면서 오사카 미쉐린 빕 구르망·스타 필터(검증 DB `awardFacets`)가 화면에서 빠졌다. 필요하면 `GourmetTabs` 의 선정 탭에 검증 DB 필터를 다시 붙인다. `tests/e2e/award-filters.spec.ts` 는 실제 로그인이 필요해 이전부터 실패 상태이며 갱신하지 않았다.
 - (2026-12-06) Google 지도가 모바일·데스크톱 모두 "죄송합니다. 문제가 발생했습니다."로 안 뜸. 콘솔: `Maps Demo Key limit reached: Your daily quota for Maps JavaScript 2D has been met`(Demo Key 일일 할당량 소진, 태평양 자정 = 한국 17:00 초기화). 원인 후보: 같은 날 E2E를 여러 번 돌렸고 E2E가 `maps.googleapis.com` 을 막지 않아 실제 키로 지도를 로드한다(미확정, 호출 수 미집계). 앱은 이 오류를 감지하지 못해 `map is-ready` + "표시할 장소가 아직 없어요" 안내를 Google 오류 화면 위에 띄운다 → 실패 UI(재시도·외부 지도·일정 계속)가 안 나옴. 감지 수정은 승인 후 반영 완료([오프라인·장애 UX](concepts/offline-and-failure-ux.md)). 남은 것: 다른 E2E 는 여전히 실제 키로 지도를 로드함. 근본 해결은 Google Cloud 에서 Demo Key 프로젝트 업그레이드(사용자 작업).
+
+## 2026-12-06 — 첨부 패키지-3 반영
+
+- [ ] **공개 저장소에 첨부 사진 1,151장 포함**: 맛집(타베로그)·명소(Google 지도 사용자)·탐닉(YouTube 썸네일)·트렌드 사진을 `public/` 에 넣었다. 패키지 문서는 "개인 열람용, 공개 배포 시 교체" 라고 적고, GitHub 저장소는 PUBLIC 이다. 사용자 결정(2026-12-05 "개인 저장용", 타베로그 사진 저장·재배포 권한 보유 발언)에 따랐지만 Google·YouTube 사진 권한은 미확인이다.
+- [ ] **운영 DB 미적용**: `supabase/manual/japan_shopping_catalog_901_915.sql` 은 로컬 롤백 검증만 했다. 운영 반영 전까지 901~915 는 보이지 않는다.
+- [ ] **감사 문서 P1/P2 미반영(승인 필요)**: 내비 2단계 축소·CTA 용어 통일·여행 단위 보관함·통합 카드·필터 압축은 DESIGN.md 상 전체 디자인 변경이라 사용자 승인 전 구현하지 않았다. 유니클로/GU 재고 46건(2026-12-06 스냅샷)은 빨리 낡는 데이터라 기능으로 넣지 않았다.
+- [ ] **명소 570 중 24곳 데이터 미반영**: 사진은 `public/kansai/spots` 에 있지만 명소 목록 데이터(DB `kansai_spot_candidates`)는 이번에 바꾸지 않았다.

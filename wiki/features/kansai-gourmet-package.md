@@ -50,3 +50,10 @@ sources: [src/kansaiGourmet.json, src/kansaiGourmet.ts, src/KansaiGourmetGuide.t
 - `npx playwright test tests/e2e/kansai-gourmet.spec.ts --project=desktop --project=mobile`: 2/2 통과. fixture와 가짜 DB 응답으로 오류 시 첨부 목록 대체·재시도·목록·검색·더 보기·상세·원본 링크, 320/390/673/841/1024/1280/1440/2560px의 문서 가로 넘침과 390/1280px의 dialog axe WCAG 2.2 AA를 확인했다. 실제 원격 사진 요청은 차단한 테스트다.
 - `npm run build`, `npm run wiki:check`: 통과. 운영 반영·실기기·원격 배포·현재 사진 성공률과 Google/Hot Pepper 실제 검색 결과는 미확인. 성능 전후 수치는 측정하지 않았다.
 - 첨부 데이터 543곳의 현재 영업·가격·주소·선정 이력과 장소 검색의 개별 정확도는 전수 확인하지 않았다. 운영 DB 반영이나 배포는 하지 않았다.
+
+## 패키지-3 로컬 사진·탐닉 추가 (2026-12-06)
+
+- 첨부 `kansai_all_data_package-3.zip` 의 `images/gourmet`(543장)·`images/spots`(570장)를 `public/kansai/{gourmet,spots}/<id>.jpg` 로 넣었다. 맛집 카드·한 줄 목록(`useGourmetPhoto`, `src/KansaiGourmetGuide.tsx`)은 로컬 파일 → 원격 `photoUrl` → 숨김 순서로 쓴다. DB 행과 JSON 대체 목록의 `id` 가 같아 둘 다 같은 규칙이다.
+- 탐닉 145곳 중 앱에 없던 6곳(오사카 1·교토 5)을 `src/kansaiNow.json` 의 `tamnik` 에 같은 형식(`t:<Place ID>`)으로 덧붙였다. 한국인 여행객 탭 수는 오사카 85→86, 교토 52→57(패키지 집계와 같음).
+- DB 실패 안내는 경고(`role=alert`, "DB에서 맛집을 불러오지 못해…")에서 조용한 상태 줄(`저장된 목록으로 보는 중 · 다시 시도`, `role=status`)로 바꿨다(감사 문서 P0).
+- 검증: `tests/e2e/gourmet-list.spec.ts` 가 첫 썸네일이 `/kansai/gourmet/…jpg` 이고 실제로 그려지는지(naturalWidth>0), `kansai-gourmet.spec.ts` 데스크톱·모바일 통과.

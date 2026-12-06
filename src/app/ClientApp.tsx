@@ -14,6 +14,7 @@
 import dynamic from 'next/dynamic'
 
 // App을 동적 import, ssr:false = 서버 렌더링 끔
-const App = dynamic(() => import('../App'), { ssr: false })
+// 앱 코드를 받는 동안 빈 화면 대신 App 의 첫 조회 안내와 같은 문구를 보여 준다.
+const App = dynamic(() => import('../App'), { ssr: false, loading: () => <p className="empty boot" role="status">여행을 불러오는 중…</p> })
 // ClientApp: App을 감싸는 클라이언트 컴포넌트 (위 "use client" 지시어로 브라우저 실행 표시)
 export default function ClientApp() { return <App /> }

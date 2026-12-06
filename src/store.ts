@@ -102,7 +102,11 @@ export function useStore() {
     void (async () => {
       try {
         const db = getSupabase()
-        const { data: { user } } = await db.auth.getUser()
+        // getSession 은 브라우저에 저장된 세션을 읽는다(인증 서버 왕복 없음, 만료 토큰은 자동 갱신).
+        // 토큰 검증은 문서 요청 때 proxy 의 getUser 가 이미 했고, 데이터는 RLS 가 서버에서 막는다.
+        // 세션이 폐기됐으면 loadState 가 실패해 아래 오류·오프라인 처리로 간다.
+        const { data: { session } } = await db.auth.getSession()
+        const user = session?.user
         // 비로그인 데이터는 계정 데이터와 별도의 브라우저 저장소에 둔다.
         if (!user) {
           const raw = localStorage.getItem(GUEST_KEY)

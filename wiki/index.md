@@ -72,7 +72,7 @@
 - [Google 장애와 무관한 일정·마커](concepts/google-independent-schedule.md) — 저장 일정과 외부 장소 정보 분리, `place_snapshots` 사용자 소유 값, 기존 좌표 backfill, 429/403·재로그인·다른 기기 검증. FreeMap 핀 14/14는 2026-11-29 과거 이력이고 현재는 Google 장애 시 지도 마커 없이 일정 목록 유지 (2026-12-01 갱신)
 - [지도 기본 POI 클릭과 장소 상세·일정 추가 (과거 실험)](concepts/map-poi-click.md) — **2026-12-01 현재 미사용·코드 삭제.** 2026-11-29 MapLibre 6.20+OpenFreeMap 벡터 전환, `queryRenderedFeatures`의 OSM type+id, DB→Overpass→manual 무료 조회, zoom별 0~300/라벨 120, 1,000후보 벤치 기록. 현재 구조는 map-architecture-lock 참고
 - [Google 장소 좌표 DB 캐시](concepts/google-place-cache.md) — 전체 응답 캐시는 약관상 제외, 허용된 place_id/lat/lng만 30일 L2 캐시, DB First 최소 카드의 좌표 소스
-- [첫 로그인 초기 로딩 분석](concepts/initial-load-performance.md) — 프록시·클라이언트 getUser 직렬 왕복, 호스팅 Supabase 대칭 키(getClaims 무효), 인증 없는 4개 API 라우트, 첫 화면 정적 import, 중복 요청, 오프라인 캐시 미활용; 운영 빌드 미측정 (2026-12-06)
+- [첫 로그인 초기 로딩 분석](concepts/initial-load-performance.md) — 운영 빌드 측정 첫 로그인 1,528→1,045ms·재방문 995→494ms(`npm run bench:load`), getSession·화면 dynamic·App 안 Suspense 함정, 프록시·클라이언트 getUser 직렬 왕복, 호스팅 Supabase 대칭 키(getClaims 무효), 인증 없는 4개 API 라우트, 첫 화면 정적 import, 중복 요청, 오프라인 캐시 미활용; 운영 빌드 미측정 (2026-12-06)
 - [성능·비용 성과 지표](concepts/performance-and-cost-metrics.md) — 측정/계산/추정 구분, GetPlace 18/100 스냅샷·비교 한계와 조건부 20→10 계산·포트폴리오 문장, `npm run bench:perf` (2026-11-28)
 - [폴더블·대화면 적응형 레이아웃](concepts/adaptive-foldable-layout.md) — 600/840/1200, 레일·좌측 검색/결과·보관함 2단·지도 확장, 목록 35–40/지도 60–65%, 힌지 2종, 접기/펼치기 0 API·0 React 커밋·CLS 0·34.6–40.4ms, CDP 힌지 검증과 실기기 한계 (2026-11-28)
 - [동선 최적화](concepts/itinerary-optimization.md) — 순수 재배치, 고정 없음 2~8곳 전수·9~14곳 Held-Karp, 고정 포함 2~10곳 전수, 그 외 NN+2-opt+relocate+swap+SA, 3모드(거리/시간/추천)·누락 0 대체 금지, 4~100곳 9시나리오 계산 벤치마크·정확해 Gap·P95·한계 (2026-11-28)

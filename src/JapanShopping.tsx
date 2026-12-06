@@ -8,6 +8,7 @@
  * 데이터 흐름: DB rows → Product[] → 필터 → 카드 → `trip.shopping` 추가(가격은 사용자가 확인 후 입력).
  */
 import { useEffect, useMemo, useState } from 'react'
+import { sharedRequest, type CacheEntry } from './lib/requestCache'
 import { getSupabase } from './lib/supabase/client'
 import type { Json } from './lib/database.types'
 import { uid, type AppState, type Trip } from './logic'
@@ -30,6 +31,14 @@ const GROUPS = [
 const excludedGoods = (p: Product) => /(캐릭터.{0,6}굿즈|피규어|봉제 마스코트|의류|티셔츠|전자제품|ぬいぐるみ|ティーシャツ|Ｔシャツ)/i.test(p.kr + ' ' + (p.cat ?? '') + ' ' + p.jp)
 const photoOf = (p: Product) => `/convini/trend-${p.no}.jpg`
 
+// 여행 홈의 편의점 미리보기와 전체 목록이 동시에 열려도 카탈로그 조회는 한 번만 한다(실패하면 캐시에서 빠져 재시도된다).
+const productCache = new Map<string, CacheEntry<Product[]>>()
+const fetchProducts = () => sharedRequest(productCache, 'all', 5 * 60_000, async () => {
+  const { data: rows, error } = await getSupabase().from('japan_shopping_products').select('id,data').order('id').limit(1000)
+  if (error || !rows || rows.some(row => !isProduct(row.data) || row.id !== row.data.no)) throw new Error('catalog unavailable')
+  return rows.flatMap(row => isProduct(row.data) ? [row.data] : [])
+})
+
 export function JapanShopping({ trip, update, onBack, onOpenShopping, convenienceOnly = false, embedded = false, onOpenCatalog }: {
   trip: Trip; convenienceOnly?: boolean; embedded?: boolean; update: (fn: (s: AppState) => void) => void; onBack: () => void; onOpenShopping: () => void; onOpenCatalog?: () => void
 }) {
@@ -41,9 +50,8 @@ export function JapanShopping({ trip, update, onBack, onOpenShopping, convenienc
     setLoadStatus('loading')
     void (async () => {
       try {
-        const { data: rows, error } = await getSupabase().from('japan_shopping_products').select('id,data').order('id').limit(1000)
-        if (error || !rows || rows.some(row => !isProduct(row.data) || row.id !== row.data.no)) throw new Error('catalog unavailable')
-        if (active) { setData(rows.flatMap(row => isProduct(row.data) ? [row.data] : [])); setLoadStatus('ready') }
+        const products = await fetchProducts()
+        if (active) { setData(products); setLoadStatus('ready') }
       } catch { if (active) setLoadStatus('error') }
     })()
     return () => { active = false }

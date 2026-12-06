@@ -24,6 +24,7 @@
     "ecc:log": "node scripts/ecc/log-usage.mjs",
     "design:visual": "playwright test tests/e2e/design.spec.ts",
     "bench:perf": "node scripts/bench.mjs",
+    "bench:load": "node --env-file=.env.local scripts/bench-initial-load.mjs",
     "bench:optimizer": "node scripts/bench-optimizer.mjs",
     "bench:ranking": "node scripts/bench-ranking.mjs",
     "bench:google": "node --experimental-strip-types scripts/bench-google-db-first.mjs",

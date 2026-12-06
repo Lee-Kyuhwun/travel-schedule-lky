@@ -43,6 +43,9 @@ export default function LoginPage() {
     }
   }, [])
 
+  // 로그인 폼을 채우는 동안 메인 화면(App) 코드를 미리 받아 둔다. 로그인 뒤 '/' 에서는 캐시에서 바로 읽는다.
+  useEffect(() => { void import('../../App') }, [])
+
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     setBusy(true); setError(''); setInfo('')

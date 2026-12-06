@@ -137,9 +137,20 @@ export function appendDiscoveryPage(feed: DiscoveryFeedData, page: DiscoveryPage
 }
 
 /** 도시 피드를 읽는다. 같은 도시는 5분 캐시하며, 실패하면 null(정적 폴백) 이다. */
+// 같은 도시를 동시에 요청하면 진행 중인 요청 하나를 같이 기다린다(완료 결과는 위 cache 가 5분 보관).
+const inflight = new Map<string, Promise<DiscoveryFeedData | null>>()
+
 export async function loadDiscovery(city: string, force = false): Promise<DiscoveryFeedData | null> {
   const hit = cache.get(city)
   if (!force && hit && Date.now() - hit.at < CACHE_MS) return hit.data
+  const running = inflight.get(city)
+  if (running) return running
+  const request = fetchDiscovery(city).finally(() => inflight.delete(city))
+  inflight.set(city, request)
+  return request
+}
+
+async function fetchDiscovery(city: string): Promise<DiscoveryFeedData | null> {
   try {
     // 위 SNS·정적 피드 게이트가 네트워크 지연에 영원히 머물지 않도록 8초 뒤 정적 폴백으로 넘긴다.
     const res = await fetch(`/api/v1/discovery?city=${encodeURIComponent(city)}`, {

@@ -9,17 +9,19 @@
  */
 
 // React 훅 import: useEffect(라이프사이클 콜백), useRef(변경 가능한 멤버 필드), useState(상태 필드+setter)
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { Suspense, useEffect, useRef, useState, type FormEvent } from 'react'
+// 첫 화면(내 여행)에 필요 없는 화면은 들어갈 때 받는다. 홈이 뜬 뒤 쉬는 시간에 여행 홈·지도를 미리 받아 둔다.
+import dynamic from 'next/dynamic'
 // 도메인 로직 함수들과 타입 (Java의 유틸 클래스 + DTO import)
 import { addDays, dayCount, fmtPeriod, isDate, resizeDays, uid, validateState, type AppState, type Trip } from './logic'
 // 전역 상태 저장소 훅 (Spring 의 싱글톤 서비스 주입과 비슷)
 import { useStore } from './store'
 // 여행 편집 화면 컴포넌트
-import { Editor } from './Editor'
+const Editor = dynamic(() => import('./Editor').then(m => m.Editor))
 // 여행 홈 (여행을 고르면 지도보다 먼저 보이는 콘텐츠 화면)
-import { TripHome, type MapScreen } from './TripHome'
-import { ConviniGuide } from './ConviniScreen'
-import dynamic from 'next/dynamic'
+const TripHome = dynamic(() => import('./TripHome').then(m => m.TripHome))
+import type { MapScreen } from './TripHome'
+const ConviniGuide = dynamic(() => import('./ConviniScreen').then(m => m.ConviniGuide))
 const JapanShopping = dynamic(() => import('./JapanShopping').then(m => m.JapanShopping))
 import { CONVINI_BRANDS, CONVINI_THEMES, type ConviniBrand, type ConviniTheme } from './convini'
 // 삭제 버튼 컴포넌트
@@ -28,11 +30,12 @@ import { Del } from './Sheet'
 import { Cover, I, Icon, Logo } from './Cover'
 import { Badge, BottomNavigation, Button } from './ui'
 // 여행 탐색 홈·도시 상세 (Google 장소 실시간 탐색)
-import { CityPage, ExploreHome } from './Explore'
+const CityPage = dynamic(() => import('./Explore').then(m => m.CityPage))
+const ExploreHome = dynamic(() => import('./Explore').then(m => m.ExploreHome))
 // 보관함 지도 화면
-import { VaultScreen } from './Vault'
+const VaultScreen = dynamic(() => import('./Vault').then(m => m.VaultScreen))
 // 개발자용 Google API 사용량 모니터
-import { UsageScreen } from './Usage'
+const UsageScreen = dynamic(() => import('./Usage').then(m => m.UsageScreen))
 // 도시 카탈로그 (해시 라우팅에서 id 로 찾기)
 import { cityOf } from './cities'
 import { citiesOfTrip } from './curation'
@@ -72,6 +75,14 @@ export default function App() {
     shareRead.current = true
     const url = takeShareUrl()
     if (url) setShare({ url })
+  }, [status])
+
+  // 첫 조회가 끝나면 브라우저가 쉴 때 여행 홈·지도 화면 코드를 미리 받는다(여행을 열 때 대기 없음).
+  useEffect(() => {
+    if (status === 'loading') return
+    const warm = () => { void import('./TripHome'); void import('./Editor') }
+    const id = 'requestIdleCallback' in window ? requestIdleCallback(warm) : setTimeout(warm, 500)
+    return () => { 'cancelIdleCallback' in window ? cancelIdleCallback(id as number) : clearTimeout(id as ReturnType<typeof setTimeout>) }
   }, [status])
 
   // 마운트 시 1회 실행되는 콜백 (@PostConstruct)
@@ -198,6 +209,8 @@ export default function App() {
     <>
       {/* 여행이 선택되면 편집 화면, 아니면 홈 화면 (삼항 연산자). props 는 생성자 인자처럼 전달 */}
       {/* 첫 조회가 끝나기 전에는 빈 화면 대신 안내를 보여준다 */}
+      {/* 나중에 받는 화면(dynamic)이 코드를 받는 동안 여기서 기다린다. 경계가 없으면 App 바깥까지 올라가 App 이 다시 마운트되고 저장 전 변경이 사라진다. */}
+      <Suspense fallback={<p className="empty boot" role="status">화면을 불러오는 중…</p>}>
       {status === 'loading' ? <p className="empty boot" role="status">여행을 불러오는 중…</p> : inVault
         // 보관함: 저장한 장소를 지도·필터와 함께 본다. 뒤로 가면 마지막 여행으로 돌아간다
         ? <VaultScreen vault={state.vault} collections={state.collections} update={update}
@@ -256,6 +269,7 @@ export default function App() {
             location.hash = `#/trip/${tripId}/plan`
           }} />
       )}
+      </Suspense>
       {dialog && <TripDialog trip={dialog.trip} onClose={() => setDialog(null)} onSave={saveTrip} />}
     </>
   )

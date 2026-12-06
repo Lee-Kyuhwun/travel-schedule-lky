@@ -1063,3 +1063,7 @@ append-only. 항상 맨 아래에 추가한다. 형식은 [SCHEMA](SCHEMA.md#log
 ## [2026-12-06] ingest | 맛집 탭을 보내 준 패키지 분류로 필터링
 - 탭 숫자가 검증 후보 DB에서 오던 것을 원본 패키지의 `localRecommended`·`priceTier`·`prosCons`(단점의 대기·줄) 분류로 바꿈. 한국인 여행객은 탐닉 자료. 자세한 결정·숫자는 [첨부 간사이 맛집 목록](features/kansai-gourmet-package.md).
 - 오사카 미쉐린 필터(검증 DB)는 간사이 탭에서 빠짐 → [issues](issues.md).
+
+## [2026-12-06] ingest | 첫 로그인·재방문 로딩 개선 적용과 운영 빌드 측정
+- 운영 빌드(CPU 4배·왕복 150ms·10Mbps, 7회 중앙값): 첫 로그인 1,528→1,045ms, 재방문 995→494ms. 측정 스크립트 `npm run bench:load`. 자세한 내용·함정(App 안 Suspense)은 [초기 로딩 분석](concepts/initial-load-performance.md).
+- E2E: 변경 후 남은 실패 6건(`flow` 모바일, `offline-cache:60`, `shopping-list:29` 데스크톱·모바일 등)은 변경을 뺀 코드에서도 같은 6건 실패 → 기존 실패.

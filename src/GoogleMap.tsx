@@ -16,7 +16,7 @@ import { viewOf, type LatLng } from './logic'
 // 지도 실패 시 외부 지도 링크와 오류 문구를 만드는 순수 함수
 import { externalMapUrl, mapLoadErrorMessage } from './lib/mapFallback'
 // 구글 지도 ID 상수와 SDK 로더 함수
-import { GOOGLE_MAP_ID, loadGoogle } from './places'
+import { GOOGLE_AUTH_FAILURE_EVENT, GOOGLE_MAP_ID, googleAuthFailure, loadGoogle } from './places'
 // 핀 HTML 생성 함수들과 props/핀 타입
 import { ME_HTML, clusterHtml, pinHtml, rpinHtml, stayHtml, type MapProps, type Pin, type RPin, type StayPin } from './MapView'
 
@@ -67,6 +67,8 @@ function MapCanvas(props: MapProps) {
       .then(() => {
         // 이미 언마운트됐다면 중단
         if (dead) return
+        // 이전에 인증·할당량 실패가 났으면 SDK 가 지도를 그리지 못한다 → 바로 오류 화면.
+        if (googleAuthFailure()) { setError(googleAuthFailure()); setStatus('error'); return }
         // 재시도가 성공했는데 이미 지도가 있으면 새로 만들지 않는다(중복 초기화 방지).
         if (map.current) { setStatus('ready'); return }
         // 지도 생성: DOM 요소(! = null 아님 단언)와 옵션 객체 전달
@@ -100,6 +102,14 @@ function MapCanvas(props: MapProps) {
     return () => { dead = true }
   }, [attempt])
 
+  // Google 은 인증·하루 할당량 실패를 지도 생성 뒤에 알린다(gm_authFailure). 그러면 지도 영역에
+  // Google 오류 문구만 남고 상태는 'ready' 로 남으므로, 이벤트를 받아 앱의 오류·복구 화면으로 바꾼다.
+  useEffect(() => {
+    const fail = () => { setError(googleAuthFailure()); setStatus('error') }
+    window.addEventListener(GOOGLE_AUTH_FAILURE_EVENT, fail)
+    return () => window.removeEventListener(GOOGLE_AUTH_FAILURE_EVENT, fail)
+  }, [])
+
   // props 를 구조분해해 지역 변수로 꺼냄 (getter 여러 개 호출과 유사)
   const { pins, results, selectedId, selectedResultId, fitKey, focus, me, cluster } = props
   // 숙소는 일정 핀과 별도 레이어다. 일차 탭·검색 필터와 무관하게 이 배열을 그대로 그린다.
@@ -107,7 +117,11 @@ function MapCanvas(props: MapProps) {
   // 외부 지도 링크: 일정 핀·숙소를 우선하고, 없으면 검색 결과 좌표를 쓴다.
   const fallbackUrl = externalMapUrl(pins.length || stays.length ? [...pins, ...stays] : results)
   // 재시도: 같은 지도 DOM을 재사용하고 SDK 로더의 실패 캐시만 새 시도로 넘긴다.
-  const retry = () => { setStatus('loading'); setError(''); setAttempt(v => v + 1) }
+  // 인증·할당량 실패 뒤에는 같은 페이지의 SDK 가 다시 인증하지 않으므로 새로고침으로 재시도한다.
+  const retry = () => {
+    if (googleAuthFailure()) { window.location.reload(); return }
+    setStatus('loading'); setError(''); setAttempt(v => v + 1)
+  }
   // '일정 목록 계속': 부모가 준 콜백을 우선하고, 없으면 가까운 목록으로 스크롤한다.
   const continueToList = () => {
     if (latest.current.onContinue) { latest.current.onContinue(); return }

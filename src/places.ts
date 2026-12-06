@@ -98,6 +98,12 @@ function enqueuePlace<T>(task: () => Promise<T>): Promise<T> {
 // ---- Google Maps JS API 로더 (script 태그 하나, 추가 의존성 없음) ----
 // loading: 스크립트 로딩 Promise 캐시 (Promise = CompletableFuture, 싱글톤처럼 한 번만 생성)
 let loading: Promise<void> | null = null
+// gm_authFailure 결과. 한 번 실패한 SDK 는 같은 페이지에서 다시 인증하지 않으므로 새로고침 전까지 유지한다.
+let googleAuthError = ''
+/** Google 이 인증·할당량 실패를 알렸으면 사용자 문구, 아니면 빈 문자열. */
+export const googleAuthFailure = () => googleAuthError
+/** gm_authFailure 발생 시 window 에 보내는 이벤트 이름. */
+export const GOOGLE_AUTH_FAILURE_EVENT = 'pinlog:google-auth-failure'
 // loadGoogle: 구글 지도 스크립트를 한 번만 로딩하는 비동기 함수
 export function loadGoogle(): Promise<void> {
   // ??= : 값이 없을 때만 대입 (computeIfAbsent), resolve/reject = future.complete/completeExceptionally
@@ -114,8 +120,14 @@ export function loadGoogle(): Promise<void> {
     if ((w.google as typeof google | undefined)?.maps?.importLibrary) { done(resolve); return }
     // 스크립트 로드 완료 시 호출될 전역 콜백 등록 (람다)
     w.__pinlogGm = () => done(resolve)
-    // 인증 실패 시 호출될 전역 콜백 등록 (예외로 reject)
-    w.gm_authFailure = () => done(() => reject(new Error('Google Maps 키 인증에 실패했어요. 키와 허용 도메인·API 제한을 확인해주세요.')))
+    // 인증·일일 할당량 실패 시 Google 이 호출하는 전역 콜백.
+    // 주의: 대개 스크립트 로드(resolve)가 끝난 뒤 지도를 만들 때 호출된다 → reject 는 무시되므로
+    // 플래그를 남기고 이벤트로 알려 이미 '준비 완료'된 지도도 오류 화면으로 바꾸게 한다.
+    w.gm_authFailure = () => {
+      googleAuthError = 'Google 지도 키 인증 또는 하루 사용량 한도에 걸렸어요. 잠시 후(한국 시간 오후 5시 초기화) 다시 시도하거나 키 설정을 확인해 주세요.'
+      window.dispatchEvent(new Event(GOOGLE_AUTH_FAILURE_EVENT))
+      done(() => reject(new Error(googleAuthError)))
+    }
     // <script> 태그 요소 생성 (DOM API)
     const s = document.createElement('script')
     // 스크립트 URL 설정 (템플릿 리터럴 = String.format, 키는 URL 인코딩)

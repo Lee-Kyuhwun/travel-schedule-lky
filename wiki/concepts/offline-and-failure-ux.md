@@ -112,3 +112,9 @@ sources: [src/lib/offlineCache.ts, src/store.ts, src/App.tsx, src/proxy.ts, src/
 - [낙관적 동기화와 인증](optimistic-sync.md)
 - [개발 환경·HMR·테스트 격리](dev-environment-and-test-isolation.md)
 - [지도 기본 POI 클릭](map-poi-click.md)
+
+## Google 지도 인증·하루 할당량 실패 (2026-12-06)
+- Google 은 키 인증 실패와 Demo Key 하루 할당량 초과("Maps Demo Key limit reached")를 **스크립트 로드가 끝난 뒤** 지도를 만들 때 `window.gm_authFailure` 로 알린다. 로더 Promise 는 이미 resolve 돼 reject 가 무시됐고, 지도는 `is-ready` 로 남아 Google 오류 문구 위에 "표시할 장소가 아직 없어요" 를 띄웠다(모바일·데스크톱 공통).
+- 수정: `src/places.ts` 의 `gm_authFailure` 가 사용자 문구를 저장(`googleAuthFailure()`)하고 `pinlog:google-auth-failure` 이벤트를 보낸다. `src/GoogleMap.tsx` 가 이벤트를 받거나 마운트 때 플래그를 보고 오류 카드(다시 시도·일정 목록 계속·외부 지도)를 보여준다.
+- 함정: 실패한 SDK 는 같은 페이지에서 재인증하지 않는다 → 이 경우 "다시 시도" 는 `location.reload()`.
+- 근거: E2E `tests/e2e/map-auth-failure.spec.ts`(SDK 스텁, 실제 키 사용 안 함). 수정 전 실패·수정 후 통과 확인. 실제 할당량 초과 상태에서 브라우저로도 오류 카드 표시 확인.

@@ -137,3 +137,13 @@ sources: [1fed483, 6173ae3, src/Editor.tsx, src/lib/nearbyAlternatives.ts, src/a
 - 뒤로가기: 열 때 `history.pushState(... '/place')`, `popstate`면 상세만 닫혀 지도 위치·선택이 남는다. 새로고침으로 `/place`에 들어오면 주소만 정리한다.
 - 함정 ① 카드 가운데 정렬을 `transform`으로 하면 `fade` 키프레임의 `transform`이 덮어써 처음 측정이 틀어진다 → `left: calc(var(--peek-w) / -2)`. ② 선택과 함께 진행 중이던 카메라 이동이 끝나면 다시 재야 한다 → 열린 뒤 첫 `idle`(Google)/`moveend`(Leaflet)에 한 번 더 `popupShift`(`src/lib/mapFallback.ts`)로 민다. ③ 카드 전체 버튼에 다른 aria-label을 주면 axe `label-content-name-mismatch`.
 - 테스트: 단위 `mapFallback.test.ts`(popupShift), E2E `map-saved-nearby.spec.ts`(카드 표시·왼쪽 끝 잘림 보정·axe·Esc), `db-first-getplace.spec.ts`(자세히 보기 → 전체 화면 → 뒤로가기, GetPlace 0회), `google-offline.spec.ts`(대체 지도 카드). 테스트용 Google 스텁에 최소 `OverlayView`·`panBy`를 넣었다.
+
+## 실제 가게 사진 매칭 확대 (2026-12-07)
+- 사진 색인 `src/kansaiPhotos.json`
+  - 탐닉 145곳의 실제 가게 사진(`public/tamnik/<id>.jpg`)을 추가했다. 파일은 앱에 이미 있었는데 색인에서만 빠져 있었다.
+  - 합계: 명소 546, 맛집 543, 탐닉 145, 총 1,232건.
+- `findKansaiPhoto` 매칭 순서: Place ID → 이름 일치 + 300m → 이름 포함 + 150m.
+  - 이름 포함 조건 1: 짧은 이름이 긴 이름의 절반 이상이어야 한다.
+  - 이름 포함 조건 2: 색인 이름이 더 짧으면 4자 이상이어야 하고, 명소 사진은 쓰지 않는다. 지역명 오매칭(예: "道頓堀 一明" → 道頓堀 명소)을 막기 위해서다.
+- 측정(로컬 DB `discovery_places` 1만6,352곳): 실제 사진이 붙는 곳이 250곳에서 318곳으로 늘었다.
+- 한계: 나머지는 OSM 장소이고 첨부 자료에 사진이 없다. 이런 곳은 계속 음식 종류 예시 사진("이 가게 아님")을 쓴다.

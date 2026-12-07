@@ -1145,3 +1145,9 @@ append-only. 항상 맨 아래에 추가한다. 형식은 [SCHEMA](SCHEMA.md#log
 - E2E: `gourmet-list.spec.ts`에 설명 줄 검사 추가
 - 문서: `docs/PORTFOLIO_DECISIONS.md` 신규 (작업 4건의 고민 흐름)
 - 기존 실패: `trip-discovery.spec.ts`의 "장소 상세" dialog가 이번 변경 전(HEAD)에도 실패한다. 원인 미확인.
+
+## [2026-12-07] ingest | 탐닉 실제 가게 사진 색인 추가와 이름 매칭 완화
+- `src/kansaiPhotos.json`: 탐닉 145곳 추가, 총 1,232건
+- `src/kansaiPhotos.ts`: 이름 포함 + 150m 매칭 추가(지역명 오매칭 방지 조건 포함)
+- 테스트: `src/kansaiPhotos.test.ts`
+- 결과: DB 장소 중 실제 사진이 붙는 곳 250 → 318곳

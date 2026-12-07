@@ -579,6 +579,17 @@ export function usePlaces(): (id: string) => Entry | undefined {
 // infoOf: Entry가 객체(PlaceInfo)일 때만 반환, 아니면 null (loading/error 걸러냄)
 export const infoOf = (e: Entry | undefined): PlaceInfo | null => (e && typeof e === 'object' ? e : null)
 
+/** 이름 대신 쓰는 자리표시자. 이 값은 일정 별칭으로 저장하지 않는다. */
+const PLACEHOLDER_NAMES = new Set(['저장된 장소', '저장된 숙소', '숙소', '장소'])
+/**
+ * 일정에 넣을 때 DB 에 함께 저장할 이름. 사용자가 입력한 별칭이 우선이고, 없으면 지금 화면에 보이는 이름.
+ * (사용자 결정 2026-12-07: 새로고침 뒤에도 보이도록 일정 추가 시 표시 이름을 항목 별칭으로 저장한다.)
+ */
+export function entryName(id: string, alias?: string, shown?: string): string | undefined {
+  const name = alias?.trim() || shown?.trim() || infoOf(cache.get(id))?.name?.trim()
+  return name && !PLACEHOLDER_NAMES.has(name) ? name.slice(0, 120) : undefined
+}
+
 /**
  * 화면 캐시에 있는 자체 데이터 장소('pinlog-': OSM 카탈로그·편집 추천·방송)의 값을 스냅샷 입력으로 돌려준다.
  * Google 콘텐츠가 아니라서 영구 저장할 수 있다. 일정·보관함에 넣은 직후 저장해야 새로고침 뒤에도 이름이 남는다.

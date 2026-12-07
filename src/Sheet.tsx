@@ -16,7 +16,7 @@ import {
   type AppState, type Cat, type Collection, type Flight, type Item, type PlaceInfo, type PlaceRef, type ShopItem, type Stay, type Trip,
 } from './logic'
 // import: 장소 캐시 모듈의 조회 함수와 Entry 타입
-import { infoOf, nativeOf, placeQuotaDead, retry, searchErrorMessage, seedPlaces, type Entry, type PlaceSeed, PLACE_QUOTA_MESSAGE } from './places'
+import { entryName, infoOf, nativeOf, placeQuotaDead, retry, searchErrorMessage, seedPlaces, type Entry, type PlaceSeed, PLACE_QUOTA_MESSAGE } from './places'
 import { curatedSpotForId } from './lib/curatedPlace'
 import { createCustomPlace, snapshotOf, usePlaceSnapshots } from './lib/placeSnapshotCache'
 // import: 일정을 PNG 이미지로 그려주는 함수
@@ -163,6 +163,11 @@ export function Sheet(p: Props) {
     say: setMsg,
     // 항목 추가 로직: 람다 (item, d, label) -> {...}
     addItem: (item, d, label) => {
+      // 별칭이 없으면 화면에 보이던 이름을 함께 저장해 새로고침 뒤에도 같은 이름이 보이게 한다.
+      if (item.kind === 'place' && !item.alias) {
+        const name = entryName(item.placeId, undefined, label)
+        if (name) item = { ...item, alias: name }
+      }
       // 부모에게 상태 변경 요청: 해당 일차 리스트에 항목 push (?.는 null-safe 호출)
       p.up(t => { t.days[d]?.push(item) })
       // 추가 완료를 부모에게 통지

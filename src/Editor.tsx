@@ -16,7 +16,7 @@ import {
   type AppState, type Cat, type Item, type LatLng, type PlaceInfo, type Stop, type Trip, type View,
 } from './logic'
 // 장소 정보 조회/캐시/검색 관련 함수들 (서비스 계층과 유사)
-import { MORE_PAGES, ensure, ensurePlaceNames, infoOf, ownPlaceSeeds, placeQuotaDead, remember, retryFailed, seedPlaces, searchErrorMessage, searchMore, searchNearby, searchText, usePlaces, type MoreQuery, type PlaceSeed } from './places'
+import { MORE_PAGES, ensure, ensurePlaceNames, entryName, infoOf, ownPlaceSeeds, placeQuotaDead, remember, retryFailed, seedPlaces, searchErrorMessage, searchMore, searchNearby, searchText, usePlaces, type MoreQuery, type PlaceSeed } from './places'
 import { curatedSpotForId } from './lib/curatedPlace'
 // 지도 '이 지역 찾기'는 Google 대신 저장 장소(DB)만 조회한다
 import { loadSavedInView, type NearbyPoi } from './lib/nearbyAlternatives'
@@ -458,6 +458,25 @@ export function Editor({ trip, state, update, onBack, onEditTrip, initialScreen 
     update(s => { const t = s.trips.find(t => t.id === trip.id); if (t) fn(t, s) })
   }, [update, trip.id])
 
+  // 별칭 없는 일정·숙소 장소의 이름을 받아오면(검색 결과·'이름 불러오기') 그 이름을 항목 별칭으로 DB 에 저장한다.
+  // 사용자 결정(2026-12-07): 일정 장소 이름은 DB 에 남겨 새로고침 뒤에도 GetPlace 없이 보이게 한다.
+  useEffect(() => {
+    const named = new Map<string, string>()
+    for (const id of ids) {
+      const p = infoOf(get(id))
+      const name = p && !p.minimal ? entryName(id, undefined, p.name) : undefined
+      if (name) named.set(id, name)
+    }
+    const lacks = (placeId: string, alias?: string) => !alias && named.has(placeId)
+    if (!trip.days.flat().some(it => it.kind === 'place' && lacks(it.placeId, it.alias)) && !trip.stays.some(s => lacks(s.placeId, s.alias))) return
+    update(s => {
+      const t = s.trips.find(x => x.id === trip.id)
+      if (!t) return
+      for (const it of t.days.flat()) if (it.kind === 'place' && lacks(it.placeId, it.alias)) it.alias = named.get(it.placeId)
+      for (const st of t.stays) if (lacks(st.placeId, st.alias)) st.alias = named.get(st.placeId)
+    })
+  }, [get, idsKey, trip, update]) // eslint-disable-line react-hooks/exhaustive-deps
+
   // 일차별 날짜 문자열 배열 (Stream.map)
   const dates = trip.days.map((_, i) => addDays(trip.start, i))
   // 최적화 모달이 가리키는 일차. 여행 일차가 줄어들면 자동으로 닫힌 상태로 취급한다.
@@ -812,8 +831,8 @@ export function Editor({ trip, state, update, onBack, onEditTrip, initialScreen 
   const addFromMap = (id: string, alias: string) => {
     // 카드에서 고른 일차 (일차 수를 넘지 않게 보정)
     const d = Math.min(addDay, n - 1)
-    // 별칭이 없으면 Place ID로 장소 이름을 표시한다.
-    const name = alias.trim()
+    // 입력한 별칭이 없으면 지금 보이는 이름을 일정 항목에 함께 저장한다 (새로고침 뒤에도 표시).
+    const name = entryName(id, alias) ?? ''
     // 해당 일차 끝에 장소 항목 추가
     setOptUndo(null)
     up(t => { t.days[d].push({ id: uid(), kind: 'place', placeId: id, ...(name ? { alias: name } : {}) }) })
@@ -1183,7 +1202,7 @@ export function Editor({ trip, state, update, onBack, onEditTrip, initialScreen 
                               <b>{placeName(e, it.alias ?? saved?.name ?? state.vault.find(v => v.placeId === it.placeId)?.alias, '저장된 장소')}</b>
                               {/* 카테고리/원래 이름, 실패 또는 로딩 상태 문구 */}
                               <small>
-                                {p ? `${catOf(p.cat)?.label ?? '장소'}${it.alias ? ` · ${p.name}` : ''}` : saved?.address ?? '일정에 저장됨'}
+                                {p ? `${catOf(p.cat)?.label ?? '장소'}${it.alias && p.name !== it.alias && !p.minimal ? ` · ${p.name}` : ''}` : saved?.address ?? '일정에 저장됨'}
                               </small>
                               {noCoord && <small className="hint">지도 위치 미확인 · 일정과 메모는 정상 저장됨</small>}
                               {/* 메모가 있으면 표시 */}

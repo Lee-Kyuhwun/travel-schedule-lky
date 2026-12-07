@@ -52,7 +52,7 @@ async function stubGoogle(page: Page) {
           return { place: this }
         }
         static async searchNearby() { calls.push('searchNearby'); return { places: [] } }
-        static async searchByText() { calls.push('searchByText'); return { places: [] } }
+        static async searchByText() { calls.push('searchByText'); return { places: (window.__searchResult ?? []).map(x => ({ ...x, location: { lat: () => x.lat, lng: () => x.lng } })) } }
       }
       const places = partial({ Place, SearchNearbyRankPreference: {} })
       class LatLngBounds { extend() { return this } }
@@ -172,4 +172,67 @@ test('Google SDK 가 실패해도 저장된 일정 이름이 보인다', async (
   await signIn(page, email)
   await openPlan(page, t.id)
   await expect(page.getByText('장애 중 저장 장소', { exact: true }).first()).toBeVisible()
+})
+
+test('Google 검색 결과를 일정에 넣으면 이름이 DB 에 저장돼 새로고침 뒤에도 보인다 (GetPlace 0회)', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', '데스크톱 1회')
+  const email = `db-first-add-${Date.now()}@example.com`
+  const { access_token: token } = await rest('/auth/v1/signup', { email, password: PASSWORD }) as { access_token: string }
+  const t = {
+    id: randomUUID(), name: '검색 추가 여행', city: '오사카', start: '2027-11-01', end: '2027-11-01',
+    days: [[]], stays: [], flights: [], checklist: [], shopping: [],
+  }
+  await rest('/rest/v1/rpc/save_trip', { p: t }, token)
+  await stubGoogle(page)
+  // 텍스트 검색이 결과 1건을 돌려주게 한다 (Google 콘텐츠 형태의 가짜 응답).
+  await page.addInitScript(() => {
+    ;(window as Window & { __searchResult?: unknown }).__searchResult = [{
+      id: 'ChIJsearchAddTest0001', displayName: '검색 라멘집', formattedAddress: '오사카 난바',
+      lat: 34.666, lng: 135.501, types: ['restaurant'], primaryType: 'ramen_restaurant',
+    }]
+  })
+  await signIn(page, email)
+  await openPlan(page, t.id)
+  const box = page.getByPlaceholder('가게·관광지·주소 검색').first()
+  await box.fill('라멘')
+  await box.press('Enter')
+  await expect(page.getByText('검색 라멘집').first()).toBeVisible()
+  await page.getByRole('button', { name: '+ 일정 추가' }).first().click()
+  await page.getByRole('button', { name: '이 날짜에 추가' }).click()
+  await expect(page.locator('[data-sync]')).toHaveAttribute('data-sync', 'saved')
+  // 이름이 화면 캐시가 아니라 DB(itinerary_items.alias)에 들어갔는지 직접 확인한다.
+  const rows = await (await fetch(`${URL_}/rest/v1/itinerary_items?trip_id=eq.${t.id}&select=alias`, {
+    headers: { apikey: KEY, Authorization: `Bearer ${token}` },
+  })).json() as { alias: string | null }[]
+  expect(rows.map(r => r.alias)).toEqual(['검색 라멘집'])
+  for (let i = 0; i < 2; i++) {
+    await page.reload()
+    await expect(page.locator('.e-list .row .card b').first()).toHaveText('검색 라멘집')
+  }
+  expect((await calls(page)).filter(c => c.startsWith('fetchFields'))).toEqual([])
+})
+
+test('별칭 없이 들어간 기존 일정 장소도 이름을 한 번 불러오면 DB 에 저장돼 이후 GetPlace 0회', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', '데스크톱 1회')
+  const email = `db-first-old-${Date.now()}@example.com`
+  const { access_token: token } = await rest('/auth/v1/signup', { email, password: PASSWORD }) as { access_token: string }
+  const t = {
+    id: randomUUID(), name: '기존 항목 여행', city: '오사카', start: '2027-11-01', end: '2027-11-01',
+    days: [[{ id: randomUUID(), kind: 'place', placeId: 'ChIJoldNoAlias000042' }]], stays: [], flights: [], checklist: [], shopping: [],
+  }
+  await rest('/rest/v1/rpc/save_trip', { p: t }, token)
+  await stubGoogle(page)
+  await signIn(page, email)
+  await openPlan(page, t.id)
+  await page.getByRole('button', { name: /Google에서 이름 불러오기/ }).click()
+  await expect(page.locator('.e-list .row .card b').first()).toHaveText('구글 이름 42')
+  await expect(page.locator('[data-sync]')).toHaveAttribute('data-sync', 'saved')
+  await expect.poll(async () => (await (await fetch(`${URL_}/rest/v1/itinerary_items?trip_id=eq.${t.id}&select=alias`, {
+    headers: { apikey: KEY, Authorization: `Bearer ${token}` },
+  })).json() as { alias: string | null }[]).map(r => r.alias)).toEqual(['구글 이름 42'])
+  const before = (await calls(page)).length
+  await page.reload()
+  await expect(page.locator('.e-list .row .card b').first()).toHaveText('구글 이름 42')
+  await page.waitForTimeout(800)
+  expect((await calls(page)).length).toBe(before)
 })

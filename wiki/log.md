@@ -1112,3 +1112,6 @@ append-only. 항상 맨 아래에 추가한다. 형식은 [SCHEMA](SCHEMA.md#log
 
 ## [2026-12-07] ingest | 자체 데이터 장소 새로고침 후 '저장된 장소' 수정
 - 원인: `pinlog-` 장소(저장 장소 DB·추천·방송·행사) 이름이 메모리에만 있어 새로고침 시 유실. 수정: `ownPlaceSeeds` 스냅샷 저장(`src/places.ts`, `src/Editor.tsx`, `src/Vault.tsx`, `src/lib/placeSnapshotCache.ts`), `curatedSpotForId` pinlog 조회(`src/lib/curatedPlace.ts`, `src/events.ts`, `src/TripHome.tsx`), 기존 데이터 `supabase/migrations/20261207120000_place_snapshot_pinlog_backfill.sql`. E2E `tests/e2e/map-saved-nearby.spec.ts`. [Google Maps DB First §0](concepts/google-db-first.md).
+
+## [2026-12-07] ingest | 일정 장소 이름을 항목 별칭으로 DB 저장
+- 원인(운영): Google 검색으로 넣은 장소가 별칭 없이 저장돼 새로고침 시 `저장된 장소`. 사용자 결정으로 추가 시 이름을 `itinerary_items.alias`/`stays.alias`에 저장(`entryName` in `src/places.ts`, `src/Sheet.tsx`, `src/Editor.tsx`, `src/Explore.tsx`), 기존 항목은 이름 불러오기 1회 후 별칭 저장. E2E `tests/e2e/db-first-getplace.spec.ts` 2건 추가. [Google Maps DB First §0](concepts/google-db-first.md), [issues](issues.md).

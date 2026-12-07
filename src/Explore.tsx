@@ -17,7 +17,7 @@ import {
   addDays, catOf, cityTravelResults, ratingLabel, sortResults, uid,
   type AppState, type Cat, type PlaceInfo,
 } from './logic'
-import { remember, searchNearby, searchPopular, searchText, usePlaces, infoOf, placeQuotaDead, retry, searchErrorMessage, type Entry, PLACE_QUOTA_MESSAGE } from './places'
+import { entryName, remember, searchNearby, searchPopular, searchText, usePlaces, infoOf, placeQuotaDead, retry, searchErrorMessage, type Entry, PLACE_QUOTA_MESSAGE } from './places'
 import { useCityPhoto } from './photos'
 import { CITIES, SEASONS, cityOf, cityView, goodNow, inSeason, seasonOf, type City } from './cities'
 import { CAT_ICON, Cover, I, Icon, Logo, iconOf } from './Cover'
@@ -62,7 +62,9 @@ export function toggleSave(update: Update, id: string, alias?: string) {
 export function addPlace(update: Update, tripId: string, day: number, id: string, alias?: string) {
   update(s => {
     const t = s.trips.find(t => t.id === tripId)
-    if (t?.days[day]) t.days[day].push({ id: uid(), kind: 'place', placeId: id, ...(alias?.trim() ? { alias: alias.trim() } : {}) })
+    // 별칭이 없으면 지금 보이는 이름을 함께 저장한다 (새로고침 뒤에도 같은 이름).
+    const name = entryName(id, alias)
+    if (t?.days[day]) t.days[day].push({ id: uid(), kind: 'place', placeId: id, ...(name ? { alias: name } : {}) })
   })
 }
 

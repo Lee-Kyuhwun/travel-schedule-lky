@@ -58,6 +58,7 @@ import { SeasonalEvents } from './SeasonalEvents'
 import { eventSpot, type KansaiEvent } from './events'
 import { timeZoneOfCountry, todayInZone, tripStatus } from './tripPhase'
 import { NowCard, useKansaiNow, type NowItem } from './kansaiNowCards'
+import { placeOneLiner } from './lib/placeOneLiner'
 
 const KansaiGourmetGuide = dynamic(() => import('./KansaiGourmetGuide').then(module => module.KansaiGourmetGuide))
 const GourmetTabs = dynamic(() => import('./KansaiGourmetGuide').then(module => module.GourmetTabs))
@@ -1101,7 +1102,7 @@ function SpotRow({ spot: s, info, saved, today, onOpen, onSave }: { spot: Spot; 
   return (
     <article className="th-row-item">
       <button type="button" className="th-row-main" onClick={onOpen} aria-label={`${name} 상세 보기`}>
-        <RowBody name={name} native={s.ja} meta={`${s.area} · ${s.tag}`} rating={info} desc={s.intro} practical={practicalLine} today={today} chips={info?.openNow ? ['영업 중'] : []} badges={['PINLOG 추천']} />
+        <RowBody name={name} native={s.ja} meta={`${s.area} · ${s.tag}`} rating={info} desc={placeOneLiner(s.intro) ?? undefined} practical={practicalLine} today={today} chips={info?.openNow ? ['영업 중'] : []} badges={['PINLOG 추천']} />
         <SpotPhoto spot={s} className="discover-row-photo" plain />
       </button>
       {s.ja && s.ja !== name && <CopyNameButton text={s.ja} />}

@@ -62,3 +62,18 @@ sources: [src/kansaiGourmet.json, src/kansaiGourmet.ts, src/KansaiGourmetGuide.t
 - 탭·전체 목록의 가로 레일 '더 보기'(옆으로 계속 늘어남)를 없애고 `RailOrAll`(`src/KansaiGourmetGuide.tsx`)로 바꿨다. 레일 20곳 미리보기 → `전체보기 N` 을 누르면 같은 카드를 세로 격자(`discover-grid`)로 펼치고 아래로 내리면 20곳씩 자동으로 붙는다(`MoreButton`), `접기`로 레일 복귀. `DiscoveryShelf` 와 같은 방식이라 새 스타일 없음.
 - 맛집 카드 이름·명소 `상세 보기`를 누르면 Google 검색 결과 목록 대신 `openByName`(`src/TripHome.tsx`)이 Text Search 1회의 첫 결과 상세를 바로 연다. 상세 제목·일정 별칭은 자료의 한국어 이름. 자료에 좌표가 없어 검색 1회는 필요하다. 첫 결과가 다른 가게일 수 있다(미검증: 동명 지점).
 - E2E `kansai-gourmet.spec.ts`(전체보기 펼침·접기, 상세 바로 열기·Text Search 1회), `kansai-spots.spec.ts` 버튼 이름.
+
+## 목록 한 줄 설명 (트리플식, 2026-12-07)
+- `src/lib/placeOneLiner.ts`
+  - `placeOneLiner(why|intro, prosCons)`: 추천 글에서 설명 문장만 고른다. 점수·리뷰·수상·가격·운영 정보 조각은 뺀다.
+  - `menuOneLiner(menu, kind)`: 설명이 없으면 대표 메뉴로 "…을/를 맛볼 수 있는 ○○ 맛집" 문장을 만든다.
+  - 둘 다 없으면 null로 두고 줄을 그리지 않는다.
+- 적용 위치
+  - 맛집 GourmetRow: 메뉴 문장을 쓰면 "대표 메뉴" 줄은 숨긴다.
+  - TripHome 관광지 RowBody
+  - Sheet 탐색 카드: gist가 없을 때만 쓴다.
+- 결정: LLM 생성과 템플릿은 쓰지 않는다. 새 사실을 만들지 않는 추출 방식이다. OSM 자동 소개("…OpenStreetMap에 … 등록된 장소")는 설명이 없는 것으로 본다.
+- 측정
+  - 첨부 543곳 중 487곳에 설명이 붙는다.
+  - 오사카 평점순 상위 20곳 중 11곳에 붙는다. 나머지는 원문에 설명도 메뉴도 없다.
+- 함정: 상위 맛집일수록 why가 "카테고리 / 타베로그 점수, 가격." 양식이다. 그래서 전체 평균과 첫 화면 체감이 다르다.

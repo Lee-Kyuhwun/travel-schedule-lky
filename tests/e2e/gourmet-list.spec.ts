@@ -23,6 +23,12 @@ test('맛집 탭은 PINLOG 추천 대신 도시·지역·정렬 필터가 있는
   await expect(thumb).toHaveAttribute('src', /^\/kansai\/gourmet\/[\w-]+\.jpg$/)
   await expect.poll(() => thumb.evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)
 
+  // 트리플식 한 줄 설명: 이름 아래 추천 글의 설명 문장(점수·리뷰 수 없이)
+  const desc = list.locator('[data-gourmet-row] .th-row-desc').first()
+  await expect(desc).toBeVisible()
+  await expect(desc).not.toHaveText(/\d\.\d+\s*점|리뷰\s*[\d,]+/u)
+  await list.locator('[data-gourmet-row]', { has: page.locator('.th-row-desc') }).first().screenshot({ path: testInfo.outputPath('gourmet-row.png') })
+
   // 평점순: 위에서부터 점수가 내려간다
   const scores = await list.locator('.th-row-rating').allInnerTexts()
   const values = scores.map(text => Number(text.match(/\d\.\d\d/)?.[0]))

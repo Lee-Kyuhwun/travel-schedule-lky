@@ -6,6 +6,7 @@ import { Icon, iconOf } from './Cover'
 import { getSupabase } from './lib/supabase/client'
 import { sharedRequest, type CacheEntry } from './lib/requestCache'
 import { FilterChip, MoreButton, SearchInput, SectionTitle } from './ui'
+import { menuOneLiner, placeOneLiner } from './lib/placeOneLiner'
 
 /**
  * 사진: 첨부 패키지-3 의 로컬 파일(public/kansai/gourmet/<id>.jpg)을 먼저 쓰고, 없으면 원격 타베로그 URL, 그것도 깨지면 숨긴다.
@@ -228,13 +229,18 @@ function GourmetRow({ place, onOpen }: { place: GourmetRestaurant; onOpen: () =>
   const [photo, photoFailed] = useGourmetPhoto(place)
   const menu = place.signatureMenus?.[0]
   const price = place.priceDinner || place.priceLunch
+  // 트리플식 한 줄 설명: 추천 글에서 점수·가격을 뺀 설명 문장(없으면 장점 조각) → 그래도 없으면 대표 메뉴로 만든 문장
+  const menuName = menu ? unescape(menu.nameKr ?? menu.name ?? '') : ''
+  const textLine = placeOneLiner(place.why, place.prosCons)
+  const line = textLine ?? menuOneLiner(menuName, place.subCategory || place.category)
   return (
     <li className="th-row-item" data-gourmet-row={place.id}>
       <button type="button" className="th-row-main" onClick={onOpen}>
         <span className="th-row-body">
           <b className="th-row-name">{place.nameKr}</b>
           <small className="pd-native" lang="ja">{place.nameJp}</small>
-          {menu && <span className="th-row-desc">대표 메뉴 {unescape(menu.nameKr ?? menu.name ?? '')}{menu.priceJpy != null && ` ¥${menu.priceJpy.toLocaleString('ko-KR')}`}</span>}
+          {line && <span className="th-row-desc">{line}</span>}
+          {menu && textLine && <span className="th-row-desc">대표 메뉴 {menuName}{menu.priceJpy != null && ` ¥${menu.priceJpy.toLocaleString('ko-KR')}`}</span>}
           <small className="th-row-meta">{place.category} · {place.area}</small>
           <small className="th-row-rating"><span aria-hidden="true">★</span> {place.tabelogScore.toFixed(2)} <span>({(place.tabelogReviews ?? 0).toLocaleString('ko-KR')}) · 타베로그</span></small>
           {(price || place.awards?.length) && <span className="th-chips">

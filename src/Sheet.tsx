@@ -53,6 +53,7 @@ import { HotPepperTab } from './HotPepperTab'
 // import: 넓은 화면에서 지도 위 검색을 왼쪽 패널로 옮기는 공통 검색 조각
 import { CategoryChips, CategorySelect, PlaceSearchForm } from './SearchControls'
 import type { HotPepperResult } from './hotpepper'
+import { placeOneLiner } from './lib/placeOneLiner'
 
 // type: 문자열 리터럴 유니온 (Java enum과 유사) - 추가 화면의 탭 종류
 export type AddTab = 'place' | 'memo' | 'flight' | 'stay'
@@ -321,6 +322,8 @@ function PlaceResultCard({ c, id, selected, onSelect, inVault, picking, picked, 
   const name = ref?.alias ?? saved?.name ?? (p ? ko : placeName(e))
   // Gemini 요약은 영어로만 내려오므로 한국어로 바꿔서 보여준다 (실패하면 표시 안 함)
   const gist = useKoText(p?.gist?.text)
+  // Google 요약이 없으면 저장 장소의 소개 글 한 줄(OSM 자동 소개는 카테고리 반복이라 null)
+  const line = gist ? null : placeOneLiner(p?.intro)
   // 사진: 첨부 패키지(이름+300m) 실제 사진, 없으면 음식 종류 예시 사진. Google 사진 호출 없음.
   const kIdx = useKansaiPhotoIndex()
   const photo = p && kIdx ? findKansaiPhoto(kIdx, { id, names: [p.name, ref?.alias, saved?.name, p.nativeName], lat: p.lat, lng: p.lng })?.u : undefined
@@ -368,6 +371,7 @@ function PlaceResultCard({ c, id, selected, onSelect, inVault, picking, picked, 
         {p?.openNow !== undefined && <small className={'popen ' + (p.openNow ? 'on' : 'off')}>{p.openNow ? '영업 중' : '영업 종료'}</small>}
         {/* Gemini 후기 요약: 목록에서도 무엇을 하는 집인지 보여준다 (한국어만) */}
         {gist && <small className="pcard-gist">{gist}</small>}
+        {line && <small className="pcard-gist">{line}</small>}
       </button>
       {/* 로딩 실패 시 에러 문구와 재시도 버튼 */}
       {e === 'error' && (placeQuotaDead()

@@ -102,3 +102,4 @@
 `docs/database.md`(ERD·RLS 원본), `docs/adr-0001-nextjs-supabase.md`(결정 배경), `README.md`, `supabase/migrations/`, git 이력.
 
 - 포트폴리오용 UX 개선 사례: `docs/PORTFOLIO_UX_DOGFOODING.md` (raw 문서, 2026-12-05)
+- 포트폴리오용 의사결정 기록(문제→원인→선택지→결정→검증→한계, 2026-12 작업 4건): `docs/PORTFOLIO_DECISIONS.md`

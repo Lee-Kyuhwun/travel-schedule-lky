@@ -1136,3 +1136,12 @@ append-only. 항상 맨 아래에 추가한다. 형식은 [SCHEMA](SCHEMA.md#log
 
 ## [2026-12-07] ingest | 마커 위 미리보기 카드·전체 화면 상세
 - 사용자 승인(MAP LOCK)으로 지도에 `popup` 계약 추가(`src/MapView.tsx`·`src/GoogleMap.tsx`·`src/FallbackMap.tsx`, `npm run map:lock`). `PlacePeek`(마커 위 작은 카드) → '자세히 보기' 전체 화면 `PlaceDetail`(Modal `th-place-page`, 뒤로가기로 닫힘), `src/Editor.tsx`. 트리플 실제 화면은 공개 자료로 확인 못 함(앱이 NOL로 통합) → dev-team 검토로 '덮는 전체 화면 + pushState' 선택. 실제 Google 지도로 데스크톱·모바일 확인 중 키 일일 한도에 걸려 이후는 스텁·대체 지도로 검증. 기존 실패 8건(`flow`·`design-rich`)은 변경 전에도 실패. [지도 장소 카드와 검색](features/map-place-card-and-search.md).
+
+## [2026-12-07] ingest | 목록 트리플식 한 줄 설명 + 포트폴리오 의사결정 기록
+- `src/lib/placeOneLiner.ts`
+  - 신규: `placeOneLiner`, `menuOneLiner`
+  - 테스트: `src/lib/placeOneLiner.test.ts`를 `npm test`에 추가
+- 연결: `KansaiGourmetGuide.tsx`, `TripHome.tsx`, `Sheet.tsx`
+- E2E: `gourmet-list.spec.ts`에 설명 줄 검사 추가
+- 문서: `docs/PORTFOLIO_DECISIONS.md` 신규 (작업 4건의 고민 흐름)
+- 기존 실패: `trip-discovery.spec.ts`의 "장소 상세" dialog가 이번 변경 전(HEAD)에도 실패한다. 원인 미확인.

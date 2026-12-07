@@ -1103,3 +1103,9 @@ append-only. 항상 맨 아래에 추가한다. 형식은 [SCHEMA](SCHEMA.md#log
 
 ## [2026-12-06] ingest | 첨부 패키지-3 로컬 사진·탐닉·트렌드 915
 - `kansai_all_data_package-3.zip`·`PINLOG_DATA_MAP.md`·`PINLOG_UIUX_TRIPLE_AUDIT.md` 의 P0 3건 반영: 로컬 이미지 번들(`public/kansai/{gourmet,spots}`, 탐닉 +8장, 트렌드 901~915), `kansaiPhotos.json` 1,087건·`kansaiNow.json` 300카드 로컬 경로, 탐닉 6곳 추가, `japan_shopping_catalog_901_915.sql`, 쇼핑 헤더 같은 모집단 숫자, 맛집 DB 실패 문구 완화. [첨부 간사이 맛집](features/kansai-gourmet-package.md), [일본 쇼핑 목록](features/japan-shopping-list.md), [장소 상세](features/place-detail-and-gallery.md), [issues](issues.md).
+
+## [2026-12-07] ingest | Google GetPlace 자동 호출 0회 (DB First 완성)
+- 자동 GetPlace 4경로 제거: 일정 이름 자동 복원(`ensurePlaceNames` → 버튼), 좌표 없는 `ensure()` 자동 조회(+`'loading'` 때문에 L2 좌표를 못 쓰던 버그), 탭 복귀·1분 자동 재조회, 상세 카드 자동 조회. `details()` single-flight. `src/places.ts`, `src/Editor.tsx`, `src/PlaceDetail.tsx`.
+- 기존 일정·보관함 장소에 OSM·편집 카탈로그 이름·좌표를 스냅샷으로 이전: `supabase/migrations/20261207100000_place_snapshot_catalog_backfill.sql`(뷰+RPC, 재실행 안전), `src/lib/placeSnapshotCache.ts`, `src/lib/database.types.ts`.
+- `#/usage`에 DB 조회 성공·비율·절약 GetPlace·GetPlace 월 잔여. `src/googleUsage.ts`, `src/Usage.tsx`.
+- E2E `tests/e2e/db-first-getplace.spec.ts`: 30곳 여행 진입+새로고침 10회 이전 22회 → 0회. [Google Maps DB First](concepts/google-db-first.md), [사용량 보호](concepts/google-api-usage-guard.md), [성과 지표](concepts/performance-and-cost-metrics.md). README·`docs/GOOGLE_MAPS_API_OPTIMIZATION.md`·`docs/database.md` 갱신.

@@ -57,7 +57,8 @@ const limitsFor = (api: GoogleApi): UsageLimits => ({ ...LIMITS, apiDaily: API_D
 // ───────────────────────── 로컬 폴백(마이그레이션 전·오프라인) ─────────────────────────
 type LocalApi = { calls: number; blocked: number; errors: number; deduped: number; minuteCalls: number }
 type LocalEvent = { id: number; api: string; feature: string; outcome: string; at: number; ms?: number }
-type LocalState = { day: string; minute: string; apis: Record<string, LocalApi>; events: LocalEvent[] }
+// dbServed: GetPlace 없이 DB·자체 데이터로 장소 카드를 채운 횟수 (이 브라우저·태평양 일자)
+type LocalState = { day: string; minute: string; apis: Record<string, LocalApi>; events: LocalEvent[]; dbServed?: number }
 
 const LOCAL_KEY = 'pinlog.googleUsage.local.v1'
 let localState: LocalState | null = null
@@ -401,6 +402,13 @@ export function noteDeduped(api: GoogleApi, _feature: string) {
   saveLocal()
 }
 
+/** DB First 로 장소 n곳을 GetPlace 없이 채웠음을 기록한다. 예전 구조였다면 각각 GetPlace 1회였다. */
+export function noteDbServed(n: number) {
+  const s = readLocal()
+  s.dbServed = (s.dbServed ?? 0) + n
+  saveLocal()
+}
+
 // ───────────────────────── 모니터링 스냅샷 ─────────────────────────
 export type UsageApiRow = {
   api: GoogleApi
@@ -453,6 +461,8 @@ export type UsageSnapshot = {
   features: UsageFeatureRow[]
   recent: UsageEvent[]
   deduped: number
+  /** DB·자체 데이터로 채운 장소 수 = 절약한 GetPlace 수 (이 브라우저 기준) */
+  dbServed: number
   blocked: number
   errors: number
 }
@@ -539,7 +549,7 @@ export async function fetchUsageSnapshot(): Promise<UsageSnapshot> {
         globalMonthlyCalls, globalMonthlyLimit: GLOBAL_MONTHLY,
         globalMonthlyRemaining: GLOBAL_MONTHLY > 0 ? Math.max(0, GLOBAL_MONTHLY - globalMonthlyCalls) : null,
         level, blockedUntil: Math.max(maxBlockedUntil(), dbBlockUntil), apis, features: featureCounts(recent), recent,
-        deduped: localDeduped,
+        deduped: localDeduped, dbServed: local.dbServed ?? 0,
         blocked: apis.reduce((n, a) => n + a.blocked, 0),
         errors: apis.reduce((n, a) => n + a.errors, 0),
       }
@@ -575,6 +585,6 @@ export async function fetchUsageSnapshot(): Promise<UsageSnapshot> {
     globalMonthlyCalls: null, globalMonthlyLimit: GLOBAL_MONTHLY, globalMonthlyRemaining: null,
     level: Math.max(...apis.map(a => a.level), usageLevel(userCalls, USER_DAILY)) as UsageLevel,
     blockedUntil: maxBlockedUntil(), apis, features: featureCounts(recent), recent, deduped: localDeduped,
-    blocked: apis.reduce((n, a) => n + a.blocked, 0), errors: apis.reduce((n, a) => n + a.errors, 0),
+    dbServed: local.dbServed ?? 0, blocked: apis.reduce((n, a) => n + a.blocked, 0), errors: apis.reduce((n, a) => n + a.errors, 0),
   }
 }

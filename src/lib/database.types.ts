@@ -537,6 +537,9 @@ isOneToOne: false
 "discovery_sanitize_error":
 { Args: { "p_error": string }; Returns: string
                            },
+"fill_place_snapshots_from_catalog":
+{ Args: never; Returns: number
+                           },
 "finish_google_api_event":
 { Args: { "p_error"?: string,"p_event": string,"p_ms"?: number,"p_outcome": string }; Returns: undefined
                            },

@@ -36,6 +36,9 @@ export function loadPlaceSnapshots(): Promise<void> {
   if (loading) return loading
   loading = (async () => {
     try {
+      // 새로 추가한 장소도 자체 카탈로그(OSM·편집 추천) 이름·좌표로 스냅샷을 채운다. Google 호출 없음.
+      // 마이그레이션 전이거나 실패해도 기존 스냅샷 읽기는 계속한다.
+      await getSupabase().rpc('fill_place_snapshots_from_catalog').then(() => {}, () => {})
       const { data, error } = await getSupabase()
         .from('place_snapshots')
         .select('name,address,lat,lng,category,source,places!inner(id,provider,provider_place_id)')

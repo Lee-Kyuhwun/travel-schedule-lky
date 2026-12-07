@@ -3,7 +3,7 @@
  *
  * 역할: 지도 카드·도시 탐색·보관함이 같은 상세 UI 를 쓰도록 한 곳에 모은 재사용 컴포넌트.
  * 의존성: `places.ts`(useDetail·nativeOf), `translate.ts`(useKoText), `placeName`(useKoName), `logic.ts`(카테고리·평점·URL).
- * 데이터 흐름: place(PlaceInfo) → useDetail 로 사진/후기 조회 → 갤러리·정보 렌더 → 버튼은 부모 콜백 호출.
+ * 데이터 흐름: place(PlaceInfo) → 가진 정보로 즉시 렌더, 사진/후기는 버튼(retryDetail)으로만 조회 → 갤러리·정보 렌더 → 버튼은 부모 콜백 호출.
  * Java 대응: 재사용 가능한 JSP tag file / Thymeleaf fragment. 상태는 부모가 갖고 이 컴포넌트는 표시+이벤트만 담당한다.
  * 학습 문법: Props 타입 정의, 옵셔널 Props, 조건부 렌더링, 배열 map 과 key, 옵셔널 체이닝, 훅 규칙(최상위 호출).
  */
@@ -85,9 +85,9 @@ async function share(title: string, url: string, note: (m: string) => void) {
 export function PlaceDetail({ place: p, alias, saved, onToggleSave, onClose, add, inPlan }: PlaceDetailProps) {
   // 한국어 이름 (한자·로마자 이름이면 서버에서 음역; 실패하면 원래 이름)
   const name = useKoName(p.name)
-  // 검색 결과는 카드가 열릴 때 상세를 한 번 조회한다.
-  // DB·자체 추천으로 만든 최소 카드는 자동 호출하지 않고, 아래 버튼을 눌렀을 때만 GetPlace를 쓴다.
-  const rich = useDetail(p.id, p.country, !p.minimal)
+  // 카드를 열어도 GetPlace 를 자동 호출하지 않는다. 이미 가진 정보로 그리고,
+  // 사진·후기·영업시간은 아래 'Google 정보 불러오기' 버튼을 눌렀을 때만 조회한다.
+  const rich = useDetail(p.id)
   const rd = rich && typeof rich === 'object' ? rich : null
   // 검색 시점 또는 상세 조회 시점의 현재 영업 여부
   const openNow = rd?.openNow ?? p.openNow
@@ -129,7 +129,7 @@ export function PlaceDetail({ place: p, alias, saved, onToggleSave, onClose, add
   const kp = kIdx ? findKansaiPhoto(kIdx, { id: p.id, names: [p.name, alias, p.nativeName], lat: p.lat, lng: p.lng }) : undefined
   // Google 상세가 실패해도 좌표는 알고 있으므로 Commons 는 계속 시도한다
   // Google 상세를 아직 부르지 않은 최소 카드에서도 무료 Commons 사진은 먼저 보여준다.
-  const commons = useCommonsPhotos(p, native, rd ? googlePhotos.length === 0 : rich === 'error' || p.minimal === true)
+  const commons = useCommonsPhotos(p, native, rd ? googlePhotos.length === 0 : rich !== 'loading')
   // 갤러리 후보: Google 우선, 없으면 Commons. 두 소스를 같은 모양으로 맞춘다.
   // 갤러리 후보: Google 우선, 없으면 첨부 사진 → Commons 순서.
   const found: { url: string; credit?: string; page?: string; license?: string; sample?: true }[] = googlePhotos.length
@@ -302,14 +302,18 @@ export function PlaceDetail({ place: p, alias, saved, onToggleSave, onClose, add
 
       {/* 불러오는 중/실패 상태 */}
       {rich === 'loading' && <p className="hint">장소 정보 불러오는 중…</p>}
-      {p.minimal && rich !== 'loading' && rich !== 'error' && (
-        <p className="hint pd-minimal">
-          {p.id.startsWith('pinlog-')
-            ? `DB·OpenStreetMap 정보로 표시하고 있어요. ${p.openingHours ? '영업시간은 OSM 원문이며, ' : ''}평점·리뷰·사진은 확인되지 않았습니다.`
-            : <>저장된 이름·좌표로 표시하고 있어요. 평점·사진·영업시간은 필요할 때만 불러옵니다.{' '}
-              <button type="button" className="link" onClick={() => retryDetail(p.id, p.country)}>Google 정보 불러오기</button></>}
-        </p>
-      )}
+      {rich === undefined && (p.id.startsWith('pinlog-')
+        ? p.minimal && (
+          <p className="hint pd-minimal">
+            DB·OpenStreetMap 정보로 표시하고 있어요. {p.openingHours ? '영업시간은 OSM 원문이며, ' : ''}평점·리뷰·사진은 확인되지 않았습니다.
+          </p>
+        )
+        : !p.id.startsWith('custom:') && (
+          <p className="hint pd-minimal">
+            {p.minimal ? '저장된 이름·좌표로 표시하고 있어요. ' : ''}사진·후기·영업시간은 필요할 때만 불러옵니다.{' '}
+            <button type="button" className="link" onClick={() => retryDetail(p.id, p.country)}>Google 정보 불러오기</button>
+          </p>
+        ))}
       {/* 최소 카드도 한도 상태를 숨기지 않는다. Google ID 가 없으면 호출 자체가 없으므로 표시하지 않는다. */}
       {p.minimal && !p.id.startsWith('pinlog-') && rich !== 'loading' && rich !== 'error' && placeQuotaDead() && (
         <p className="hint">{PLACE_QUOTA_MESSAGE}</p>

@@ -4,6 +4,8 @@
 > 범위: 앱이 브라우저에서 직접 호출하는 Google Maps Platform 호출 전체와, 그 호출을 감싸는 사용량 계층
 > 최종 수정: 2026-11-29
 
+> **2026-12-07 갱신**: 남아 있던 자동 GetPlace 4경로(일정 이름 자동 복원 `ensurePlaceNames`, 좌표 없는 장소의 `ensure()` 자동 조회, 탭 복귀·1분 자동 재조회, 검색 결과 상세 자동 조회)를 제거하고 모두 버튼 요청으로 바꿨다. 같은 Place ID 기본 조회는 single-flight로 1회만 나간다. 근거·전후 수치는 [Wiki: Google Maps DB First §0](../wiki/concepts/google-db-first.md).
+
 > **2026-11-29 갱신**: 저장 별칭·PINLOG/OSM 이름·30일 좌표로 먼저 최소 카드를 만들고, Google 상세는 사용자가 `Google 정보 불러오기`를 눌렀을 때만 호출하는 DB First 경로를 추가했다. 월간 API/사용자/전체 예산과 11인자 `reserve_google_api_call`도 추가했다. 최신 구조·호출 전수표·한계는 [Wiki: Google Maps DB First](../wiki/concepts/google-db-first.md)를 우선한다.
 
 ---

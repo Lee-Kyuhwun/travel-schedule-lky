@@ -1,11 +1,29 @@
 ---
 title: Google Maps DB First 조회와 호출 예산
 type: concept
-updated: 2026-12-01
-sources: [src/places.ts, src/lib/placeHydration.ts, src/lib/placeSnapshot.ts, src/lib/placeSnapshotCache.ts, src/GoogleMap.tsx, src/googleUsage.ts, src/usageLimits.ts, src/PlaceDetail.tsx, src/Editor.tsx, src/Vault.tsx, supabase/migrations/20261129170000_place_snapshots.sql, supabase/migrations/20261129140000_google_usage_monthly.sql, supabase/migrations/20261127134000_google_place_coords.sql, scripts/bench-google-db-first.mjs, https://developers.google.com/maps/documentation/places/web-service/policies, https://cloud.google.com/maps-platform/terms/maps-service-terms, https://developers.google.com/maps/billing-and-pricing/pricing, https://developers.google.com/maps/billing-and-pricing/manage-costs]
+updated: 2026-12-07
+sources: [supabase/migrations/20261207100000_place_snapshot_catalog_backfill.sql, tests/e2e/db-first-getplace.spec.ts, src/Usage.tsx, src/places.ts, src/lib/placeHydration.ts, src/lib/placeSnapshot.ts, src/lib/placeSnapshotCache.ts, src/GoogleMap.tsx, src/googleUsage.ts, src/usageLimits.ts, src/PlaceDetail.tsx, src/Editor.tsx, src/Vault.tsx, supabase/migrations/20261129170000_place_snapshots.sql, supabase/migrations/20261129140000_google_usage_monthly.sql, supabase/migrations/20261127134000_google_place_coords.sql, scripts/bench-google-db-first.mjs, https://developers.google.com/maps/documentation/places/web-service/policies, https://cloud.google.com/maps-platform/terms/maps-service-terms, https://developers.google.com/maps/billing-and-pricing/pricing, https://developers.google.com/maps/billing-and-pricing/manage-costs]
 ---
 
 # Google Maps DB First 조회와 호출 예산
+
+## 0. 2026-12-07 자동 GetPlace 0회 전환
+
+사용자 보고: 월 186/800, 분당 9회, 병합 0. 원인은 12-01 DB First 이후에도 남은 **자동 GetPlace 4경로**였다.
+
+| 경로 | 이전 | 이후 |
+|---|---|---|
+| 일정 진입·새로고침·일차 전환 (`Editor` → `ensurePlaceNames`) | 별칭·스냅샷 이름 없는 장소를 화면마다 최대 10곳 자동 GetPlace (12-02 도입) | 0. 안내 문구의 `Google에서 이름 불러오기` 버튼을 눌렀을 때만(10곳씩) |
+| 좌표 없는 장소 (`ensure()` 비fresh) | L2 좌표가 없으면 자동 GetPlace. 게다가 `'loading'` 상태를 `seedPlaces`가 건너뛰어 L2 좌표가 있어도 GetPlace로 갔다(버그) | 0. L2 좌표를 먼저 반영하고 나머지는 '정보 없음'. `retry()`(fresh)만 호출 |
+| 실패 자동 재조회 (`visibilitychange`·`online`·1분 타이머 → `retryFailed`) | 탭 복귀마다 재조회 | 제거. `다시 시도` 버튼만 |
+| 상세 카드 열기 (`useDetail` auto) | 검색 결과 카드는 열자마자 GetPlace(+일본 현지어 1회) | 0. `Google 정보 불러오기` 버튼만. 검색 응답의 이름·평점·영업 여부로 바로 그린다 |
+
+- **single-flight**: `details(id)`가 진행 중 Promise를 공유해 링크 가져오기·이름 불러오기·재시도가 겹쳐도 Place ID당 외부 호출 1회. 합친 횟수는 `noteDeduped`로 `#/usage` 병합 카운터에 잡힌다. 상세(`ensureDetail`)는 기존 `detailsCache 'loading'`으로 이미 1회.
+- **데이터 이전**: `fill_place_snapshots_from_catalog()`(security invoker, RLS) + `place_catalog_snapshot_candidates` 뷰. 일정·숙소·보관함이 참조하는 Google 장소 중 `curated_place_ids`→`discovery_places`로 연결되는 곳의 OSM/편집 이름·좌표·카테고리를 `place_snapshots` 빈 칸에만 채운다. 마이그레이션 때 전체 1회(로컬 108행, 재실행 0행, `itinerary_items` md5 동일), 이후 `loadPlaceSnapshots()`가 세션당 1회 본인 것만. Google API 일괄 호출 없음.
+- **모니터링**: `#/usage`에 `DB 조회 성공`(seedPlaces가 GetPlace 없이 채운 장소 수 = 절약한 GetPlace, 비율 = DB ÷ (DB + 오늘 GetPlace))과 `GetPlace 월 잔여` 추가. DB 조회 수는 **이 브라우저·태평양 일자 기준 localStorage 카운터**이며 서버 집계가 아니다.
+- **전후 측정 (E2E 스텁, 로컬)**: 별칭 15·카탈로그 5·이름 없음 10곳 30곳 여행. 이전 코드 = 진입 6회, 2일차 전환 누적 10회, 새로고침 1회당 8회, 진입+새로고침 10회(각 0.7초 대기) 동안 22회. 이후 = 진입·새로고침 10회·일차 전환·상세 열기·같은 장소 두 번째 여행 모두 0회. 버튼 2회 연타 시 장소당 1회·최대 10회. `tests/e2e/db-first-getplace.spec.ts`는 이전 코드에서 실패하도록 호출 기록을 sessionStorage에 누적한다.
+- **하지 않은 것**: 서버 공통 GetPlace 프록시·인스턴스 간 single-flight. 호출 표면이 브라우저 Maps JS SDK이고, Google 콘텐츠는 사용자 간 공유 캐시가 금지라 서버에서 합칠 데이터가 없다. 사용량 예약·차단은 이미 서버 RPC 원자 카운터다. 스냅샷 컬럼 확장(현지어명·전화·홈페이지·태그 등)도 채울 출처가 없어 추가하지 않았다(`discovery_places`에 이미 있음).
+- **한계**: 카탈로그와 연결되지 않고 별칭도 없는 Google 장소는 `저장된 장소`로 보이고, 30일 좌표가 만료되면 핀이 없다. 이름은 사용자가 버튼을 누르거나 별칭을 입력해야 한다(Google 이름 DB 저장 금지). 운영 DB 적용·실제 Google Cloud 지표 전후 비교는 미검증.
 
 ## 결론
 
@@ -28,8 +46,8 @@ PINLOG의 Google 호출은 **Maps JavaScript 로드, Places Text Search, Nearby 
 | 카테고리/주변 검색 | Nearby Search 2 | 인기순+거리순을 합쳐 최대 40곳 | 동시 병합 + 60초 캐시 | `places-search-nearby`, units 2 |
 | 홈 인기 명소/맛집 버튼 | Nearby Search 1 | 사용자가 버튼을 누를 때만, 카테고리당 1회 | 60초 캐시 | `places-search-nearby` |
 | 스크롤 더 불러오기 | Text/Nearby 1 | 칸당 1회, 최대 8칸, 90%에서 중지 | 칸별 60초 캐시 | 해당 검색 API |
-| 검색 결과 상세 열기 | GetPlace 1 (+현지어 1) | 검색 결과를 실제로 열 때. 현지어는 JP/CN/TW/HK/MO/TH/VN만 | 메모리 상세 캐시, 300ms 큐 | `places-get-place` |
-| 저장 장소·일정 새로고침 | GetPlace **0 (좌표·별칭 있음)** | 좌표도 별칭도 없을 때만 1회 | `google_place_coords` L2 + seed | `places-get-place` |
+| 검색 결과 상세 열기 | GetPlace **0 (2026-12-07~)**, 버튼 시 1 (+현지어 1) | `Google 정보 불러오기`를 누를 때. 현지어는 JP/CN/TW/HK/MO/TH/VN만 | 메모리 상세 캐시, 300ms 큐 | `places-get-place` |
+| 저장 장소·일정 새로고침 | GetPlace **0 (2026-12-07~ 항상)** | 이름·좌표가 없어도 자동 호출 없음, 버튼 시에만 | `google_place_coords` L2 + seed | `places-get-place` |
 | 보관함/보관함 시트 | GetPlace **0 (좌표·별칭 있음)** | 동일 | L2 + seed | `places-get-place` |
 | 상세 카드의 사진 | photo URI `<img>` | 최대 4장, 지연 로딩. 앱 카운터 밖의 Place Photos 미디어 요청일 수 있음 | 실패 URL Set | 별도 집계 없음(한계) |
 | 공유 링크 가져오기 | Text 0~1, GetPlace 0~1 | Place ID가 있으면 GetPlace 1, 이름+좌표면 주변 Text 1 | 링크 캐시 60초 | 해당 API |
@@ -133,6 +151,8 @@ Google Cloud 예산 알림은 **과금을 자동으로 막지 않는다**. 공�
 - 공유 링크: Place ID 확인이 막히면 이름/좌표 후보 폼으로 수동 추가할 수 있다.
 - 상세 카드: `minimal` 카드와 `Google 정보 불러오기` 버튼을 유지해 전체 상세 화면이 사라지지 않는다.
 
+> 2026-12-07 재정정: 아래 12-02 자동 이름 복원은 제거됐다(§0). 저장 일정은 다시 GetPlace 0회다.
+>
 > 2026-12-02 정정: 이 페이지의 저장 일정 0회 설명과 아래 Mock 수치는 당시 별칭·좌표가 있는 조건이다. 현재 이름 없는 일정은 표시명 복원을 위해 화면 요청당 최대 10개 GetPlace를 조회할 수 있다. [현재 수치와 한계](performance-and-cost-metrics.md#8-getplace-사용량-스냅샷과-포트폴리오-근거-2026-12-02).
 
 ## 8. 성과 측정

@@ -12,11 +12,11 @@
 // 장소 제공자(Google Places 라이브러리) + 런타임 전용 장소 캐시.
 // 여기 데이터는 localStorage에 저장하지 않음: 저장된 여행은 place ID를 갖고 열 때 다시 조회.
 // 예외적으로 place_id/lat/lng만 Supabase 좌표 캐시(최대 30일)에 기록한다.
-// React 훅 import (useMemo = 계산 캐싱, useEffect = 라이프사이클, useSyncExternalStore = 외부 저장소 구독)
-import { useEffect, useMemo, useSyncExternalStore } from 'react'
+// React 훅 import (useMemo = 계산 캐싱, useSyncExternalStore = 외부 저장소 구독)
+import { useMemo, useSyncExternalStore } from 'react'
 // logic.ts의 함수/타입 import (type = 타입 전용)
 import { catOf, catOfTypes, placeDisplayName, cuisineLabelOf, cuisineOf, distance, isOpenNow, type Bounds, type Cat, type LatLng, type OpenPeriod, type PlaceInfo, type View } from './logic'
-import { noteDeduped, usageQuotaDead, withGoogleUsage } from './googleUsage'
+import { noteDbServed, noteDeduped, usageQuotaDead, withGoogleUsage } from './googleUsage'
 import { sharedRequest, type CacheEntry } from './lib/requestCache'
 import { loadPlaceCoords, rememberPlaceCoords } from './lib/placeCoordCache'
 import { hydrateSeeds, type PlaceSeed } from './lib/placeHydration'
@@ -412,8 +412,18 @@ export async function searchMore(query: MoreQuery, view: View, page: number, see
     return infos((places ?? []).filter(fitsFoodCat(query.cat))).map(p => ({ ...p, cat: query.cat }))
   }, () => noteDeduped('places-search-nearby', 'nearby-more')).then(fresh)
 }
-// details: place ID로 상세정보를 가져오는 비동기 함수 (내부 전용 = private)
-async function details(id: string): Promise<PlaceInfo> {
+// 같은 장소 ID의 기본 GetPlace 가 진행 중이면 그 Promise 를 같이 기다린다 (single-flight).
+// 링크 가져오기·이름 불러오기·재시도가 동시에 같은 ID를 요청해도 외부 호출은 1회다.
+const detailsInflight = new Map<string, Promise<PlaceInfo>>()
+// details: place ID로 기본 정보를 가져온다. 사용자가 요청한 경로에서만 호출된다.
+function details(id: string): Promise<PlaceInfo> {
+  const running = detailsInflight.get(id)
+  if (running) { noteDeduped('places-get-place', 'details-basic'); return running }
+  const job = detailsOnce(id).finally(() => detailsInflight.delete(id))
+  detailsInflight.set(id, job)
+  return job
+}
+async function detailsOnce(id: string): Promise<PlaceInfo> {
   // API 키 없으면 예외 (throw = throw new Exception)
   if (!GOOGLE_KEY) throw new Error('NEXT_PUBLIC_GOOGLE_MAPS_API_KEY가 설정되지 않았어요')
   // Place 클래스 꺼냄
@@ -460,19 +470,25 @@ export function remember(list: PlaceInfo[]) {
  */
 export function seedPlaces(seeds: readonly PlaceSeed[]): void {
   const { found } = hydrateSeeds(seeds)
-  let changed = false
+  let served = 0
   for (const p of found) {
     const hit = cache.get(p.id)
     // 실제 Google 정보나 진행 중인 조회는 건드리지 않는다. 이전 실패('error')는 저장 가능한 seed로 복구한다.
     if (hit && (typeof hit === 'object' || hit === 'loading')) continue
     cache.set(p.id, p)
     failedIds.delete(p.id)
-    changed = true
+    served++
   }
-  if (changed) bump()
+  if (!served) return
+  // 예전 구조라면 GetPlace 가 필요했을 장소를 DB·자체 데이터로 채운 횟수 (모니터링용).
+  noteDbServed(served)
+  bump()
 }
 
-// shortcut: 화면당 이름 없는 장소 10곳만 조회하며, 더 긴 일정은 추가 호출 정책을 정할 때 확장한다.
+/**
+ * 이름 없는 장소의 Google 이름을 사용자가 버튼으로 요청할 때만 불러온다 (자동 호출 없음).
+ * 한 번 누를 때 최대 10곳이며, 받은 이름은 메모리에만 둔다 (Google 이름은 DB 저장 금지).
+ */
 const nameRequests = new Set<string>()
 export function ensurePlaceNames(ids: readonly string[]): void {
   const missing = [...new Set(ids)].filter(id => {
@@ -484,50 +500,43 @@ export function ensurePlaceNames(ids: readonly string[]): void {
     nameRequests.add(id)
     void details(id).then(p => {
       const current = cache.get(id)
-      if (!current || current === 'error' || (typeof current === 'object' && current.minimal)) { cache.set(id, p); bump() }
+      if (!current || current === 'error' || (typeof current === 'object' && current.minimal)) { cache.set(id, p); failedIds.delete(id); bump() }
     }).catch(() => { nameRequests.delete(id) }) // 실패해도 기존 이름·좌표를 유지한다.
   }
 }
 
 /**
- * DB First 보장: 저장된 별칭·자체 추천 좌표 → 30일 좌표 캐시 순서로 먼저 채우고,
- * 그래도 좌표가 없는 장소만 GetPlace를 호출한다. 성공한 좌표는 다음 새로고침부터 DB에서 재사용한다.
+ * DB First 조회: 화면이 가진 값 → 저장된 별칭·스냅샷·자체 추천 → 30일 좌표 캐시 순서로 채운다.
+ * 그래도 좌표가 없는 장소는 GetPlace 를 자동 호출하지 않고 'error'(정보 없음)로 둔다.
+ * fresh=true 는 사용자가 '다시 시도'·'Google 정보 불러오기'를 누른 경우에만 쓰며, 이때만 GetPlace 를 호출한다.
  */
-// ensure: 아직 없는 ID만 상세정보를 가져옴 (캐시 미스 처리)
-// fresh=true는 사용자가 '다시 시도'를 누른 경우로, DB 최소 카드/좌표 캐시를 건너뛰고 GetPlace를 다시 시도한다.
 export function ensure(ids: string[], seeds: readonly PlaceSeed[] = [], fresh = false) {
   // 전달받은 저장 가능 값으로 먼저 채운다. 검색 결과로 이미 아는 장소는 덮어쓰지 않는다.
   if (!fresh) seedPlaces(seeds)
-  // 중복 제거(new Set) 후 캐시에 없는 ID만 추출 (Stream distinct + filter)
   const missing = [...new Set(ids)].filter(id => !cache.has(id))
-  // 가져올 게 없으면 종료
   if (!missing.length) return
   // L2 좌표 조회가 끝날 때까지 로딩으로 표시한다. 이 사이 중복 ensure는 no-op이 된다.
   missing.forEach(id => cache.set(id, 'loading'))
   bump()
 
-  // 실제 GetPlace 호출. 한도 차단 중이면 네트워크 없이 실패 상태로 두고, 풀리면 자동 재조회를 예약한다.
-  const fetchMissing = (list: string[]) => {
-    if (placeQuotaDead()) {
-      list.forEach(id => { cache.set(id, 'error'); failedIds.add(id) })
-      bump()
-      scheduleFailedRetry()
-      return
-    }
-    const jobs = list.map(id =>
-      details(id).then(
-        p => { cache.set(id, p); failedIds.delete(id); bump(); return true },
-        () => { cache.set(id, 'error'); failedIds.add(id); bump(); return false },
-      )
-    )
-    // 실패가 한도 때문이면(placeQuotaDead) 풀릴 때 자동 재조회를 예약한다.
-    // 예전에는 2곳 이상 동시 실패를 무조건 일일 소진으로 간주해, 400·네트워크 오류 한 번으로
-    // GetPlace 가 하루 종일 막히고 저장된 장소가 중립 라벨로만 보이는 원인이 됐다.
-    void Promise.all(jobs).then(done => { if (done.length && done.every(ok => !ok)) scheduleFailedRetry() })
+  // 저장된 정보가 없는 장소: 화면은 '정보 없음'으로 두고 사용자의 재시도 버튼을 기다린다.
+  const markMissing = (list: string[]) => {
+    if (!list.length) return
+    list.forEach(id => { cache.set(id, 'error'); failedIds.add(id) })
+    bump()
   }
 
-  // retry: DB 좌표가 남아 있어도 사용자의 재시도 의도를 우선한다.
-  if (fresh) { fetchMissing(missing); return }
+  if (fresh) {
+    // 사용자가 명시적으로 요청한 경우에만 실제 GetPlace. 한도 차단 중이면 네트워크 없이 실패로 둔다.
+    if (placeQuotaDead()) { markMissing(missing); return }
+    for (const id of missing) {
+      details(id).then(
+        p => { cache.set(id, p); failedIds.delete(id); bump() },
+        () => markMissing([id]),
+      )
+    }
+    return
+  }
 
   const seedById = new Map(seeds.map(s => [s.id, s]))
   void loadPlaceCoords(missing).then(coords => {
@@ -535,59 +544,27 @@ export function ensure(ids: string[], seeds: readonly PlaceSeed[] = [], fresh = 
     const dbSeeds: PlaceSeed[] = []
     for (const id of missing) {
       const c = coords.get(id)
-      const s = seedById.get(id)
-      if (c) dbSeeds.push({ ...(s ?? { id }), id, lat: c.lat, lng: c.lng })
+      if (c) dbSeeds.push({ ...(seedById.get(id) ?? { id }), id, lat: c.lat, lng: c.lng })
     }
+    // 'loading' 은 seedPlaces 가 덮어쓰지 않으므로 먼저 비운다.
+    dbSeeds.forEach(s => cache.delete(s.id))
     seedPlaces(dbSeeds)
-
-    const unresolved = missing.filter(id => {
-      const entry = cache.get(id)
-      return !(entry && typeof entry === 'object')
-    })
-    if (!unresolved.length) return
-    fetchMissing(unresolved)
-  }).catch(() => {
-    // L2 조회 자체가 실패하면 기존 Google 경로로 계속한다.
-    fetchMissing(missing)
-  })
+    markMissing(missing.filter(id => cache.get(id) === 'loading'))
+  }).catch(() => markMissing(missing))
 }
-// retry: 캐시를 지우고 DB 최소 카드로 대체하지 않은 채 다시 조회
+// retry: 사용자가 누른 '다시 시도'. DB 최소 카드로 대체하지 않고 GetPlace 를 1회 호출한다.
 export function retry(id: string) { failedIds.delete(id); cache.delete(id); ensure([id], [], true) }
 
-// ---- 실패한 장소 자동 재조회 ----
-// GetPlace 한도는 태평양 자정에 풀리고, 앱 쪽 차단도 만료 시각이 있다. 앱을 켜 둔 채
-// 시간이 지나거나 다른 탭에서 차단이 풀리면 사용자가 검색하지 않아도 이름이 다시 나타나야 한다.
-// 실패한 place ID만 기억하고, 한도 차단 중에는 네트워크 없이 1분마다 만료만 확인한다.
+// 정보를 못 채운 장소 ID. 자동 재조회 타이머·탭 복귀 재조회는 두지 않는다 (요청은 버튼으로만).
 const failedIds = new Set<string>()
-let retryTimer: number | null = null
 
-function scheduleFailedRetry() {
-  if (typeof window === 'undefined' || retryTimer || !failedIds.size) return
-  // 일반 오류(400·네트워크)는 카드의 '다시 시도' 버튼으로 남기고 자동 반복하지 않는다.
-  if (!placeQuotaDead()) return
-  retryTimer = window.setTimeout(() => { retryTimer = null; retryFailed() }, 60_000)
-}
-
-/** 이름을 못 받은 장소를 다시 조회한다. 한도가 아직 막혀 있으면 요청 없이 다음 확인만 예약한다. */
+/** 사용자가 '다시 시도'를 눌렀을 때 정보를 못 채운 장소를 한 번 다시 조회한다. */
 export function retryFailed() {
   const ids = [...failedIds].filter(id => cache.get(id) === 'error')
+  if (!ids.length || placeQuotaDead()) return
   failedIds.clear()
-  if (!ids.length) return
-  if (placeQuotaDead()) {
-    ids.forEach(id => failedIds.add(id))
-    scheduleFailedRetry()
-    return
-  }
   ids.forEach(id => cache.delete(id))
-  // 자동 재조회도 DB 최소 카드로 대체하지 않고 실제 이름을 다시 받는다.
   ensure(ids, [], true)
-}
-
-// 탭으로 돌아오거나 네트워크가 복구되면 바로 확인한다 (자정이 지난 경우를 놓치지 않게).
-if (typeof window !== 'undefined') {
-  const wake = () => { if (document.visibilityState === 'visible') retryFailed() }
-  window.addEventListener('online', wake)
-  document.addEventListener('visibilitychange', wake)
 }
 /** 컴포넌트를 캐시에 구독시키고 조회 함수를 반환. */
 // usePlaces: React 훅(use 로 시작하는 함수) - 캐시 변경 시 컴포넌트를 다시 그리게 하는 구독
@@ -769,12 +746,11 @@ export function nativeOf(id: string) {
 }
 
 /** 컴포넌트를 상세 캐시에 구독시키고, 선택된 장소의 상세를 돌려준다. */
-// useDetail: id 가 바뀔 때마다 상세 조회를 보장하고 캐시 값을 반환
-export function useDetail(id?: string, country?: string, auto = true): PlaceDetail | 'loading' | 'error' | undefined {
+// useDetail: 이미 불러온 상세만 돌려준다. 상세 카드를 열어도 GetPlace 를 자동 호출하지 않으며,
+// 사진·후기·영업시간은 사용자가 'Google 정보 불러오기'(retryDetail)를 눌렀을 때만 조회한다.
+export function useDetail(id?: string): PlaceDetail | 'loading' | 'error' | undefined {
   // 외부 저장소(상세 캐시)를 구독
   const v = useSyncExternalStore(f => { detailSubs.add(f); return () => detailSubs.delete(f) }, () => detailVersion)
-  // 검색 결과처럼 이미 Google 정보를 가진 카드만 자동 조회한다. DB 최소 카드는 버튼을 눌렀을 때만 조회한다.
-  useEffect(() => { if (id && auto) ensureDetail(id, country) }, [id, country, auto])
   // id 또는 캐시 버전이 바뀔 때만 다시 꺼냄
   // eslint-disable-next-line react-hooks/exhaustive-deps
   return useMemo(() => (id ? detailsCache.get(id) : undefined), [id, v])

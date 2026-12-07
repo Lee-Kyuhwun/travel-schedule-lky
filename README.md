@@ -116,7 +116,8 @@ service role 키는 앱 런타임에서 쓰지 않습니다. 발견 데이터 �
 - 적용 전이거나 네트워크가 끊기면 localStorage 폴백으로 동작하며, 모니터에 `로컬 폴백`으로 표시됩니다.
 - 개발자용 모니터: 로그인 후 홈의 **API 사용량** 또는 `#/usage`. API별/일별/잔여/차단/오류/중복 병합/최근 내역을 보여주며 API Key는 표시하지 않습니다.
 - 한도는 `.env.example`의 `NEXT_PUBLIC_GOOGLE_*_LIMIT`으로 조정합니다(0 = 앱 제한 없음). GetPlace 기본 100은 Demo Key에서 확인한 값이며, Search/Nearby/Maps JS의 공식 수치는 확인되지 않아 기본 0으로 둡니다.
-- DB L2 캐시는 Google 정책상 허용된 **place_id·lat·lng만** `google_place_coords`에 저장합니다(좌표 최대 30일). 이름·주소·평점·리뷰·검색 결과는 DB에 저장하지 않으며, 상세는 열 때 Google에서 새로 받습니다.
+- DB L2 캐시는 Google 정책상 허용된 **place_id·lat·lng만** `google_place_coords`에 저장합니다(좌표 최대 30일). 이름·주소·평점·리뷰·검색 결과는 DB에 저장하지 않습니다.
+- **DB First(2026-12-07)**: 저장 일정·보관함·상세 카드는 사용자 별칭·`place_snapshots`(OSM·자체 추천·직접 입력)·30일 좌표만으로 그리며 GetPlace를 자동 호출하지 않습니다. Google 이름·사진·후기·영업시간은 `Google 정보 불러오기`/`Google에서 이름 불러오기` 버튼을 눌렀을 때만 받습니다. 기존 장소는 `20261207100000_place_snapshot_catalog_backfill.sql`이 자체 카탈로그 이름·좌표로 채웁니다(운영 DB에도 적용 필요).
 - 브라우저가 Maps JS SDK를 직접 호출하는 구조이므로 개발자도구로 우회하면 앱 카운터를 건너뛸 수 있습니다. Google Cloud Console의 실제 할당량이 최종 기준입니다. 자세한 분석과 결정은 `docs/GOOGLE_MAPS_API_OPTIMIZATION.md`.
 
 ## Hot Pepper

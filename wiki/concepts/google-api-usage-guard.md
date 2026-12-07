@@ -47,7 +47,7 @@ Geocoding·Directions·Routes·Distance Matrix·Autocomplete·Place Photos API �
 
 ## 2026-12-02 정정: 이름 없는 일정 장소 조회
 
-별칭·자체 이름 없는 일정 장소는 `ensurePlaceNames()`가 화면 요청당 최대 10곳의 GetPlace를 호출할 수 있다. 아래의 과거 DB First 0회 설명은 이름·좌표가 있는 조건의 이력이며, 현재 모든 일정에 적용되지 않는다. 사용자 제공 모니터 스냅샷 18/100의 해석과 과거 수치와의 비교 한계는 [성과 지표](performance-and-cost-metrics.md#8-getplace-사용량-스냅샷과-포트폴리오-근거-2026-12-02)에 기록했다.
+2026-12-07부터 `ensurePlaceNames()`는 일정 화면의 `Google에서 이름 불러오기` 버튼을 눌렀을 때만 최대 10곳을 호출한다(자동 0회, [DB First §0](google-db-first.md#0-2026-12-07-자동-getplace-0회-전환)). `#/usage`에 `DB 조회 성공`·`GetPlace 월 잔여`가 추가됐다. 이전(2026-12-02~12-06)에는 화면 요청당 최대 10곳을 자동 호출했다. 아래의 과거 DB First 0회 설명은 이름·좌표가 있는 조건의 이력이며, 현재 모든 일정에 적용되지 않는다. 사용자 제공 모니터 스냅샷 18/100의 해석과 과거 수치와의 비교 한계는 [성과 지표](performance-and-cost-metrics.md#8-getplace-사용량-스냅샷과-포트폴리오-근거-2026-12-02)에 기록했다.
 
 ## 기능 최적화
 

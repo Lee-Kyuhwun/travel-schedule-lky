@@ -51,7 +51,8 @@ erDiagram
 | 중복 방지 | `places UNIQUE(provider, provider_place_id)`, `saved_places UNIQUE(user_id, place_id)`, `collections UNIQUE(user_id, name)` |
 | 같은 장소 여러 날 | `itinerary_items` 는 장소를 FK 로 참조할 뿐이라 여러 날·여러 번 추가 가능 |
 | 삭제 | 여행 삭제 → 자식 `cascade`. 일정·보관함이 참조 중인 장소는 `restrict`. 계정 삭제 → 전부 `cascade` |
-| Google 데이터 | **Place ID 만 영구 저장**. 이름·주소·평점·좌표·리뷰는 저장하지 않고 열 때마다 조회 (약관 준수). `places_shape` CHECK 가 google 행에 다른 값이 들어가는 것을 막는다 |
+| Google 데이터 | **Place ID 만 영구 저장**. 이름·주소·평점·리뷰는 저장하지 않는다 (약관 준수). 좌표는 `google_place_coords` 에 최대 30일. `places_shape` CHECK 가 google 행에 다른 값이 들어가는 것을 막는다. 화면 표시는 별칭·`place_snapshots`(OSM·자체 추천·직접 입력) 우선이며 Google 조회는 사용자가 버튼을 누를 때만 한다 |
+| 장소 스냅샷 이전 | `fill_place_snapshots_from_catalog()` 가 일정·숙소·보관함이 참조하는 Google 장소에 `curated_place_ids`×`discovery_places` 이름·좌표를 빈 칸만 채운다. 마이그레이션 때 전체 1회, 앱 세션 시작 때 본인 것만(RLS). 재실행 안전 |
 | 직접 등록 장소 | `provider = 'custom'` + `owner_id` 로 구분 (스키마·RLS 준비됨, 화면은 아직 없음) |
 | 쇼핑 금액 | 새 화면은 상품의 **전체 구매 금액**을 1엔 단위 정수 `price_yen`에 저장한다. `qty`·`price_mode`·`tax_rate`는 이전 행을 읽어 전체 금액으로 변환하기 위한 호환 컬럼이며 새 저장에서는 쓰지 않는다. 세전가·세액·환급액은 더 이상 계산·저장하지 않는다 |
 

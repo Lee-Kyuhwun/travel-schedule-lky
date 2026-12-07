@@ -276,7 +276,7 @@ export function Editor({ trip, state, update, onBack, onEditTrip, initialScreen 
       }
       if (entry === 'loading') return
       homeShown.current = true
-      setFocusNote('이 장소의 좌표를 확인할 수 없어 지도로 이동하지 않았어요. Google 장소 한도가 풀린 뒤 다시 시도하거나 장소 탐색에서 검색해 주세요.')
+      setFocusNote('저장된 좌표가 없어 지도로 이동하지 않았어요. 장소 탐색에서 검색해 일정에 추가해 주세요.')
       onShowPlaceDone?.()
       return
     }
@@ -352,13 +352,12 @@ export function Editor({ trip, state, update, onBack, onEditTrip, initialScreen 
     ]
   }, [trip.days, trip.stays, state.vault, snapshotTick])
   const seedsKey = placeSeeds.map(s => `${s.id}:${s.name ?? ''}:${s.lat ?? ''}:${s.lng ?? ''}:${s.cat ?? ''}`).join('|')
-  // 저장 값만으로 최소 카드를 보장하고 별칭 없는 항목은 아래에서 이름을 조회한다.
+  // 저장 값만으로 최소 카드를 보장한다. 이름 없는 항목도 자동 조회하지 않는다.
   useEffect(() => { seedPlaces(placeSeeds) }, [idsKey, seedsKey]) // eslint-disable-line react-hooks/exhaustive-deps
-  // 별칭·자체 이름이 없는 일정은 Google 이름을 메모리에서 복원한다.
-  useEffect(() => {
-    const visibleIds = tab === 'all' ? ids : (trip.days[tab] ?? []).flatMap(it => it.kind === 'place' ? [it.placeId] : [])
-    ensurePlaceNames(placeSeeds.filter(s => !s.name && visibleIds.includes(s.id)).map(s => s.id))
-  }, [idsKey, seedsKey, tab]) // eslint-disable-line react-hooks/exhaustive-deps
+  // 별칭·저장 이름이 없는 일정 장소. 진입·새로고침·일차 전환에서는 GetPlace 를 부르지 않고,
+  // 사용자가 '이름 불러오기'를 누를 때만 보이는 일차의 장소 이름을 Google 에서 받는다(메모리에만).
+  const visibleIds = tab === 'all' ? ids : (trip.days[tab] ?? []).flatMap(it => it.kind === 'place' ? [it.placeId] : [])
+  const unnamed = placeSeeds.filter(s => !s.name && visibleIds.includes(s.id) && !s.id.startsWith('custom:') && (infoOf(get(s.id))?.minimal ?? true)).map(s => s.id)
   // 자체 추천·직접 입력으로 이미 확보한 좌표는 사용자 스냅샷으로 승격한다. Google 호출은 없다.
   useEffect(() => {
     if (!snapshotsReady()) return
@@ -1004,10 +1003,15 @@ export function Editor({ trip, state, update, onBack, onEditTrip, initialScreen 
           </div>
         )}
         {/* 첫 진입에 빨간 오류를 띄우지 않는다. 부가 정보 조회만 막히고 저장 일정은 그대로 쓴다. */}
-        {placeQuotaDead() && (
+        {placeQuotaDead() ? (
           <p className="hint">
-            일부 최신 장소 정보를 불러올 수 없어요. 저장된 일정은 정상적으로 이용할 수 있어요.{' '}
-            {failed.length > 0 && <button type="button" className="link" onClick={() => retryFailed()}>부가 정보 다시 시도</button>}
+            일부 최신 장소 정보를 불러올 수 없어요. 저장된 일정은 정상적으로 이용할 수 있어요.
+          </p>
+        ) : (unnamed.length > 0 || failed.length > 0) && (
+          <p className="hint">
+            {unnamed.length > 0 ? `이름이 저장되지 않은 장소 ${unnamed.length}곳은 '저장된 장소'로 보여요.` : `정보가 없는 장소 ${failed.length}곳이 있어요.`}{' '}
+            {unnamed.length > 0 && <button type="button" className="link" onClick={() => ensurePlaceNames(unnamed)}>Google에서 이름 불러오기{unnamed.length > 10 ? ' (10곳씩)' : ''}</button>}
+            {unnamed.length === 0 && <button type="button" className="link" onClick={() => retryFailed()}>다시 시도</button>}
           </p>
         )}
         {/* 보여줄 일차마다 섹션 렌더링 */}

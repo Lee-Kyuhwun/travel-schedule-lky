@@ -33,6 +33,17 @@ function pct(row: UsageApiRow): number {
   return row.limit > 0 ? Math.min(100, (row.calls / row.limit) * 100) : 0
 }
 
+/** DB 조회 성공 비율: DB·자체 데이터로 채운 장소 ÷ (그것 + 오늘 실제 GetPlace). */
+function dbRatio(s: UsageSnapshot): string {
+  const get = s.apis.find(a => a.api === 'places-get-place')?.calls ?? 0
+  const total = s.dbServed + get
+  return total ? `비율 ${Math.round((s.dbServed / total) * 100)}%` : '비율 —'
+}
+function getPlaceLeft(s: UsageSnapshot): string {
+  const row = s.apis.find(a => a.api === 'places-get-place')
+  return row && row.monthlyLimit > 0 ? String(Math.max(0, row.monthlyLimit - row.monthlyCalls)) : '제한 없음'
+}
+
 export function UsageScreen({ onBack }: Props) {
   const [snap, setSnap] = useState<UsageSnapshot | null>(null)
   const [err, setErr] = useState('')
@@ -88,7 +99,9 @@ export function UsageScreen({ onBack }: Props) {
             <div><span>사용자 일일 한도</span><b>{snap.userLimit > 0 ? snap.userLimit : '제한 없음'}</b><small>{snap.userRemaining != null ? `잔여 ${snap.userRemaining}` : '환경변수로 설정'}</small></div>
             <div><span>이번 달 호출</span><b>{snap.apis.reduce((n, a) => n + a.monthlyCalls, 0)}</b><small>API별 월간 예산 합계</small></div>
             <div><span>분당 호출</span><b>{snap.minuteCalls}</b><small>{snap.minuteLimit > 0 ? `한도 ${snap.minuteLimit}` : '제한 없음'}</small></div>
-            <div><span>중복 요청 병합</span><b>{snap.deduped}</b><small>같은 검색 재사용</small></div>
+            <div><span>중복 요청 병합</span><b>{snap.deduped}</b><small>같은 검색·장소 동시 요청</small></div>
+            <div><span>DB 조회 성공</span><b>{snap.dbServed}</b><small>{dbRatio(snap)} · 절약한 GetPlace {snap.dbServed}회</small></div>
+            <div><span>GetPlace 월 잔여</span><b>{getPlaceLeft(snap)}</b><small>앱 월간 예산 기준</small></div>
             <div><span>차단된 호출</span><b>{snap.blocked}</b></div>
             <div><span>오류</span><b>{snap.errors}</b></div>
           </section>

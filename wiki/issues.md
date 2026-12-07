@@ -308,8 +308,9 @@ sources: [README.md, docs/database.md, src/, src/discoverySocial.ts, src/SnsTren
 ## 2026-12-06 — 첨부 패키지-3 반영
 
 - [ ] **공개 저장소에 첨부 사진 1,151장 포함**: 맛집(타베로그)·명소(Google 지도 사용자)·탐닉(YouTube 썸네일)·트렌드 사진을 `public/` 에 넣었다. 패키지 문서는 "개인 열람용, 공개 배포 시 교체" 라고 적고, GitHub 저장소는 PUBLIC 이다. 사용자 결정(2026-12-05 "개인 저장용", 타베로그 사진 저장·재배포 권한 보유 발언)에 따랐지만 Google·YouTube 사진 권한은 미확인이다.
-- [ ] **운영 DB 미적용**: `supabase/manual/japan_shopping_catalog_901_915.sql` 은 로컬 롤백 검증만 했다. 운영 반영 전까지 901~915 는 보이지 않는다.
+- [x] **운영 DB 미적용** (2026-12-07 적용, 915개): `supabase/manual/japan_shopping_catalog_901_915.sql` 은 로컬 롤백 검증만 했다. 운영 반영 전까지 901~915 는 보이지 않는다.
 - [ ] **감사 문서 P1/P2 미반영(승인 필요)**: 내비 2단계 축소·CTA 용어 통일·여행 단위 보관함·통합 카드·필터 압축은 DESIGN.md 상 전체 디자인 변경이라 사용자 승인 전 구현하지 않았다. 유니클로/GU 재고 46건(2026-12-06 스냅샷)은 빨리 낡는 데이터라 기능으로 넣지 않았다.
 - [ ] **명소 570 중 24곳 데이터 미반영**: 사진은 `public/kansai/spots` 에 있지만 명소 목록 데이터(DB `kansai_spot_candidates`)는 이번에 바꾸지 않았다.
 - [ ] **Google 장소 표시 이름을 일정 별칭으로 영구 저장**: Google Maps Platform 약관은 Place ID 외 콘텐츠 영구 저장을 허용하지 않는다. 사용자 결정(2026-12-07 "비영리 개인사용이라 그냥 저장")으로 `itinerary_items.alias`·`stays.alias`에 저장한다. 공개·상용 전환 시 재검토 필요.
-- [ ] **운영 discovery_places 교토·나라 적재 대기**: `supabase/manual/discovery_places_*.sql` 5개를 운영 SQL 편집기에서 실행해야 교토·나라 '맛집 찾기'가 나온다. 미쉐린 출처 행 포함(공개 저장소) — 사용자 결정 "비영리 개인사용"(2026-12-07). 로컬·운영 적재 경로가 수동이라 다시 어긋날 수 있다.
+- [x] **운영 discovery_places 교토·나라 적재 대기** (2026-12-07 `prod_sync_20261207.sql` 로 해결): `supabase/manual/discovery_places_*.sql` 5개를 운영 SQL 편집기에서 실행해야 교토·나라 '맛집 찾기'가 나온다. 미쉐린 출처 행 포함(공개 저장소) — 사용자 결정 "비영리 개인사용"(2026-12-07). 로컬·운영 적재 경로가 수동이라 다시 어긋날 수 있다.
+- [x] **운영 discovery_places 스키마 불일치** (2026-12-07 converge 본문 적용으로 해결): 운영에 `address`·`opening_hours`·`phone` 열이 없다(2026-12-07 SQL 실행 오류로 확인). 로컬 마이그레이션 일부가 운영에 적용되지 않았을 수 있다. 빠진 마이그레이션은 미확인.

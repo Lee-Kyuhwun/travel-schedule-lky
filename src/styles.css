@@ -456,9 +456,9 @@ input[type='checkbox'] { width: 18px; min-height: 18px; height: 18px; padding: 0
   grid-row: auto;
 }
 .pcard { border-radius: var(--r-lg); }
-.pcard-main { grid-template-columns: 40px minmax(0, 1fr); column-gap: var(--s-3); }
-.pcard-main > .tile { grid-row: 1 / span 3; }
-.pcard-main > :not(.tile) { grid-column: 2; }
+.pcard-main { grid-template-columns: auto minmax(0, 1fr); column-gap: var(--s-3); }
+.pcard-main > :is(.tile, .pd-pick-tile) { grid-row: 1 / span 3; }
+.pcard-main > :not(.tile, .pd-pick-tile) { grid-column: 2; }
 
 /* day tabs as date chips */
 .e-tabs .tabs button { height: 44px; border-radius: var(--radius-md); }

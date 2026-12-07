@@ -34,6 +34,10 @@ import { Hold } from './Hold'
 import { useKoText } from './translate'
 // import: 장소명을 한국어로 보여주는 훅 (한자·로마자 상호는 음역)
 import { useKoName } from './placeName'
+// 결과 카드 사진: 첨부 패키지 실제 사진 → 없으면 음식 종류 대표 사진(예시). 상세 화면 '근처 추천'과 같은 규칙.
+import { PickThumb } from './PlaceDetail'
+import { findKansaiPhoto, loadKansaiPhotos, type KansaiPhoto } from './kansaiPhotos'
+import { cuisinePhotoOf } from './cuisinePhotos'
 // import: 고른 사진을 목록용 썸네일(data URL)로 줄이는 함수
 import { toThumbnail } from './image'
 // import: 편명으로 항공사 이름을 찾고 공항 시간대로 비행 시간을 계산하는 함수
@@ -288,6 +292,13 @@ export function placeName(e: Entry | undefined, alias?: string, fallback = '장�
   return alias ?? infoOf(e)?.name ?? fallback
 }
 
+/** 첨부 사진 색인을 처음 필요할 때 한 번만 불러온다(모듈 단위 캐시는 loadKansaiPhotos 가 가진다). */
+function useKansaiPhotoIndex() {
+  const [idx, setIdx] = useState<KansaiPhoto[] | null>(null)
+  useEffect(() => { let on = true; void loadKansaiPhotos().then(x => { if (on) setIdx(x) }, () => {}); return () => { on = false } }, [])
+  return idx
+}
+
 // ---------- 장소: 탐색 결과 / 보관함 ----------
 // PlaceResultCard: 탐색·보관함 전용 결과 행. 공통 PlaceCard와 달리 꾹 누르기 선택,
 // 저장/일정 폼, 평점·영업 상태를 한 행에 담는다. 일반 목록은 src/ui의 PlaceCard를 쓴다.
@@ -316,6 +327,10 @@ function PlaceResultCard({ c, id, selected, onSelect, inVault, picking, picked, 
   const name = ref?.alias ?? saved?.name ?? (p ? ko : placeName(e))
   // Gemini 요약은 영어로만 내려오므로 한국어로 바꿔서 보여준다 (실패하면 표시 안 함)
   const gist = useKoText(p?.gist?.text)
+  // 사진: 첨부 패키지(이름+300m) 실제 사진, 없으면 음식 종류 예시 사진. Google 사진 호출 없음.
+  const kIdx = useKansaiPhotoIndex()
+  const photo = p && kIdx ? findKansaiPhoto(kIdx, { id, names: [p.name, ref?.alias, saved?.name, p.nativeName], lat: p.lat, lng: p.lng })?.u : undefined
+  const sample = p && !photo ? cuisinePhotoOf(p) : undefined
   // 타베로그 링크 (p가 있을 때만 계산, && 단축 평가)
   // 일본어 매장명을 이미 확인했으면 그걸로 검색한다 (없으면 가진 값으로)
   const tabelog = p && tabelogLink(p, nativeOf(id))
@@ -339,13 +354,16 @@ function PlaceResultCard({ c, id, selected, onSelect, inVault, picking, picked, 
     <Hold id={'rc-' + id} className={'pcard' + (selected ? ' sel' : '') + (picked ? ' picked' : '')} onHold={onHold}>
       <button type="button" className="pcard-main" onClick={picking ? onPick : onSelect} aria-pressed={picking ? !!picked : selected}>
         {/* 카테고리 아이콘 (없으면 'other') */}
-        <span className="tile"><Icon d={iconOf(p ?? {})} /></span>
+        {photo || sample
+          ? <PickThumb url={photo ?? sample?.url} sample={!photo} label={p?.cuisineLabel} icon={iconOf(p ?? {})} />
+          : <span className="tile"><Icon d={iconOf(p ?? {})} /></span>}
         {/* 장소 이름 (한국어) */}
         <b>{name}</b>
         {/* 현지 원문이 다르면 함께 보여준다 */}
         {p && p.name !== name && <small className="pd-native">{p.name}</small>}
         {/* 확인된 음식 종류 (없으면 줄 자체를 숨긴다) */}
         {p?.cuisineLabel && <small className="pcard-cuisine">{p.cuisineLabel}</small>}
+        {!photo && sample && <small>사진은 음식 종류 예시(이 가게 아님)</small>}
         {/* 장소 정보가 있을 때만 카테고리·주소 출력 */}
         {p && <small>{catOf(p.cat)?.label ?? '장소'} · {p.address}</small>}
         {!p && saved && <small>{catOf(saved.cat)?.label ?? '저장한 장소'}{saved.address ? ` · ${saved.address}` : ''}</small>}

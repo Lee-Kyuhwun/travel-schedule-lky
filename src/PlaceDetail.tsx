@@ -60,7 +60,7 @@ const directionsUrl = (p: PlaceInfo) => p.id.startsWith('pinlog-')
 const brokenPhotos = new Set<string>()
 
 /** 근처 추천 썸네일: 첨부 사진이 있으면 48px 사진, 없거나 깨지면 아이콘 타일 */
-function PickThumb({ url, icon, sample, label }: { url?: string; icon: string; sample?: boolean; label?: string }) {
+export function PickThumb({ url, icon, sample, label }: { url?: string; icon: string; sample?: boolean; label?: string }) {
   const [bad, setBad] = useState(false)
   // 대표 사진은 카드 글에도 '대표 사진'이 있지만, 화면 낭독기에도 실제 가게 사진이 아님을 알린다.
   return url && !bad && !brokenPhotos.has(url)

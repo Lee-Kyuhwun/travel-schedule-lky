@@ -1121,3 +1121,12 @@ append-only. 항상 맨 아래에 추가한다. 형식은 [SCHEMA](SCHEMA.md#log
 
 ## [2026-12-07] ingest | 맛집 전체보기·카드 상세 바로 열기
 - 레일 '더 보기' → `전체보기 N` 세로 격자(`RailOrAll`, `src/KansaiGourmetGuide.tsx`), 맛집·명소 카드 → 검색 목록 없이 첫 결과 상세(`openByName`, `src/TripHome.tsx`, `src/KansaiSpotGuide.tsx`). E2E `kansai-gourmet.spec.ts`·`kansai-spots.spec.ts`. [첨부 맛집 패키지](features/kansai-gourmet-package.md).
+
+## [2026-12-07] ingest | 교토·나라 적재 SQL 운영 스키마 맞춤
+- 운영 `discovery_places`에 `address`·`opening_hours`·`phone` 열이 없어 SQL 실행 실패(42703). 교토·나라는 세 열이 모두 비어 있어 빼고 다시 추출(`supabase/manual/discovery_places_*.sql`). 세 열을 지운 임시 표 리허설: 4,594·860행, 재실행 0행. 운영 스키마가 로컬 마이그레이션과 어긋남 → [issues](issues.md).
+
+## [2026-12-07] ingest | 운영 DB 동기화 (prod_sync_20261207.sql)
+- 운영 SQL 편집기 읽기 전용 점검: postgis·discovery 열 18·함수 6·인덱스 7·트리거 1 누락, 데이터 discovery_places 오사카 8,102/교토 0/나라 0, evidence 3, sources 4, curated_spot_keys 38, kansai_spot_candidates 0. `supabase/manual/prod_sync_20261207.sql`(converge 마이그레이션 본문 + 쇼핑 카탈로그 4개 + 로컬 데이터 pg_dump `--on-conflict-do-nothing`) 한 파일로 대체(교토·나라 5개 파일 삭제). 로컬 리허설 2회 동일 → 운영 적용 COMMIT: 오사카 10,986·교토 4,594·나라 860, evidence 1,734, sources 7, curated_spot_keys 16,355, curated_place_ids 10, kansai_spot_candidates 570, 쇼핑 915. 운영 API 교토·나라 각 60곳 확인. 직접 연결 주소는 IPv6 전용이라 Session pooler(`aws-1-ap-southeast-1`) 사용. [지도 장소 카드와 검색](features/map-place-card-and-search.md).
+
+## [2026-12-07] ingest | 탐색 결과 카드에 DB 장소 사진
+- '장소 탐색 · 일정에 추가' 결과 카드에 첨부 패키지 실제 사진 → 음식 종류 예시 사진(이 가게 아님 표기) → 아이콘 순으로 표시(`src/Sheet.tsx`, `src/PlaceDetail.tsx` `PickThumb` export, `src/styles.css` `.pcard-main`). E2E `map-saved-nearby.spec.ts`가 사진 로드 확인. 로컬 `.env.local`의 `NEXT_PUBLIC_SUPABASE_*`가 빠져 있어 로컬 값으로 다시 채움. [지도 장소 카드와 검색](features/map-place-card-and-search.md).

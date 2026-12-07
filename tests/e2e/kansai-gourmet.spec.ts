@@ -77,7 +77,7 @@ test('맛집 탭을 보내 준 패키지 분류로 채운다', async ({ page }, 
   // 탐닉 선반은 한국인 여행객 탭으로 합쳐 따로 보이지 않는다.
   await expect(page.getByText('유튜버가 먹어 보고 평가한 맛집')).toHaveCount(0)
 
-  for (const width of [320, 390, 1280]) {
+  for (const width of [320, 390, 673, 841, 1024, 1280, 1440, 2560]) {
     await page.setViewportSize({ width, height: 900 })
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${width}px`).toBeLessThanOrEqual(0)
     await tablist.scrollIntoViewIfNeeded()
@@ -95,9 +95,7 @@ test('맛집 탭을 보내 준 패키지 분류로 채운다', async ({ page }, 
   expect(errors).toEqual([])
 })
 
-// 첨부 맛집 카드 이름을 누르면 검색 결과 목록이 아니라 찾은 가게 상세가 바로 열린다 (Text Search 1회).
-test('맛집 카드를 누르면 검색 목록 없이 상세가 바로 열린다', async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== 'desktop', '데스크톱 1회')
+test('첨부 카드는 검색 순위나 장애와 상관없이 선택한 지점 사진을 보여 준다', async ({ page }, testInfo) => {
   await page.addInitScript(value => {
     ;(window as Window & { __PINLOG_DESIGN_FIXTURE__?: unknown }).__PINLOG_DESIGN_FIXTURE__ = value
   }, DESIGN_STATE)
@@ -112,7 +110,14 @@ test('맛집 카드를 누르면 검색 목록 없이 상세가 바로 열린다
       const noop = () => new Proxy(() => {}, { get: (t, k) => k === 'then' ? undefined : noop(), apply: () => undefined, construct: () => noop() })
       const partial = obj => new Proxy(obj, { get: (t, k) => k in t ? t[k] : k === 'then' ? undefined : noop() })
       class Place {
-        static async searchByText() { window.__textCalls++; return { places: [{ id: 'ChIJgourmetDetail01', displayName: '카레집 Ghar', formattedAddress: '오사카', location: { lat: () => 34.69, lng: () => 135.49 }, types: ['restaurant'], rating: 4.4, userRatingCount: 628 }] } }
+        static async searchByText({ textQuery }) {
+          window.__textCalls++;
+          if (textQuery.includes('橋本屋')) throw new Error('fixture search failure');
+          return { places: [
+            { id: 'ChIJgourmetWrong01', displayName: '가르', formattedAddress: '다른 지점', location: { lat: () => 34.69, lng: () => 135.49 }, types: ['restaurant'], rating: 2, userRatingCount: 123 },
+            { id: 'ChIJgourmetDetail01', displayName: '가르', formattedAddress: '오사카', location: { lat: () => 34.687246, lng: () => 135.495418 }, types: ['restaurant'], rating: 4.4, userRatingCount: 628 }
+          ] };
+        }
       }
       class LatLngBounds { extend() { return this } }
       window.google = { maps: partial({ LatLngBounds, importLibrary: async name => name === 'places' ? partial({ Place }) : partial({}) }) }
@@ -130,6 +135,20 @@ test('맛집 카드를 누르면 검색 목록 없이 상세가 바로 열린다
   await expect(dialog).toBeVisible()
   await expect(dialog.getByRole('region', { name: '가르 상세' })).toBeVisible()
   await expect(dialog.getByText('(628)').first()).toBeVisible()
+  const gallery = dialog.getByRole('group', { name: '장소 사진' })
+  const first = gallery.getByRole('img', { name: '가르 사진 1' })
+  await expect(first).toHaveAttribute('src', '/kansai/gourmet/osaka-ghar.jpg')
+  await expect.poll(() => first.evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)
   await expect(page.getByText('평점·평가 수는 Google 실시간 값이에요.')).toHaveCount(0)
   expect(await page.evaluate(() => (window as Window & { __textCalls?: number }).__textCalls)).toBe(1)
+  await gallery.screenshot({ path: testInfo.outputPath('attached-place-gallery.png') })
+  const axe = await new AxeBuilder({ page }).include('.pd-gallery').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()
+  expect(axe.violations).toEqual([])
+
+  await dialog.getByRole('button', { name: '뒤로' }).click()
+  await page.getByRole('tab', { name: /^전체/ }).click()
+  await page.getByRole('searchbox', { name: '맛집 검색' }).fill('하시모토야')
+  await page.getByRole('button', { name: '하시모토야 상세 보기' }).click()
+  await expect(gallery.getByRole('img', { name: '하시모토야 사진 1' })).toHaveAttribute('src', '/kansai/gourmet/osaka-hashimotoya.jpg')
+  await expect(dialog).not.toContainText('이 가게의 사진이 아니에요')
 })

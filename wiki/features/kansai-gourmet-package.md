@@ -1,11 +1,20 @@
 ---
 title: 첨부 간사이 맛집 목록
 type: feature
-updated: 2026-12-06
+updated: 2026-12-07
 sources: [src/kansaiGourmet.json, src/kansaiGourmet.ts, src/KansaiGourmetGuide.tsx, src/kansaiGourmet.test.ts, src/TripHome.tsx, src/lib/database.types.ts, supabase/manual/kansai_gourmet_catalog.sql, tests/kansai-gourmet-rls.test.ts, tests/e2e/kansai-gourmet.spec.ts]
 ---
 
 # 첨부 간사이 맛집 목록
+
+## 2026-12-07 첨부 장소 사진 연결
+
+- 범위는 `kansai_all_data_package-3.zip`의 맛집 543·탐닉 145·명소 570, 총 1,258행이다. JPEG가 있다는 ZIP 검증은 장소 일치 여부를 보장하지 않았다. 일반 음식 예시 사진을 그리던 상세·근처 추천·지도 미리보기·탐색 카드의 대체 규칙을 제거했다.
+- 첨부 카드가 상세를 열 때 사진 경로를 유지한다(`src/TripHome.tsx`, `src/PlaceDetail.tsx`). Google 검색은 Place ID 또는 첨부의 전체 이름과 150m 거리로 지점이 유일할 때 결과를 연결한다. 검색 실패나 동명 결과가 있으면 첨부 좌표와 사진으로 상세를 연다. 일반 지도 결과에서 사진을 찾을 때도 전체 이름과 좌표를 쓰며, 두 후보가 일치하거나 이미 알고 있는 Google ID가 다르면 이름만으로 연결하지 않는다. 별칭은 사진 식별에 사용하지 않는다.
+- 25장은 원본 장소를 확인해 갱신했다. Commons 20장, 출처 링크로 사용 가능한 이치넨자카 1장, 나라시 개방 데이터 1장, 지점 주소가 일치하는 타베로그 외관 3장이다. 타베로그 3장에는 교토 안지 이자카야와 오사카 미도리 식당의 영상 썸네일, 오사카 아라비쿠 카페의 임시 이미지 교체가 포함된다. [이치넨자카 사용 조건](https://www.photo53.com/kiyomizudera2.php), [나라시 개방 데이터](https://www.city.nara.lg.jp/soshiki/107/188262.html).
+- 한키의 길은 북산대교 남쪽 징검다리와 사진 촬영 좌표를 교토 관광안내와 대조해 맞은편에서 본 산책로로 확인했다. 각 새 사진의 원본 링크와 해당하는 저작자·라이선스는 `src/kansaiPhotos.json`과 상세 캡션에 있다. 로컬 이미지로 크기를 조정했으며 외부 이미지 요청은 없다. [교토 관광안내](https://global.kyoto.travel/en/faq/detail.php?faq_id=1028).
+- 사진 색인은 1,232 → 1,257개 경로다. 타베로그 맛집 543곳의 첨부 파일이 로컬 원본과 일치하며, 색인에 빠졌던 `nara-gen`과 `kyoto-shimpuku-saikan`을 보완했다. 탐닉에는 전체 Google Place ID를 연결했다. 1,257장의 JPEG를 전수 디코딩했다. 기존 첨부 사진 전부의 촬영 지점은 독립적으로 미확인이다.
+- 이머시브 저니 오사카는 2026-12-19 개장 예정이며 오사카 지점 실사를 확인하지 못했다. NOW 카드에서 임시 사진을 빼고 공식 안내 링크를 표시한다. 운영 배포·실기기는 미확인이다. [오사카 지점 공식 안내](https://immersivejourney.jp/locations/osaka/).
 
 ## 2026-12-06 맛집 탭을 패키지 분류로 채움 (사용자 결정)
 - **사용자 결정(2026-12-06): 맛집 탭(현지인 추천·줄 서는 맛집·가성비 등)은 다른 곳(검증 후보 DB `discovery`, 큐레이션)이 아니라 보내 준 맛집 데이터의 분류로 필터링한다.** 이전의 "현지인 추천 플래그는 검증하지 않아 표시하지 않는다"는 판단을 대체한다.

@@ -1,13 +1,17 @@
 ---
 title: 알려진 문제·낡은 문서·빈 곳
 type: issue
-updated: 2026-11-30
+updated: 2026-12-07
 sources: [README.md, docs/database.md, src/, src/discoverySocial.ts, src/SnsTrend.tsx, supabase/migrations/20261130120000_discovery_social_integrity.sql]
 ---
 
 # 알려진 문제·낡은 문서·빈 곳
 
 해결하면 항목을 지우지 말고 `해결(날짜, 커밋)` 으로 표시한다.
+
+## 간사이 패키지 사진 (2026-12-07)
+- [x] ZIP의 JPEG 전수 검사는 실제 장소와의 일치 여부를 확인하지 않았다. 첨부 장소 사진 경로에서 음식 종류 예시 사진을 제거했다. [첨부 장소 사진 연결](features/kansai-gourmet-package.md#2026-12-07-첨부-장소-사진-연결).
+- [ ] 이머시브 저니 오사카 실사는 미확인이다. 12월 19일 개장 예정인 오사카 지점의 공식 안내를 연결했다. 운영 공개 배포 전에 기존 첨부 사진의 이용 허락 범위는 별도 확인이 필요하다.
 
 ## Discovery 스키마 드리프트 / 503 (2026-12-01)
 - [x] **해결(2026-12-01, 로컬 검증) 원인 규명**: `/api/v1/discovery` 가 `discovery_sources.last_status` 등을 명시 select 하나 원격에 컬럼이 없어 `42703` → 503. 코드 결함이 아니라 원격 스키마 드리프트다. 로컬(완전 적용)에선 200.

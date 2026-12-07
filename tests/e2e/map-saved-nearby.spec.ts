@@ -65,10 +65,10 @@ test('카테고리 검색이 /api/v1/nearby-pois?cat= 의 저장 장소만 보�
   // ① '이 지역 찾기' 버튼(지도 idle 뒤 표시) → 저장 장소 조회
   await page.locator('.map-find').click()
   await expect.poll(() => pois.find(url => url.includes('cat=')) ?? '').toMatch(/cat=\w+/)
-  // DB 결과 카드에도 사진이 보인다: 첨부 실제 사진이나, 없으면 음식 종류 예시 사진(예시라고 밝힌다).
-  await expect(page.locator('.pcard img.pd-pick-tile').first()).toBeVisible()
-  // 외부(위키미디어) 사진이 실제로 내려와 그려졌는지 — 빈 상자 회귀 방지
-  await expect.poll(() => page.locator('.pcard img.pd-pick-tile').first().evaluate(i => (i as HTMLImageElement).naturalWidth), { timeout: 15_000 }).toBeGreaterThan(0)
+  // DB 결과에는 첨부 장소 사진 또는 종류 아이콘 타일이 표시된다.
+  const firstResult = page.locator('.pcard').first()
+  await expect(firstResult.locator('.tile, .pd-pick-tile').first()).toBeVisible()
+  await expect(page.locator('.pcard img.pd-pick-tile:not([src^="/kansai/"]):not([src^="/tamnik/"])')).toHaveCount(0)
   await page.screenshot({ path: test.info().outputPath('db-results-photos.png') })
   // ② 카테고리 칩 → 카페 저장 장소
   await page.getByRole('group', { name: '카테고리' }).first().getByRole('button', { name: /카페/ }).click()

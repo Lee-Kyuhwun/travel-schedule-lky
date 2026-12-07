@@ -21,7 +21,7 @@
 ## 기능 (features)
 - [메인 홈 (여행 목록)](features/main-home.md) — 트리플식 상태별 히어로(여행 중>가까운 예정>최근 연 여행)·문구·CTA, `다가오는/지난 여행` 분리, 목적지 시간대 `tripStatus` 재사용(옛 `dday()` 삭제), 푸터 관리 버튼 `데이터 관리` details로 접기, unit 303/303·375/1280px 넘침 0 (2026-12-05)
 - [Manus UI/UX 감사 후속 (2026-12-03)](features/ui-ux-audit-2026-12.md) — P0/P1 대조, MAP-001 마커 예외·상세 z-index, PLAN-003 더보기 3액션·직선 `약 N분`·390px 제목 폭 296px, RESP-005 11개 폭·3화면, `npm run check` 301/301·build·focused 7/7·axe 0, 원본 03/05/07/09·실기기·Lighthouse 미검증
-- [첨부 간사이 맛집 목록](features/kansai-gourmet-package.md) — 맛집 탭을 패키지 분류(현지인 추천·장단점의 대기·가격 등급, 한국인=탐닉)로 채움, 오사카 310·교토 171·나라 62곳, DB 행에 없는 분류는 앱 JSON으로 보충, 패키지-3 로컬 사진 우선·탐닉 6곳 추가·DB 실패는 조용한 상태 줄 (2026-12-06)
+- [첨부 간사이 맛집 목록](features/kansai-gourmet-package.md) — 패키지 분류와 장소 ID로 카드·상세 연결, 맛집·탐닉·명소 1,258행 중 사진 1,257장 연결, 예외 이미지 25장 갱신 및 개장 전 1곳 공식 링크 (2026-12-07)
 - [첨부 일본 쇼핑 목록](features/japan-shopping-list.md) — 769개 중 기존 필터에 맞는 편의점 상품 139개를 홈에서도 제공, 공식 도감과 출처 구분·사올 것 연결, 901~915 추가 SQL·헤더 `전체 N · 편의점 M` 같은 모집단 표기 (2026-12-06)
 - [일본 긴급·안전 정보와 상황별 일본어 (여행 도구)](features/jp-emergency-and-phrases.md) — 공식 확인(2026-12-01) 긴급 전화 7개·총영사관(관할·운영시간·오시는 길)·여권 분실 5단계·지진·재난·외국인 의료기관·관광 지원·공식 링크, 8상황 41표현(한국어·일본어·발음), 기존 공통 `copyText`·`Toast`·`Modal` 복사·큰 글자, 새 API·AI 번역 없이 정적·unit 10·E2E desktop/mobile 2/2
 - [여행 기록 요약 (여행 종료 후)](features/trip-record.md) — 여행 후에만 여행 홈 아래에 읽기 전용 카드, 기간·일차별 등록 일정(이름·장소/메모 수)·통화별 경비·구매 n/m·메모·다음 여행 후보(보관함·사지 않은 사올 것), 방문 완료·사진은 저장된 값이 없어 `기록 없음`(추정 금지), 새 테이블 없이 기존 `trip.days`·`expenses`·`shopping`·`vault` 재사용, unit 10·E2E desktop/mobile 3/3 (2026-12-01)
@@ -37,7 +37,7 @@
 - [항공사 이름·비행 시간](features/flight-info.md) — 편명 접두어로 항공사, 공항 시간대(DST)로 비행 시간 (84db17d)
 - [가게 설명 한국어화](features/korean-translation.md) — 번역 라우트(gtx → MyMemory ja|ko), 정적 사전, OSM만 Supabase 캐시·Google/Hot Pepper는 메모리, 실패 시 숨김 (2026-11-29)
 - [숙소 여러 일차 표시](features/stay-multi-day.md) — `day_indexes` 다중 선택, 체크인~체크아웃 자동 선택, 일차별 숙소 줄, 지도 침대 마커 상시 표시 (20261127120000, 2026-11-29)
-- [장소 상세 카드와 사진 갤러리](features/place-detail-and-gallery.md) — 2026-12-05 첨부 간사이 사진 1,087장 표시(사용자 결정: 개인 저장용 가능), 2026-12-05 NOL 상세 순서(평점|지역·사진 1/N·`이 근처 맛집·명소` DB 가까운 순 6곳·기본정보·리뷰 펼침) 적용, 스와이프 갤러리·출처 표기·저장/일정/길찾기·이름/현지 원문 복사, 9곳 공식 실용 정보(영업시간·휴무·예약·결제·혼밥·메뉴·입장료·역)와 버튼을 눌렀을 때만 DB에서 찾는 주변 대체 장소, Google 0회 검증 (src/PlaceDetail.tsx, src/placePractical.ts, src/lib/nearbyAlternatives.ts, 2026-12-01)
+- [장소 상세 카드와 사진 갤러리](features/place-detail-and-gallery.md) — 첨부 장소 사진을 갤러리 첫 장에 표시, 사진별 출처·스와이프·DB 근처 추천·저장/일정/길찾기·이름과 현지 원문 복사·9곳 실용 정보 (2026-12-07)
 - [음식 종류별 아이콘·한글 라벨·대체 사진](features/cuisine-icons-and-photos.md) — Google `types` 기반 한국어 세부 라벨(추가 API 0회)·12종 아이콘·이름 보조 규칙·필터 검토, Google 사진 없으면 Wikimedia Commons (2026-11-28), DB 장소 `poiCuisineOf`(OSM cuisine·상호명) (2026-12-06), 음식 종류 대표 사진 44장(Commons, '대표 사진' 표기·CC 출처) (2026-12-06)
 - [보관함과 지도 연동](features/vault-map.md) — 카테고리 마커·필터·클러스터·선택 동기화, L2 좌표 폴백·카테고리 변경 카메라 유지, ≥840px 필터·목록/지도 2단 (#/vault) (2026-11-28)
 - [여행 탐색 홈과 도시 상세](features/explore-home.md) — 실사진 도시 카드·계절 추천·홈 인기 명소/맛집, 도시 검색 평점·평가 수 필터와 오사카 3권역 조회 (#/explore)

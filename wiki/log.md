@@ -1151,3 +1151,9 @@ append-only. 항상 맨 아래에 추가한다. 형식은 [SCHEMA](SCHEMA.md#log
 - `src/kansaiPhotos.ts`: 이름 포함 + 150m 매칭 추가(지역명 오매칭 방지 조건 포함)
 - 테스트: `src/kansaiPhotos.test.ts`
 - 결과: DB 장소 중 실제 사진이 붙는 곳 250 → 318곳
+
+## [2026-12-07] ingest | 간사이 첨부 카드와 실제 장소 사진 연결
+- 맛집·탐닉·명소 카드에서 선택한 사진을 상세까지 전달하며 동명 결과와 검색 실패에도 첨부 사진을 우선한다. 탐색과 근처 추천에서 음식 종류 예시 사진을 제거했다.
+- 25장의 출처를 확인해 갱신했다. 사진 색인 1,232 → 1,257개, JPEG 디코딩 1,257/1,257. 개장 예정인 이머시브 저니 오사카 1곳은 공식 안내를 연결했다.
+- 근거 파일은 `src/kansaiPhotos.json`, `src/kansaiNow.json`, `src/PlaceDetail.tsx`, `src/TripHome.tsx`와 `tests/e2e/kansai-gourmet.spec.ts`다. [첨부 맛집](features/kansai-gourmet-package.md)·[상세 갤러리](features/place-detail-and-gallery.md)·[지도 장소 카드](features/map-place-card-and-search.md)·[음식 아이콘·사진](features/cuisine-icons-and-photos.md)·[알려진 문제](issues.md)를 연동했다.
+- 검증은 `npm run check`(단위 테스트 317개), `npm run build`, 간사이 카드·지도·근처 추천 Playwright 데스크톱/모바일 12개, `npm run wiki:check`를 통과했다. 320·390·673·841·1024·1280·1440·2560px에서 가로 넘침과 해당 영역 axe를 확인했다.

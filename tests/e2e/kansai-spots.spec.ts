@@ -45,6 +45,7 @@ test('DB 후보 검색과 검증된 NOW 장소를 연결한다', async ({ page }
   await castle.locator('img').click({ force: true })
   const pickDialog = page.getByRole('dialog', { name: '장소 상세' })
   await expect(pickDialog.locator('.pd-title')).toContainText('오사카성')
+  await expect(pickDialog.getByRole('group', { name: '장소 사진' }).getByRole('img').first()).toHaveAttribute('src', await castle.locator('img').getAttribute('src') ?? '')
   // 바텀시트가 아니라 화면 전체를 쓰는 페이지, 주소에 /place 가 붙는다
   const vp = page.viewportSize()!
   const box2 = await pickDialog.boundingBox()
@@ -66,6 +67,9 @@ test('DB 후보 검색과 검증된 NOW 장소를 연결한다', async ({ page }
   await expect(tamnik.locator('[data-now]').first()).toContainText('극찬')
   await expect(tamnik.locator('[data-now] img').first()).toHaveAttribute('src', /^\/tamnik\/[\w-]{12}\.jpg$/)
   const opening = page.getByRole('region', { name: '새로 문을 연 장소' })
+  const pending = opening.locator('[data-now="s:osaka_spot_017"]')
+  await expect(pending.getByRole('link', { name: '오사카 지점 공식 안내 ↗' })).toHaveAttribute('href', 'https://immersivejourney.jp/locations/osaka/')
+  await expect(pending.locator('img')).toHaveCount(0)
   const social = page.getByRole('region', { name: 'SNS에서 소개된 장소' })
   const tower = opening.locator('[data-spot="osaka:yodoyabashi-gate-tower"]')
   const forest = social.locator('[data-spot="osaka:umekita-forest"]')

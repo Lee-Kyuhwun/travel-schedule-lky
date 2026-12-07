@@ -499,22 +499,3 @@ test('poiCuisineOf: DB(OpenStreetMap) cuisine 값·상호명으로 음식 종류
   // 확인할 수 없으면 아무것도 만들지 않는다
   assert.deepEqual(poiCuisineOf({ name: '喫茶店' }), {})
 })
-
-test('cuisinePhotoOf: 라벨 → 아이콘 분류 순으로 음식 대표 사진을 고르고, 모두 출처·라이선스가 있다', async () => {
-  const { cuisinePhotoOf } = await import('./cuisinePhotos.ts')
-  assert.match(cuisinePhotoOf({ cuisineLabel: '중식', cuisine: 'rice' })?.page ?? '', /Collage_Chinese_Cuisine/)
-  // '야키토리·이자카야' 는 앞 라벨부터
-  assert.match(cuisinePhotoOf({ cuisineLabel: '야키토리·이자카야' })?.page ?? '', /yakitori/i)
-  // 라벨이 없으면 아이콘 분류, 일반 일식(rice)·기타는 대표할 사진이 없어 undefined(아이콘 유지)
-  assert.match(cuisinePhotoOf({ cuisine: 'bbq' })?.page ?? '', /Yakiniku/)
-  assert.equal(cuisinePhotoOf({ cuisine: 'rice' }), undefined)
-  assert.equal(cuisinePhotoOf({}), undefined)
-  const labels = ['라멘', '스시', '야키니쿠', '규동', '타코야키', '커피', '이탈리안', '펍', '케이크']
-  for (const label of labels) {
-    const photo = cuisinePhotoOf({ cuisineLabel: label })
-    assert.ok(photo, label)
-    assert.match(photo.url, /^https:\/\/thumb\.wikimedia\.org\/.+\/330px-/, label)
-    assert.match(photo.page, /^https:\/\/commons\.wikimedia\.org\/wiki\/File:/, label)
-    assert.ok(photo.credit && photo.license && !/GFDL/.test(photo.license), label)
-  }
-})

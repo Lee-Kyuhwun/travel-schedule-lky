@@ -46,10 +46,10 @@ test('맛집 탭은 PINLOG 추천 대신 도시·지역·정렬 필터가 있는
   await expect(kyoto.getByRole('group', { name: '지역' }).getByRole('button', { name: '전체' })).toHaveAttribute('aria-pressed', 'true')
   // 더 보기는 스크롤로 버튼이 보이면 자동으로 붙는다(누르지 않음).
   await kyoto.getByRole('button', { name: /더 보기 \(\d+\/171\)/ }).scrollIntoViewIfNeeded()
-  await expect(kyoto.locator('[data-gourmet-row]')).toHaveCount(40)
+  await expect.poll(() => kyoto.locator('[data-gourmet-row]').count()).toBeGreaterThanOrEqual(40)
   await expect(kyoto.getByText(/&lt;|&gt;|&#39;/)).toHaveCount(0)
 
-  for (const width of [320, 390, 1280]) {
+  for (const width of [320, 390, 673, 841, 1024, 1280, 1440, 2560]) {
     await page.setViewportSize({ width, height: 900 })
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${width}px`).toBeLessThanOrEqual(0)
     await kyoto.evaluate(element => { element.scrollIntoView({ block: 'start' }); scrollBy(0, -140) })

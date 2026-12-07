@@ -2,11 +2,11 @@ import { useEffect, useState } from 'react'
 import { getSupabase } from './lib/supabase/client'
 import type { Database } from './lib/database.types'
 import { Button, MoreButton, SearchInput } from './ui'
-import { loadKansaiPhotos, type KansaiPhoto } from './kansaiPhotos'
+import { loadKansaiPhotos } from './kansaiPhotos'
 
 type Candidate = Database['public']['Tables']['kansai_spot_candidates']['Row']
 
-export function KansaiSpotGuide({ city, open, onToggle, onSearch }: { city: string; open: boolean; onToggle: () => void; onSearch: (name: string, label: string) => void }) {
+export function KansaiSpotGuide({ city, open, onToggle, onSearch }: { city: string; open: boolean; onToggle: () => void; onSearch: (row: Candidate) => void }) {
   const [rows, setRows] = useState<Candidate[]>([])
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
   const [query, setQuery] = useState('')
@@ -27,13 +27,13 @@ export function KansaiSpotGuide({ city, open, onToggle, onSearch }: { city: stri
     return () => { active = false }
   }, [city, open, retry])
 
-  // 첨부 사진 색인: Place ID → 사진 URL (사용자 결정: 개인 저장용으로 표시)
-  const [photos, setPhotos] = useState<Map<string, string>>(new Map())
+  // 명소 패키지 ID로 연결해야 같은 Google Place ID를 가진 다른 목록의 사진이 섞이지 않는다.
+  const [photos, setPhotos] = useState<Set<string>>(new Set())
   const [broken, setBroken] = useState<string[]>([])
   useEffect(() => {
     if (!open) return
     let on = true
-    void loadKansaiPhotos().then((idx: KansaiPhoto[]) => { if (on) setPhotos(new Map(idx.filter(x => x.p).map(x => [x.p!, x.u]))) }, () => {})
+    void loadKansaiPhotos().then(idx => { if (on) setPhotos(new Set(idx.map(x => x.u))) }, () => {})
     return () => { on = false }
   }, [open])
   const term = query.trim().toLocaleLowerCase()
@@ -49,11 +49,14 @@ export function KansaiSpotGuide({ city, open, onToggle, onSearch }: { city: stri
         {status === 'ready' && <>
           <SearchInput label="간사이 장소 검색" placeholder="이름, 지역, 종류 검색" value={query} onChange={event => { setQuery(event.target.value); setLimit(20) }} onClear={() => { setQuery(''); setLimit(20) }} />
           <p role="status">{filtered.length}곳</p>
-          {filtered.length ? <ul className="jt-places">{filtered.slice(0, limit).map(row => <li className="jt-article" key={row.id}>
-            {photos.get(row.google_place_id) && !broken.includes(row.id) && <img className="jt-thumb" src={photos.get(row.google_place_id)} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setBroken(b => [...b, row.id])} />}
-            <b>{row.name_ko}</b> · {row.area} · {row.category} <span lang="ja">{row.name_ja}</span>{' '}
-            <Button onClick={() => onSearch(row.name_ja, row.name_ko)}>상세 보기</Button>
-          </li>)}</ul> : <p>일치하는 장소가 없어요.</p>}
+          {filtered.length ? <ul className="jt-places">{filtered.slice(0, limit).map(row => {
+            const path = `/kansai/spots/${row.id}.jpg`
+            return <li className="jt-article" key={row.id}>
+              {photos.has(path) && !broken.includes(row.id) && <img className="jt-thumb" src={path} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setBroken(b => [...b, row.id])} />}
+              <b>{row.name_ko}</b> · {row.area} · {row.category} <span lang="ja">{row.name_ja}</span>{' '}
+              <Button onClick={() => onSearch(row)}>상세 보기</Button>
+            </li>
+          })}</ul> : <p>일치하는 장소가 없어요.</p>}
           {limit < filtered.length && <MoreButton onMore={() => setLimit(n => n + 20)}>더 보기 ({limit}/{filtered.length})</MoreButton>}
         </>}
       </div>}

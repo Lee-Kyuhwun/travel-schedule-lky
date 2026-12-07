@@ -7,18 +7,21 @@ import { getSupabase } from './lib/supabase/client'
 import { sharedRequest, type CacheEntry } from './lib/requestCache'
 import { FilterChip, MoreButton, SearchInput, SectionTitle } from './ui'
 import { menuOneLiner, placeOneLiner } from './lib/placeOneLiner'
+import { gourmetPhotoPath } from './kansaiPhotos'
+
+type OpenGourmet = (place: GourmetRestaurant) => void
 
 /**
  * 사진: 첨부 패키지-3 의 로컬 파일(public/kansai/gourmet/<id>.jpg)을 먼저 쓰고, 없으면 원격 타베로그 URL, 그것도 깨지면 숨긴다.
  * 원격 URL 은 만료될 수 있어서다. DB 행과 JSON 대체 목록의 id 가 같으므로 둘 다 같은 규칙을 탄다.
  */
 function useGourmetPhoto(place: GourmetRestaurant) {
-  const [src, setSrc] = useState<string | undefined>(/^[\w-]+$/.test(place.id) ? `/kansai/gourmet/${place.id}.jpg` : place.photoUrl)
+  const [src, setSrc] = useState<string | undefined>(gourmetPhotoPath(place.id) ?? place.photoUrl)
   return [src, () => setSrc(s => (s !== place.photoUrl ? place.photoUrl : undefined))] as const
 }
 
 /** 맛집 카드: 다른 NOW·맛집 선반과 같은 가로 캐러셀 카드. 긴 영업 정보는 카드 안에서 펼친다. */
-function GourmetCard({ place, onSearch }: { place: GourmetRestaurant; onSearch: (name: string, label: string) => void }) {
+function GourmetCard({ place, onSearch }: { place: GourmetRestaurant; onSearch: OpenGourmet }) {
   const [photo, photoFailed] = useGourmetPhoto(place)
   const previous = earlierCandidates.find(item => item.tabelogUrl.replace(/\/$/, '') === place.tabelogUrl.replace(/\/$/, ''))
   const sources = [...new Set([...(place.snsSources ?? []).map(source => source.url), previous?.snsSource].filter(Boolean))]
@@ -26,7 +29,7 @@ function GourmetCard({ place, onSearch }: { place: GourmetRestaurant; onSearch: 
   return (
     <article className="discover-dish jt-gourmet" data-gourmet={place.id}>
       {photo && <img className="discover-card-photo is-rail" src={photo} alt={`${place.nameKr} 타베로그 사진`} loading="lazy" referrerPolicy="no-referrer" onError={photoFailed} />}
-      <h4><button type="button" aria-label={`${place.nameKr} 상세 보기`} onClick={() => onSearch(place.nameJp, place.nameKr)}>{place.nameKr}</button></h4>
+      <h4><button type="button" aria-label={`${place.nameKr} 상세 보기`} onClick={() => onSearch(place)}>{place.nameKr}</button></h4>
       <p><span lang="ja">{place.nameJp}</span> · {place.category} · {place.area}</p>
       <p>타베로그 {place.tabelogScore}점{place.tabelogReviews != null && ` · 리뷰 ${place.tabelogReviews}개`}{price && ` · ${price}`}</p>
       <details>
@@ -85,7 +88,7 @@ function useGourmetCatalog(city: string) {
 const TAB_ORDER = ['local', 'korean', 'queue', 'award', 'budget', 'table', 'all']
 
 /** 맛집 탭: 보내 준 패키지의 분류로 나눈 목록. korean 은 탐닉(한국인 유튜버) 카드, all 은 검색 가능한 전체 목록이다. */
-export function GourmetTabs({ city, cityName, korean, onSearch }: { city: string; cityName: string; korean: ReactNode[]; onSearch: (name: string, label: string) => void }) {
+export function GourmetTabs({ city, cityName, korean, onSearch }: { city: string; cityName: string; korean: ReactNode[]; onSearch: OpenGourmet }) {
   const { restaurants, status, reload } = useGourmetCatalog(city)
   const [cur, setCur] = useState('local')
   const base = useId()
@@ -152,7 +155,7 @@ function RailOrAll({ children }: { children: ReactNode[] }) {
 
 /** 검색·음식 종류 필터가 있는 전체 첨부 맛집 목록 */
 export function KansaiGourmetGuide({ city, initialCategory = '', onSearch }: {
-  city: string; initialCategory?: string; onSearch: (name: string, label: string) => void
+  city: string; initialCategory?: string; onSearch: OpenGourmet
 }) {
   const [category, setCategory] = useState(initialCategory)
   const [query, setQuery] = useState('')
@@ -188,7 +191,7 @@ const unescape = (text: string) => text.replace(/&lt;/g, '<').replace(/&gt;/g, '
 const hasGourmetCity = (city: string) => GOURMET_CITIES.some(c => c.id === city)
 
 /** 맛집 홈 목록: 트리플 목록처럼 도시 → 지역 → 정렬 필터 아래 한 줄에 한 곳씩. Google 호출은 행을 눌렀을 때만. */
-export function GourmetList({ city: initialCity, onSearch }: { city: string; onSearch: (name: string, label: string) => void }) {
+export function GourmetList({ city: initialCity, onSearch }: { city: string; onSearch: OpenGourmet }) {
   const [city, setCity] = useState(hasGourmetCity(initialCity) ? initialCity : 'osaka')
   const [area, setArea] = useState('')
   const [sort, setSort] = useState(LIST_SORTS[0].id)
@@ -218,7 +221,7 @@ export function GourmetList({ city: initialCity, onSearch }: { city: string; onS
       {status === 'fallback' && <p className="hint" role="status">저장된 목록으로 보는 중 · <button type="button" className="link" onClick={reload}>다시 시도</button></p>}
       {status !== 'loading' && !list.length && <p className="empty">이 지역에 등록된 맛집이 없어요.</p>}
       {status !== 'loading' && list.length > 0 && <ul className="th-rows">
-        {list.slice(0, limit).map(place => <GourmetRow key={place.id} place={place} onOpen={() => onSearch(place.nameJp, place.nameKr)} />)}
+        {list.slice(0, limit).map(place => <GourmetRow key={place.id} place={place} onOpen={() => onSearch(place)} />)}
       </ul>}
       {limit < list.length && <MoreButton className="btn th-more" onMore={() => setLimit(n => n + PAGE)}>더 보기 ({limit}/{list.length})</MoreButton>}
     </section>

@@ -1,11 +1,13 @@
 ---
 title: 지도 장소 카드·검색
 type: feature
-updated: 2026-12-06
+updated: 2026-12-07
 sources: [1fed483, 6173ae3, src/Editor.tsx, src/lib/nearbyAlternatives.ts, src/app/api/v1/nearby-pois/route.ts, tests/e2e/map-saved-nearby.spec.ts, src/Sheet.tsx, src/SearchControls.tsx, src/places.ts, src/PlaceDetail.tsx, src/Explore.tsx, src/logic.ts, src/logic.test.ts, src/googleUsage.ts, src/lib/requestCache.ts, src/styles.css, README.md]
 ---
 
 # 지도 장소 카드·검색
+
+2026-12-07부터 탐색 결과와 마커 미리보기는 장소별 첨부 사진이 있으면 로컬 사진을, 없으면 종류 아이콘을 표시한다. [첨부 간사이 맛집 목록](kansai-gourmet-package.md#2026-12-07-첨부-장소-사진-연결).
 
 ## 장소 상세 카드 (1fed483)
 지도에서 장소를 누르면 **사진·후기 요약·업종·영업시간·링크**가 담긴 카드가 떠서 어떤 곳인지 바로 판단할 수 있다. 목록 카드에도 같은 후기 요약을 보여준다(6173ae3). 요약은 영어라 [한국어화](korean-translation.md)를 거친다.

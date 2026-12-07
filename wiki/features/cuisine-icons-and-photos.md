@@ -1,7 +1,7 @@
 ---
 title: 음식 종류별 아이콘·한글 라벨·대체 사진
 type: feature
-updated: 2026-11-28
+updated: 2026-12-07
 sources: [src/logic.ts, src/logic.test.ts, src/places.ts, src/Sheet.tsx, src/Explore.tsx, src/Vault.tsx, src/PlaceDetail.tsx, src/styles.css, https://developers.google.com/maps/documentation/places/web-service/place-types]
 ---
 
@@ -123,6 +123,8 @@ sources: [src/logic.ts, src/logic.test.ts, src/places.ts, src/Sheet.tsx, src/Exp
 - 테스트: `logic.test.ts` 'poiCuisineOf'.
 
 ## 음식 종류 대표 사진 (2026-12-06, 사용자 요청 "이거 넣어야해")
+
+이 절은 2026-12-07 변경 전의 동작을 기록한다. 현재는 첨부 장소 사진이 없는 목록·지도 미리보기에 종류 아이콘이 표시된다. [첨부 장소 사진 연결](kansai-gourmet-package.md#2026-12-07-첨부-장소-사진-연결).
 - `src/cuisinePhotos.ts`: 한국어 라벨 49개 → 사진 44장, 라벨이 없으면 아이콘 분류(`Cuisine`) → 사진. `rice`(일반 일식)·`other` 는 대표할 사진이 없어 아이콘 유지. `cuisinePhotoOf({ cuisineLabel, cuisine })`.
 - 출처 선정: 각 음식 영문 Wikipedia 문서의 대표 이미지 → Commons API `extmetadata` 로 라이선스·저작자 확인(2026-12-06). 제외: GFDL(샐러드, 전문 첨부 의무), 조리 과정 사진(페이스트리), 저작자 여럿 콜라주(이탈리안 → 피자 CC0), 사람이 크게 나온 사진(베트남 → 쌀국수), 음식이 작게 보이는 사진(타코야키 교체), 맥락이 맞지 않는 사진(영국 펍 외관 → 맥주잔). 문서 이미지가 없는 태국 음식은 팟타이, 규카츠·텐동은 돈카츠·텐푸라.
 - 이미지: Commons 표준 썸네일 **330px** 핫링크(Wikimedia 허용, 2026년 표준 크기만 캐시). 44개 URL HEAD 200 확인(2026-12-06), 장당 약 50KB. 로딩 실패 시 기존 `brokenPhotos` 로 아이콘 복귀. 로컬 파일로 내려받지 않았다.

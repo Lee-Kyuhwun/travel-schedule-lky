@@ -10,7 +10,7 @@
  * 학습 문법: 리터럴 유니온, readonly 배열, Date.UTC 기반 일(day) 번호 비교, 구조 분해.
  */
 
-import type { Source } from './curation.ts'
+import type { Source, Spot } from './curation.ts'
 
 export type EventCategory = 'blossom' | 'autumn' | 'illumination' | 'christmas' | 'festival' | 'night' | 'exhibition' | 'popup' | 'seasonal'
 
@@ -497,3 +497,10 @@ export function yearNotice(event: KansaiEvent, tripYear: number): string {
   if (event.annual && tripYear > event.year) return `${event.year}년 일정만 발표됐어요. ${tripYear}년 날짜는 아직 없어요.`
   return ''
 }
+
+/** 행사는 카탈로그 장소가 아니어도 좌표를 알고 있어 Google 호출 없이 지도·일정에 연결한다. */
+export const eventSpot = (event: KansaiEvent): Spot => ({
+  key: `event:${event.id}`, city: event.city, kind: 'sight', ko: event.name, ja: event.nameJa ?? event.name,
+  area: event.venue, tag: EVENT_CATEGORY_LABEL[event.category], intro: `${event.periodText} · ${event.venue}`,
+  lat: event.lat, lng: event.lng, source: event.official,
+})

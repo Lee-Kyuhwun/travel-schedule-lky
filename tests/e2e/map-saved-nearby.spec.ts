@@ -72,5 +72,11 @@ test('카테고리 검색이 /api/v1/nearby-pois?cat= 의 저장 장소만 보�
   await page.getByRole('button', { name: '닫기', exact: true }).first().click().catch(() => {})
   await page.getByRole('navigation', { name: '여행 메뉴' }).getByRole('button', { name: '일정', exact: true }).click()
   await expect(page.locator('.e-list .row .card b').first()).toHaveText(name)
+  // 새로고침해도 '저장된 장소'가 아니라 같은 이름이 남는다 (자체 데이터 → 사용자 스냅샷, Google 호출 없음).
+  await expect(page.locator('[data-sync]')).toHaveAttribute('data-sync', 'saved')
+  for (let i = 0; i < 2; i++) {
+    await page.reload()
+    await expect(page.locator('.e-list .row .card b').first()).toHaveText(name)
+  }
   expect(await page.evaluate(() => (window as Window & { __placesCalls?: string[] }).__placesCalls)).toEqual([])
 })

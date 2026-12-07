@@ -13,7 +13,9 @@
 
 import { getSupabase } from './supabase/client'
 import { remember, searchText } from '../places'
-import { pickNearest, spotOf, type Spot } from '../curation'
+import { pickNearest, spotOf, SPOTS, type Spot } from '../curation'
+import { BROADCAST_SPOTS } from '../broadcastGuide'
+import { eventSpot, KANSAI_EVENTS } from '../events'
 import { DISCOVERY_PLACE_IDS } from '../discoveryPlaceIds'
 
 const ids = new Map<string, string>()
@@ -30,9 +32,16 @@ export function registerCuratedIds(rows: readonly { key: string; placeId?: strin
 
 /** 일정·지도에서 Place ID로 발행된 편집 좌표를 되찾는다. */
 const spotKeysById = new Map(Object.entries(DISCOVERY_PLACE_IDS).flatMap(([key, id]) => id ? [[id, key]] : []))
-export const curatedSpotForId = (id: string) => {
+export const curatedSpotForId = (id: string): Spot | undefined => {
   const key = spotKeysById.get(id)
-  return key ? spotOf(key) : undefined
+  if (key) return spotOf(key)
+  // 'pinlog-<key>' 는 자체 추천·방송 카드에서 만든 ID다 (key 의 ':' 는 '-' 로 바뀌어 있을 수 있다).
+  // 새로고침 뒤에도 Google 없이 이름·좌표를 되찾는다.
+  if (!id.startsWith('pinlog-')) return undefined
+  const raw = id.slice('pinlog-'.length)
+  const same = (key: string) => key === raw || key.replace(/[^a-z0-9-]/gi, '-') === raw
+  return SPOTS.find(s => same(s.key)) ?? BROADCAST_SPOTS.find(s => same(s.key))
+    ?? KANSAI_EVENTS.map(eventSpot).find(s => same(s.key))
 }
 
 /** 여러 추천 장소의 place_id 를 Supabase 에서 한 번에 읽는다(Google 호출 없음). 실패하면 조용히 넘어간다. */

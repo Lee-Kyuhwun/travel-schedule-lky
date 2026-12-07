@@ -13,7 +13,7 @@
 // 마커 클릭 시 상세 카드. 저장/삭제는 상태를 바꾸면 즉시 반영된다(낙관적 저장 경로 그대로).
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { CATS, catOf, ratingLabel, type AppState, type Cat, type Collection, type PlaceRef } from './logic'
-import { infoOf, placeQuotaDead, retry, seedPlaces, usePlaces, type Entry, type PlaceSeed } from './places'
+import { infoOf, ownPlaceSeeds, placeQuotaDead, retry, seedPlaces, usePlaces, type Entry, type PlaceSeed } from './places'
 import { curatedSpotForId } from './lib/curatedPlace'
 import { cachedPlaceCoord, loadPlaceCoords } from './lib/placeCoordCache'
 import type { PlaceCoord } from './lib/placeCoord'
@@ -94,8 +94,10 @@ export function VaultScreen({ vault, collections, update, onBack, onExplore }: P
       if (snapshotHasCoord(snapshotOf(s.id)) || s.lat === undefined || s.lng === undefined) return []
       return curatedSpotForId(s.id) ? [{ ...s, source: 'curated' as const }] : []
     })
-    if (backfill.length) void capturePlaceSeeds(backfill)
-  }, [seedsKey, snapshotTick])
+    // 저장 장소(DB)·추천 카드에서 저장한 자체 데이터 장소는 화면에 있는 이름·좌표를 스냅샷으로 남긴다.
+    const all = [...backfill, ...ownPlaceSeeds(seeds.filter(s => !snapshotOf(s.id)?.name).map(s => s.id))]
+    if (all.length) void capturePlaceSeeds(all)
+  }, [seedsKey, snapshotTick, get])
   // 저장된 좌표(30일 허용)를 한 번의 batch로 읽는다. Google 상세 조회와 독립적이다.
   useEffect(() => {
     let alive = true

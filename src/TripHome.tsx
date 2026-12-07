@@ -55,7 +55,7 @@ import { TripRecordSection } from './TripRecordSection'
 
 import { tripRecord } from './tripRecord'
 import { SeasonalEvents } from './SeasonalEvents'
-import { EVENT_CATEGORY_LABEL, type KansaiEvent } from './events'
+import { eventSpot, type KansaiEvent } from './events'
 import { timeZoneOfCountry, todayInZone, tripStatus } from './tripPhase'
 import { NowCard, useKansaiNow, type NowItem } from './kansaiNowCards'
 
@@ -379,12 +379,6 @@ export function TripHome({ trip, state, update, onBack, onOpenMap, onOpenVault, 
   }
   const isSaved = (id?: string) => !!id && state.vault.some(v => v.placeId === id)
 
-  // 행사는 카탈로그 장소가 아니어도 좌표를 알고 있어 Google 호출 없이 지도·일정에 연결한다.
-  const eventSpot = (event: KansaiEvent): Spot => ({
-    key: `event:${event.id}`, city: event.city, kind: 'sight', ko: event.name, ja: event.nameJa ?? event.name,
-    area: event.venue, tag: EVENT_CATEGORY_LABEL[event.category], intro: `${event.periodText} · ${event.venue}`,
-    lat: event.lat, lng: event.lng, source: event.official,
-  })
   const openEvent = (event: KansaiEvent) => {
     const spot = eventSpot(event)
     setDone(null)

@@ -579,6 +579,23 @@ export function usePlaces(): (id: string) => Entry | undefined {
 // infoOf: Entry가 객체(PlaceInfo)일 때만 반환, 아니면 null (loading/error 걸러냄)
 export const infoOf = (e: Entry | undefined): PlaceInfo | null => (e && typeof e === 'object' ? e : null)
 
+/**
+ * 화면 캐시에 있는 자체 데이터 장소('pinlog-': OSM 카탈로그·편집 추천·방송)의 값을 스냅샷 입력으로 돌려준다.
+ * Google 콘텐츠가 아니라서 영구 저장할 수 있다. 일정·보관함에 넣은 직후 저장해야 새로고침 뒤에도 이름이 남는다.
+ */
+export function ownPlaceSeeds(ids: readonly string[]): (PlaceSeed & { source: 'osm' | 'curated' })[] {
+  return ids.flatMap(id => {
+    const p = id.startsWith('pinlog-') ? infoOf(cache.get(id)) : null
+    if (!p || !p.name || p.name === '저장된 장소') return []
+    return [{
+      id, name: p.name, lat: p.lat, lng: p.lng,
+      ...(p.address ? { address: p.address } : {}),
+      ...(p.cat ? { cat: p.cat } : {}),
+      source: /osm-(node|way|relation)-\d+/.test(id) ? 'osm' as const : 'curated' as const,
+    }]
+  })
+}
+
 // ---- 상세(사진·요약·후기) 캐시 ----
 // 목록 조회(SEARCH_FIELDS)에는 넣지 않고, 카드가 열릴 때만 비싼 필드를 따로 요청한다.
 /** 지도 카드에 보여줄 구글 상세 내용. */

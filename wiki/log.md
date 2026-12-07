@@ -1109,3 +1109,6 @@ append-only. 항상 맨 아래에 추가한다. 형식은 [SCHEMA](SCHEMA.md#log
 - 기존 일정·보관함 장소에 OSM·편집 카탈로그 이름·좌표를 스냅샷으로 이전: `supabase/migrations/20261207100000_place_snapshot_catalog_backfill.sql`(뷰+RPC, 재실행 안전), `src/lib/placeSnapshotCache.ts`, `src/lib/database.types.ts`.
 - `#/usage`에 DB 조회 성공·비율·절약 GetPlace·GetPlace 월 잔여. `src/googleUsage.ts`, `src/Usage.tsx`.
 - E2E `tests/e2e/db-first-getplace.spec.ts`: 30곳 여행 진입+새로고침 10회 이전 22회 → 0회. [Google Maps DB First](concepts/google-db-first.md), [사용량 보호](concepts/google-api-usage-guard.md), [성과 지표](concepts/performance-and-cost-metrics.md). README·`docs/GOOGLE_MAPS_API_OPTIMIZATION.md`·`docs/database.md` 갱신.
+
+## [2026-12-07] ingest | 자체 데이터 장소 새로고침 후 '저장된 장소' 수정
+- 원인: `pinlog-` 장소(저장 장소 DB·추천·방송·행사) 이름이 메모리에만 있어 새로고침 시 유실. 수정: `ownPlaceSeeds` 스냅샷 저장(`src/places.ts`, `src/Editor.tsx`, `src/Vault.tsx`, `src/lib/placeSnapshotCache.ts`), `curatedSpotForId` pinlog 조회(`src/lib/curatedPlace.ts`, `src/events.ts`, `src/TripHome.tsx`), 기존 데이터 `supabase/migrations/20261207120000_place_snapshot_pinlog_backfill.sql`. E2E `tests/e2e/map-saved-nearby.spec.ts`. [Google Maps DB First §0](concepts/google-db-first.md).

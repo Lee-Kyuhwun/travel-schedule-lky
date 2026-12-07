@@ -85,6 +85,10 @@ export async function savePlaceSnapshots(items: readonly SnapshotWrite[]): Promi
   for (let i = 0; i < unique.length; i += 100) {
     const chunk = unique.slice(i, i + 100)
     try {
+      // 방금 일정·보관함에 넣은 장소는 저장(save_trip)보다 먼저 올 수 있다. Place ID 행을 먼저 만들어
+      // RPC 가 장소를 못 찾고 건너뛰지 않게 한다 (Place ID 만 저장, 이미 있으면 무시).
+      const ref = chunk.filter(s => !s.id.startsWith('custom:')).map(s => ({ provider: 'google', provider_place_id: s.id }))
+      if (ref.length) await getSupabase().from('places').upsert(ref, { onConflict: 'provider,provider_place_id', ignoreDuplicates: true })
       const { data, error } = await getSupabase().rpc('save_place_snapshots', {
         p_items: chunk.map(s => ({
           placeId: s.id,
@@ -139,13 +143,16 @@ export async function createCustomPlace(input: {
 }
 
 /** 자체 추천·직접 입력에서 확보한 좌표를 스냅샷으로 승격한다. Google 값은 넘기지 않는다. */
+const captured = new Set<string>()
 export async function capturePlaceSeeds(seeds: readonly (PlaceSeed & { source: SnapshotSource })[]): Promise<void> {
   const items: SnapshotWrite[] = []
   for (const s of seeds) {
     const prev = snapshotOf(s.id)
-    // 이미 완전한 좌표가 있으면 다시 쓰지 않는다. 이름만 있고 좌표가 없는 기존 행은
-    // 자체 추천·OSM 등에서 확보한 좌표를 채워 넣는다. 기존 이름·주소·카테고리는 유지한다.
-    if (snapshotHasCoord(prev)) continue
+    // 좌표·이름이 이미 다 있으면 다시 쓰지 않는다. 빠진 칸만 자체 추천·OSM 값으로 채운다.
+    // 기존 이름·주소·카테고리는 유지한다. 같은 세션에서 같은 장소를 반복 저장하지 않는다.
+    if (snapshotHasCoord(prev) && (prev.name || !s.name)) continue
+    if (captured.has(s.id)) continue
+    captured.add(s.id)
     items.push(mergeSnapshotSeed(prev, s))
   }
   await savePlaceSnapshots(items)

@@ -16,7 +16,7 @@ import {
   type AppState, type Cat, type Item, type LatLng, type PlaceInfo, type Stop, type Trip, type View,
 } from './logic'
 // 장소 정보 조회/캐시/검색 관련 함수들 (서비스 계층과 유사)
-import { MORE_PAGES, ensure, ensurePlaceNames, infoOf, placeQuotaDead, remember, retryFailed, seedPlaces, searchErrorMessage, searchMore, searchNearby, searchText, usePlaces, type MoreQuery, type PlaceSeed } from './places'
+import { MORE_PAGES, ensure, ensurePlaceNames, infoOf, ownPlaceSeeds, placeQuotaDead, remember, retryFailed, seedPlaces, searchErrorMessage, searchMore, searchNearby, searchText, usePlaces, type MoreQuery, type PlaceSeed } from './places'
 import { curatedSpotForId } from './lib/curatedPlace'
 // 지도 '이 지역 찾기'는 Google 대신 저장 장소(DB)만 조회한다
 import { loadSavedInView, type NearbyPoi } from './lib/nearbyAlternatives'
@@ -366,8 +366,10 @@ export function Editor({ trip, state, update, onBack, onEditTrip, initialScreen 
       const spot = curatedSpotForId(s.id)
       return spot ? [{ ...s, source: 'curated' as const }] : []
     })
-    if (backfill.length) void capturePlaceSeeds(backfill)
-  }, [seedsKey, snapshotTick])
+    // 저장 장소(DB)·추천 카드에서 넣은 자체 데이터 장소는 화면에 있는 이름·좌표를 스냅샷으로 남긴다.
+    const all = [...backfill, ...ownPlaceSeeds(placeSeeds.filter(s => !snapshotOf(s.id)?.name).map(s => s.id))]
+    if (all.length) void capturePlaceSeeds(all)
+  }, [seedsKey, snapshotTick, get])
 
   // 저장된 장소 좌표를 한 번의 batch로 읽는다. 실패해도 Google 경로는 그대로 동작한다.
   useEffect(() => {

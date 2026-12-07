@@ -11,6 +11,8 @@
 // GoogleMap 이 공유해서 쓰는 지도 props / 핀 마크업.
 // 타입만 import (Java의 import 와 비슷하지만 컴파일 후 사라짐)
 import { type Cat, type Cuisine, type LatLng, type View } from './logic'
+// 팝업 내용(JSX) 타입
+import type { ReactNode } from 'react'
 // 카테고리별 아이콘 SVG 경로 맵 (Map<String,String> 상수)
 import { I, iconOf } from './Cover'
 
@@ -57,6 +59,11 @@ export type MapProps = {
   onView: (v: View) => void
   /** SDK 오류 카드의 '일정 목록 계속'을 눌렀을 때 목록으로 이동한다. */
   onContinue?: () => void
+  /**
+   * 선택한 마커 바로 위에 띄우는 작은 카드(트리플식 미리보기, 사용자 승인 2026-12-07).
+   * key 가 바뀔 때만 새로 붙이고, padTop 은 지도 위 검색·칩 영역 높이(px)라 카드가 그 아래로 숨지 않게 지도를 민다.
+   */
+  popup?: { key: string; at: LatLng; padTop?: number; node: ReactNode } | null
 }
 
 // 일정 핀의 HTML 문자열 생성 (번호 표시, 선택 시 sel 클래스, 색은 CSS 변수로)

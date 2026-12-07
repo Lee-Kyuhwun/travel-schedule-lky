@@ -33,11 +33,19 @@ async function stubGoogle(page: Page) {
       const partial = obj => new Proxy(obj, { get: (t, k) => k in t ? t[k] : k === 'then' ? undefined : noop() })
       const b = { north: 34.70, south: 34.64, east: 135.53, west: 135.47 }
       class FakeMap {
+        constructor(el) { this.el = el }
         addListener(name, cb) { if (name === 'idle') setTimeout(cb, 50); return { remove() {} } }
         getBounds() { return { toJSON: () => b, contains: () => true } }
         getCenter() { return { toJSON: () => ({ lat: 34.67, lng: 135.5 }) } }
         getZoom() { return 14 }
-        setZoom() {} fitBounds() {} panTo() {} setCenter() {} setOptions() {}
+        setZoom() {} fitBounds() {} panTo() {} panBy() {} setCenter() {} setOptions() {}
+      }
+      // 마커 위 미리보기 카드용 최소 OverlayView: 지도 div 에 붙이고 고정 위치에 그린다.
+      class OverlayView {
+        static preventMapHitsAndGesturesFrom() {}
+        setMap(m) { if (!m) { this.onRemove?.(); return } this.map = m; this.onAdd?.(); this.draw?.() }
+        getPanes() { return { floatPane: this.map.el } }
+        getProjection() { return { fromLatLngToDivPixel: () => ({ x: 180, y: 240 }) } }
       }
       class Place {
         constructor(o) { this.id = o.id; this.lang = o.requestedLanguage }
@@ -56,7 +64,7 @@ async function stubGoogle(page: Page) {
       }
       const places = partial({ Place, SearchNearbyRankPreference: {} })
       class LatLngBounds { extend() { return this } }
-      window.google = { maps: partial({ Map: FakeMap, LatLngBounds, importLibrary: async name => name === 'places' ? places : ({}) }) }
+      window.google = { maps: partial({ Map: FakeMap, OverlayView, LatLngBounds, importLibrary: async name => name === 'places' ? places : ({}) }) }
       window.__pinlogGm()
     `,
   }))
@@ -134,9 +142,17 @@ test('저장 장소 30곳 여행: 진입·새로고침·일차 전환·상세·�
   // ③ 상세 카드 열기: 자동 GetPlace 없음, 요청 버튼만 보인다
   // 카탈로그에서 이름·좌표를 채운 첫 장소(핀 1)의 카드를 연다.
   await page.locator('.e-list .row .card').first().click()
+  // 마커 위 미리보기 카드 → '자세히 보기'로 전체 화면 상세. 뒤로가기는 상세만 닫는다.
+  const peek = page.locator('.map-peek')
+  await expect(peek).toBeVisible()
+  await peek.getByRole('button', { name: '자세히 보기', exact: true }).click()
+  await expect(page.getByRole('dialog', { name: '장소 상세' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Google 정보 불러오기' }).first()).toBeVisible()
   await page.waitForTimeout(800)
   expect(await calls(page)).toEqual([])
+  await page.goBack()
+  await expect(page.getByRole('dialog', { name: '장소 상세' })).toHaveCount(0)
+  await expect(peek).toBeVisible()
 
   // ④ 같은 장소를 담은 다른 여행: DB 재사용으로 0회
   await openPlan(page, second.id)

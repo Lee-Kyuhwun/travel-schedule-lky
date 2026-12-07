@@ -59,6 +59,13 @@ const directionsUrl = (p: PlaceInfo) => p.id.startsWith('pinlog-')
 // 같은 URL 을 <img> 로 또 걸지 않는다 → 실패한 이미지를 반복 요청하지 않는다.
 const brokenPhotos = new Set<string>()
 
+/** 첨부 사진 색인을 처음 필요할 때 한 번만 불러온다(모듈 단위 캐시는 loadKansaiPhotos 가 가진다). */
+export function useKansaiPhotoIndex() {
+  const [idx, setIdx] = useState<KansaiPhoto[] | null>(null)
+  useEffect(() => { let on = true; void loadKansaiPhotos().then(x => { if (on) setIdx(x) }, () => {}); return () => { on = false } }, [])
+  return idx
+}
+
 /** 근처 추천 썸네일: 첨부 사진이 있으면 48px 사진, 없거나 깨지면 아이콘 타일 */
 export function PickThumb({ url, icon, sample, label }: { url?: string; icon: string; sample?: boolean; label?: string }) {
   const [bad, setBad] = useState(false)
@@ -124,8 +131,7 @@ export function PlaceDetail({ place: p, alias, saved, onToggleSave, onClose, add
   // 훅이므로 조건문 밖(컴포넌트 최상위)에서 호출한다.
   const googlePhotos = rd?.photos ?? []
   // 첨부 간사이 패키지 사진 색인 (사용자 결정: 개인 저장용으로 표시). 처음 필요할 때 한 번만 불러온다.
-  const [kIdx, setKIdx] = useState<KansaiPhoto[] | null>(null)
-  useEffect(() => { let on = true; void loadKansaiPhotos().then(x => { if (on) setKIdx(x) }, () => {}); return () => { on = false } }, [])
+  const kIdx = useKansaiPhotoIndex()
   const kp = kIdx ? findKansaiPhoto(kIdx, { id: p.id, names: [p.name, alias, p.nativeName], lat: p.lat, lng: p.lng }) : undefined
   // Google 상세가 실패해도 좌표는 알고 있으므로 Commons 는 계속 시도한다
   // Google 상세를 아직 부르지 않은 최소 카드에서도 무료 Commons 사진은 먼저 보여준다.
@@ -554,5 +560,55 @@ export function PlaceDetail({ place: p, alias, saved, onToggleSave, onClose, add
       {/* 복사 결과: 화면을 가리지 않는 짧은 Toast (1.8초) */}
       {toast && <div key={toast.id} className="pd-toast" role="status" aria-live="polite" aria-atomic="true">{toast.text}</div>}
     </section>
+  )
+}
+
+/**
+ * 지도 마커 바로 위에 뜨는 작은 카드 (트리플식 미리보기, 사용자 승인 2026-12-07).
+ * 사진·이름·종류만 보여 주고 저장·일정 추가·자세히 보기만 둔다. 나머지는 전체 화면 상세(PlaceDetail)에서.
+ * Google 호출은 없다: 이미 가진 장소 정보와 첨부 사진·음식 종류 예시 사진만 쓴다.
+ */
+export function PlacePeek({ place: p, alias, saved, onToggleSave, onAdd, addLabel, onMore, onClose }: {
+  place: PlaceInfo
+  alias?: string
+  saved?: boolean
+  onToggleSave?: (alias?: string) => void
+  // 일정에 없는 장소만: 고른 일차 끝에 바로 넣는다
+  onAdd?: () => void
+  addLabel?: string
+  onMore: () => void
+  onClose: () => void
+}) {
+  const koName = useKoName(p.name)
+  const title = alias ?? koName
+  const kIdx = useKansaiPhotoIndex()
+  const photo = kIdx ? findKansaiPhoto(kIdx, { id: p.id, names: [p.name, alias, p.nativeName], lat: p.lat, lng: p.lng })?.u : undefined
+  const sample = photo ? undefined : cuisinePhotoOf(p)
+  const ref = useRef<HTMLDivElement>(null)
+  // 열리면 카드로 포커스를 옮겨 키보드·화면 낭독기 사용자가 바로 읽고 조작할 수 있게 한다(화면은 움직이지 않음).
+  useEffect(() => { ref.current?.focus({ preventScroll: true }) }, [p.id])
+  return (
+    <div ref={ref} className="map-peek" role="dialog" aria-label={`${title} 미리보기`} tabIndex={-1}
+      onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); onClose() } }}>
+      {/* 사진·이름을 눌러도 자세히 보기. 접근 이름은 보이는 글자(이름·종류)와 같게 둔다(label-content-name-mismatch). */}
+      <button type="button" className="map-peek-main" onClick={onMore}>
+        <PickThumb url={photo ?? sample?.url} sample={!photo} label={p.cuisineLabel} icon={iconOf(p)} />
+        <span className="map-peek-text">
+          <b>{title}</b>
+          <small>{[p.cuisineLabel ?? catOf(p.cat)?.label ?? '장소', p.area].filter(Boolean).join(' · ')}</small>
+          {!photo && sample && <small>사진은 음식 종류 예시(이 가게 아님)</small>}
+        </span>
+      </button>
+      <button type="button" className="icon map-peek-close" aria-label="미리보기 닫기" onClick={onClose}><Icon d={I.close} size={16} /></button>
+      <div className="map-peek-acts">
+        {onToggleSave && (
+          <button type="button" className={'btn act-heart' + (saved ? ' on' : '')} aria-pressed={!!saved} onClick={() => onToggleSave(saved ? undefined : title)}>
+            <Icon d={I.heart} size={16} />{saved ? '저장됨' : '저장'}
+          </button>
+        )}
+        {onAdd && <button type="button" className="btn" onClick={onAdd}><Icon d={I.plus} size={16} />{addLabel ?? '일정 추가'}</button>}
+        <button type="button" className="btn primary" onClick={onMore}>자세히 보기</button>
+      </div>
+    </div>
   )
 }

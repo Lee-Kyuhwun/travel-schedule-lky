@@ -49,3 +49,14 @@ export function mapLoadErrorMessage(error: unknown): string {
   if (typeof error === 'string' && error.trim()) return error
   return 'Google Maps SDK를 초기화하지 못했어요. 네트워크와 API 키 설정을 확인해 주세요.'
 }
+
+/**
+ * 마커 위 카드가 지도 밖(또는 위쪽 검색·칩 아래)으로 잘릴 때 지도를 얼마나 밀지(px) 계산한다.
+ * 양수 dx 는 지도를 오른쪽 내용 쪽으로 이동(panBy 규약)한다. 잘리지 않으면 [0, 0].
+ */
+export function popupShift(card: { left: number; right: number; top: number }, box: { left: number; right: number; top: number }, padTop = 0, gap = 8): [number, number] {
+  const dx = card.left < box.left + gap ? card.left - box.left - gap
+    : card.right > box.right - gap ? card.right - box.right + gap : 0
+  const dy = card.top < box.top + padTop + gap ? card.top - box.top - padTop - gap : 0
+  return [Math.round(dx), Math.round(dy)]
+}

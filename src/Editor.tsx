@@ -35,7 +35,7 @@ import { GoogleMap } from './GoogleMap'
 import { Del, Sheet, placeName, type Explore, type SheetMode } from './Sheet'
 // 아이콘 상수와 아이콘 컴포넌트
 import { I, Icon, iconOf } from './Cover'
-import { BottomNavigation, Button, EmptyState } from './ui'
+import { BottomNavigation, Button, EmptyState, Modal } from './ui'
 // import: 여행 도구의 긴급·안전 정보와 상황별 일본어 (정적 콘텐츠, 네트워크 없이 읽힘)
 import { JpSafetyGuide } from './JpSafetyGuide'
 import { JpPhraseBook } from './JpPhraseBook'
@@ -44,7 +44,7 @@ import { CategoryChips, PlaceSearchForm } from './SearchControls'
 // 꾹 누르면 선택 모드로 들어가는 목록 행 컴포넌트
 import { Hold } from './Hold'
 // 장소 상세 카드 (사진 갤러리·저장·일정 추가·길찾기)
-import { PlaceDetail } from './PlaceDetail'
+import { PlaceDetail, PlacePeek } from './PlaceDetail'
 // 하루 일정 동선 최적화 모달 (순수 계산은 optimizer.ts)
 import { Optimizer } from './OptimizeDialog'
 // 직선 거리에서 이동 시간을 추정하는 순수 함수 (외부 경로 API 호출 없음)
@@ -565,6 +565,40 @@ export function Editor({ trip, state, update, onBack, onEditTrip, initialScreen 
   }, [explore.items, selResult, trip.days, sel, get, focusTarget, coordTick, snapshotTick])
   // 상세 카드의 장소가 이미 보관함에 있는지
   const saved = !!detail && state.vault.some(v => v.placeId === detail.p.id)
+  // 보관함 저장/해제 (컬렉션에서도 함께 정리). 마커 위 카드와 전체 화면 상세가 같은 처리를 쓴다.
+  const toggleSave = (alias?: string) => { if (detail) up((_, s) => {
+    if (saved) {
+      s.vault = s.vault.filter(v => v.placeId !== detail.p.id)
+      s.collections.forEach(k => { k.placeIds = k.placeIds.filter(x => x !== detail.p.id) })
+      return
+    }
+    saveToVault(s.vault, { placeId: detail.p.id, ...(alias ? { alias } : {}) })
+  }) }
+  // 마커 위 카드 → '자세히 보기'는 트리플처럼 전체 화면 상세. 열 때 히스토리를 한 칸 쌓아
+  // 브라우저·기기 뒤로가기로 상세만 닫히고 지도(위치·선택)는 그대로 남는다. (TripHome 장소 상세와 같은 방식)
+  const [full, setFull] = useState(false)
+  const fullPushed = useRef(false)
+  const openFull = () => {
+    setFull(true)
+    if (fullPushed.current) return
+    fullPushed.current = true
+    history.pushState({ pinlogPlace: true }, '', location.hash.replace(/\/place$/, '') + '/place')
+  }
+  const closeFull = useCallback(() => {
+    setFull(false)
+    if (fullPushed.current) { fullPushed.current = false; history.back() }
+  }, [])
+  useEffect(() => {
+    // 새로고침으로 /place 에 들어오면 상세 상태가 없으므로 원래 주소로 정리한다.
+    if (location.hash.endsWith('/place')) history.replaceState(history.state, '', location.hash.replace(/\/place$/, ''))
+    const onPop = () => { if (fullPushed.current) { fullPushed.current = false; setFull(false) } }
+    addEventListener('popstate', onPop)
+    return () => removeEventListener('popstate', onPop)
+  }, [])
+  // 선택이 풀리면(일정 추가·다른 화면 이동 등) 전체 화면 상세도 닫는다.
+  useEffect(() => { if (!detail && full) closeFull() }, [detail, full, closeFull])
+  // 지도 위 검색·칩 영역 높이: 마커 위 카드가 그 아래로 숨지 않게 지도를 민다.
+  const mapUi = useRef<HTMLDivElement>(null)
 
   // 항공/숙소 예약을 한 줄씩 표시할 목록으로 변환
   const bookings: Booking[] = [
@@ -837,7 +871,7 @@ export function Editor({ trip, state, update, onBack, onEditTrip, initialScreen 
     setOptUndo(null)
     up(t => { t.days[d].push({ id: uid(), kind: 'place', placeId: id, ...(name ? { alias: name } : {}) }) })
     // 카드를 닫고 추가한 일차를 열어 바로 확인할 수 있게 한다
-    setSelResult(null); setSel(null); setTabRaw(d); setScreen('plan')
+    setSelResult(null); setSel(null); setTabRaw(d); setScreen('plan'); closeFull()
   }
 
   // 일정 항목을 길찾기용 Stop 으로 변환
@@ -914,9 +948,16 @@ export function Editor({ trip, state, update, onBack, onEditTrip, initialScreen 
           onPin={onMapPin}
           onResult={selectResult}
           onStay={id => openSheet({ type: 'add', tab: 'stay', editId: id })}
-          onView={onMapView} onContinue={onMapContinue} />
+          onView={onMapView} onContinue={onMapContinue}
+          popup={detail && !full ? {
+            key: detail.p.id, at: { lat: detail.p.lat, lng: detail.p.lng }, padTop: mapUi.current?.offsetHeight ?? 0,
+            node: <PlacePeek place={detail.p} alias={detail.alias} saved={saved} onToggleSave={toggleSave}
+              onAdd={!detail.inPlan ? () => addFromMap(detail.p.id, '') : undefined}
+              addLabel={`${Math.min(addDay, n - 1) + 1}일차에 추가`}
+              onMore={openFull} onClose={() => { setSelResult(null); setSel(null) }} />,
+          } : null} />
         {/* 지도 위에 얹는 UI */}
-        <div className="map-ui">
+        <div className="map-ui" ref={mapUi}>
           <div className="map-row">
             {/* 검색 폼 (넓은 탐색 화면에서는 같은 폼이 왼쪽 패널로 이동한다) */}
             <PlaceSearchForm value={q} onChange={setQ} onSubmit={submitSearch} />
@@ -938,23 +979,18 @@ export function Editor({ trip, state, update, onBack, onEditTrip, initialScreen 
         {moved && !detail && explore.status !== 'loading' && (
           <button type="button" className="map-find" onClick={() => void run({ kind: 'nearby', cat })}><Icon d={I.search} size={14} />이 지역 {catOf(cat)!.find} 찾기</button>
         )}
-        {/* 지도에서 장소를 누르면 그 자리에서 뜨는 상세 카드 (사진 갤러리·보관함·일정 추가·길찾기) */}
-        {detail && (
-          <div className="map-card-wrap">
+        {/* '자세히 보기': 지도 위에 덮는 전체 화면 상세 (사진 갤러리·근처 추천·기본정보·길찾기·일차 선택) */}
+        {detail && full && (
+          <Modal label="장소 상세" className="th-place-page" onClose={closeFull}>
+            <div className="th-place-bar">
+              <button type="button" className="icon" aria-label="지도로 돌아가기" onClick={closeFull}><Icon d={I.back} size={20} /></button>
+              <b>{detail.alias ?? detail.p.name}</b>
+            </div>
             <PlaceDetail
               place={detail.p}
               alias={detail.alias}
               saved={saved}
-              onClose={() => { setSelResult(null); setSel(null) }}
-              // 보관함 저장/해제 (컬렉션에서도 함께 정리).
-              onToggleSave={alias => up((_, s) => {
-                if (saved) {
-                  s.vault = s.vault.filter(v => v.placeId !== detail.p.id)
-                  s.collections.forEach(k => { k.placeIds = k.placeIds.filter(x => x !== detail.p.id) })
-                  return
-                }
-                saveToVault(s.vault, { placeId: detail.p.id, ...(alias ? { alias } : {}) })
-              })}
+              onToggleSave={toggleSave}
               inPlan={detail.inPlan}
               // 일정 항목이 아닌 장소만 일차를 골라 바로 넣을 수 있다
               add={!detail.inPlan ? {
@@ -964,7 +1000,7 @@ export function Editor({ trip, state, update, onBack, onEditTrip, initialScreen 
                 options: trip.days.map((_, i) => ({ value: i, label: `${i + 1}일차 · ${fmtDay(dates[i])}` })),
               } : undefined}
             />
-          </div>
+          </Modal>
         )}
       </div>
 

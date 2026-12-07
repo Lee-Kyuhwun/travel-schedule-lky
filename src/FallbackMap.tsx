@@ -7,14 +7,16 @@
  * Java 대응: 같은 인터페이스(MapProps)를 받는 두 번째 뷰 구현. Google 실패라는 조건에서만 생성된다.
  * 학습 문법: useRef 로 외부 라이브러리 객체 보관, useEffect 정리 함수로 지도 해제.
  */
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import './FallbackMap.css'
 import { pinHtml, rpinHtml, stayHtml, type MapProps, type Pin } from './MapView'
 import { viewOf } from './logic'
+import { popupShift } from './lib/mapFallback'
 
-type Props = Pick<MapProps, 'pins' | 'results' | 'stays' | 'selectedId' | 'selectedResultId' | 'selectedStayId' | 'fitKey' | 'focus' | 'onPin' | 'onResult' | 'onStay' | 'onView'>
+type Props = Pick<MapProps, 'pins' | 'results' | 'stays' | 'selectedId' | 'selectedResultId' | 'selectedStayId' | 'fitKey' | 'focus' | 'onPin' | 'onResult' | 'onStay' | 'onView' | 'popup'>
 
 // 기존 핀 HTML 을 그대로 쓰는 마커 아이콘. 0×0 기준점에서 CSS(.pin-wrap > *)가 원을 좌표 중심에 맞춘다.
 const icon = (html: string) => L.divIcon({ html, className: 'pin-wrap', iconSize: [0, 0] })
@@ -85,5 +87,40 @@ export default function FallbackMap(props: Props) {
     else m.fitBounds(L.latLngBounds(points), { paddingTopLeft: [40, 100], paddingBottomRight: [40, 56], maxZoom: 16 })
   }, [focus?.key])
 
-  return <div ref={el} className="map-fallback" role="region" aria-label="대체 지도(OpenStreetMap)" />
+  // 선택한 마커 바로 위 작은 카드: Google 지도와 같은 계약(popup prop). 팝업 레이어에 붙여 지도와 함께 움직인다.
+  const pop = props.popup
+  const [popHost, setPopHost] = useState<HTMLDivElement | null>(null)
+  useEffect(() => {
+    const m = map.current
+    if (!m || !pop) return
+    const div = L.DomUtil.create('div', 'map-pop', m.getPanes().popupPane)
+    L.DomEvent.disableClickPropagation(div)
+    L.DomEvent.disableScrollPropagation(div)
+    const place = () => L.DomUtil.setPosition(div, m.latLngToLayerPoint([pop.at.lat, pop.at.lng]))
+    place()
+    m.on('zoomend viewreset', place)
+    setPopHost(div)
+    return () => { m.off('zoomend viewreset', place); div.remove(); setPopHost(null) }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pop?.key, pop?.at.lat, pop?.at.lng])
+  // 카드 내용(포털)이 그려진 뒤 한 번만: 지도 가장자리·위쪽 검색창 아래로 잘리는 만큼 지도를 민다.
+  useEffect(() => {
+    const m = map.current
+    if (!popHost || !m) return
+    const fit = () => {
+      const card = popHost.firstElementChild?.getBoundingClientRect(), box = el.current?.getBoundingClientRect()
+      if (!card || !box) return
+      const [dx, dy] = popupShift(card, box, latest.current.popup?.padTop)
+      if (dx || dy) m.panBy([dx, dy])
+    }
+    const raf = requestAnimationFrame(fit)
+    // 선택과 함께 진행 중이던 지도 이동이 끝나면 한 번 더 맞춘다(그 뒤 사용자 이동은 따라가지 않는다).
+    m.once('moveend', fit)
+    return () => { cancelAnimationFrame(raf); m.off('moveend', fit) }
+  }, [popHost])
+
+  return <>
+    <div ref={el} className="map-fallback" role="region" aria-label="대체 지도(OpenStreetMap)" />
+    {popHost && pop && createPortal(pop.node, popHost)}
+  </>
 }

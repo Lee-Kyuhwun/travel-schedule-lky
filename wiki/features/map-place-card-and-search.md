@@ -130,3 +130,10 @@ sources: [1fed483, 6173ae3, src/Editor.tsx, src/lib/nearbyAlternatives.ts, src/a
 ## 탐색 결과 카드 사진 (2026-12-07)
 - `PlaceResultCard`(`src/Sheet.tsx`)가 DB 장소에 사진을 붙인다. 순서: ① 첨부 패키지 실제 사진 `findKansaiPhoto`(이름 + 300m) ② 없으면 음식 종류 예시 `cuisinePhotoOf` + "사진은 음식 종류 예시(이 가게 아님)" 문구 ③ 둘 다 없으면 아이콘 타일. 썸네일은 `PickThumb`(`src/PlaceDetail.tsx`에서 export)를 재사용한다.
 - 함정: DB 16,352곳 중 실제 사진 매칭은 약 250곳(음식 128·카페 18·명소 84·쇼핑 18)뿐이다. 대부분 OpenStreetMap 출처라 사진이 없어서 예시 사진이 주로 보인다. 예시 사진은 외부(위키미디어)에서 lazy로 받는다. E2E `map-saved-nearby.spec.ts`는 `naturalWidth > 0`까지 기다려 빈 상자 회귀를 잡는다.
+
+## 마커 위 미리보기 카드 → 전체 화면 상세 (2026-12-07, 사용자 승인)
+- 트리플식 흐름: 일정 편집 지도에서 마커(또는 결과 카드)를 고르면 **마커 바로 위 작은 카드**(`PlacePeek`, `src/PlaceDetail.tsx`)에 사진·이름·종류와 저장 / N일차에 추가 / 자세히 보기만 보인다. '자세히 보기'는 기존 `PlaceDetail`을 `Modal` + `th-place-page`(TripHome 장소 상세와 같은 전체 화면 스타일)로 연다(`src/Editor.tsx`). 예전 `.map-card-wrap` 큰 카드는 없앴다.
+- 지도 계약: `MapProps.popup = { key, at, padTop, node }`(`src/MapView.tsx`). Google은 `OverlayView`(floatPane, `preventMapHitsAndGesturesFrom`), 대체 지도는 Leaflet popupPane에 포털로 그린다(`src/GoogleMap.tsx`, `src/FallbackMap.tsx`). 보호 파일 변경이라 사용자 승인(2026-12-07) 후 `npm run map:lock`. 마커·줌·fit·경로 정책은 그대로다.
+- 뒤로가기: 열 때 `history.pushState(... '/place')`, `popstate`면 상세만 닫혀 지도 위치·선택이 남는다. 새로고침으로 `/place`에 들어오면 주소만 정리한다.
+- 함정 ① 카드 가운데 정렬을 `transform`으로 하면 `fade` 키프레임의 `transform`이 덮어써 처음 측정이 틀어진다 → `left: calc(var(--peek-w) / -2)`. ② 선택과 함께 진행 중이던 카메라 이동이 끝나면 다시 재야 한다 → 열린 뒤 첫 `idle`(Google)/`moveend`(Leaflet)에 한 번 더 `popupShift`(`src/lib/mapFallback.ts`)로 민다. ③ 카드 전체 버튼에 다른 aria-label을 주면 axe `label-content-name-mismatch`.
+- 테스트: 단위 `mapFallback.test.ts`(popupShift), E2E `map-saved-nearby.spec.ts`(카드 표시·왼쪽 끝 잘림 보정·axe·Esc), `db-first-getplace.spec.ts`(자세히 보기 → 전체 화면 → 뒤로가기, GetPlace 0회), `google-offline.spec.ts`(대체 지도 카드). 테스트용 Google 스텁에 최소 `OverlayView`·`panBy`를 넣었다.

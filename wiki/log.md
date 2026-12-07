@@ -1133,3 +1133,6 @@ append-only. 항상 맨 아래에 추가한다. 형식은 [SCHEMA](SCHEMA.md#log
 
 ## [2026-12-07] ingest | SQL 파일 저장소 제외·기록 정리
 - 사용자 요청으로 모든 `*.sql`(supabase/migrations 27개, supabase/manual 6개, vendor 1개)을 git 전체 기록에서 지우고(`git filter-repo --path-glob '*.sql' --invert-paths`) `.gitignore`에 `*.sql` 추가. 파일은 로컬에만 남는다. 코드 변경·커밋 수(75)는 그대로, 해시만 바뀜. 함정: 새로 클론하면 마이그레이션이 없어 `supabase db reset`으로 로컬 DB를 만들 수 없다 → [issues](issues.md).
+
+## [2026-12-07] ingest | 마커 위 미리보기 카드·전체 화면 상세
+- 사용자 승인(MAP LOCK)으로 지도에 `popup` 계약 추가(`src/MapView.tsx`·`src/GoogleMap.tsx`·`src/FallbackMap.tsx`, `npm run map:lock`). `PlacePeek`(마커 위 작은 카드) → '자세히 보기' 전체 화면 `PlaceDetail`(Modal `th-place-page`, 뒤로가기로 닫힘), `src/Editor.tsx`. 트리플 실제 화면은 공개 자료로 확인 못 함(앱이 NOL로 통합) → dev-team 검토로 '덮는 전체 화면 + pushState' 선택. 실제 Google 지도로 데스크톱·모바일 확인 중 키 일일 한도에 걸려 이후는 스텁·대체 지도로 검증. 기존 실패 8건(`flow`·`design-rich`)은 변경 전에도 실패. [지도 장소 카드와 검색](features/map-place-card-and-search.md).

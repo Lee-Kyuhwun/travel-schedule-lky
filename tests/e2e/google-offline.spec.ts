@@ -82,7 +82,12 @@ test('Google Maps 403·429·네트워크 장애에서도 일정을 유지하고 
   // 안내는 닫을 수 있고, 닫으면 가려졌던 핀도 누를 수 있다.
   await notice.getByRole('button', { name: '안내 닫기' }).click()
   await expect(notice).toHaveCount(0)
+  // 마커 위 미리보기 카드가 열려 있으면 이웃 핀을 가릴 수 있어 먼저 닫는다.
+  const peekClose = page.getByRole('button', { name: '미리보기 닫기' })
+  if (await peekClose.isVisible()) await peekClose.click()
   await page.locator('.map-fallback .pin').first().click()
+  // 대체 지도에서도 핀 바로 위에 미리보기 카드가 뜬다.
+  await expect(page.locator('.leaflet-popup-pane .map-peek')).toBeVisible()
   // 지도가 실패해도 일정 순서를 바꾸고 저장할 수 있어야 한다.
   await list.getByRole('button', { name: '위로 이동' }).nth(1).click()
   await saved(page)

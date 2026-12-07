@@ -4,6 +4,7 @@
  * Google SDK 는 실제 키를 쓰지 않는 스텁(지도 idle 때 난바 주변 영역을 알려 준다).
  * Places 주변 검색(searchNearby) 이 호출되면 실패로 기록한다.
  */
+import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
 
 const PASSWORD = 'e2e-saved-nearby-1234'
@@ -23,15 +24,23 @@ test('카테고리 검색이 /api/v1/nearby-pois?cat= 의 저장 장소만 보�
       const partial = obj => new Proxy(obj, { get: (t, k) => k in t ? t[k] : k === 'then' ? undefined : noop() })
       const b = { north: 34.675, south: 34.656, east: 135.512, west: 135.490 }
       class FakeMap {
-        constructor() { this.l = {} }
+        constructor(el) { this.l = {}; this.el = el; window.__pans = [] }
         addListener(name, cb) { if (name === 'idle') setTimeout(cb, 50); return { remove() {} } }
         getBounds() { return { toJSON: () => b, contains: () => true } }
         getCenter() { return { toJSON: () => ({ lat: 34.6655, lng: 135.5013 }) } }
         getZoom() { return 15 }
         setZoom() {} fitBounds() {} panTo() {} setCenter() {}
+        panBy(dx, dy) { window.__pans.push([dx, dy]) }
+      }
+      // 마커 위 미리보기 카드: 지도 왼쪽 끝(x=10) 마커 위에 그려 카드가 잘리는 상황을 만든다.
+      class OverlayView {
+        static preventMapHitsAndGesturesFrom() {}
+        setMap(m) { if (!m) { this.onRemove?.(); return } this.map = m; this.onAdd?.(); this.draw?.() }
+        getPanes() { return { floatPane: this.map.el } }
+        getProjection() { return { fromLatLngToDivPixel: () => ({ x: 10, y: 300 }) } }
       }
       const places = partial({ Place: partial({ searchNearby: async () => { calls.push('searchNearby'); return { places: [] } }, searchByText: async () => { calls.push('searchByText'); return { places: [] } } }), SearchNearbyRankPreference: {} })
-      window.google = { maps: partial({ Map: FakeMap, importLibrary: async name => name === 'places' ? places : ({}) }) }
+      window.google = { maps: partial({ Map: FakeMap, OverlayView, importLibrary: async name => name === 'places' ? places : ({}) }) }
       window.__pinlogGm()
     `,
   }))
@@ -74,6 +83,24 @@ test('카테고리 검색이 /api/v1/nearby-pois?cat= 의 저장 장소만 보�
   const cells = new Set(items.map(p => `${Math.min(2, Math.floor((p.lat - box.south) / (box.north - box.south) * 3))}:${Math.min(2, Math.floor((p.lng - box.west) / (box.east - box.west) * 3))}`))
   expect(cells.size).toBeGreaterThanOrEqual(8)
   await expect(page.getByText('이 지역 저장된 카페').first()).toBeVisible()
+  // 결과를 고르면 마커 바로 위에 작은 카드가 뜨고, 지도 왼쪽 끝에서 잘리면 지도를 밀어 카드를 보이게 한다.
+  await page.locator('.pcard .pcard-main').first().click()
+  const peek = page.locator('.map-peek')
+  await expect(peek).toBeVisible()
+  await expect(peek.getByRole('button', { name: '자세히 보기', exact: true })).toBeVisible()
+  // 카드가 지도 왼쪽 끝에서 잘리지 않을 때까지 지도가 밀린다(Google·대체 지도 모두 같은 계약).
+  await expect.poll(() => page.evaluate(() => {
+    const c = document.querySelector('.map-peek')!.getBoundingClientRect()
+    const b = (document.querySelector('.map-fallback') ?? document.querySelector('.map-canvas'))!.getBoundingClientRect()
+    return Math.round(c.left - b.left)
+  })).toBeGreaterThanOrEqual(0)
+  await page.screenshot({ path: test.info().outputPath('peek.png') })
+  // 미리보기 카드 접근성(WCAG 2.2 AA)
+  const axe = await new AxeBuilder({ page }).include('.map-peek').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()
+  expect(axe.violations.map(v => v.id)).toEqual([])
+  // Esc 로 닫는다.
+  await peek.press('Escape')
+  await expect(peek).toHaveCount(0)
   // Google 전용 표시(영업중 필터·평점 없음)는 저장 장소 결과에 나오지 않는다.
   await expect(page.getByRole('button', { name: '현재 영업중' })).toHaveCount(0)
   await expect(page.getByText('평점 없음')).toHaveCount(0)

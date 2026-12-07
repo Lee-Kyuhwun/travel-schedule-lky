@@ -35,8 +35,8 @@ import { useKoText } from './translate'
 // import: 장소명을 한국어로 보여주는 훅 (한자·로마자 상호는 음역)
 import { useKoName } from './placeName'
 // 결과 카드 사진: 첨부 패키지 실제 사진 → 없으면 음식 종류 대표 사진(예시). 상세 화면 '근처 추천'과 같은 규칙.
-import { PickThumb } from './PlaceDetail'
-import { findKansaiPhoto, loadKansaiPhotos, type KansaiPhoto } from './kansaiPhotos'
+import { PickThumb, useKansaiPhotoIndex } from './PlaceDetail'
+import { findKansaiPhoto } from './kansaiPhotos'
 import { cuisinePhotoOf } from './cuisinePhotos'
 // import: 고른 사진을 목록용 썸네일(data URL)로 줄이는 함수
 import { toThumbnail } from './image'
@@ -292,12 +292,6 @@ export function placeName(e: Entry | undefined, alias?: string, fallback = '장�
   return alias ?? infoOf(e)?.name ?? fallback
 }
 
-/** 첨부 사진 색인을 처음 필요할 때 한 번만 불러온다(모듈 단위 캐시는 loadKansaiPhotos 가 가진다). */
-function useKansaiPhotoIndex() {
-  const [idx, setIdx] = useState<KansaiPhoto[] | null>(null)
-  useEffect(() => { let on = true; void loadKansaiPhotos().then(x => { if (on) setIdx(x) }, () => {}); return () => { on = false } }, [])
-  return idx
-}
 
 // ---------- 장소: 탐색 결과 / 보관함 ----------
 // PlaceResultCard: 탐색·보관함 전용 결과 행. 공통 PlaceCard와 달리 꾹 누르기 선택,

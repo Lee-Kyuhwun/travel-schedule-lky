@@ -11,12 +11,14 @@
 // 지도: Google Maps JavaScript API + Advanced Markers.
 // React 훅 import: useEffect(라이프사이클 콜백), useRef(변경 가능한 멤버 필드), useState(상태 필드+setter)
 import { memo, useEffect, useRef, useState } from 'react'
+// 마커 위 카드를 지도 레이어(div) 안에 React 로 그리기 위한 포털
+import { createPortal } from 'react-dom'
 // Google 실패 때만 내려받는 대체 지도(FallbackMap). 평소 번들에는 들어가지 않는다.
 import dynamic from 'next/dynamic'
 // viewOf: 지도 영역 변환 함수, LatLng: 위경도 타입
 import { viewOf, type LatLng } from './logic'
 // 지도 실패 시 외부 지도 링크와 오류 문구를 만드는 순수 함수
-import { externalMapUrl, mapLoadErrorMessage } from './lib/mapFallback'
+import { externalMapUrl, mapLoadErrorMessage, popupShift } from './lib/mapFallback'
 // 구글 지도 ID 상수와 SDK 로더 함수
 import { GOOGLE_AUTH_FAILURE_EVENT, GOOGLE_MAP_ID, googleAuthFailure, loadGoogle } from './places'
 // 핀 HTML 생성 함수들과 props/핀 타입
@@ -280,11 +282,59 @@ function MapCanvas(props: MapProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedId, selectedResultId])
 
+  // 선택한 마커 바로 위 작은 카드 (트리플식 미리보기, 사용자 승인 2026-12-07).
+  // OverlayView 가 좌표 → 화면 위치를 계산하고, 내용은 부모가 준 JSX 를 포털로 그린다.
+  const [popHost, setPopHost] = useState<HTMLDivElement | null>(null)
+  const pop = props.popup
+  // 카드가 지도 가장자리·위쪽 검색창 아래로 잘리면 그만큼만 지도를 민다(열릴 때 한 번).
+  // 위치(draw)와 내용(React 포털)이 따로 준비되므로 둘 다 갖춰진 첫 순간에 실행한다.
+  const fitPop = useRef<(() => void) | null>(null)
+  useEffect(() => {
+    const m = map.current
+    if (!ready || !m || !pop) return
+    const div = document.createElement('div')
+    div.className = 'map-pop'
+    // 카드 위 클릭·드래그·휠이 지도로 새지 않게 막는다 (버튼을 눌러도 지도가 움직이지 않음).
+    google.maps.OverlayView.preventMapHitsAndGesturesFrom(div)
+    const ov = new google.maps.OverlayView()
+    let fitted = false
+    fitPop.current = () => {
+      const card = div.firstElementChild?.getBoundingClientRect(), box = el.current?.getBoundingClientRect()
+      if (fitted || !div.style.left || !card || !box) return
+      fitted = true
+      const [dx, dy] = popupShift(card, box, pop.padTop)
+      if (dx || dy) m.panBy(dx, dy)
+    }
+    // 선택과 함께 카메라가 움직이면(선택 마커로 이동·시트 높이 변화) 위 계산이 어긋나므로,
+    // 열린 뒤 지도가 처음 멈췄을 때 한 번 더 맞춘다. 그 뒤 사용자가 지도를 움직이면 따라가지 않는다.
+    const settle = m.addListener('idle', () => { settle.remove(); fitted = false; fitPop.current?.() })
+    ov.onAdd = () => { ov.getPanes()?.floatPane.appendChild(div) }
+    ov.draw = () => {
+      const pt = ov.getProjection()?.fromLatLngToDivPixel(new google.maps.LatLng(pop.at))
+      if (!pt) return
+      div.style.left = pt.x + 'px'
+      div.style.top = pt.y + 'px'
+      if (!fitted) requestAnimationFrame(() => fitPop.current?.())
+    }
+    ov.onRemove = () => div.remove()
+    ov.setMap(m)
+    setPopHost(div)
+    return () => { settle.remove(); fitPop.current = null; ov.setMap(null); setPopHost(null) }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, pop?.key, pop?.at.lat, pop?.at.lng])
+  // 포털 내용이 그려진 뒤에도 한 번 시도한다(draw 가 내용보다 먼저 끝난 경우).
+  useEffect(() => {
+    if (!popHost) return
+    const raf = requestAnimationFrame(() => fitPop.current?.())
+    return () => cancelAnimationFrame(raf)
+  }, [popHost])
+
   // 화면 렌더링 (JSX = HTML 비슷한 템플릿, JSP/Thymeleaf 역할)
   return (
     <div className={'map is-' + status} data-map-status={status} aria-busy={status === 'loading'}>
       {/* 구글 지도가 붙는 영역 (ref 로 DOM 연결) */}
       <div ref={el} className="map-canvas" role="region" aria-label="일정 지도" />
+      {popHost && pop && createPortal(pop.node, popHost)}
       {/* 로딩: 지도 영역 높이는 그대로 두어 초기화 중 레이아웃이 튀지 않게 한다. */}
       {status === 'loading' && (
         <div className="map-state map-loading" role="status" aria-live="polite">

@@ -1130,3 +1130,6 @@ append-only. 항상 맨 아래에 추가한다. 형식은 [SCHEMA](SCHEMA.md#log
 
 ## [2026-12-07] ingest | 탐색 결과 카드에 DB 장소 사진
 - '장소 탐색 · 일정에 추가' 결과 카드에 첨부 패키지 실제 사진 → 음식 종류 예시 사진(이 가게 아님 표기) → 아이콘 순으로 표시(`src/Sheet.tsx`, `src/PlaceDetail.tsx` `PickThumb` export, `src/styles.css` `.pcard-main`). E2E `map-saved-nearby.spec.ts`가 사진 로드 확인. 로컬 `.env.local`의 `NEXT_PUBLIC_SUPABASE_*`가 빠져 있어 로컬 값으로 다시 채움. [지도 장소 카드와 검색](features/map-place-card-and-search.md).
+
+## [2026-12-07] ingest | SQL 파일 저장소 제외·기록 정리
+- 사용자 요청으로 모든 `*.sql`(supabase/migrations 27개, supabase/manual 6개, vendor 1개)을 git 전체 기록에서 지우고(`git filter-repo --path-glob '*.sql' --invert-paths`) `.gitignore`에 `*.sql` 추가. 파일은 로컬에만 남는다. 코드 변경·커밋 수(75)는 그대로, 해시만 바뀜. 함정: 새로 클론하면 마이그레이션이 없어 `supabase db reset`으로 로컬 DB를 만들 수 없다 → [issues](issues.md).

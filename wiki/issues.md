@@ -314,3 +314,5 @@ sources: [README.md, docs/database.md, src/, src/discoverySocial.ts, src/SnsTren
 - [ ] **Google 장소 표시 이름을 일정 별칭으로 영구 저장**: Google Maps Platform 약관은 Place ID 외 콘텐츠 영구 저장을 허용하지 않는다. 사용자 결정(2026-12-07 "비영리 개인사용이라 그냥 저장")으로 `itinerary_items.alias`·`stays.alias`에 저장한다. 공개·상용 전환 시 재검토 필요.
 - [x] **운영 discovery_places 교토·나라 적재 대기** (2026-12-07 `prod_sync_20261207.sql` 로 해결): `supabase/manual/discovery_places_*.sql` 5개를 운영 SQL 편집기에서 실행해야 교토·나라 '맛집 찾기'가 나온다. 미쉐린 출처 행 포함(공개 저장소) — 사용자 결정 "비영리 개인사용"(2026-12-07). 로컬·운영 적재 경로가 수동이라 다시 어긋날 수 있다.
 - [x] **운영 discovery_places 스키마 불일치** (2026-12-07 converge 본문 적용으로 해결): 운영에 `address`·`opening_hours`·`phone` 열이 없다(2026-12-07 SQL 실행 오류로 확인). 로컬 마이그레이션 일부가 운영에 적용되지 않았을 수 있다. 빠진 마이그레이션은 미확인.
+
+- [ ] (2026-12-07) `*.sql`이 저장소에서 빠짐(사용자 결정). 다른 PC에서 클론하면 `supabase/migrations`가 없어 로컬 DB 스키마를 만들 수 없다. 마이그레이션은 이 PC 로컬과 운영 DB에만 있다. 문서(README·위키)의 SQL 경로 안내는 "로컬 전용"으로 읽는다.

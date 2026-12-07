@@ -11,6 +11,7 @@
 
 import { NextResponse } from 'next/server'
 import { createClient } from '../../../../lib/supabase/server'
+import { spreadInView } from '../../../../lib/nearbyAlternatives'
 
 const MAX_LIMIT = 300
 const MAX_SPAN = 0.3 // 약 33km. 지도 한 화면이 이보다 넓으면 POI 라벨이 보이지 않으므로 호출하지 않는다.
@@ -62,30 +63,32 @@ export async function GET(req: Request) {
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) return noStore({ error: 'unauthorized' }, 401)
 
-    // 카테고리 검색: 화면 영역 안의 해당 kind 를 읽어 화면 중심에서 가까운 순으로 자른다.
+    // 카테고리 검색: 화면 영역 안의 해당 kind 를 읽어 화면 전체에 고르게 뽑는다(중심 근처 쏠림 방지).
     // RPC 는 kind 조건 없이 가까운 120곳만 돌려줘 카페·관광지가 거의 안 남으므로 표를 직접 읽는다.
     const cat = params.get('cat')
     if (cat !== null) {
       const filter = CAT_FILTER[cat]
       if (!filter) return noStore({ items: [] })
-      const centerLat = (north + south) / 2, centerLng = (east + west) / 2
-      const cos = Math.cos(centerLat * Math.PI / 180)
-      // ponytail: PostgREST 한 번에 최대 1,000행. 영역 안 후보가 더 많으면 일부만 보고 거리순으로 자른다.
-      const { data, error } = await supabase.from('discovery_places').select(CAT_COLUMNS)
+      // PostgREST 는 한 번에 최대 1,000행이라, 밀집 지역에서 한쪽만 읽히지 않게 4등분해 각각 읽는다.
+      // ponytail: 4분면 각 1,000행 상한. 더 촘촘해야 하면 칸별 대표를 고르는 RPC 로 옮긴다.
+      const midLat = (north + south) / 2, midLng = (east + west) / 2
+      const quads = [[midLat, north, west, midLng], [midLat, north, midLng, east], [south, midLat, west, midLng], [south, midLat, midLng, east]]
+      const reads = await Promise.all(quads.map(([s0, n0, w0, e0]) => supabase.from('discovery_places').select(CAT_COLUMNS)
         .eq('active', true).in('kind', filter.kinds)
-        .gte('lat', south).lte('lat', north).gte('lng', west).lte('lng', east)
-        .limit(1000)
-      if (error) {
-        console.error('nearby pois (cat) failed', error.message)
+        .gte('lat', s0).lt('lat', n0 === north ? n0 + 1e-9 : n0).gte('lng', w0).lt('lng', e0 === east ? e0 + 1e-9 : e0)
+        .order('place_key').limit(1000)))
+      const failed = reads.find(r => r.error)
+      if (failed?.error) {
+        console.error('nearby pois (cat) failed', failed.error.message)
         return noStore({ error: 'pois_unavailable' }, 503)
       }
-      const items = (data ?? [])
+      const rows = reads.flatMap(r => r.data ?? [])
         .filter(row => typeof row.name_ko === 'string' && row.name_ko.trim() && Number.isFinite(row.lat) && Number.isFinite(row.lng))
         .filter(row => !filter.tag || filter.tag.test(`${row.tag ?? ''} ${row.name_ko}`))
-        .map(row => ({ row, d: (row.lat - centerLat) ** 2 + ((row.lng - centerLng) * cos) ** 2 }))
-        .sort((a, b) => a.d - b.d)
-        .slice(0, limit)
-        .map(({ row }) => ({
+        .map(row => ({ ...row, key: row.place_key }))
+      // 칸 안에서는 OpenStreetMap 자동 수집보다 미쉐린·공식 안내 같은 출처를 먼저 보여 준다.
+      const items = spreadInView(rows, { north, south, east, west }, limit, row => (row.source_label ?? 'OpenStreetMap') === 'OpenStreetMap' ? 1 : 0)
+        .map(row => ({
           key: row.place_key, name: row.name_ko, native: row.name_ja ?? undefined, area: row.area ?? '',
           kind: row.kind, tag: row.tag ?? '', cuisine: row.cuisine ?? undefined, price: row.price_range ?? undefined,
           intro: row.intro ?? undefined, lat: row.lat, lng: row.lng,

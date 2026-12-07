@@ -1115,3 +1115,9 @@ append-only. 항상 맨 아래에 추가한다. 형식은 [SCHEMA](SCHEMA.md#log
 
 ## [2026-12-07] ingest | 일정 장소 이름을 항목 별칭으로 DB 저장
 - 원인(운영): Google 검색으로 넣은 장소가 별칭 없이 저장돼 새로고침 시 `저장된 장소`. 사용자 결정으로 추가 시 이름을 `itinerary_items.alias`/`stays.alias`에 저장(`entryName` in `src/places.ts`, `src/Sheet.tsx`, `src/Editor.tsx`, `src/Explore.tsx`), 기존 항목은 이름 불러오기 1회 후 별칭 저장. E2E `tests/e2e/db-first-getplace.spec.ts` 2건 추가. [Google Maps DB First §0](concepts/google-db-first.md), [issues](issues.md).
+
+## [2026-12-07] ingest | '이 지역 맛집 찾기' 쏠림·교토 0건 수정
+- 운영 진단: 오사카 결과 60곳이 화면 중심 300m 안(중심 거리순), 교토·나라 0건(운영 `discovery_places`에 행 없음). `spreadInView` 격자 샘플링 + 4분면 읽기(`src/app/api/v1/nearby-pois/route.ts`, `src/lib/nearbyAlternatives.ts`), 머리말 문구(`src/Sheet.tsx`), 운영 적재 SQL `supabase/manual/discovery_places_*.sql`. 테스트: 단위 `nearbyAlternatives.test.ts`, E2E `map-saved-nearby.spec.ts`. dev-team(PM·Arch·Dev·QA) 검토 반영. [지도 장소 카드와 검색](features/map-place-card-and-search.md).
+
+## [2026-12-07] ingest | 맛집 전체보기·카드 상세 바로 열기
+- 레일 '더 보기' → `전체보기 N` 세로 격자(`RailOrAll`, `src/KansaiGourmetGuide.tsx`), 맛집·명소 카드 → 검색 목록 없이 첫 결과 상세(`openByName`, `src/TripHome.tsx`, `src/KansaiSpotGuide.tsx`). E2E `kansai-gourmet.spec.ts`·`kansai-spots.spec.ts`. [첨부 맛집 패키지](features/kansai-gourmet-package.md).

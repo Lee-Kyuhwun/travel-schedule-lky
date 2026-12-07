@@ -25,7 +25,7 @@ function GourmetCard({ place, onSearch }: { place: GourmetRestaurant; onSearch: 
   return (
     <article className="discover-dish jt-gourmet" data-gourmet={place.id}>
       {photo && <img className="discover-card-photo is-rail" src={photo} alt={`${place.nameKr} 타베로그 사진`} loading="lazy" referrerPolicy="no-referrer" onError={photoFailed} />}
-      <h4><button type="button" aria-label={`${place.nameKr} 장소 검색`} onClick={() => onSearch(place.nameJp, place.nameKr)}>{place.nameKr}</button></h4>
+      <h4><button type="button" aria-label={`${place.nameKr} 상세 보기`} onClick={() => onSearch(place.nameJp, place.nameKr)}>{place.nameKr}</button></h4>
       <p><span lang="ja">{place.nameJp}</span> · {place.category} · {place.area}</p>
       <p>타베로그 {place.tabelogScore}점{place.tabelogReviews != null && ` · 리뷰 ${place.tabelogReviews}개`}{price && ` · ${price}`}</p>
       <details>
@@ -87,7 +87,6 @@ const TAB_ORDER = ['local', 'korean', 'queue', 'award', 'budget', 'table', 'all'
 export function GourmetTabs({ city, cityName, korean, onSearch }: { city: string; cityName: string; korean: ReactNode[]; onSearch: (name: string, label: string) => void }) {
   const { restaurants, status, reload } = useGourmetCatalog(city)
   const [cur, setCur] = useState('local')
-  const [limit, setLimit] = useState(20)
   const base = useId()
   const lists = Object.fromEntries(Object.keys(GOURMET_TABS).map(id => [id, gourmetForTab(restaurants, city, id)]))
   const total = restaurants.filter(place => place.city === city).length
@@ -97,7 +96,7 @@ export function GourmetTabs({ city, cityName, korean, onSearch }: { city: string
       ? { id, label: '전체', criteria: '보내 준 맛집 자료 전체 · 영업 정보는 방문 전 확인', count: total }
       : { id, label: id === 'table' ? cityName + GOURMET_TABS[id].label : GOURMET_TABS[id].label, criteria: GOURMET_TABS[id].criteria, count: lists[id].length })
   const tab = tabs.find(t => t.id === cur) ?? tabs[0]
-  const choose = (id: string) => { setCur(id); setLimit(20) }
+  const choose = (id: string) => setCur(id)
   const move = (dir: number) => {
     const next = tabs[(tabs.indexOf(tab) + dir + tabs.length) % tabs.length]
     choose(next.id)
@@ -123,16 +122,30 @@ export function GourmetTabs({ city, cityName, korean, onSearch }: { city: string
         <p className="discover-tab-criteria"><b className="discover-basis">첨부 자료</b> {tab.criteria}</p>
         {status === 'fallback' && tab.id !== 'all' && <p className="hint" role="status">저장된 목록으로 보는 중 · <button type="button" className="link" onClick={reload}>다시 시도</button></p>}
         {tab.id === 'all' ? <KansaiGourmetGuide city={city} onSearch={onSearch} />
-          : tab.id === 'korean' ? <div className="discover-items discover-rail">{korean}</div>
+          : tab.id === 'korean' ? <RailOrAll key="korean">{korean}</RailOrAll>
           : status === 'loading' ? <p role="status">맛집을 불러오는 중…</p>
-          : items.length ? <div className="discover-items discover-rail">{items.slice(0, limit).map(place => <GourmetCard key={place.id} place={place} onSearch={onSearch} />)}</div>
+          : items.length ? <RailOrAll key={tab.id}>{items.map(place => <GourmetCard key={place.id} place={place} onSearch={onSearch} />)}</RailOrAll>
           : <p className="discover-tab-note">이 기준에 해당하는 가게가 자료에 없어요.</p>}
-        {/* 가로 레일은 버튼이 늘 화면에 남아 자동 불러오기가 끝없이 돌므로 수동 버튼 */}
-        {tab.id !== 'all' && tab.id !== 'korean' && limit < items.length && (
-          <button type="button" className="discover-more" onClick={() => setLimit(n => n + 20)}>더 보기 ({limit}/{items.length})</button>
-        )}
       </div>
     </section>
+  )
+}
+
+/**
+ * 가로 레일 미리보기 + '전체보기 N': 누르면 같은 카드를 세로 격자로 펼치고 아래로 내리면 20곳씩 이어 붙인다.
+ * (레일 옆으로 계속 늘어나는 '더 보기' 대신 — DiscoveryShelf 와 같은 방식)
+ */
+function RailOrAll({ children }: { children: ReactNode[] }) {
+  const [open, setOpen] = useState(false)
+  const [limit, setLimit] = useState(20)
+  const body = useId()
+  return (
+    <>
+      <div id={body} className={'discover-items discover-' + (open ? 'grid' : 'rail')}>{children.slice(0, limit)}</div>
+      {open && limit < children.length && <MoreButton className="discover-more" onMore={() => setLimit(n => n + 20)}>더 보기 ({limit}/{children.length})</MoreButton>}
+      {children.length > 3 && <button type="button" className="discover-more" aria-expanded={open} aria-controls={body}
+        onClick={() => { setOpen(o => !o); setLimit(20) }}>{open ? '접기' : `전체보기 ${children.length}`}</button>}
+    </>
   )
 }
 
@@ -142,7 +155,6 @@ export function KansaiGourmetGuide({ city, initialCategory = '', onSearch }: {
 }) {
   const [category, setCategory] = useState(initialCategory)
   const [query, setQuery] = useState('')
-  const [limit, setLimit] = useState(20)
   const { restaurants, status, reload } = useGourmetCatalog(city)
   const categories = [...new Set(restaurants.filter(place => place.city === city).map(place => place.category))].sort()
   const list = filterGourmet(restaurants, city, category, query)
@@ -152,13 +164,12 @@ export function KansaiGourmetGuide({ city, initialCategory = '', onSearch }: {
       {status === 'loading' && <p role="status">맛집을 불러오는 중…</p>}
       {status === 'fallback' && <p className="hint" role="status">저장된 목록으로 보는 중 · <button type="button" className="link" onClick={reload}>다시 시도</button></p>}
       {status !== 'loading' && <>
-      <SearchInput label="맛집 검색" placeholder="이름, 지역, 음식 검색" value={query} onChange={event => { setQuery(event.target.value); setLimit(20) }} onClear={() => { setQuery(''); setLimit(20) }} />
+      <SearchInput label="맛집 검색" placeholder="이름, 지역, 음식 검색" value={query} onChange={event => setQuery(event.target.value)} onClear={() => setQuery('')} />
       <div className="jt-chips discover-tabs" role="group" aria-label="음식 종류">
-        {['', ...categories].map(item => <FilterChip key={item} active={category === item} onClick={() => { setCategory(item); setLimit(20) }}>{item || '전체'}</FilterChip>)}
+        {['', ...categories].map(item => <FilterChip key={item} active={category === item} onClick={() => setCategory(item)}>{item || '전체'}</FilterChip>)}
       </div>
       <p role="status">{list.length}곳</p>
-      {list.length ? <div className="discover-items discover-rail">{list.slice(0, limit).map(place => <GourmetCard key={place.id} place={place} onSearch={onSearch} />)}</div> : <p>일치하는 가게가 없어요.</p>}
-      {limit < list.length && <MoreButton onMore={() => setLimit(n => n + 20)}>더 보기 ({Math.min(limit, list.length)}/{list.length})</MoreButton>}
+      {list.length ? <RailOrAll key={category + '|' + query}>{list.map(place => <GourmetCard key={place.id} place={place} onSearch={onSearch} />)}</RailOrAll> : <p>일치하는 가게가 없어요.</p>}
       </>}
     </>
   )

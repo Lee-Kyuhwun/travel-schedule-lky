@@ -92,7 +92,7 @@ const LIVE_MAX = 20
 const DISH_CATEGORIES: Record<string, string> = { takoyaki: '타코야키', okonomiyaki: '오코노미야키', kushikatsu: '쿠시카츠', ramen: '라멘', udon: '우동', curry: '카레', dessert: '디저트' }
 
 // 상세 모달에 띄울 대상: 편집 추천(spot) 또는 Google 결과(place)
-type Pick = { spot?: Spot; hp?: HotPepperShop; placeId?: string; status: 'loading' | 'ok' | 'notfound' | 'error'; message?: string }
+type Pick = { spot?: Spot; hp?: HotPepperShop; title?: string; placeId?: string; status: 'loading' | 'ok' | 'notfound' | 'error'; message?: string }
 // Google 실시간 목록 상태
 // hp: off = 부르지 않음/키 미설정(정상), ok = 조합함, error = Hot Pepper 만 실패(Google 결과는 그대로)
 type Live = { title: string; status: 'loading' | 'ok' | 'error'; items: Mixed<PlaceInfo>[]; hp: 'off' | 'ok' | 'error'; message?: string }
@@ -305,6 +305,22 @@ export function TripHome({ trip, state, update, onBack, onOpenMap, onOpenVault, 
     void loadLive(`${city.name} ${label}`, () => searchText(`${term} ${city.name}`, cityView(city)),
       kind === 'food' ? { at: city, keyword: term } : undefined)
     scrollTo(0, 0)
+  }
+
+  // 첨부 맛집·명소 카드: 이름으로 찾은 첫 결과의 상세를 바로 연다(검색 결과 목록을 거치지 않는다). Text Search 1회.
+  const openByName = async (term: string, label: string) => {
+    if (!city) return
+    const my = ++pickReq.current
+    setDone(null)
+    setPick({ title: label, status: 'loading' })
+    try {
+      const list = await searchText(`${term} ${city.name}`, cityView(city))
+      if (my !== pickReq.current) return
+      remember(list)
+      setPick(list[0] ? { title: label, placeId: list[0].id, status: 'ok' } : { title: label, status: 'notfound' })
+    } catch (e) {
+      if (my === pickReq.current) setPick({ title: label, status: 'error', message: searchErrorMessage(e) })
+    }
   }
 
   /**
@@ -608,10 +624,10 @@ export function TripHome({ trip, state, update, onBack, onOpenMap, onOpenVault, 
               actions={actions} today={today} dayLabel={`${day + 1}일차`} rating={rating} />}
             <InstagramSection key={city.id + '-ig'} cityName={city.name} posts={discovery?.instagram ?? []} />
             <DiscoveryFeed key={city.id + '-feed'} city={city} today={today} rating={rating} actions={actions} live={discovery ?? undefined}
-              reserved={snsReserved} nowExtra={nowExtra} spotGuide={<><KansaiSpotGuide city={city.id} open={spotGuideOpen} onToggle={() => setSpotGuideOpen(value => !value)} onSearch={(name, label) => searchTheme(name, label, 'shopping')} /></>}
+              reserved={snsReserved} nowExtra={nowExtra} spotGuide={<><KansaiSpotGuide city={city.id} open={spotGuideOpen} onToggle={() => setSpotGuideOpen(value => !value)} onSearch={openByName} /></>}
               shoppingSummary={shoppingSummary} jumpTarget={jump?.id}
               onPage={page => setDiscovery(previous => previous ? appendDiscoveryPage(previous, page) : previous)}
-              dishes={guide?.dishes ?? []} onDish={setDishGuide} restaurantGuide={hasGourmetCity(city.id) ? <GourmetTabs key={city.id} city={city.id} cityName={city.name} korean={nowExtra?.tamnik ?? []} onSearch={(name, label) => searchTheme(name, label, 'food')} /> : undefined} nearby={nearby} plannedCount={planned.length}
+              dishes={guide?.dishes ?? []} onDish={setDishGuide} restaurantGuide={hasGourmetCity(city.id) ? <GourmetTabs key={city.id} city={city.id} cityName={city.name} korean={nowExtra?.tamnik ?? []} onSearch={openByName} /> : undefined} nearby={nearby} plannedCount={planned.length}
               courses={courses.map(c => <CourseCard key={c.id} course={c} options={dayOptions} busy={!!courseBusy} onAdd={d => void addCourse(c, d)} onSpot={k => { const s = spotOf(k); if (s) void openSpot(s) }} />)}
               areas={guide && <AreaSection guide={guide} spots={spots} onSpot={actions.onOpen} />} />
             <section className="discover-section discover-live-entry">
@@ -625,7 +641,7 @@ export function TripHome({ trip, state, update, onBack, onOpenMap, onOpenVault, 
         {/* 카테고리 선택: 편집 추천 + Google 실시간 */}
         {/* 맛집: 'PINLOG 추천' 대신 첨부 맛집 전체를 트리플식 한 줄 목록(도시·지역·정렬 필터)으로 보여 준다 */}
         {city && !term && cat === 'food' && hasGourmetCity(city.id) && !live && (
-          <GourmetList key={city.id} city={city.id} onSearch={(name, label) => searchTheme(name, label, 'food')} />
+          <GourmetList key={city.id} city={city.id} onSearch={openByName} />
         )}
         {city && !term && kinds && (cat === 'food'
           ? (hasGourmetCity(city.id) ? null : <Section title="PINLOG 추천 맛집" layout="list">{recommendedFood.map(row)}</Section>)
@@ -658,7 +674,7 @@ export function TripHome({ trip, state, update, onBack, onOpenMap, onOpenVault, 
       {dishGuide && city && <UiModal label={dishGuide === 'all' ? '전달받은 맛집 목록' : `${dishGuide.name} 가게 목록`} onClose={() => setDishGuide(null)}>
         <h2>{dishGuide === 'all' ? `${city.name} 맛집 목록` : `${dishGuide.name} 가게 목록`}</h2>
         <KansaiGourmetGuide city={city.id} initialCategory={dishGuide === 'all' ? '' : DISH_CATEGORIES[dishGuide.kind ?? ''] ?? dishGuide.name}
-          onSearch={(name, label) => { setDishGuide(null); searchTheme(name, label, 'food') }} />
+          onSearch={(name, label) => { setDishGuide(null); void openByName(name, label) }} />
         {dishGuide !== 'all' && <button type="button" className="btn" onClick={() => { setDishGuide(null); searchDish(dishGuide) }}>주변 실시간 더 찾기</button>}
         <button type="button" className="btn" onClick={() => setDishGuide(null)}>닫기</button>
       </UiModal>}
@@ -666,7 +682,7 @@ export function TripHome({ trip, state, update, onBack, onOpenMap, onOpenVault, 
         <UiModal label="장소 상세" className="th-place-page" onClose={closePick}>
             <div className="th-place-bar">
               <button type="button" className="icon" aria-label="뒤로" onClick={closePick}><Icon d={I.back} size={20} /></button>
-              <b>{pick.spot?.ko ?? pick.hp?.name ?? '장소 상세'}</b>
+              <b>{pick.spot?.ko ?? pick.hp?.name ?? pick.title ?? '장소 상세'}</b>
             </div>
             {pick.spot && <SpotEvidence spot={pick.spot} today={today}
               showPhoto={!pick.placeId || !infoOf(get(pick.placeId))} />}
@@ -676,7 +692,7 @@ export function TripHome({ trip, state, update, onBack, onOpenMap, onOpenVault, 
             {pick.status === 'notfound' && !pick.hp && <p className="empty">Google 지도에서 이 장소를 찾지 못했어요. 지도 탐색에서 직접 검색해 주세요.</p>}
             {pick.status === 'error' && <p className={pick.hp ? 'hint' : 'error'}>{pick.message || '장소를 불러오지 못했어요.'}{pick.hp && pick.message === SEARCH_QUOTA_MESSAGE ? ' Hot Pepper 정보는 그대로 확인할 수 있어요.' : ''}</p>}
             {pick.status === 'ok' && pick.placeId && (
-              <PickDetail spot={pick.spot} entry={get(pick.placeId)} saved={isSaved(pick.placeId)}
+              <PickDetail spot={pick.spot} title={pick.title} entry={get(pick.placeId)} saved={isSaved(pick.placeId)}
                 day={day} setDay={setDay} options={dayOptions}
                 onSave={alias => toggleSave(update, pick.placeId!, alias)}
                 onAdd={alias => { add(pick.placeId!, alias, pick.spot); closePick() }}
@@ -1160,17 +1176,17 @@ function HpIntro({ shop: h }: { shop: HotPepperShop }) {
 
 // 상세: Google 정보가 있으면 기존 PlaceDetail(사진·평점·저장·일차 추가)을 그대로 쓰고,
 // GetPlace 한도 소진 등으로 정보를 못 받으면 추천 이름으로 바로 추가할 수 있는 최소 폼을 보여준다.
-function PickDetail({ spot, entry, saved, day, setDay, options, onSave, onAdd, onMap }: {
-  spot?: Spot; entry: ReturnType<ReturnType<typeof usePlaces>>; saved: boolean
+function PickDetail({ spot, title, entry, saved, day, setDay, options, onSave, onAdd, onMap }: {
+  spot?: Spot; title?: string; entry: ReturnType<ReturnType<typeof usePlaces>>; saved: boolean
   day: number; setDay: (d: number) => void; options: { value: number; label: string }[]
   onSave: (alias?: string) => void; onAdd: (alias: string) => void; onMap: () => void
 }) {
   const info = infoOf(entry)
-  const [name, setName] = useState(spot?.ko ?? '')
+  const [name, setName] = useState(spot?.ko ?? title ?? '')
   if (info) {
     return (
       <>
-        <PlaceDetail place={info} alias={spot?.ko} saved={saved} onToggleSave={onSave}
+        <PlaceDetail place={info} alias={spot?.ko ?? title} saved={saved} onToggleSave={onSave}
           add={options.length ? { value: Math.min(day, options.length - 1), onChange: setDay, onSubmit: onAdd, options } : undefined} />
         <button type="button" className="btn" onClick={onMap}><Icon d={I.locate} size={16} />지도에서 위치 보기</button>
       </>

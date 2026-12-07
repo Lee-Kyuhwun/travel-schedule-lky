@@ -83,7 +83,7 @@ test('DB 후보 검색과 검증된 NOW 장소를 연결한다', async ({ page }
   await expect(candidates.getByRole('status')).toHaveText('223곳')
   await candidates.getByRole('searchbox', { name: '간사이 장소 검색' }).fill('요도야바시 게이트타워')
   await expect(candidates.getByRole('status')).toHaveText('1곳')
-  await expect(candidates.getByRole('button', { name: '장소 검색' })).toBeVisible()
+  await expect(candidates.getByRole('button', { name: '상세 보기' })).toBeVisible()
   if (info.project.name === 'desktop') {
     for (const width of [320, 390, 673, 841, 1024, 1280, 1440, 2560]) {
       await page.setViewportSize({ width, height: 900 })

@@ -721,7 +721,7 @@ export function Editor({ trip, state, update, onBack, onEditTrip, initialScreen 
     // 예외 처리 시작 (try-catch)
     try {
       // 질의 종류별로 비동기 검색 (await = 완료까지 대기), 주변 검색은 정렬
-      // 주변(카테고리) 검색은 Google 대신 PINLOG 에 저장한 장소(discovery_places)만, 화면 중심 가까운 순으로 보여준다.
+      // 주변(카테고리) 검색은 Google 대신 PINLOG 에 저장한 장소(discovery_places)만, 지도 화면 전체에 고르게 보여준다.
       const list = query.kind === 'text' ? await searchText(query.q, v) : savedPlaceInfos(await loadSavedInView(query.cat, v.bounds), query.cat)
       // 그 사이 새 요청이 있었다면 이 응답은 버림
       if (my !== req.current) return

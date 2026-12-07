@@ -52,7 +52,7 @@ export function KansaiSpotGuide({ city, open, onToggle, onSearch }: { city: stri
           {filtered.length ? <ul className="jt-places">{filtered.slice(0, limit).map(row => <li className="jt-article" key={row.id}>
             {photos.get(row.google_place_id) && !broken.includes(row.id) && <img className="jt-thumb" src={photos.get(row.google_place_id)} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setBroken(b => [...b, row.id])} />}
             <b>{row.name_ko}</b> · {row.area} · {row.category} <span lang="ja">{row.name_ja}</span>{' '}
-            <Button onClick={() => onSearch(row.name_ja, row.name_ko)}>장소 검색</Button>
+            <Button onClick={() => onSearch(row.name_ja, row.name_ko)}>상세 보기</Button>
           </li>)}</ul> : <p>일치하는 장소가 없어요.</p>}
           {limit < filtered.length && <MoreButton onMore={() => setLimit(n => n + 20)}>더 보기 ({limit}/{filtered.length})</MoreButton>}
         </>}

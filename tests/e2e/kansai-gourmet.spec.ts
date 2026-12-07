@@ -57,8 +57,14 @@ test('맛집 탭을 보내 준 패키지 분류로 채운다', async ({ page }, 
   await tab('한국인 여행객').click()
   await expect(panel.locator('[data-now^="t:"]').first()).toBeVisible()
   await tab('가성비').click()
-  await panel.getByRole('button', { name: '더 보기 (20/185)' }).click()
-  await expect(panel.locator('[data-gourmet]')).toHaveCount(40)
+  // 레일 옆으로 늘리는 '더 보기' 대신 '전체보기'로 세로 격자를 펼치고, 내리면 이어서 붙는다.
+  await expect(panel.getByRole('button', { name: /^더 보기/ })).toHaveCount(0)
+  await panel.getByRole('button', { name: '전체보기 185' }).click()
+  await expect(panel.locator('.discover-grid [data-gourmet]')).toHaveCount(20)
+  await panel.getByRole('button', { name: '더 보기 (20/185)' }).scrollIntoViewIfNeeded()
+  await expect.poll(() => panel.locator('.discover-grid [data-gourmet]').count()).toBeGreaterThanOrEqual(40)
+  await panel.getByRole('button', { name: '접기' }).click()
+  await expect(panel.locator('.discover-rail [data-gourmet]')).toHaveCount(20)
   await tab('전체').click()
   await panel.getByRole('searchbox', { name: '맛집 검색' }).fill('하시모토야')
   await expect(panel.getByRole('status')).toHaveText('1곳')
@@ -87,4 +93,43 @@ test('맛집 탭을 보내 준 패키지 분류로 채운다', async ({ page }, 
     await expect(tab('한국인 여행객').locator('small')).toHaveText(korean)
   }
   expect(errors).toEqual([])
+})
+
+// 첨부 맛집 카드 이름을 누르면 검색 결과 목록이 아니라 찾은 가게 상세가 바로 열린다 (Text Search 1회).
+test('맛집 카드를 누르면 검색 목록 없이 상세가 바로 열린다', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop', '데스크톱 1회')
+  await page.addInitScript(value => {
+    ;(window as Window & { __PINLOG_DESIGN_FIXTURE__?: unknown }).__PINLOG_DESIGN_FIXTURE__ = value
+  }, DESIGN_STATE)
+  const discovery = readFileSync(new URL('./fixtures/discovery-osaka.json', import.meta.url), 'utf8')
+  await page.route('**/api/v1/discovery*', route => route.fulfill({ status: 200, contentType: 'application/json', body: discovery }))
+  await page.route('**/rest/v1/kansai_gourmet_catalog*', route => route.fulfill({ status: 503, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, json: {} }))
+  await page.route('**/tblg.k-img.com/**', route => route.abort())
+  await page.route('**/maps.googleapis.com/maps/api/js*', route => route.fulfill({
+    contentType: 'text/javascript',
+    body: `
+      window.__textCalls = 0
+      const noop = () => new Proxy(() => {}, { get: (t, k) => k === 'then' ? undefined : noop(), apply: () => undefined, construct: () => noop() })
+      const partial = obj => new Proxy(obj, { get: (t, k) => k in t ? t[k] : k === 'then' ? undefined : noop() })
+      class Place {
+        static async searchByText() { window.__textCalls++; return { places: [{ id: 'ChIJgourmetDetail01', displayName: '카레집 Ghar', formattedAddress: '오사카', location: { lat: () => 34.69, lng: () => 135.49 }, types: ['restaurant'], rating: 4.4, userRatingCount: 628 }] } }
+      }
+      class LatLngBounds { extend() { return this } }
+      window.google = { maps: partial({ LatLngBounds, importLibrary: async name => name === 'places' ? partial({ Place }) : partial({}) }) }
+      window.__pinlogGm?.()
+    `,
+  }))
+  await page.goto(`/design-fixture#/trip/${DESIGN_TRIP_ID}`)
+  const card = page.getByRole('button', { name: '가르 상세 보기' })
+  await expect.poll(async () => {
+    await page.locator('#discover-eat').scrollIntoViewIfNeeded({ timeout: 1500 }).catch(() => {})
+    return card.isVisible()
+  }, { timeout: 20_000 }).toBe(true)
+  await card.click()
+  const dialog = page.getByRole('dialog', { name: '장소 상세' })
+  await expect(dialog).toBeVisible()
+  await expect(dialog.getByRole('region', { name: '가르 상세' })).toBeVisible()
+  await expect(dialog.getByText('(628)').first()).toBeVisible()
+  await expect(page.getByText('평점·평가 수는 Google 실시간 값이에요.')).toHaveCount(0)
+  expect(await page.evaluate(() => (window as Window & { __textCalls?: number }).__textCalls)).toBe(1)
 })

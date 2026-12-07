@@ -57,3 +57,8 @@ sources: [src/kansaiGourmet.json, src/kansaiGourmet.ts, src/KansaiGourmetGuide.t
 - 탐닉 145곳 중 앱에 없던 6곳(오사카 1·교토 5)을 `src/kansaiNow.json` 의 `tamnik` 에 같은 형식(`t:<Place ID>`)으로 덧붙였다. 한국인 여행객 탭 수는 오사카 85→86, 교토 52→57(패키지 집계와 같음).
 - DB 실패 안내는 경고(`role=alert`, "DB에서 맛집을 불러오지 못해…")에서 조용한 상태 줄(`저장된 목록으로 보는 중 · 다시 시도`, `role=status`)로 바꿨다(감사 문서 P0).
 - 검증: `tests/e2e/gourmet-list.spec.ts` 가 첫 썸네일이 `/kansai/gourmet/…jpg` 이고 실제로 그려지는지(naturalWidth>0), `kansai-gourmet.spec.ts` 데스크톱·모바일 통과.
+
+## 2026-12-07 전체보기·상세 바로 열기
+- 탭·전체 목록의 가로 레일 '더 보기'(옆으로 계속 늘어남)를 없애고 `RailOrAll`(`src/KansaiGourmetGuide.tsx`)로 바꿨다. 레일 20곳 미리보기 → `전체보기 N` 을 누르면 같은 카드를 세로 격자(`discover-grid`)로 펼치고 아래로 내리면 20곳씩 자동으로 붙는다(`MoreButton`), `접기`로 레일 복귀. `DiscoveryShelf` 와 같은 방식이라 새 스타일 없음.
+- 맛집 카드 이름·명소 `상세 보기`를 누르면 Google 검색 결과 목록 대신 `openByName`(`src/TripHome.tsx`)이 Text Search 1회의 첫 결과 상세를 바로 연다. 상세 제목·일정 별칭은 자료의 한국어 이름. 자료에 좌표가 없어 검색 1회는 필요하다. 첫 결과가 다른 가게일 수 있다(미검증: 동명 지점).
+- E2E `kansai-gourmet.spec.ts`(전체보기 펼침·접기, 상세 바로 열기·Text Search 1회), `kansai-spots.spec.ts` 버튼 이름.

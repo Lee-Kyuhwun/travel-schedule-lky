@@ -607,7 +607,7 @@ function PlaceTab({ c, explore, more, onLoadMore, openOnly, setOpenOnly, selecte
           {explore.status === 'ok' && (
             <>
               {/* 결과 제목과 출처 안내 */}
-              <p className="hint"><b>{explore.title}</b> · {savedOnly ? 'PINLOG에 저장한 장소 · 화면 중심에서 가까운 순' : '평점·평가 수 출처: Google · 영업 상태는 검색 시점 기준'}</p>
+              <p className="hint"><b>{explore.title}</b> · {savedOnly ? 'PINLOG에 저장한 장소 · 지도 화면 전체에서 고르게' : '평점·평가 수 출처: Google · 영업 상태는 검색 시점 기준'}</p>
               {/* 결과를 PlaceCard로 변환해 목록 출력 (map = Stream.map) */}
               {visible.length
                 ? <ul className="list" ref={listRef}>{visible.map(p => <PlaceResultCard key={p.id} c={c} id={p.id} selected={p.id === selectedId} onSelect={() => onSelect(p.id)} />)}</ul>

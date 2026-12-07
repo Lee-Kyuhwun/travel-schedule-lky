@@ -59,8 +59,15 @@ test('카테고리 검색이 /api/v1/nearby-pois?cat= 의 저장 장소만 보�
   // ② 카테고리 칩 → 카페 저장 장소
   await page.getByRole('group', { name: '카테고리' }).first().getByRole('button', { name: /카페/ }).click()
   await expect.poll(() => pois.find(url => url.includes('cat=cafe')) ?? '').toContain('cat=cafe')
-  const hint = page.getByText('PINLOG에 저장한 장소 · 화면 중심에서 가까운 순')
+  const hint = page.getByText('PINLOG에 저장한 장소 · 지도 화면 전체에서 고르게')
   await expect(hint).toBeVisible()
+  // 결과가 화면 중심 한 구역에 몰리지 않고 지도 영역 3×3 칸 대부분에 퍼진다.
+  const box = { north: 34.675, south: 34.656, east: 135.512, west: 135.490 }
+  const res = await page.request.get(`/api/v1/nearby-pois?${new URLSearchParams({ ...Object.fromEntries(Object.entries(box).map(([k, v]) => [k, String(v)])), cat: 'restaurant', limit: '60' })}`)
+  const { items } = await res.json() as { items: { lat: number; lng: number }[] }
+  expect(items.length).toBe(60)
+  const cells = new Set(items.map(p => `${Math.min(2, Math.floor((p.lat - box.south) / (box.north - box.south) * 3))}:${Math.min(2, Math.floor((p.lng - box.west) / (box.east - box.west) * 3))}`))
+  expect(cells.size).toBeGreaterThanOrEqual(8)
   await expect(page.getByText('이 지역 저장된 카페').first()).toBeVisible()
   // Google 전용 표시(영업중 필터·평점 없음)는 저장 장소 결과에 나오지 않는다.
   await expect(page.getByRole('button', { name: '현재 영업중' })).toHaveCount(0)

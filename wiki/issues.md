@@ -312,3 +312,4 @@ sources: [README.md, docs/database.md, src/, src/discoverySocial.ts, src/SnsTren
 - [ ] **감사 문서 P1/P2 미반영(승인 필요)**: 내비 2단계 축소·CTA 용어 통일·여행 단위 보관함·통합 카드·필터 압축은 DESIGN.md 상 전체 디자인 변경이라 사용자 승인 전 구현하지 않았다. 유니클로/GU 재고 46건(2026-12-06 스냅샷)은 빨리 낡는 데이터라 기능으로 넣지 않았다.
 - [ ] **명소 570 중 24곳 데이터 미반영**: 사진은 `public/kansai/spots` 에 있지만 명소 목록 데이터(DB `kansai_spot_candidates`)는 이번에 바꾸지 않았다.
 - [ ] **Google 장소 표시 이름을 일정 별칭으로 영구 저장**: Google Maps Platform 약관은 Place ID 외 콘텐츠 영구 저장을 허용하지 않는다. 사용자 결정(2026-12-07 "비영리 개인사용이라 그냥 저장")으로 `itinerary_items.alias`·`stays.alias`에 저장한다. 공개·상용 전환 시 재검토 필요.
+- [ ] **운영 discovery_places 교토·나라 적재 대기**: `supabase/manual/discovery_places_*.sql` 5개를 운영 SQL 편집기에서 실행해야 교토·나라 '맛집 찾기'가 나온다. 미쉐린 출처 행 포함(공개 저장소) — 사용자 결정 "비영리 개인사용"(2026-12-07). 로컬·운영 적재 경로가 수동이라 다시 어긋날 수 있다.

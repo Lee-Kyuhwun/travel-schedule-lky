@@ -137,6 +137,32 @@ export function pickNearbyPicks(
     .slice(0, limit)
 }
 
+/**
+ * 화면 영역을 n×n 칸으로 나눠 칸마다 돌아가며 하나씩 고른다 (지도 전체에 고르게).
+ * 칸 안에서는 `rank` 가 작은 것(공식·미쉐린 등)부터, 같으면 칸 중심에 가까운 것부터.
+ * 같은 입력이면 같은 결과다 (정렬 기준 마지막은 key).
+ */
+export function spreadInView<T extends { key: string; lat: number; lng: number }>(
+  rows: T[], box: { north: number; south: number; east: number; west: number }, limit: number,
+  rank: (row: T) => number = () => 0, n = 6,
+): T[] {
+  const h = (box.north - box.south) / n, w = (box.east - box.west) / n
+  const cells = new Map<number, { row: T; r: number; d: number }[]>()
+  for (const row of rows) {
+    const i = Math.min(n - 1, Math.max(0, Math.floor((row.lat - box.south) / h)))
+    const j = Math.min(n - 1, Math.max(0, Math.floor((row.lng - box.west) / w)))
+    const d = ((row.lat - (box.south + (i + 0.5) * h)) / h) ** 2 + ((row.lng - (box.west + (j + 0.5) * w)) / w) ** 2
+    const id = i * n + j
+    cells.get(id)?.push({ row, r: rank(row), d }) ?? cells.set(id, [{ row, r: rank(row), d }])
+  }
+  const queues = [...cells.entries()].sort((a, b) => a[0] - b[0])
+    .map(([, q]) => q.sort((a, b) => a.r - b.r || a.d - b.d || (a.row.key < b.row.key ? -1 : 1)))
+  const out: T[] = []
+  for (let k = 0; out.length < limit && queues.some(q => k < q.length); k++)
+    for (const q of queues) if (k < q.length && out.length < limit) out.push(q[k].row)
+  return out
+}
+
 /** `/api/v1/nearby-pois` 호출. 로그인/한도 오류는 호출한 쪽에서 안내하도록 그대로 던진다. */
 type FetchLike = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>
 type LoadOptions = { limit?: number; signal?: AbortSignal; fetcher?: FetchLike }
@@ -159,7 +185,7 @@ function clampBox(b: Box): Box {
 
 /**
  * 지도 '이 지역 찾기'·카테고리 칩: Google 검색 대신 PINLOG 에 저장한 장소(discovery_places)만
- * 화면 영역 안에서 중심 가까운 순으로 가져온다. Google 호출 0회.
+ * 화면 영역 전체에 고르게(spreadInView) 가져온다. Google 호출 0회.
  */
 export async function loadSavedInView(cat: string, bounds: Box, options: LoadOptions = {}): Promise<NearbyPoi[]> {
   return getPois(new URLSearchParams({ ...strBounds(clampBox(bounds)), cat, limit: String(options.limit ?? 60) }), options)

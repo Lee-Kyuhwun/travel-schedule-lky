@@ -8,7 +8,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
   distanceMeters, formatDistance, loadNearbyAlternatives, nearbyBounds,
-  loadNearbyPicks, pickNearbyAlternatives, pickNearbyPicks, practicalKindOf, type NearbyPoi,
+  loadNearbyPicks, pickNearbyAlternatives, pickNearbyPicks, practicalKindOf, spreadInView, type NearbyPoi,
 } from './nearbyAlternatives.ts'
 
 const current = { name: '현재 라멘집', lat: 34.69, lng: 135.5, cat: 'restaurant', cuisine: 'ramen' }
@@ -100,4 +100,21 @@ test('게스트: 로그인 페이지(HTML)나 401 이 오면 LoginRequired 로 �
   for (const res of [new Response('', { status: 401 }), new Response('<html>', { status: 200, headers: { 'content-type': 'text/html' } })]) {
     await assert.rejects(loadNearbyPicks(current, { fetcher: async () => res }), { name: 'LoginRequired' })
   }
+})
+
+test('spreadInView: 한 구역에 몰린 후보가 있어도 화면 전체 칸에 고르게 고른다', () => {
+  const box = { north: 34.69, south: 34.65, east: 135.52, west: 135.48 }
+  const dense = Array.from({ length: 200 }, (_, i) => ({ key: `d${i}`, lat: 34.6680 + (i % 10) * 0.0001, lng: 135.5000 + Math.floor(i / 10) * 0.0001 }))
+  const spread = Array.from({ length: 36 }, (_, i) => ({ key: `s${i}`, lat: 34.6533 + Math.floor(i / 6) * 0.00667, lng: 135.4833 + (i % 6) * 0.00667 }))
+  const got = spreadInView([...dense, ...spread], box, 60)
+  assert.equal(got.length, 60)
+  assert.equal(new Set(got.map(r => r.key)).size, 60)
+  // 몰린 구역(dense)은 칸 하나라 60개 중 소수만 차지하고, 36칸이 모두 대표된다
+  assert.ok(got.filter(r => r.key.startsWith('d')).length <= 25)
+  assert.ok(got.filter(r => r.key.startsWith('s')).length === 36)
+  assert.deepEqual(spreadInView([...spread, ...dense], box, 60).map(r => r.key).sort(), got.map(r => r.key).sort())
+  // 칸 안에서는 rank 가 작은 것(큐레이션)이 먼저
+  const ranked = spreadInView([{ key: 'osm', lat: 34.66, lng: 135.49 }, { key: 'michelin', lat: 34.6601, lng: 135.4901 }], box, 1, r => r.key === 'osm' ? 1 : 0)
+  assert.deepEqual(ranked.map(r => r.key), ['michelin'])
+  assert.deepEqual(spreadInView([], box, 10), [])
 })

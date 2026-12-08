@@ -38,6 +38,12 @@ test('맛집 탭을 보내 준 패키지 분류로 채운다', async ({ page }, 
 
   // DB 실패 → 앱 JSON. 원본 패키지 집계(오사카)와 같은 숫자.
   await expect(tab('현지인 추천')).toHaveAttribute('aria-selected', 'true')
+  // '지도에서 보기': 지금 기준(현지인 추천)의 맛집을 맛집 지도 화면으로 띄우고, 닫으면 목록으로 돌아온다.
+  await page.locator('#discover-eat').getByRole('button', { name: '지도에서 보기' }).first().click()
+  const map = page.getByRole('dialog', { name: '오사카 맛집 지도' })
+  await expect(map).toBeVisible()
+  await map.getByRole('button', { name: '목록으로 돌아가기' }).click()
+  await expect(map).toHaveCount(0)
   const panel = page.getByRole('tabpanel')
   await expect(panel.getByRole('status').filter({ hasText: '저장된 목록으로 보는 중' })).toBeVisible()
   for (const [name, count] of [['현지인 추천', 131], ['한국인 여행객', 86], ['줄 서는 맛집', 9], ['미쉐린·타베로그 선정', 251], ['가성비', 185], ['오사카식 한 끼', 118], ['전체', 310]] as const) {

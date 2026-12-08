@@ -98,3 +98,15 @@ if (!p) return // 정보가 아직 없으면 다음 렌더에서 다시 시도�
 - [보관함과 지도 연동](vault-map.md)
 - [Google 장소 좌표 DB 캐시](../concepts/google-place-cache.md)
 - [무료 지도·장소 API 대안 검토](../concepts/map-api-alternatives.md)
+
+## 버그: '지도에서 위치 보기'를 눌러도 장소로 가지 않음 (2026-12-09)
+- **재현(운영)**: 맛집 상세 → '지도에서 위치 보기'. 카드는 열리지만 지도는 간사이 전체(일정 핀 범위)로 돌아간다.
+- **원인**
+  - 지도는 `[ready, fitKey, pins.length, stayFitKey]` 가 바뀔 때마다 일정 핀 전체로 다시 맞춘다.
+  - 장소로 이동(`focus`)한 직후 일정 핀 좌표가 늦게 도착하면 `pins.length` 가 바뀌어 이동을 덮어썼다.
+- **수정**
+  - `MapProps.focus.hold` 를 추가했다. 사용자가 고른 장소로 이동할 때(여행 홈 '지도에서 보기', 일정의 '지도에서 보기')만 `hold: true` 를 준다.
+  - `hold` 이동 뒤에는 같은 `fitKey`(여행·탭) 동안 핀 자동 맞춤을 건너뛴다.
+  - 여행을 처음 열 때 도시로 이동하는 경우는 `hold` 가 없으므로, 핀 좌표가 오면 지금처럼 다시 맞춘다.
+  - 적용 파일: `GoogleMap.tsx`, `FallbackMap.tsx`, `Editor.tsx`, `MapView.tsx` (MAP LOCK 지문 갱신).
+- **미검증**: 운영 배포 후 확인이 필요하다. 이 흐름을 다루는 E2E 는 없다.

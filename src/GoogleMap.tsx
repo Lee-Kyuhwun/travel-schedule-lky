@@ -249,10 +249,13 @@ function MapCanvas(props: MapProps) {
   // eslint-disable-next-line react-hooks/exhaustive-deps -- 탭/여행 변경, 핀 추가/삭제 시에만 다시 맞춤(순서 변경은 제외)
   // 준비/탭 변경/핀·숙소 추가 시에만 일정 핀과 숙소에 맞춘다.
   // 카테고리 변경·시트 열림은 fitKey 에 포함되지 않으므로 지도 카메라를 건드리지 않는다.
-  useEffect(() => fit([...pins, ...stays]), [ready, fitKey, pins.length, stayFitKey])
+  // 단, '지도에서 위치 보기' 같은 이동 요청(focus)이 온 뒤에는 같은 여행·탭에서 핀 좌표가 늦게 도착해도 다시 맞추지 않는다.
+  // (예전: 장소로 이동한 직후 일정 핀 좌표가 들어오면 전체 핀으로 되돌아가 장소 위치가 안 보였다)
+  const focusedFor = useRef<string | null>(null)
+  useEffect(() => { if (focusedFor.current !== fitKey) fit([...pins, ...stays]) }, [ready, fitKey, pins.length, stayFitKey])
   // eslint-disable-next-line react-hooks/exhaustive-deps
   // focus 요청(key 변경)이 오면 해당 좌표들로 이동
-  useEffect(() => { if (focus) fit(focus.points) }, [ready, focus?.key])
+  useEffect(() => { if (focus && ready) { if (focus.hold) focusedFor.current = fitKey; fit(focus.points) } }, [ready, focus?.key])
 
   // 컨테이너 크기 변화(시트 열기·접기, 폴더블 펼치기)에 지도를 다시 맞춘다.
   // Google Maps 는 window resize 만 듣기 때문에, 사이드 패널로 폭이 바뀌면 타일이 잘린다.

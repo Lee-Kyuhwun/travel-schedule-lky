@@ -279,7 +279,7 @@ export function Editor({ trip, state, update, onBack, onEditTrip, initialScreen 
       setExplore({ status: 'ok', title: '여행 홈에서 고른 장소', items: [p] })
       setSelResult(p.id)
     }
-    setFocus({ points: [shown.coord], key: Date.now() })
+    setFocus({ points: [shown.coord], key: Date.now(), hold: true })
     setFocusNote('')
     onShowPlaceDone?.()
   }, [focusTarget, get, trip.days, coordsReady, coordTick, tab, onShowPlaceDone])
@@ -665,7 +665,7 @@ export function Editor({ trip, state, update, onBack, onEditTrip, initialScreen 
       return
     }
     setMoveNotice('')
-    setFocus({ points: [c], key: Date.now() })
+    setFocus({ points: [c], key: Date.now(), hold: true })
     setMapOnly(false)
   }
   // ---- 일차 이동 ----

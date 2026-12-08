@@ -1244,3 +1244,17 @@ append-only. 항상 맨 아래에 추가한다. 형식은 [SCHEMA](SCHEMA.md#log
 - 파일: `src/GoogleMap.tsx`, `src/FallbackMap.tsx`(일정 핀·검색 결과 이동 effect 분리), `scripts/map-lock.json`
 - 결과: check 331 통과, 지도 E2E 4건 통과
 - 미검증: 실제 Google 지도 확인, 회귀 E2E
+
+## [2026-12-09] ingest | 여행 홈 추천 로딩 5초+ 원인 분석(함수 리전 iad1 ↔ DB 서울)과 수정
+- 운영 측정: `/api/v1/discovery` 오사카 5.9~7.8s, 교토 4.2~6.1s. 응답 헤더 `x-vercel-id: icn1::iad1` 에서 함수가 미국 동부에서 실행됨을 확인했다. Supabase 는 한국에서 24ms 거리다.
+- 수정
+  - `vercel.json` `regions: ["icn1"]`
+  - `src/app/api/v1/discovery/route.ts`: 장소·place_id 배치를 `Promise.all` 로 병렬화하고 `Server-Timing` 을 추가했다.
+- 문서: `docs/PORTFOLIO_DECISIONS.md` §5
+- 검증: check 331 통과, discovery-pagination E2E 통과. `trip-discovery-phase3` 1건은 변경 전부터 실패한다. 운영 전후 수치는 배포 후 미검증이다.
+
+## [2026-12-09] ingest | '지도에서 위치 보기' 이동이 핀 자동 맞춤에 덮이던 버그, 믿고 가는 맛집 지도 보기
+- `focus.hold` 추가: `MapView.tsx`·`GoogleMap.tsx`·`FallbackMap.tsx`·`Editor.tsx` → [지도 이동](features/map-focus-from-recommendation.md)
+- `GourmetTabs` 지도에서 보기(`GourmetMap` 재사용) → [맛집 패키지](features/kansai-gourmet-package.md)
+- 결과: check 331 통과, kansai-gourmet·gourmet-list E2E 8건 통과
+- 기존 실패(변경 전에도 실패): award-filters, broadcast-food

@@ -82,8 +82,11 @@ export default function FallbackMap(props: Props) {
   }, [selectedResultId])
 
   // 여행·일차가 바뀌면(fitKey) 일정 핀·숙소(없으면 검색 결과)에 맞춘다. Google 지도와 같은 단일 줌 15·최대 16.
+  // 사용자가 고른 장소로 이동(focus.hold)한 뒤에는 같은 여행·탭에서 핀이 늘어나도 되돌리지 않는다(Google 지도와 같음).
+  const focusedFor = useRef<string | null>(null)
   useEffect(() => {
     const m = map.current
+    if (focusedFor.current === fitKey) return
     const points = (pins.length || stays?.length ? [...pins, ...(stays ?? [])] : results).map(p => L.latLng(p.lat, p.lng))
     if (!m || !points.length) return
     if (points.length === 1) m.setView(points[0], 15)
@@ -96,6 +99,7 @@ export default function FallbackMap(props: Props) {
     const m = map.current
     const points = focus?.points.map(p => L.latLng(p.lat, p.lng)) ?? []
     if (!m || !points.length) return
+    if (focus?.hold) focusedFor.current = fitKey
     if (points.length === 1) m.setView(points[0], 15)
     else m.fitBounds(L.latLngBounds(points), { paddingTopLeft: [40, 100], paddingBottomRight: [40, 56], maxZoom: 16 })
   }, [focus?.key])

@@ -96,6 +96,8 @@ const TAB_ORDER = ['local', 'korean', 'queue', 'award', 'budget', 'table', 'all'
 export function GourmetTabs({ city, cityName, korean, onSearch }: { city: string; cityName: string; korean: ReactNode[]; onSearch: OpenGourmet }) {
   const { restaurants, status, reload } = useGourmetCatalog(city)
   const [cur, setCur] = useState('local')
+  // '지도에서 보기': 지금 고른 기준의 맛집을 맛집 지도(GourmetMap)로 한꺼번에 띄운다(트리플식, 사용자 요청 2026-12-09).
+  const [mapItems, setMapItems] = useState<GourmetRestaurant[] | null>(null)
   const base = useId()
   const lists = Object.fromEntries(Object.keys(GOURMET_TABS).map(id => [id, gourmetForTab(restaurants, city, id)]))
   const total = restaurants.filter(place => place.city === city).length
@@ -112,6 +114,8 @@ export function GourmetTabs({ city, cityName, korean, onSearch }: { city: string
     document.getElementById(base + next.id)?.focus()
   }
   const items = lists[tab.id] ?? []
+  // '전체'는 도시의 모든 첨부 맛집, '한국인 여행객'은 다른 자료(탐닉)라 지도 버튼을 두지 않는다.
+  const mappable = tab.id === 'korean' ? [] : tab.id === 'all' ? restaurants.filter(place => place.city === city) : items
   return (
     <section className="discover-section is-wide discover-curation" aria-label="맛집 선정 기준별 목록">
       <div className="discover-tabs" role="tablist" aria-label="맛집 선정 기준"
@@ -129,6 +133,9 @@ export function GourmetTabs({ city, cityName, korean, onSearch }: { city: string
       </div>
       <div id={base + 'panel'} role="tabpanel" aria-labelledby={base + tab.id}>
         <p className="discover-tab-criteria"><b className="discover-basis">첨부 자료</b> {tab.criteria}</p>
+        {status !== 'loading' && mappable.length > 0 && (
+          <Button variant="secondary" aria-haspopup="dialog" onClick={() => setMapItems(mappable)}>지도에서 보기</Button>
+        )}
         {status === 'fallback' && tab.id !== 'all' && <p className="hint" role="status">저장된 목록으로 보는 중 · <button type="button" className="link" onClick={reload}>다시 시도</button></p>}
         {tab.id === 'all' ? <KansaiGourmetGuide city={city} onSearch={onSearch} />
           : tab.id === 'korean' ? <RailOrAll key="korean">{korean}</RailOrAll>
@@ -136,6 +143,8 @@ export function GourmetTabs({ city, cityName, korean, onSearch }: { city: string
           : items.length ? <RailOrAll key={tab.id}>{items.map(place => <GourmetCard key={place.id} place={place} onSearch={onSearch} />)}</RailOrAll>
           : <p className="discover-tab-note">이 기준에 해당하는 가게가 자료에 없어요.</p>}
       </div>
+      {mapItems && <GourmetMap cityName={cityName} area={tab.label} restaurants={mapItems} onClose={() => setMapItems(null)}
+        onOpen={place => { setMapItems(null); onSearch(place) }} />}
     </section>
   )
 }

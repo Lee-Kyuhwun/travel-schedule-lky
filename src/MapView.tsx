@@ -45,7 +45,8 @@ export type MapProps = {
   fitKey: string
   /** 카메라를 이 좌표들로 이동(텍스트 검색 결과, 내 위치). 주변 검색은 이 값을 설정하지 않는다. */
   // 카메라 이동 요청. key 가 바뀌면 같은 좌표여도 다시 이동
-  focus: { points: LatLng[]; key: number } | null
+  /** hold: 사용자가 고른 장소로 이동('지도에서 위치 보기' 등). 같은 여행·탭에서 핀 좌표가 늦게 와도 전체 핀으로 되돌리지 않는다. */
+  focus: { points: LatLng[]; key: number; hold?: boolean } | null
   // 내 현재 위치 (없으면 null)
   me: LatLng | null
   /** 결과 마커를 확대 수준에 따라 묶어서 표시한다 (보관함 지도). */

@@ -34,8 +34,17 @@ const isSourceKind = (value: string): value is EvidenceRow['source_kind'] => (SO
 const isPlaceKind = (value: string): value is PlaceRow['kind'] => (PLACE_KINDS as readonly string[]).includes(value)
 const chunks = <T,>(list: readonly T[], size: number): T[][] =>
   Array.from({ length: Math.ceil(list.length / size) }, (_, i) => list.slice(i * size, i * size + size))
-const noStore = (body: unknown, status = 200) =>
-  NextResponse.json(body, { status, headers: { 'Cache-Control': 'private, max-age=60' } })
+const noStore = (body: unknown, status = 200, timing = '') =>
+  NextResponse.json(body, { status, headers: { 'Cache-Control': 'private, max-age=60', ...(timing ? { 'Server-Timing': timing } : {}) } })
+/** 단계별 소요 시간(ms)을 Server-Timing 헤더로 내보낸다. 운영 DevTools·curl 에서 병목을 바로 본다. */
+function stopwatch() {
+  const start = Date.now(), marks: string[] = []
+  let last = start
+  return {
+    mark(name: string) { const now = Date.now(); marks.push(`${name};dur=${now - last}`); last = now },
+    header() { return [...marks, `total;dur=${Date.now() - start}`].join(', ') },
+  }
+}
 
 export async function GET(req: Request) {
   const params = new URL(req.url).searchParams
@@ -53,9 +62,11 @@ export async function GET(req: Request) {
   const pageSize = Number.isFinite(requestedLimit) && requestedLimit > 0 ? Math.min(60, Math.floor(requestedLimit)) : 12
   const cursors = requestedCategory ? { [requestedCategory as DiscoveryCategory]: cursor ?? undefined } : undefined
 
+  const sw = stopwatch()
   try {
     const supabase = await createClient()
     const { data: { user } } = await supabase.auth.getUser()
+    sw.mark('auth')
     if (!user) return noStore({ error: 'unauthorized' }, 401)
 
     // PostgREST 는 한 응답을 1,000행으로 자른다. 근거가 1,000건을 넘어도
@@ -81,6 +92,7 @@ export async function GET(req: Request) {
       supabase.from('discovery_places').select('*', { count: 'exact', head: true }).eq('city', city).eq('active', true),
       supabase.from('discovery_sources').select('source_key,label,platform,city,last_success_at,last_status,next_attempt_at,items_seen,last_new_count,last_duplicate_count,last_invalid_count').eq('enabled', true),
     ])
+    sw.mark('evidence')
     const failed = [evidenceResult, runResult, countResult].find(result => result.error)
     if (failed?.error) {
       console.error('discovery query failed', failed.error.message)
@@ -115,8 +127,10 @@ export async function GET(req: Request) {
     })
     const keys = [...new Set(evidence.map(row => row.place_key))]
     const places: PlaceRow[] = []
-    for (const batch of chunks(keys, 200)) {
-      const result = await supabase.from('discovery_places').select('*').in('place_key', batch)
+    // 200개씩 나눈 조회를 한꺼번에 보낸다. 하나씩 기다리면 DB 왕복 시간이 배치 수만큼 쌓인다.
+    const placeResults = await Promise.all(chunks(keys, 200).map(batch => supabase.from('discovery_places').select('*').in('place_key', batch)))
+    sw.mark('places')
+    for (const result of placeResults) {
       if (result.error) {
         console.error('discovery places failed', result.error.message)
         return noStore({ error: 'discovery_unavailable' }, 503)
@@ -151,12 +165,8 @@ export async function GET(req: Request) {
     if (requestedCategory) {
       const section = feed.sections.find(item => item.category === requestedCategory)
       const items = section?.items ?? []
-      const ids = new Map<string, string>()
-      for (const batch of chunks(items.map(item => item.key), 200)) {
-        const result = await supabase.from('curated_place_ids').select('spot_key,place_id').in('spot_key', batch)
-        if (result.error) break
-        for (const row of result.data ?? []) ids.set(row.spot_key, row.place_id)
-      }
+      const ids = await placeIdsOf(supabase, items.map(item => item.key))
+      sw.mark('place_ids')
       for (const item of items) {
         const placeId = ids.get(item.key)
         if (placeId) item.placeId = placeId
@@ -165,7 +175,7 @@ export async function GET(req: Request) {
         city, category: requestedCategory, total: section?.total ?? 0, items,
         nextCursor: section?.nextCursor ?? null,
         awardFacets: feed.awardFacets ?? null,
-      })
+      }, 200, sw.header())
     }
 
     const snsSources: SnsSourceStatus[] = (sourceResult.error ? [] : sourceResult.data ?? []).flatMap(row => {
@@ -209,12 +219,9 @@ export async function GET(req: Request) {
       ...feed.sections.flatMap(section => section.items.map(item => item.key)),
       ...sns.sections.flatMap(section => section.items.map(item => item.key)),
     ])]
-    const ids = new Map<string, string>()
-    for (const batch of chunks(itemKeys, 200)) {
-      const result = await supabase.from('curated_place_ids').select('spot_key,place_id').in('spot_key', batch)
-      if (result.error) break
-      for (const row of result.data ?? []) ids.set(row.spot_key, row.place_id)
-    }
+    sw.mark('build')
+    const ids = await placeIdsOf(supabase, itemKeys)
+    sw.mark('place_ids')
     for (const section of feed.sections) {
       for (const item of section.items) {
         const placeId = ids.get(item.key)
@@ -239,9 +246,17 @@ export async function GET(req: Request) {
       sns,
       snsSources,
       instagram,
-    })
+    }, 200, sw.header())
   } catch (error) {
     console.error('discovery route failed', error instanceof Error ? error.message : error)
     return noStore({ error: 'discovery_unavailable' }, 503)
   }
+}
+
+/** 이미 찾아 둔 Google place_id 를 한 번에(배치 병렬) 읽는다. 실패한 배치는 건너뛴다(카드 클릭 때 다시 찾음). */
+async function placeIdsOf(supabase: Awaited<ReturnType<typeof createClient>>, keys: readonly string[]): Promise<Map<string, string>> {
+  const results = await Promise.all(chunks(keys, 200).map(batch => supabase.from('curated_place_ids').select('spot_key,place_id').in('spot_key', batch)))
+  const ids = new Map<string, string>()
+  for (const result of results) for (const row of result.data ?? []) ids.set(row.spot_key, row.place_id)
+  return ids
 }

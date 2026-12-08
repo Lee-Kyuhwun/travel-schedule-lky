@@ -1069,7 +1069,9 @@ input, select, textarea { background: var(--color-bg); border-color: var(--line-
 .opt-body { display: grid; grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr); min-height: 0; }
 .opt-settings, .opt-preview { min-height: 0; overflow-y: auto; padding: var(--s-4); display: grid; gap: var(--s-3); align-content: start; }
 .opt-settings { border-right: 1px solid var(--line); background: var(--inset); }
-.opt-preview { background: var(--surface); }
+/* 그리드 자동 행은 스크롤 칸이 좁을 때 내용보다 작아져 경로 목록이 아래 안내와 겹쳤다 → 세로 flex, 자식은 줄어들지 않는다. */
+.opt-preview { display: flex; flex-direction: column; background: var(--surface); }
+.opt-preview > * { flex: none; }
 
 .opt-modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-2); }
 .opt-mode {
@@ -1141,8 +1143,7 @@ input, select, textarea { background: var(--color-bg); border-color: var(--line-
 @keyframes opt-draw { to { stroke-dashoffset: 0; } }
 @keyframes opt-dot { from { opacity: 0; transform: scale(0.4); } to { opacity: 1; transform: scale(1); } }
 @keyframes opt-move { from { transform: translateY(calc(var(--from) * 100%)); background: var(--accent-ghost); } }
-/* overflow:hidden 이면 그리드 행의 최소 높이가 0이 되어 미리보기 칸이 좁을 때 목록이 납작해진다 → 내용 높이를 지킨다. */
-.opt-route { display: grid; gap: 0; min-height: min-content; border: 1px solid var(--line); border-radius: var(--r-md); overflow: hidden; }
+.opt-route { display: grid; gap: 0; border: 1px solid var(--line); border-radius: var(--r-md); overflow: hidden; }
 .opt-route li { display: flex; align-items: center; gap: var(--s-2); padding: var(--s-2) var(--s-3); border-bottom: 1px solid var(--line); }
 .opt-route li:last-child { border-bottom: 0; }
 .opt-num { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--accent-ghost); color: var(--accent-deep); font-size: 11px; font-weight: 800; flex: none; }

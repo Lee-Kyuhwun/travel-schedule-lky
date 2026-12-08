@@ -880,3 +880,43 @@ export function freshIds(s: AppState): AppState {
   else delete d.lastTripId
   return d
 }
+
+/**
+ * 그림용 점 벌리기: 서로 minGap(px)보다 가까운 점을 밀어내 실제로 붙어 있는 장소도 떨어져 보이게 한다.
+ * 동선 최적화 미리보기(OptimizeDialog RouteMotion)가 쓴다. 좌표가 완전히 같으면 점마다 다른 각도(황금각)로 민다.
+ * 반복이 고정 횟수라 결과가 결정적이다. 각 점은 [m, w-m]·[m, h-m] 안에 머문다.
+ * ponytail: O(n²×반복) 단순 밀어내기. 하루 장소 수(수십 곳)에는 충분, 수백 곳이면 격자 버킷으로 바꾼다.
+ */
+export function spreadPoints(pts: readonly (readonly [number, number])[], minGap: number, w: number, h: number, m = 10): [number, number][] {
+  const p = pts.map(([x, y]) => [x, y] as [number, number])
+  const clamp = (v: number, max: number) => Math.min(max - m, Math.max(m, v))
+  for (let it = 0; it < 60; it++) {
+    let moved = false
+    for (let i = 0; i < p.length; i++) for (let j = i + 1; j < p.length; j++) {
+      let dx = p[j][0] - p[i][0], dy = p[j][1] - p[i][1]
+      let d = Math.hypot(dx, dy)
+      if (d >= minGap) continue
+      if (d < 1e-6) { const a = (i * 7 + j) * 2.39996; dx = Math.cos(a); dy = Math.sin(a); d = 1 }
+      const push = (minGap - d) / 2 / d
+      p[i] = [clamp(p[i][0] - dx * push, w), clamp(p[i][1] - dy * push, h)]
+      p[j] = [clamp(p[j][0] + dx * push, w), clamp(p[j][1] + dy * push, h)]
+      moved = true
+    }
+    if (!moved) break
+  }
+  return p
+}
+
+/**
+ * 그림용 순위 펼치기: x·y 각각을 실제 값 대신 순위(같은 값은 같은 순위)로 [m, 크기-m]에 고르게 놓고 실제 위치와 섞는다.
+ * 동서남북 상대 위치는 유지하면서, 한쪽에 뭉친 장소도 그림 전체에 퍼진다. mix=1 이면 순위만, 0 이면 실제 위치만.
+ */
+export function evenOut(pts: readonly (readonly [number, number])[], w: number, h: number, m = 16, mix = 0.7): [number, number][] {
+  const axis = (vals: number[], size: number) => {
+    const uniq = [...new Set(vals)].sort((a, b) => a - b)
+    const span = size - m * 2
+    return vals.map(v => m + (uniq.length > 1 ? uniq.indexOf(v) / (uniq.length - 1) : 0.5) * span)
+  }
+  const rx = axis(pts.map(p => p[0]), w), ry = axis(pts.map(p => p[1]), h)
+  return pts.map(([x, y], i) => [x * (1 - mix) + rx[i] * mix, y * (1 - mix) + ry[i] * mix])
+}

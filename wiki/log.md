@@ -1207,3 +1207,8 @@ append-only. 항상 맨 아래에 추가한다. 형식은 [SCHEMA](SCHEMA.md#log
 ## [2026-12-08] ingest | 동선 최적화 동선 변화 애니메이션
 - `src/OptimizeDialog.tsx`에 기존(점선)·새(실선) 동선 SVG 그림과 목록 행 이동 애니메이션, `다시 보기`를 추가. `src/styles.css` `.opt-motion*`·`.opt-route` 최소 높이 수정.
 - 검증: `npm run check` 실패 2(기존), 임시 E2E로 1280px axe 0건. 390px에서 기존 명도 대비 위반 1건 발견(미수정). → [동선 최적화](concepts/itinerary-optimization.md)
+
+## [2026-12-08] ingest | 동선 그림에서 붙은 장소도 떨어져 보이게
+- `src/logic.ts` `evenOut`(순위 펼치기)·`spreadPoints`(겹침 밀어내기)를 `src/OptimizeDialog.tsx` `RouteMotion`에 적용. 그림 높이 170.
+- 검증: `npm run check` 통과 325·실패 2(기존), 390·1280px 스크린샷 확인. → [동선 최적화](concepts/itinerary-optimization.md)
+- 후속: `.opt-preview` 세로 flex 로 경로 목록·안내 겹침 수정 (`src/styles.css`).

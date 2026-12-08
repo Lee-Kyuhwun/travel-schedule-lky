@@ -10,7 +10,7 @@
 
 import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { Icon, I, CAT_ICON } from './Cover'
-import { catOf, fmtDist, type Item, type LatLng, type PlaceInfo } from './logic'
+import { catOf, evenOut, fmtDist, spreadPoints, type Item, type LatLng, type PlaceInfo } from './logic'
 import { optimizeItinerary, type OptimizeMode, type TransportMode } from './optimizer'
 
 type Props = {
@@ -51,7 +51,7 @@ function duration(minutes: number) {
 function RouteMotion({ before, after, start, roundTrip, play }: {
   before: LatLng[]; after: { p: LatLng; moved: boolean }[]; start: LatLng | null; roundTrip: boolean; play: string
 }) {
-  const W = 320, H = 150, PAD = 14
+  const W = 320, H = 170, PAD = 16
   // 축척은 장소들로만 맞춘다. 멀리 있는 숙소(공항 근처 등)까지 넣으면 장소가 한 점으로 뭉친다 → 숙소는 테두리에 붙여 방향만 보인다.
   const all = before
   const k = Math.cos((all.reduce((a, p) => a + p.lat, 0) / all.length) * Math.PI / 180)
@@ -61,7 +61,14 @@ function RouteMotion({ before, after, start, roundTrip, play }: {
   // 가운데 정렬: 남는 폭·높이를 반으로 나눠 여백에 더한다
   const ox = (W - (x1 - x0) * scale) / 2, oy = (H - (y1 - y0) * scale) / 2
   const clamp = (v: number, max: number) => Math.min(max - 6, Math.max(6, v))
-  const xy = (p: LatLng) => [clamp(ox + (p.lng * k - x0) * scale, W), clamp(H - oy - (p.lat - y0) * scale, H)] as const
+  const raw = (p: LatLng) => [clamp(ox + (p.lng * k - x0) * scale, W), clamp(H - oy - (p.lat - y0) * scale, H)] as const
+  // 실제로 붙어 있는 장소도 번호가 겹치지 않게 점 사이를 최소 34px 벌린다 (지도가 아니라 순서를 읽는 그림이라 위치는 근사).
+  // before·after·start 는 같은 좌표 객체를 공유하므로 객체를 키로 벌린 위치를 찾는다.
+  const pts = start ? [...before, start] : before
+  // 한쪽에 뭉친 장소를 순위로 그림 전체에 펼친 뒤(상대 방향 유지), 남은 겹침을 밀어낸다.
+  const spread = spreadPoints(evenOut(pts.map(raw), W, H, PAD), 34, W, H, PAD)
+  const pos = new Map(pts.map((p, i) => [p, spread[i]]))
+  const xy = (p: LatLng) => pos.get(p) ?? raw(p)
   const line = (ps: LatLng[]) => ps.map(p => xy(p).join(',')).join(' ')
   const head = start ? [start] : []
   const tail = start && roundTrip ? [start] : []

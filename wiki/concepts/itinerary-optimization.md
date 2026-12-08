@@ -576,3 +576,5 @@ Java의 `double[][]` 대신 `Float64Array`를 1차원으로 펼쳐 `mask * k + l
 - 함정: `.opt-route`는 `overflow: hidden`이라 그리드 행 최소 높이가 0이 되어, 미리보기 칸이 좁으면 목록이 납작해졌다 → `min-height: min-content`.
 - 접근성: SVG `role="img"`·요약 `aria-label`. `prefers-reduced-motion`은 전역 규칙이 애니메이션을 즉시 끝내 최종 상태(선·점 표시)로 보인다.
 - 검증: `npm run check` 실패 2(기존 쇼핑 자료), 임시 E2E로 1280px axe 위반 0·가로 넘침 없음, 순서가 바뀐 7행 이동 확인(스크린샷). 390px axe는 기존 `.opt-mode.on small` 명도 대비 위반 1건(이번 변경과 무관, 미수정). 실기기·실제 운영 일정은 미검증.
+- 2026-12-08 후속 (사용자 요청 "붙어 있어도 떨어진 것처럼"): 그림 좌표는 실제 축척이 아니다. `evenOut`(`src/logic.ts`)이 x·y를 순위로 그림 전체에 펼쳐 실제 위치와 7:3으로 섞고(동서남북 상대 순서 유지), `spreadPoints`가 남은 점을 최소 34px 밀어낸다(같은 좌표는 황금각 방향). 숙소도 함께 펼친다. 단위 테스트 `logic.test.ts` 2건. 390·1280px 스크린샷에서 8곳이 겹치지 않음을 확인. 거리 비율은 그림에서 읽을 수 없다(의도).
+- 2026-12-08 후속 2: 미리보기(`.opt-preview`)가 그리드일 때 스크롤 칸이 좁으면 자동 행이 내용보다 작아져 경로 목록이 아래 안내(`.opt-warn`)와 겹쳤다(측정: 목록 아래 972px, 다음 요소 위 692px). `.opt-preview`를 세로 flex·자식 `flex: none`으로 바꿔 해결(390·1280px 모두 겹침 없음). 앞의 `min-height: min-content` 우회는 제거.

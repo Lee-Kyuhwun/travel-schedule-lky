@@ -14,7 +14,7 @@ import assert from 'node:assert/strict'
 // 테스트 대상 함수/타입 import (Java의 static import, type = 타입 전용 import)
 import {
   addDays, catOfTypes, placeDisplayName, cityTravelResults, cuisineLabelOf, cuisineOf, poiCuisineOf, dayCount, placeUrl, dirUrl, distance, fmtDist, legs, ratingLabel, resizeDays, moveItemsToDay, saveToVault, sortResults,
-  freshIds, legacyShopTotal, stayDayIndexes, suggestOrder, tabelogLink, validateState, viewOf, isOpenNow, closedOnWeekday, weekdayOf, type AppState, type Item, type LatLng, type OpenPeriod, type PlaceInfo,
+  freshIds, spreadPoints, evenOut, legacyShopTotal, stayDayIndexes, suggestOrder, tabelogLink, validateState, viewOf, isOpenNow, closedOnWeekday, weekdayOf, type AppState, type Item, type LatLng, type OpenPeriod, type PlaceInfo,
 } from './logic.ts'
 // 상세 이름 복사 목록 (클립보드 호출 없이 순수 함수만 테스트)
 import { placeNameCopies } from './copy.ts'
@@ -503,4 +503,20 @@ test('poiCuisineOf: DB(OpenStreetMap) cuisine 값·상호명으로 음식 종류
   assert.equal(poiCuisineOf({ cuisine: 'beef_bowl', name: 'すき家' }).cuisineLabel, '규동')
   // 확인할 수 없으면 아무것도 만들지 않는다
   assert.deepEqual(poiCuisineOf({ name: '喫茶店' }), {})
+})
+
+test('spreadPoints: 붙어 있거나 같은 좌표의 점도 최소 간격만큼 벌리고 그림 안에 둔다', () => {
+  const out = spreadPoints([[100, 80], [100, 80], [101, 80], [300, 160]], 26, 320, 170)
+  for (let i = 0; i < out.length; i++) for (let j = i + 1; j < out.length; j++) {
+    assert.ok(Math.hypot(out[i][0] - out[j][0], out[i][1] - out[j][1]) >= 25.9, `${i}-${j}`)
+  }
+  assert.ok(out.every(([x, y]) => x >= 10 && x <= 310 && y >= 10 && y <= 160))
+  // 이미 떨어진 점은 그대로
+  assert.deepEqual(spreadPoints([[20, 20], [200, 100]], 26, 320, 170), [[20, 20], [200, 100]])
+})
+
+test('evenOut: 뭉친 점을 순위로 그림 전체에 펼치되 좌우·상하 순서는 유지한다', () => {
+  const out = evenOut([[10, 10], [11, 11], [12, 12], [300, 160]], 320, 170, 16, 1)
+  assert.deepEqual(out.map(p => Math.round(p[0])), [16, 112, 208, 304])
+  assert.deepEqual(out.map(p => Math.round(p[1])), [16, 62, 108, 154])
 })

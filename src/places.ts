@@ -20,7 +20,8 @@ import { noteDbServed, noteDeduped, usageQuotaDead, withGoogleUsage } from './go
 import { sharedRequest, type CacheEntry } from './lib/requestCache'
 import { loadPlaceCoords, rememberPlaceCoords } from './lib/placeCoordCache'
 import { hydrateSeeds, type PlaceSeed } from './lib/placeHydration'
-import { loadKansaiPlaces, searchKansaiPlaces } from './kansaiPlaces'
+import { coordFresh, loadKansaiPlaces, matchKansaiPlaces, searchKansaiPlaces } from './kansaiPlaces'
+import type { PlaceCoord } from './lib/placeCoord'
 export type { PlaceSeed } from './lib/placeHydration'
 import { dedupeKey, isQuotaLike, quotaBlockUntil, SEARCH_CACHE_MS, SEARCH_MIN_CHARS } from './usageLimits'
 
@@ -207,7 +208,12 @@ const searchCache = new Map<string, CacheEntry<PlaceInfo[]>>()
 // searchText: 키워드 검색 (async = CompletableFuture 반환, 지도 범위에 가중치)
 export async function searchText(q: string, view: View): Promise<PlaceInfo[]> {
   // 첨부 간사이 패키지(역·명소)에서 이름이 맞는 곳을 먼저 보여준다 (사용자 결정 2026-12-08, Google 0회).
-  const found = searchKansaiPlaces(await loadKansaiPlaces(), q)
+  const kansai = await loadKansaiPlaces()
+  // 내장 좌표가 30일을 넘은 후보는 Google 검색이 저장해 둔 30일 좌표 캐시(L1→L2)에서 새 좌표를 찾는다.
+  const now = Date.now()
+  const expired = matchKansaiPlaces(kansai, q).filter(x => !coordFresh(x, now)).slice(0, 20).map(x => x.p)
+  const refreshed = expired.length ? await loadPlaceCoords(expired, now).catch(() => new Map<string, PlaceCoord>()) : new Map<string, PlaceCoord>()
+  const found = searchKansaiPlaces(kansai, q, 8, now, id => refreshed.get(id))
   // 이미 받은 실제 Google 정보는 덮어쓰지 않고 그 정보를 그대로 쓴다. 빈 캐시만 채운다.
   const fresh = found.filter(p => typeof cache.get(p.id) !== 'object')
   if (fresh.length) remember(fresh)

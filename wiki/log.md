@@ -1179,3 +1179,8 @@ append-only. 항상 맨 아래에 추가한다. 형식은 [SCHEMA](SCHEMA.md#log
 - 사용자 요청으로 d9f7a24(사진·평점 포함)와 937287b를 f24be27 하나로 합쳐 `main`에 `--force-with-lease`로 push했다. `git log --all -- public/kansai/places` 결과 없음.
 - 사용자가 좌표를 직접 수집했다고 했으나 패키지 README가 Google Places 좌표라고 밝혀 30일 만료를 유지하기로 했다(사용자 선택).
 - GitHub가 참조 없는 커밋을 보관하는 기간, Vercel의 이전 배포(사진 포함 빌드)는 미확인. → [issues](issues.md)
+
+## [2026-12-08] ingest | 만료된 내장 간사이 좌표를 Google 검색 좌표 캐시로 갱신
+- `src/kansaiPlaces.ts` `matchKansaiPlaces` 분리, `searchKansaiPlaces(…, refreshed)`: 30일 지난 내장 좌표 대신 Place ID의 30일 좌표 캐시 값을 쓴다. `src/places.ts` `searchText`가 만료 후보(최대 20곳)만 `loadPlaceCoords`로 읽는다. 새 저장소·Google 호출 추가 없음.
+- 내장 파일의 만료 좌표는 그대로 남으므로 `src/kansaiPlaces.test.ts`의 30일 테스트는 유지한다(갱신·삭제 알림).
+- 검증: `npm run check` 통과 320·실패 2(기존 SQL 누락), 로컬 `나라역` 검색 회귀 확인. 만료 후 실제 캐시 갱신 경로는 단위 테스트로만 확인(브라우저 미검증). → [지도 장소 카드·검색](features/map-place-card-and-search.md)

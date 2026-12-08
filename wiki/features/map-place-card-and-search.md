@@ -12,6 +12,7 @@ sources: [src/kansaiPlaces.ts, src/kansaiPlaces.json, scripts/import-kansai-plac
 - 텍스트 검색(`searchText`, `src/places.ts`)은 먼저 내장 간사이 데이터(명소 570 + 역·거점 162 = 732곳, `src/kansaiPlaces.json`)에서 한·일·영 이름이 맞는 곳을 최대 8곳 찾아 맨 위에 둔다(완전 일치 > 앞부분 > 포함). 그 뒤에 Google 결과를 Place ID 중복 없이 붙인다. Google이 한도·오류로 실패해도 내장 결과가 있으면 그것만 보여준다.
 - 결과 ID는 패키지의 Google Place ID라 일정·보관함 저장 형식이 기존과 같다. 이미 받은 실제 Google 정보가 캐시에 있으면 덮어쓰지 않는다.
 - 지도가 없을 때(Google 실패·핀 없음)도 텍스트 검색은 위치 가중치 없는 범위로 실행한다(`Editor.run`). 주변 검색은 여전히 지도 영역이 필요하다.
+- 만료 후 갱신(2026-12-08): 내장 좌표가 30일을 넘은 후보는 `searchText`가 Place ID로 30일 좌표 캐시(`loadPlaceCoords`, L1 메모리 → L2 `google_place_coords`)를 조회해 새 좌표로 보여준다. 같은 장소가 Google 검색 결과에 한 번 나오면 기존 `infos()`→`rememberPlaceCoords`가 그 좌표를 30일 동안 저장하므로 만료가 갱신되는 셈이다. 캐시에도 없으면 결과에서 뺀다. L2는 로그인 사용자만 읽을 수 있고 비로그인은 같은 탭 메모리 캐시만 쓴다.
 - 갱신: 30일 안에 새 패키지를 받으면 `node scripts/import-kansai-places.mjs <압축 푼 폴더>`를 다시 실행한다.
 - Google 약관 준수(2026-12-08 사용자 결정 변경): 패키지의 Google 평점·리뷰 수·영어 이름·사진은 넣지 않는다. 저장은 Place ID(영구 허용)와 패키지의 한/일 이름·지역·분류, 좌표와 확인일(`d`)뿐이다. 좌표는 약관상 최대 30일이라 `coordFresh`가 확인일+30일이 지난 항목을 검색에서 빼고, `src/kansaiPlaces.test.ts`가 그때부터 실패해 갱신·삭제를 알린다(명소 2026-12-03 확인분은 2027-01-02 만료). 지도 표시(Maps JavaScript) Demo Key 한도는 이 데이터로 해결되지 않는다.
 - 검증: `src/kansaiPlaces.test.ts`, 로컬에서 Google 키 없이 `나라역` 검색 4건 → 긴테쓰나라역 일정 추가 → 새로고침 후 이름 유지.

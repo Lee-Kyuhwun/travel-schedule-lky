@@ -29,24 +29,40 @@ function catOfKansai(x: KansaiPlace): Cat | undefined {
   return 'sight'
 }
 
-/** 순수 검색 함수 (테스트 대상): 완전 일치 > 앞부분 일치 > 포함 순, 최대 limit 곳. */
-export function searchKansaiPlaces(list: readonly KansaiPlace[], q: string, limit = 8, now = Date.now()): PlaceInfo[] {
+/** 이름이 맞는 항목 (완전 일치 > 앞부분 일치 > 포함, 같으면 짧은 이름 먼저). 좌표 만료와 무관. */
+export function matchKansaiPlaces(list: readonly KansaiPlace[], q: string): KansaiPlace[] {
   const key = norm(q)
   if (key.length < 2) return []
   const scored: [number, KansaiPlace][] = []
   for (const x of list) {
-    if (!coordFresh(x, now)) continue // 30일 지난 Google 좌표는 쓰지 않는다
     const names = [norm(x.ko), norm(x.ja)]
     const score = names.some(n => n === key) ? 3 : names.some(n => n.startsWith(key)) ? 2 : names.some(n => n.includes(key)) ? 1 : 0
     if (score) scored.push([score, x])
   }
-  return scored.sort((a, b) => b[0] - a[0] || a[1].ko.length - b[1].ko.length).slice(0, limit).map(([, x]) => {
+  return scored.sort((a, b) => b[0] - a[0] || a[1].ko.length - b[1].ko.length).map(([, x]) => x)
+}
+
+type Coord = { lat: number; lng: number }
+/**
+ * 순수 검색 함수 (테스트 대상), 최대 limit 곳.
+ * 내장 좌표가 30일을 넘으면 refreshed(Place ID) 의 좌표를 쓴다. 같은 장소가 Google 검색에 나오면
+ * 그 좌표가 30일 좌표 캐시(google_place_coords)에 새로 저장되므로, 그 값으로 만료가 갱신되는 셈이다.
+ * 새 좌표도 없으면 검색에서 뺀다.
+ */
+export function searchKansaiPlaces(list: readonly KansaiPlace[], q: string, limit = 8, now = Date.now(),
+  refreshed: (placeId: string) => Coord | null | undefined = () => null): PlaceInfo[] {
+  const out: PlaceInfo[] = []
+  for (const x of matchKansaiPlaces(list, q)) {
+    const c = coordFresh(x, now) ? x : refreshed(x.p)
+    if (!c) continue
     const cat = catOfKansai(x)
-    return {
-      id: x.p, name: x.ko, address: [x.area, x.sc].filter(Boolean).join(' · '), lat: x.lat, lng: x.lng,
+    out.push({
+      id: x.p, name: x.ko, address: [x.area, x.sc].filter(Boolean).join(' · '), lat: c.lat, lng: c.lng,
       ...(cat ? { cat } : {}), source: 'google', country: 'JP', area: x.area, nativeName: x.ja, minimal: true,
-    }
-  })
+    })
+    if (out.length === limit) break
+  }
+  return out
 }
 
 let loading: Promise<KansaiPlace[]> | null = null

@@ -35,3 +35,11 @@ test('완전 일치가 먼저 오고, 1글자·무관 검색은 빈 결과, 30�
   assert.deepEqual(searchKansaiPlaces(list, '존재하지않는장소xyz', 8, AT), [])
   assert.deepEqual(searchKansaiPlaces(list, '오사카역', 8, Date.parse('2027-02-01T00:00:00Z')), [])
 })
+
+test('만료된 내장 좌표는 Google 검색이 갱신한 30일 좌표 캐시 값으로 다시 쓴다', () => {
+  const later = Date.parse('2027-02-01T00:00:00Z')
+  const station = list.find(x => x.ko === '오사카역')!
+  const hit = searchKansaiPlaces(list, '오사카역', 8, later, id => (id === station.p ? { lat: 34.7, lng: 135.49 } : null))
+  assert.equal(hit.length, 1)
+  assert.deepEqual([hit[0].id, hit[0].lat, hit[0].lng], [station.p, 34.7, 135.49])
+})

@@ -12,11 +12,11 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 // 도메인 로직 유틸 함수/상수와 타입들 (Java의 static 유틸 + DTO import)
 import {
-  CATS, DAY_COLORS, addDays, catOf, dayCount, dirUrl, distance, fmtDay, fmtDist, fmtPeriod, legs, moveItemsToDay, poiCuisineOf, routeLength, saveToVault, stayDayIndexes, suggestOrder, uid,
+  CATS, DAY_COLORS, addDays, catOf, closedOnWeekday, weekdayOf, dayCount, dirUrl, distance, fmtDay, fmtDist, fmtPeriod, legs, moveItemsToDay, poiCuisineOf, routeLength, saveToVault, stayDayIndexes, suggestOrder, uid,
   type AppState, type Cat, type Item, type LatLng, type PlaceInfo, type Stop, type Trip, type View,
 } from './logic'
 // 장소 정보 조회/캐시/검색 관련 함수들 (서비스 계층과 유사)
-import { MORE_PAGES, ensure, ensurePlaceNames, entryName, infoOf, ownPlaceSeeds, placeQuotaDead, remember, retryFailed, seedPlaces, searchErrorMessage, searchMore, searchNearby, searchText, usePlaces, type MoreQuery, type PlaceSeed } from './places'
+import { MORE_PAGES, ensure, ensurePlaceNames, entryName, infoOf, ownPlaceSeeds, placeQuotaDead, remember, retryFailed, seedPlaces, searchErrorMessage, searchMore, searchNearby, searchText, useOpeningPeriods, usePlaces, type MoreQuery, type PlaceSeed } from './places'
 import { curatedSpotForId } from './lib/curatedPlace'
 // 지도 '이 지역 찾기'는 Google 대신 저장 장소(DB)만 조회한다
 import { loadSavedInView, type NearbyPoi } from './lib/nearbyAlternatives'
@@ -479,6 +479,8 @@ export function Editor({ trip, state, update, onBack, onEditTrip, initialScreen 
 
   // 일차별 날짜 문자열 배열 (Stream.map)
   const dates = trip.days.map((_, i) => addDays(trip.start, i))
+  // 이미 불러온 상세의 정규 영업시간 (휴무일 안내용, 새 Google 호출 없음)
+  const openingOf = useOpeningPeriods()
   // 최적화 모달이 가리키는 일차. 여행 일차가 줄어들면 자동으로 닫힌 상태로 취급한다.
   const optIndex = optDay != null && optDay < n ? optDay : null
   const optStay = optIndex == null ? undefined : trip.stays.find(s => stayDayIndexes(n, trip.start, s).includes(optIndex))
@@ -1241,6 +1243,8 @@ export function Editor({ trip, state, update, onBack, onEditTrip, initialScreen 
                                 {p ? `${catOf(p.cat)?.label ?? '장소'}${it.alias && p.name !== it.alias && !p.minimal ? ` · ${p.name}` : ''}` : saved?.address ?? '일정에 저장됨'}
                               </small>
                               {noCoord && <small className="hint">지도 위치 미확인 · 일정과 메모는 정상 저장됨</small>}
+                              {/* 불러온 Google 정규 영업시간에 이 날 요일 영업 구간이 없으면 휴무 가능성 안내 */}
+                              {closedOnWeekday(openingOf(it.placeId), weekdayOf(dates[d])) && <small className="hint">{fmtDay(dates[d])} 휴무일일 수 있어요</small>}
                               {/* 메모가 있으면 표시 */}
                               {it.memo && <span className="note">{it.memo}</span>}
                             </>

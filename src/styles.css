@@ -357,7 +357,8 @@ input[type='checkbox'] { width: 18px; min-height: 18px; height: 18px; padding: 0
 .map-state { position: absolute; z-index: 1000; left: 50%; bottom: calc(30px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: grid; justify-items: center; gap: var(--s-1); width: min(420px, calc(100% - 32px)); padding: var(--s-3) var(--s-4); border: 1px solid var(--line); border-radius: var(--r-md); background: var(--bg); color: var(--text); text-align: center; box-shadow: var(--shadow-floating); pointer-events: none; }
 /* Google 실패 시 대체 지도 위 안내: 버튼을 눌러야 하므로 포인터를 받는다. z-index:1 로 대체 지도 내부 레이어를 지도 영역 안에 가둔다. */
 .map-fallback { position: absolute; inset: 0; z-index: 1; background: var(--color-map-bg); }
-.map-state.is-fallback { pointer-events: auto; }
+/* 대체 지도 안내는 '이 지역 찾기'(z 1001)보다 위에 둔다. 아래에 깔리면 '안내 닫기'가 가려진다. */
+.map-state.is-fallback { pointer-events: auto; z-index: 1002; }
 .map-state b { font-size: var(--fs-sm); }
 .map-state p { color: var(--muted); font-size: var(--fs-xs); }
 .map-loading { top: 50%; bottom: auto; transform: translate(-50%, -50%); }

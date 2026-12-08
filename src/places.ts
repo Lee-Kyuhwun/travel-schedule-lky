@@ -773,6 +773,13 @@ export function nativeOf(id: string) {
   return e && typeof e === 'object' ? { name: e.nativeName, area: e.nativeArea } : undefined
 }
 
+/** 상세 캐시를 구독하고, 이미 불러온 장소의 정규 영업시간을 꺼내는 함수를 돌려준다 (새 요청 없음). */
+export function useOpeningPeriods() {
+  const v = useSyncExternalStore(f => { detailSubs.add(f); return () => detailSubs.delete(f) }, () => detailVersion)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  return useMemo(() => (id: string) => { const e = detailsCache.get(id); return e && typeof e === 'object' ? e.openingPeriods : undefined }, [v])
+}
+
 /** 컴포넌트를 상세 캐시에 구독시키고, 선택된 장소의 상세를 돌려준다. */
 // useDetail: 이미 불러온 상세만 돌려준다. 상세 카드를 열어도 GetPlace 를 자동 호출하지 않으며,
 // 사진·후기·영업시간은 사용자가 'Google 정보 불러오기'(retryDetail)를 눌렀을 때만 조회한다.

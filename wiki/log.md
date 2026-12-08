@@ -1157,3 +1157,9 @@ append-only. 항상 맨 아래에 추가한다. 형식은 [SCHEMA](SCHEMA.md#log
 - 25장의 출처를 확인해 갱신했다. 사진 색인 1,232 → 1,257개, JPEG 디코딩 1,257/1,257. 개장 예정인 이머시브 저니 오사카 1곳은 공식 안내를 연결했다.
 - 근거 파일은 `src/kansaiPhotos.json`, `src/kansaiNow.json`, `src/PlaceDetail.tsx`, `src/TripHome.tsx`와 `tests/e2e/kansai-gourmet.spec.ts`다. [첨부 맛집](features/kansai-gourmet-package.md)·[상세 갤러리](features/place-detail-and-gallery.md)·[지도 장소 카드](features/map-place-card-and-search.md)·[음식 아이콘·사진](features/cuisine-icons-and-photos.md)·[알려진 문제](issues.md)를 연동했다.
 - 검증은 `npm run check`(단위 테스트 317개), `npm run build`, 간사이 카드·지도·근처 추천 Playwright 데스크톱/모바일 12개, `npm run wiki:check`를 통과했다. 320·390·673·841·1024·1280·1440·2560px에서 가로 넘침과 해당 영역 axe를 확인했다.
+
+## [2026-12-08] ingest | 대체 지도 안내 닫기 겹침 수정과 일정 휴무일 안내
+- `src/styles.css`: `.map-state.is-fallback`을 z-index 1002로 올려 '이 지역 찾기'(1001)가 '안내 닫기'를 가리지 않게 했다.
+- `src/logic.ts` `closedOnWeekday`·`weekdayOf`, `src/places.ts` `useOpeningPeriods`, `src/Editor.tsx`: 이미 불러온 Google 정규 영업시간(`openingPeriods`)에 그 날 요일 영업 구간이 없으면 일정 카드에 "M/D(요일) 휴무일일 수 있어요"를 표시한다. 새 Google 호출은 없고, 상세를 불러오지 않은 장소·OSM 원문 영업시간·공휴일 특별 휴무는 판단하지 않는다(미확인).
+- 테스트: `src/logic.test.ts`. `npm run check`의 실패 2건(`src/convini.test.ts`, `supabase/manual/*.sql` 없음)은 SQL 미포함 결정에 따른 기존 문제다.
+- 이 PC 클론에서 `core.autocrlf=true` 때문에 CRLF로 체크아웃되어 `map:check` 지문·ECC 검사가 실패했다. 저장소 로컬 `core.autocrlf=false`로 바꾸고 다시 받아 해결했다.

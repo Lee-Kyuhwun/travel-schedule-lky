@@ -14,7 +14,7 @@ import assert from 'node:assert/strict'
 // 테스트 대상 함수/타입 import (Java의 static import, type = 타입 전용 import)
 import {
   addDays, catOfTypes, placeDisplayName, cityTravelResults, cuisineLabelOf, cuisineOf, poiCuisineOf, dayCount, placeUrl, dirUrl, distance, fmtDist, legs, ratingLabel, resizeDays, moveItemsToDay, saveToVault, sortResults,
-  freshIds, legacyShopTotal, stayDayIndexes, suggestOrder, tabelogLink, validateState, viewOf, isOpenNow, type AppState, type Item, type LatLng, type OpenPeriod, type PlaceInfo,
+  freshIds, legacyShopTotal, stayDayIndexes, suggestOrder, tabelogLink, validateState, viewOf, isOpenNow, closedOnWeekday, weekdayOf, type AppState, type Item, type LatLng, type OpenPeriod, type PlaceInfo,
 } from './logic.ts'
 // 상세 이름 복사 목록 (클립보드 호출 없이 순수 함수만 테스트)
 import { placeNameCopies } from './copy.ts'
@@ -99,6 +99,11 @@ test('음식 종류를 한국어로 구체적으로 표시한다', () => {
 })
 
  test('영업 여부: 영업시간이 없으면 확인 불가', () => {
+  assert.equal(closedOnWeekday([{ open: { day: 1, hour: 9, minute: 0 }, close: { day: 1, hour: 17, minute: 0 } }], 2), true)
+  assert.equal(closedOnWeekday([{ open: { day: 1, hour: 9, minute: 0 }, close: { day: 1, hour: 17, minute: 0 } }], 1), false)
+  assert.equal(closedOnWeekday([{ open: { day: 0, hour: 0, minute: 0 }, close: null }], 3), false)
+  assert.equal(closedOnWeekday(undefined, 3), undefined)
+  assert.equal(weekdayOf('2026-12-09'), 3)
   assert.equal(isOpenNow([], 0), undefined)
   assert.equal(isOpenNow([{ open: { day: 1, hour: 9, minute: 0 }, close: null }], null), undefined)
 })

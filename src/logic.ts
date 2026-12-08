@@ -154,6 +154,17 @@ export type OpenPeriod = {
   open: { day: number; hour: number; minute: number }
   close: { day: number; hour: number; minute: number } | null
 }
+/**
+ * 정규 영업시간에 해당 요일(0=일~6=토)에 문을 여는 구간이 하나도 없으면 true(휴무일 가능성).
+ * 영업시간을 모르면 undefined. 24시간 영업(close null)은 휴무 없음으로 본다.
+ */
+export function closedOnWeekday(periods: OpenPeriod[] | null | undefined, weekday: number): boolean | undefined {
+  if (!periods?.length) return undefined
+  if (periods.some(p => !p.close)) return false
+  return !periods.some(p => p.open.day === weekday)
+}
+/** ISO 날짜(YYYY-MM-DD)의 요일 (0=일~6=토). */
+export const weekdayOf = (iso: string) => D(iso).getUTCDay()
 export function isOpenNow(periods: OpenPeriod[] | null | undefined, utcOffsetMinutes: number | null | undefined, now = Date.now()): boolean | undefined {
   if (!periods?.length || utcOffsetMinutes == null || !Number.isFinite(utcOffsetMinutes)) return undefined
   // 장소 현지 시각(UTC 오프셋 적용)의 요일과 분

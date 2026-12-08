@@ -926,3 +926,9 @@ export function evenOut(pts: readonly (readonly [number, number])[], w: number, 
   const rx = axis(pts.map(p => p[0]), w), ry = axis(pts.map(p => p[1]), h)
   return pts.map(([x, y], i) => [x * (1 - mix) + rx[i] * mix, y * (1 - mix) + ry[i] * mix])
 }
+
+/** 여행 도시가 정해진 일정에서 검색 결과로 인정하는 거리(도시 중심에서). 간사이처럼 근교 도시를 함께 포함한다. */
+export const TRIP_RADIUS_M = 150_000
+/** 여행 도시 근방(TRIP_RADIUS_M) 결과만 남긴다(교토 여행에서 '철학자의 길' → 독일 하이델베르크 제외). 도시가 없으면 그대로. */
+export const nearTrip = <T extends LatLng>(list: readonly T[], near?: readonly LatLng[]): T[] =>
+  near?.length ? list.filter(p => near.some(c => distance(c, p) <= TRIP_RADIUS_M)) : [...list]

@@ -1,15 +1,20 @@
 import { useEffect, useId, useState, type ReactNode } from 'react'
+import dynamic from 'next/dynamic'
 import fallbackRestaurants from './kansaiGourmet.json'
 import earlierCandidates from './restaurantCandidates.json'
 import { filterGourmet, gourmetForTab, GOURMET_TABS, isGourmetRestaurant, type GourmetRestaurant } from './kansaiGourmet'
 import { Icon, iconOf } from './Cover'
 import { getSupabase } from './lib/supabase/client'
 import { sharedRequest, type CacheEntry } from './lib/requestCache'
-import { FilterChip, MoreButton, SearchInput, SectionTitle } from './ui'
+import { Button, EmptyState, ErrorState, FilterChip, Header, Modal, MoreButton, PlaceCard, PlaceList, SearchInput, SectionTitle } from './ui'
 import { menuOneLiner, placeOneLiner } from './lib/placeOneLiner'
-import { gourmetPhotoPath } from './kansaiPhotos'
+import { gourmetPhotoPath, loadKansaiPhotos } from './kansaiPhotos'
+import { isValidPlaceCoord } from './lib/placeCoord'
+import type { RPin } from './MapView'
 
 type OpenGourmet = (place: GourmetRestaurant) => void
+
+const GoogleMap = dynamic(() => import('./GoogleMap').then(module => module.GoogleMap), { ssr: false })
 
 /**
  * 사진: 첨부 패키지-3 의 로컬 파일(public/kansai/gourmet/<id>.jpg)을 먼저 쓰고, 없으면 원격 타베로그 URL, 그것도 깨지면 숨긴다.
@@ -196,6 +201,7 @@ export function GourmetList({ city: initialCity, onSearch }: { city: string; onS
   const [area, setArea] = useState('')
   const [sort, setSort] = useState(LIST_SORTS[0].id)
   const [limit, setLimit] = useState(PAGE)
+  const [mapItems, setMapItems] = useState<GourmetRestaurant[] | null>(null)
   const { restaurants, status, reload } = useGourmetCatalog(city)
   const inCity = restaurants.filter(place => place.city === city)
   // 지역 칩은 그 도시에서 가게가 많은 순 상위 8곳만 보여 준다.
@@ -207,7 +213,10 @@ export function GourmetList({ city: initialCity, onSearch }: { city: string; onS
   const pickCity = (id: string) => { setCity(id); setArea(''); setLimit(PAGE) }
   return (
     <section className="th-section" aria-label={`${cityName} 맛집 목록`}>
-      <SectionTitle className="th-head" title={`${cityName} 맛집`} note={status === 'loading' ? undefined : `${list.length}곳 · 타베로그 기준`} />
+      <SectionTitle className="th-head" title={`${cityName} 맛집`} note={status === 'loading' ? undefined : `${list.length}곳 · 타베로그 기준`}
+        action={status !== 'loading' && list.length > 0 && (
+          <Button variant="secondary" aria-haspopup="dialog" onClick={() => setMapItems(list)}>지도에서 보기</Button>
+        )} />
       <div className="th-filters" role="group" aria-label="도시">
         {GOURMET_CITIES.map(c => <FilterChip key={c.id} active={city === c.id} onClick={() => pickCity(c.id)}>{c.name}</FilterChip>)}
       </div>
@@ -224,7 +233,73 @@ export function GourmetList({ city: initialCity, onSearch }: { city: string; onS
         {list.slice(0, limit).map(place => <GourmetRow key={place.id} place={place} onOpen={() => onSearch(place)} />)}
       </ul>}
       {limit < list.length && <MoreButton className="btn th-more" onMore={() => setLimit(n => n + PAGE)}>더 보기 ({limit}/{list.length})</MoreButton>}
+      {mapItems && <GourmetMap cityName={cityName} area={area} restaurants={mapItems} onClose={() => setMapItems(null)}
+        onOpen={place => { setMapItems(null); onSearch(place) }} />}
     </section>
+  )
+}
+
+function GourmetMap({ cityName, area, restaurants, onClose, onOpen }: {
+  cityName: string; area: string; restaurants: GourmetRestaurant[]; onClose: () => void; onOpen: OpenGourmet
+}) {
+  const [results, setResults] = useState<RPin[] | 'loading' | 'error'>('loading')
+  const [attempt, setAttempt] = useState(0)
+  const [selectedId, setSelectedId] = useState('')
+  const [focus, setFocus] = useState<{ points: RPin[]; key: number } | null>(null)
+  useEffect(() => {
+    let active = true
+    void loadKansaiPhotos().then(photos => {
+      if (!active) return
+      // 목록과 같은 패키지 ID로 기존 좌표를 연결한다. 매장마다 장소 검색을 다시 하지 않는다.
+      const byPath = new Map(photos.map(photo => [photo.u, photo]))
+      setResults(restaurants.flatMap(place => {
+        const path = gourmetPhotoPath(place.id)
+        const coord = path ? byPath.get(path) : undefined
+        const pin = { id: place.id, lat: coord?.lat, lng: coord?.lng, name: place.nameKr, cat: 'restaurant' as const }
+        return isValidPlaceCoord(pin) ? [pin] : []
+      }))
+    }).catch(() => { if (active) setResults('error') })
+    return () => { active = false }
+  }, [restaurants, attempt])
+
+  const title = `${cityName} 맛집 지도`
+  const selected = restaurants.find(place => place.id === selectedId)
+  return (
+    <Modal label={title} className="th-place-page gourmet-map-page" onClose={onClose}>
+      <Header title={title} onBack={onClose} backLabel="목록으로 돌아가기" />
+      {results === 'loading' ? <p className="empty" role="status">맛집 위치를 불러오는 중…</p>
+        : results === 'error' ? <ErrorState title="맛집 위치를 불러오지 못했어요." onRetry={() => { setResults('loading'); setAttempt(n => n + 1) }} />
+        : !results.length ? <EmptyState title="지도에 표시할 맛집 위치가 없어요." />
+        : <>
+          <p className="hint" role="status">
+            {area ? `${area} · ` : ''}{results.length}곳
+            {results.length < restaurants.length && ` · 위치 정보 없음 ${restaurants.length - results.length}곳`}
+          </p>
+          <label className="field">
+            <span>지도에서 찾을 맛집</span>
+            <select value={selectedId} onChange={event => {
+              const pin = results.find(result => result.id === event.target.value)
+              if (!pin) return
+              setSelectedId(pin.id)
+              setFocus(previous => ({ points: [pin], key: (previous?.key ?? 0) + 1 }))
+            }}>
+              <option value="" disabled>맛집 선택</option>
+              {results.map(pin => <option key={pin.id} value={pin.id}>{pin.name}</option>)}
+            </select>
+          </label>
+          <div className="gourmet-map-frame">
+            <GoogleMap pins={[]} results={results} selectedId={null} selectedResultId={selectedId || null}
+              fitKey={title} focus={focus ?? { points: results, key: 0 }} me={null}
+              onPin={() => {}} onResult={setSelectedId} onView={() => {}} />
+          </div>
+          {selected && <PlaceList label="선택한 맛집">
+            <PlaceCard title={selected.nameKr}
+              meta={`${selected.category} · ${selected.area} · 타베로그 ${selected.tabelogScore.toFixed(2)}점`}
+              note={<span className="ui-place-card-meta">상세 보기</span>}
+              onOpen={() => onOpen(selected)} />
+          </PlaceList>}
+        </>}
+    </Modal>
   )
 }
 

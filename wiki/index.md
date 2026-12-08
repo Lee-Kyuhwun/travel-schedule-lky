@@ -21,7 +21,7 @@
 ## 기능 (features)
 - [메인 홈 (여행 목록)](features/main-home.md) — 트리플식 상태별 히어로(여행 중>가까운 예정>최근 연 여행)·문구·CTA, `다가오는/지난 여행` 분리, 목적지 시간대 `tripStatus` 재사용(옛 `dday()` 삭제), 푸터 관리 버튼 `데이터 관리` details로 접기, unit 303/303·375/1280px 넘침 0 (2026-12-05)
 - [Manus UI/UX 감사 후속 (2026-12-03)](features/ui-ux-audit-2026-12.md) — P0/P1 대조, MAP-001 마커 예외·상세 z-index, PLAN-003 더보기 3액션·직선 `약 N분`·390px 제목 폭 296px, RESP-005 11개 폭·3화면, `npm run check` 301/301·build·focused 7/7·axe 0, 원본 03/05/07/09·실기기·Lighthouse 미검증
-- [첨부 간사이 맛집 목록](features/kansai-gourmet-package.md) — 패키지 분류와 장소 ID로 카드·상세 연결, 맛집·탐닉·명소 1,258행 중 사진 1,257장 연결, 예외 이미지 25장 갱신 및 개장 전 1곳 공식 링크 (2026-12-07)
+- [첨부 간사이 맛집 목록](features/kansai-gourmet-package.md) — 도시·지역별 맛집 지도 보기와 목록 복귀, 패키지 분류와 장소 ID로 카드·상세 연결, 장소 사진 1,257장 (2026-12-07)
 - [첨부 일본 쇼핑 목록](features/japan-shopping-list.md) — 769개 중 기존 필터에 맞는 편의점 상품 139개를 홈에서도 제공, 공식 도감과 출처 구분·사올 것 연결, 901~915 추가 SQL·헤더 `전체 N · 편의점 M` 같은 모집단 표기 (2026-12-06)
 - [일본 긴급·안전 정보와 상황별 일본어 (여행 도구)](features/jp-emergency-and-phrases.md) — 공식 확인(2026-12-01) 긴급 전화 7개·총영사관(관할·운영시간·오시는 길)·여권 분실 5단계·지진·재난·외국인 의료기관·관광 지원·공식 링크, 8상황 41표현(한국어·일본어·발음), 기존 공통 `copyText`·`Toast`·`Modal` 복사·큰 글자, 새 API·AI 번역 없이 정적·unit 10·E2E desktop/mobile 2/2
 - [여행 기록 요약 (여행 종료 후)](features/trip-record.md) — 여행 후에만 여행 홈 아래에 읽기 전용 카드, 기간·일차별 등록 일정(이름·장소/메모 수)·통화별 경비·구매 n/m·메모·다음 여행 후보(보관함·사지 않은 사올 것), 방문 완료·사진은 저장된 값이 없어 `기록 없음`(추정 금지), 새 테이블 없이 기존 `trip.days`·`expenses`·`shopping`·`vault` 재사용, unit 10·E2E desktop/mobile 3/3 (2026-12-01)

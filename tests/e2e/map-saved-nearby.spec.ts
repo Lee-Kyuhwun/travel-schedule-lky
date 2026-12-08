@@ -87,9 +87,18 @@ test('카테고리 검색이 첨부 간사이 데이터만 보여주고 Google �
     return Math.round(c.left - b.left)
   })).toBeGreaterThanOrEqual(0)
   await page.screenshot({ path: test.info().outputPath('peek.png') })
+  // '일정 추가'는 일차를 고르는 줄로 바뀌고, 취소하면 원래 버튼으로 돌아온다.
+  // 대체 지도 안내(Google 실패 시에만)가 카드를 가리면 사용자가 하듯 먼저 닫는다.
+  const notice = page.getByRole('button', { name: '안내 닫기' })
+  if (await notice.isVisible()) await notice.click()
+  await peek.getByRole('button', { name: '일정 추가', exact: true }).click()
+  await expect(peek.getByRole('combobox', { name: '추가할 일차' })).toBeVisible()
+  await expect(peek.getByRole('button', { name: '추가', exact: true })).toBeVisible()
+  await peek.getByRole('button', { name: '취소', exact: true }).click()
+  await expect(peek.getByRole('combobox', { name: '추가할 일차' })).toHaveCount(0)
   // 미리보기 카드 접근성(WCAG 2.2 AA)
   const axe = await new AxeBuilder({ page }).include('.map-peek').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()
-  expect(axe.violations.map(v => v.id)).toEqual([])
+  expect(axe.violations.map(v => `${v.id} ${v.nodes.map(n => n.target.join(' ')).join(',')}`)).toEqual([])
   // Esc 로 닫는다.
   await peek.press('Escape')
   await expect(peek).toHaveCount(0)

@@ -1218,6 +1218,29 @@ append-only. 항상 맨 아래에 추가한다. 형식은 [SCHEMA](SCHEMA.md#log
 - 첨부 맛집 "평점 없음" 원인(검색 데이터에 타베로그 점수 없음) 수정: `src/kansaiPlaces.json`·`scripts/import-kansai-places.mjs`·`ratingLabel`·`seedPlaces` → [지도 장소 카드·검색](features/map-place-card-and-search.md)
 - 검증: `npm run check` 통과 327·실패 2(기존), axe 390·1280 0건, 로컬 브라우저 확인.
 
+## [2026-12-07] ingest | 간사이 맛집 목록 지도에서 보기
+- `GourmetList`가 현재 도시·지역의 전체 결과를 기존 Google 지도의 결과 핀으로 연다. 맛집 선택 목록과 핀은 같은 선택을 사용하며 목록 복귀 시 도시·지역·정렬이 유지된다.
+- 패키지 ID로 기존 좌표를 재사용했다. 오사카 310곳, 교토 171곳, 나라 62곳의 유효한 좌표를 확인했다. 지도 보기 경로는 Places를 호출하지 않는다.
+- 근거 파일은 `src/KansaiGourmetGuide.tsx`, `src/kansaiPhotos.ts`, `src/ui-system.css`, `tests/e2e/gourmet-list.spec.ts`다. [맛집 목록](features/kansai-gourmet-package.md)과 [지도 좌표 폴백](features/map-focus-from-recommendation.md)을 갱신했다.
+- Playwright에서 지도 버튼 부재를 먼저 재현한 뒤 데스크톱·모바일 E2E 8개를 통과했다. 지도 SDK 대역으로 기온 21곳과 필터 복귀를 확인했고, 320~2560px의 8개 폭에서 가로 넘침은 0, 390/1280px의 지도 axe 위반은 0이었다. 실제 Google 타일과 실기기는 미확인이다. `npm run check` 단위 317개, 빌드, 위키 검사 통과.
+
 ## [2026-12-08] ingest | 마커를 누르면 그 마커 위치로 지도 이동
 - 파일: `src/GoogleMap.tsx`(항상 `panTo`), `src/FallbackMap.tsx`(선택 시 `panTo` 추가), `scripts/map-lock.json`
 - 기존 실패 E2E 2건(이번 변경을 빼도 실패): `map-saved-nearby`(.map-peek color-contrast), `db-first-getplace`:193
+
+## [2026-12-09] ingest | 지도 기본 아이콘으로 저장 명소 열기·카드 일차 선택·검색 범위 제한
+- 기본 아이콘 Place ID → 첨부 데이터 카드
+  - `MapView.tsx`(`onPoi`), `GoogleMap.tsx`, `kansaiPlaces.ts`(`kansaiByPlaceId`), `Editor.tsx`
+- 미리보기 카드 '일정 추가' + 일차 선택: `PlaceDetail.tsx`(`PlacePeek`), `Editor.tsx`
+- 대체 지도 즉시 이동: `FallbackMap.tsx`
+- 검색을 여행 도시 150km 안으로 제한: `logic.ts`(`nearTrip`·`TRIP_RADIUS_M`), `places.ts`(`searchText`)
+- 테스트
+  - 단위: `kansaiPlaces.test.ts`, `logic.test.ts`
+  - E2E: `map-saved-nearby.spec.ts`(일차 선택)
+- 결과: check 331 통과, 지도 E2E 통과
+- 기존 실패 그대로: `db-first-getplace`:193. 원인은 '라멘'이 내장 간사이 데이터에 먼저 걸리는 것이다.
+
+## [2026-12-09] ingest | 결과를 누르면 일정 마지막 장소로 이동하던 버그 수정
+- 파일: `src/GoogleMap.tsx`, `src/FallbackMap.tsx`(일정 핀·검색 결과 이동 effect 분리), `scripts/map-lock.json`
+- 결과: check 331 통과, 지도 E2E 4건 통과
+- 미검증: 실제 Google 지도 확인, 회귀 E2E

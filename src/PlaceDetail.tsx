@@ -535,14 +535,15 @@ export function PlaceDetail({ place: p, alias, kansaiPhotoPath, saved, onToggleS
  * 사진·이름·종류만 보여 주고 저장·일정 추가·자세히 보기만 둔다. 나머지는 전체 화면 상세(PlaceDetail)에서.
  * Google 호출은 없다: 이미 가진 장소 정보와 첨부 사진·음식 종류 예시 사진만 쓴다.
  */
-export function PlacePeek({ place: p, alias, saved, onToggleSave, onAdd, addLabel, onMore, onClose }: {
+export function PlacePeek({ place: p, alias, saved, onToggleSave, onAdd, days = 1, day = 0, onMore, onClose }: {
   place: PlaceInfo
   alias?: string
   saved?: boolean
   onToggleSave?: (alias?: string) => void
-  // 일정에 없는 장소만: 고른 일차 끝에 바로 넣는다
-  onAdd?: () => void
-  addLabel?: string
+  // 일정에 없는 장소만: '일정 추가'를 누르면 일차를 고른 뒤 그 일차 끝에 넣는다
+  onAdd?: (day: number) => void
+  days?: number
+  day?: number
   onMore: () => void
   onClose: () => void
 }) {
@@ -551,6 +552,10 @@ export function PlacePeek({ place: p, alias, saved, onToggleSave, onAdd, addLabe
   const kIdx = useKansaiPhotoIndex()
   const photo = kIdx ? findKansaiPhoto(kIdx, { id: p.id, names: [p.name, p.nativeName], lat: p.lat, lng: p.lng })?.u : undefined
   const ref = useRef<HTMLDivElement>(null)
+  // '일정 추가'를 누르면 같은 자리에서 일차 고르기 줄로 바뀐다(장소가 바뀌면 처음 상태로).
+  const [picking, setPicking] = useState(false)
+  const [pick, setPick] = useState(day)
+  useEffect(() => { setPicking(false); setPick(day) }, [p.id, day])
   // 열리면 카드로 포커스를 옮겨 키보드·화면 낭독기 사용자가 바로 읽고 조작할 수 있게 한다(화면은 움직이지 않음).
   useEffect(() => { ref.current?.focus({ preventScroll: true }) }, [p.id])
   return (
@@ -565,15 +570,25 @@ export function PlacePeek({ place: p, alias, saved, onToggleSave, onAdd, addLabe
         </span>
       </button>
       <button type="button" className="icon map-peek-close" aria-label="미리보기 닫기" onClick={onClose}><Icon d={I.close} size={16} /></button>
+      {picking && onAdd ? (
+        <div className="map-peek-acts">
+          <select className="pd-day" aria-label="추가할 일차" value={pick} onChange={e => setPick(+e.target.value)}>
+            {Array.from({ length: days }, (_, i) => <option key={i} value={i}>{i + 1}일차</option>)}
+          </select>
+          <button type="button" className="btn" onClick={() => setPicking(false)}>취소</button>
+          <button type="button" className="btn primary" onClick={() => onAdd(pick)}>추가</button>
+        </div>
+      ) : (
       <div className="map-peek-acts">
         {onToggleSave && (
           <button type="button" className={'btn act-heart' + (saved ? ' on' : '')} aria-pressed={!!saved} onClick={() => onToggleSave(saved ? undefined : title)}>
             <Icon d={I.heart} size={16} />{saved ? '저장됨' : '저장'}
           </button>
         )}
-        {onAdd && <button type="button" className="btn" onClick={onAdd}><Icon d={I.plus} size={16} />{addLabel ?? '일정 추가'}</button>}
+        {onAdd && <button type="button" className="btn" onClick={() => setPicking(true)}><Icon d={I.plus} size={16} />일정 추가</button>}
         <button type="button" className="btn primary" onClick={onMore}>자세히 보기</button>
       </div>
+      )}
     </div>
   )
 }

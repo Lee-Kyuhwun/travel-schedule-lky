@@ -1,7 +1,7 @@
 {
   "note": "지도 아키텍처 보호 파일 지문. 변경하려면 사용자 승인 후 npm run map:lock.",
   "files": {
-    "src/GoogleMap.tsx": "320732293fe8ab54e9c7e0e00938b72ccd57236be00bcc24fd7cbc2329aed769",
-    "src/MapView.tsx": "0f89637d3cd446f0f962dacc89c3f67c7062054a645391c46a490a2d8ec109e0"
+    "src/GoogleMap.tsx": "72899da1c300b0ff9dc4c441a2eb77d24af62297bdb084844b40a438daa8402c",
+    "src/MapView.tsx": "28cbd7e82a902773512c19fb722b60a43cca8607cc27d9a738513e747a3cf3a5"
   }
 }

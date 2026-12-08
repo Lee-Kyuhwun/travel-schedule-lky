@@ -108,6 +108,12 @@ export function kansaiInView(list: readonly KansaiPlace[], cat: Cat, b: Box, now
   return hit.filter((_, i) => i % step === 0).map(x => infoOf(x, x))
 }
 
+/** 지도에서 누른 Google 기본 아이콘(Place ID)이 첨부 데이터에 있으면 그 장소. 좌표는 방금 누른 위치를 쓴다. */
+export function kansaiByPlaceId(list: readonly KansaiPlace[], placeId: string, at: Coord): PlaceInfo | null {
+  const x = list.find(r => r.p === placeId)
+  return x ? infoOf(x, at) : null
+}
+
 let loading: Promise<KansaiPlace[]> | null = null
 /** 데이터를 한 번만 불러온다. 실패하면 빈 목록(검색은 Google 로 계속). */
 export function loadKansaiPlaces(): Promise<KansaiPlace[]> {

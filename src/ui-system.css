@@ -1197,6 +1197,15 @@ img.discover-card-photo { display: block; width: 100%; height: auto; aspect-rati
 /* 장소 상세 페이지: 바텀시트 대신 화면 전체를 쓰는 별도 페이지(트리플식). 상단 바는 스크롤해도 고정 */
 .th-modal.th-place-page { width: 100%; max-width: none; height: 100dvh; max-height: none; margin: 0; border-radius: 0; box-shadow: none; }
 .th-place-page > .th-modal-body { width: 100%; max-width: 760px; margin-inline: auto; padding-top: 0; }
+.gourmet-map-page > .th-modal-body { padding-top: var(--space-5); }
+.gourmet-map-frame {
+  position: relative;
+  height: clamp(280px, 56dvh, 560px);
+  isolation: isolate;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
 .th-place-bar { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: var(--space-2); min-height: 56px; margin-inline: calc(var(--space-5) * -1); padding-inline: var(--space-3); border-bottom: 1px solid var(--color-border); background: var(--color-bg); }
 .th-place-bar b { overflow: hidden; font-size: var(--type-card-title); text-overflow: ellipsis; white-space: nowrap; }
 .th-place-bar .icon { min-width: var(--control-md); min-height: var(--control-md); }

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { readFileSync } from 'node:fs'
-import { COORD_TTL_DAYS, coordFresh, kansaiInView, searchKansaiPlaces, type KansaiPlace } from './kansaiPlaces.ts'
+import { COORD_TTL_DAYS, coordFresh, kansaiByPlaceId, kansaiInView, searchKansaiPlaces, type KansaiPlace } from './kansaiPlaces.ts'
 
 const list = JSON.parse(readFileSync(new URL('./kansaiPlaces.json', import.meta.url), 'utf8')) as KansaiPlace[]
 // 검색 테스트는 데이터 확인일 기준 시각으로 고정한다 (실제 날짜와 무관하게 동작 검증).
@@ -88,4 +88,14 @@ test('맛집은 타베로그 점수·리뷰 수·매장 URL 을 결과에 싣는
   assert.match(p.tabelogUrl ?? '', /^https:\/\/tabelog\.com\//)
   assert.equal(list.filter(x => x.p.startsWith('pinlog-kansai-gourmet-') && x.ts == null).length, 0)
   assert.ok(list.every(x => x.p.startsWith('pinlog-kansai-gourmet-') || x.ts == null))
+})
+
+test('kansaiByPlaceId: 지도 기본 아이콘의 Place ID 가 첨부 데이터에 있으면 누른 좌표로 장소를 만든다', async () => {
+  const { default: list } = await import('./kansaiPlaces.json', { with: { type: 'json' } })
+  const at = { lat: 34.9677, lng: 135.7792 }
+  const p = kansaiByPlaceId(list as KansaiPlace[], 'ChIJIW0uPRUPAWAR6eI6dRzKGns', at)
+  assert.equal(p?.name, '후시미 이나리 다이샤')
+  assert.equal(p?.nativeName, '伏見稲荷大社')
+  assert.deepEqual([p?.lat, p?.lng], [at.lat, at.lng])
+  assert.equal(kansaiByPlaceId(list as KansaiPlace[], 'ChIJ-없는-장소', at), null)
 })

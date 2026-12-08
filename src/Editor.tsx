@@ -19,7 +19,7 @@ import {
 import { MORE_PAGES, ensure, ensurePlaceNames, entryName, infoOf, ownPlaceSeeds, placeQuotaDead, remember, retryFailed, seedPlaces, searchErrorMessage, searchMore, searchNearby, searchText, useOpeningPeriods, usePlaces, type MoreQuery, type PlaceSeed } from './places'
 import { curatedSpotForId } from './lib/curatedPlace'
 // 지도 '이 지역 찾기'는 Google 대신 저장 장소(DB)만 조회한다
-import { kansaiInView, loadKansaiPlaces } from './kansaiPlaces'
+import { kansaiByPlaceId, kansaiInView, loadKansaiPlaces, type KansaiPlace } from './kansaiPlaces'
 import { citiesOfTrip } from './curation'
 import { cachedPlaceCoord, loadPlaceCoords } from './lib/placeCoordCache'
 import type { PlaceCoord } from './lib/placeCoord'
@@ -747,7 +747,7 @@ export function Editor({ trip, state, update, onBack, onEditTrip, initialScreen 
     try {
       // 질의 종류별로 비동기 검색 (await = 완료까지 대기), 주변 검색은 정렬
       // 주변(카테고리) 검색은 Google·OSM 대신 첨부 간사이 데이터만, 지도 화면 전체에 고르게 보여준다 (사용자 결정 2026-12-08).
-      const list = query.kind === 'text' ? await searchText(query.q, v) : kansaiInView(await loadKansaiPlaces(), query.cat, v.bounds)
+      const list = query.kind === 'text' ? await searchText(query.q, v, tripCenters) : kansaiInView(await loadKansaiPlaces(), query.cat, v.bounds)
       // 그 사이 새 요청이 있었다면 이 응답은 버림
       if (my !== req.current) return
       // 첨부 데이터만 나왔으면 Google '더 불러오기'를 쓰지 않는다.
@@ -842,6 +842,22 @@ export function Editor({ trip, state, update, onBack, onEditTrip, initialScreen 
   // useCallback 으로 참조를 고정해야 memo 로 감싼 지도 컴포넌트가 검색어 입력 같은
   // 무관한 상태 변경에서 다시 렌더되지 않는다.
   const selectResult = useCallback((id: string) => { setSelResult(id) }, [])
+  // 여행 도시(예: '오사카·교토')의 중심 좌표. 장소 검색은 이 근방 결과만 보여 준다(사용자 요청 2026-12-09).
+  const tripCenters = useMemo(() => citiesOfTrip(trip.city).map(c => ({ lat: c.lat, lng: c.lng })), [trip.city])
+  // Google 지도 기본 아이콘(후시미 이나리 신사 등)을 눌렀을 때: 첨부 데이터에 같은 Place ID 가 있으면
+  // 탐색 결과에 붙이고 마커 위 카드를 연다. 클릭 이벤트는 동기라 데이터는 미리 한 번 불러 둔다(Google 호출 없음).
+  const kansai = useRef<KansaiPlace[]>([])
+  useEffect(() => { let on = true; void loadKansaiPlaces().then(list => { if (on) kansai.current = list }); return () => { on = false } }, [])
+  const onMapPoi = useCallback((placeId: string, at: LatLng) => {
+    const p = kansaiByPlaceId(kansai.current, placeId, at)
+    if (!p) return false
+    remember([p])
+    setExplore(e => e.status === 'ok'
+      ? (e.items.some(x => x.id === p.id) ? e : { ...e, items: [...e.items, p] })
+      : { status: 'ok', title: '지도에서 고른 장소', items: [p] })
+    setSelResult(p.id)
+    return true
+  }, [])
   // 지도 핀 클릭: 항목을 선택하고 그 일정 행으로 스크롤한다.
   const onMapPin = useCallback((id: string) => { setSel(id); scrollToEl('it-' + id, 'center') }, [])
   // 지도 SDK 오류 카드의 '일정 목록 계속': 지도 없이도 일정 편집을 이어간다.
@@ -855,9 +871,9 @@ export function Editor({ trip, state, update, onBack, onEditTrip, initialScreen 
   // '이 지역 찾기' 버튼을 켜는 상태 변경만 한 번 일어난다(이미 true 면 React 가 무시).
   const onMapView = useCallback((v: View) => { view.current = v; setMoved(true) }, [])
   // 상세 카드에서 '일정에 추가': 시트를 거치지 않고 카드에서 고른 일차 맨 끝에 바로 넣는다
-  const addFromMap = (id: string, alias: string) => {
+  const addFromMap = (id: string, alias: string, day = addDay) => {
     // 카드에서 고른 일차 (일차 수를 넘지 않게 보정)
-    const d = Math.min(addDay, n - 1)
+    const d = Math.min(Math.max(day, 0), n - 1)
     // 입력한 별칭이 없으면 지금 보이는 이름을 일정 항목에 함께 저장한다 (새로고침 뒤에도 표시).
     const name = entryName(id, alias) ?? ''
     // 해당 일차 끝에 장소 항목 추가
@@ -940,13 +956,14 @@ export function Editor({ trip, state, update, onBack, onEditTrip, initialScreen 
           focus={focus} me={me}
           onPin={onMapPin}
           onResult={selectResult}
+          onPoi={onMapPoi}
           onStay={id => openSheet({ type: 'add', tab: 'stay', editId: id })}
           onView={onMapView} onContinue={onMapContinue}
           popup={detail && !full ? {
             key: detail.p.id, at: { lat: detail.p.lat, lng: detail.p.lng }, padTop: mapUi.current?.offsetHeight ?? 0,
             node: <PlacePeek place={detail.p} alias={detail.alias} saved={saved} onToggleSave={toggleSave}
-              onAdd={!detail.inPlan ? () => addFromMap(detail.p.id, '') : undefined}
-              addLabel={`${Math.min(addDay, n - 1) + 1}일차에 추가`}
+              onAdd={!detail.inPlan ? d => addFromMap(detail.p.id, '', d) : undefined}
+              days={n} day={Math.min(addDay, n - 1)}
               onMore={openFull} onClose={() => { setSelResult(null); setSel(null) }} />,
           } : null} />
         {/* 지도 위에 얹는 UI */}
@@ -1366,7 +1383,7 @@ export function Editor({ trip, state, update, onBack, onEditTrip, initialScreen 
           explore={explore} more={more} onLoadMore={() => void loadMore()} openOnly={openOnly} setOpenOnly={setOpenOnly} selectedResultId={selResult} onSelectResult={selectResult}
           onRetrySearch={() => { if (lastQuery.current) void run(lastQuery.current) }}
           nearbyStays={async () => { const list = view.current ? await searchNearby('lodging', view.current) : []; remember(list); return list }}
-          search={async text => { const list = view.current ? await searchText(text, view.current) : []; remember(list); return list }}
+          search={async text => { const list = view.current ? await searchText(text, view.current, tripCenters) : []; remember(list); return list }}
           hotPepperSearch={hotPepperSearch}
           initialLink={linkShare?.url}
           onInitialLinkConsumed={() => setLinkShare(undefined)}

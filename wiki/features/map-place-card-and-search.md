@@ -191,3 +191,31 @@ sources: [src/kansaiPlaces.ts, src/kansaiPlaces.json, scripts/import-kansai-plac
   - Leaflet 대체 지도: `src/FallbackMap.tsx`(이전에는 이동이 없었다)
 - 카드 맞춤(`popupShift`)은 지도가 멈춘 뒤(`idle`)에 한 번 더 실행되므로 그대로 둔다.
 - MAP LOCK 보호 파일이다. 사용자 요청으로 수정했고 `npm run map:lock` 으로 지문을 갱신했다.
+
+## 지도 기본 아이콘 → PINLOG 카드, 카드에서 일차 고르기, 검색은 여행 도시 근방만 (2026-12-09)
+- **기본 아이콘 클릭**
+  - Google 지도의 기본 아이콘(예: 후시미 이나리 신사)을 누르면 `click` 이벤트의 `placeId` 로 첨부 데이터(`kansaiPlaces.json`의 `p`)를 찾는다.
+  - 있으면 탐색 결과에 붙이고 마커 위 카드를 연다. 이때 `e.stop()` 으로 Google 기본 정보창은 띄우지 않는다.
+  - 없으면 Google 기본 동작을 그대로 둔다.
+  - 근거: `MapProps.onPoi`, `GoogleMap.tsx`, `kansaiByPlaceId`, `Editor.onMapPoi`.
+  - 사용자가 누를 때만 동작하고, 주변 POI 를 자동 조회하지 않는다.
+- **카드의 일정 추가**
+  - 버튼 이름을 "N일차에 추가"에서 "일정 추가"로 바꿨다.
+  - 누르면 같은 자리에서 일차 선택(`.pd-day`)·취소·추가 줄로 바뀐다. `addFromMap(id, alias, day)`.
+- **대체 지도의 마커 이동**
+  - `panTo(..., { animate: false })` 로 즉시 옮긴다. 그래야 카드 맞춤이 옮긴 뒤 위치로 계산되어, 모바일에서 카드가 칩 아래로 숨지 않는다.
+- **장소 검색 범위**
+  - `searchText(q, view, near)`: 여행 도시(`citiesOfTrip`) 중심에서 150km(`TRIP_RADIUS_M`) 밖의 Google 결과는 뺀다(`nearTrip`). 예: 교토 여행에서 '철학자의 길' → 독일 결과 제외.
+  - 도시가 없으면 거르지 않는다. 탐색 홈(`Explore.tsx`) 검색은 여행과 무관하므로 그대로 둔다.
+- **한계**
+  - 모바일 대체 지도에서는 OSM 안내가 카드를 가린다(기존 한계, '안내 닫기' 필요).
+  - 실제 Google 지도에서의 아이콘 클릭은 미검증이다. E2E 스텁에 클릭 이벤트가 없다.
+
+## 버그: 결과를 누르면 일정의 마지막 장소로 이동 (2026-12-09)
+- **원인**
+  - 선택 이동 effect 가 `pins.find(selectedId) ?? results.find(selectedResultId)` 로 일정 핀을 먼저 찾았다.
+  - 일정 핀 선택(`sel`, 방금 추가한 마지막 장소)이 남아 있으면, 검색 결과를 눌러도 그 핀으로 `panTo` 했다.
+  - 이 문제는 2026-12-08 "항상 panTo" 변경으로 드러났다.
+- **수정**: 일정 핀(`selectedId`)과 검색 결과(`selectedResultId`) effect 를 나눴다. 방금 바뀐 선택으로만 이동한다. 적용 파일은 `GoogleMap.tsx` 와 `FallbackMap.tsx` 다.
+- **재현 근거**: 사용자 화면 기록(2026-12-09). 결과 카드 클릭 → 지도가 8번 핀으로 이동했다.
+- **미검증**: 회귀 E2E 는 없다. 스텁 지도에 일정 핀 선택 상태를 만드는 시나리오가 없어서다. 실제 Google 지도 확인도 안 했다.

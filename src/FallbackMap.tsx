@@ -67,12 +67,19 @@ export default function FallbackMap(props: Props) {
     stays?.forEach(s => add([s.lat, s.lng], stayHtml(s.id === selectedStayId), `숙소 · ${s.name}`, s.id === selectedStayId ? 1100 : 600, onStay ? () => onStay(s.id) : undefined))
     pins.forEach(p => add([p.lat, p.lng], pinHtml(p, p.id === selectedId), `${p.day + 1}일차 ${p.n}. ${p.name}`, p.id === selectedId ? 1000 : 100, () => latest.current.onPin(p.id)))
   }, [pins, results, stays, selectedId, selectedResultId, selectedStayId])
-  // 누른 마커를 지도 가운데로 옮긴다(Google 지도와 같은 동작).
+  // 누른 마커를 지도 가운데로 옮긴다(Google 지도와 같은 동작). 애니메이션 없이 즉시 옮겨야
+  // 뒤이은 카드 맞춤(popupShift)이 옮긴 뒤의 위치로 계산된다(카드가 위쪽 칩 아래로 숨지 않게).
+  // 일정 핀과 검색 결과는 따로 본다(남아 있는 일정 핀 선택이 방금 누른 결과를 가리지 않게).
   useEffect(() => {
-    const p = pins.find(p => p.id === selectedId) ?? results.find(r => r.id === selectedResultId)
-    if (p) map.current?.panTo([p.lat, p.lng])
+    const p = pins.find(p => p.id === selectedId)
+    if (p) map.current?.panTo([p.lat, p.lng], { animate: false })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedId, selectedResultId])
+  }, [selectedId])
+  useEffect(() => {
+    const r = results.find(r => r.id === selectedResultId)
+    if (r) map.current?.panTo([r.lat, r.lng], { animate: false })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedResultId])
 
   // 여행·일차가 바뀌면(fitKey) 일정 핀·숙소(없으면 검색 결과)에 맞춘다. Google 지도와 같은 단일 줌 15·최대 16.
   useEffect(() => {

@@ -93,6 +93,12 @@ function MapCanvas(props: MapProps) {
           // 둘 다 있으면 최신 onView 콜백에 보이는 영역 전달
           if (b && c) latest.current.onView(viewOf(b, c))
         })
+        // 기본 아이콘(명소 등)을 누르면 우리 데이터에 있는 장소일 때만 PINLOG 카드로 연다(사용자 요청 2026-12-09).
+        // 없는 장소는 Google 기본 동작을 그대로 둔다. 누를 때만 동작하며 주변 POI 를 자동 조회하지 않는다.
+        m.addListener('click', (e: google.maps.MapMouseEvent | google.maps.IconMouseEvent) => {
+          const placeId = 'placeId' in e ? e.placeId : null
+          if (placeId && e.latLng && latest.current.onPoi?.(placeId, e.latLng.toJSON())) e.stop()
+        })
         // 확대 수준이 바뀌면 클러스터를 다시 계산한다 (저장할 때만 재렌더링)
         m.addListener('zoom_changed', () => setZoom(m.getZoom() ?? 11))
         // 만든 지도를 ref 에 저장
@@ -272,15 +278,19 @@ function MapCanvas(props: MapProps) {
   }, [ready])
 
   // 선택 항목이 바뀔 때 실행
+  // 누른 마커(선택 위치)를 지도 가운데로 부드럽게 옮긴다(사용자 요청 2026-12-08). 카드는 그 위에 뜬다.
+  // 일정 핀과 검색 결과는 따로 본다: 일정 핀 선택이 남아 있어도 방금 누른 검색 결과로 가야 한다
+  // (예전에는 핀을 먼저 찾아, 결과를 눌러도 일정의 마지막 장소로 이동했다).
   useEffect(() => {
-    // 선택된 일정 핀 또는 검색 결과를 찾음 (?? = 앞이 null/undefined 면 뒤 값)
-    const p = pins.find(p => p.id === selectedId) ?? results.find(r => r.id === selectedResultId)
-    // 지도 객체
-    const m = map.current
-    // 누른 마커(선택 위치)를 지도 가운데로 부드럽게 옮긴다(사용자 요청 2026-12-08). 카드는 그 위에 뜬다.
-    if (p && m) m.panTo(p)
+    const p = pins.find(p => p.id === selectedId)
+    if (p) map.current?.panTo(p)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedId, selectedResultId])
+  }, [selectedId])
+  useEffect(() => {
+    const r = results.find(r => r.id === selectedResultId)
+    if (r) map.current?.panTo(r)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedResultId])
 
   // 선택한 마커 바로 위 작은 카드 (트리플식 미리보기, 사용자 승인 2026-12-07).
   // OverlayView 가 좌표 → 화면 위치를 계산하고, 내용은 부모가 준 JSX 를 포털로 그린다.

@@ -527,3 +527,11 @@ test('ratingLabel: Google 평점이 없으면 첨부 타베로그 점수를 출�
   assert.equal(ratingLabel({ ...base, rating: 4.5, ratingCount: 10, tabelogScore: 3.5 }), 'Google ★ 4.5 · 평가 10개')
   assert.equal(ratingLabel(base), '평점 없음')
 })
+
+test('nearTrip: 여행 도시 근방 결과만 남기고, 도시가 없으면 거르지 않는다', async () => {
+  const { nearTrip } = await import('./logic.ts')
+  const kyoto = { lat: 35.0116, lng: 135.7681 }
+  const list = [{ id: 'kyoto', lat: 35.0268, lng: 135.7948 }, { id: 'heidelberg', lat: 49.4137, lng: 8.7076 }, { id: 'nara', lat: 34.6851, lng: 135.8048 }]
+  assert.deepEqual(nearTrip(list, [kyoto]).map(x => x.id), ['kyoto', 'nara'])
+  assert.deepEqual(nearTrip(list, []).map(x => x.id), ['kyoto', 'heidelberg', 'nara'])
+})

@@ -54,6 +54,8 @@ export type MapProps = {
   onPin: (id: string) => void
   // 검색 결과 클릭 콜백
   onResult: (id: string) => void
+  /** Google 지도 기본 아이콘(명소 등)을 눌렀을 때. 우리 데이터에 있어 처리했으면 true(기본 정보창을 막음). */
+  onPoi?: (placeId: string, at: LatLng) => boolean
   /** 지도 이동이 멈추면 보이는 영역과 함께 호출된다. */
   // 지도 이동이 멈추면 보이는 영역을 전달하는 콜백
   onView: (v: View) => void

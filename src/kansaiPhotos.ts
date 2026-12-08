@@ -34,7 +34,7 @@ export const gourmetPhotoPath = (id: string) => /^[\w-]+$/.test(id) ? `/kansai/g
 
 /** 색인을 한 번만 불러온다 (Java 의 lazy singleton) */
 export function loadKansaiPhotos(): Promise<KansaiPhoto[]> {
-  loading ??= import('./kansaiPhotos.json').then(m => (m.default ?? m) as KansaiPhoto[])
+  loading ??= import('./kansaiPhotos.json').then(m => (m.default ?? m) as KansaiPhoto[]).catch(error => { loading = null; throw error })
   return loading
 }
 

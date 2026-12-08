@@ -1,11 +1,13 @@
 ---
 title: 추천 장소의 '지도에서 보기'와 좌표 폴백
 type: feature
-updated: 2026-11-28
+updated: 2026-12-07
 sources: [src/lib/mapFocus.ts, src/App.tsx, src/Editor.tsx, src/TripHome.tsx, src/Vault.tsx, src/places.ts, src/GoogleMap.tsx, src/lib/placeCoordCache.ts, src/lib/placeCoord.ts, src/PlaceDetail.tsx, src/logic.test.ts]
 ---
 
 # 추천 장소의 '지도에서 보기'와 좌표 폴백
+
+간사이 맛집 목록의 여러 장소를 한 번에 보는 기능은 패키지에 이미 있는 좌표를 검색 결과 핀으로 전달한다. 목록에서 명시적으로 열 때만 동작하며, 아래의 단일 장소 지도 이동과 같은 Google 지도 컴포넌트를 사용한다. [맛집 목록의 지도 보기](kansai-gourmet-package.md#2026-12-07-맛집-목록의-지도-보기).
 
 ## 증상과 실제 원인
 Google Places GetPlace 일일 한도가 소진돼 여행 홈 추천 장소의 상세가 `error` 인 상태에서 `지도에서 보기`를 눌러도, 지도 탐색 탭으로만 이동하고 **중심 이동·마커 강조·선택 카드가 모두 일어나지 않았다**.

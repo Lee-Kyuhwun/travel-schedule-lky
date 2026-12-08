@@ -15,7 +15,7 @@
 // React 훅 import (useMemo = 계산 캐싱, useSyncExternalStore = 외부 저장소 구독)
 import { useMemo, useSyncExternalStore } from 'react'
 // logic.ts의 함수/타입 import (type = 타입 전용)
-import { catOf, catOfTypes, placeDisplayName, cuisineLabelOf, cuisineOf, distance, isOpenNow, type Bounds, type Cat, type LatLng, type OpenPeriod, type PlaceInfo, type View } from './logic'
+import { catOf, catOfTypes, placeDisplayName, cuisineLabelOf, cuisineOf, distance, isOpenNow, nearTrip, type Bounds, type Cat, type LatLng, type OpenPeriod, type PlaceInfo, type View } from './logic'
 import { noteDbServed, noteDeduped, usageQuotaDead, withGoogleUsage } from './googleUsage'
 import { sharedRequest, type CacheEntry } from './lib/requestCache'
 import { loadPlaceCoords, rememberPlaceCoords } from './lib/placeCoordCache'
@@ -206,7 +206,11 @@ const infos = (places: google.maps.places.Place[]) => {
 // 런타임 검색 캐시: 같은 검색어·같은 지도 영역은 60초 동안 재사용한다. localStorage에 저장하지 않는다.
 const searchCache = new Map<string, CacheEntry<PlaceInfo[]>>()
 // searchText: 키워드 검색 (async = CompletableFuture 반환, 지도 범위에 가중치)
-export async function searchText(q: string, view: View): Promise<PlaceInfo[]> {
+/**
+ * near: 여행 도시 중심 좌표들. 주면 Google 결과 중 어느 도시에서도 TRIP_RADIUS_M 밖인 곳(예: 교토 여행에서
+ * '철학자의 길' → 독일 하이델베르크)을 뺀다. 없으면(도시 미정·전 세계 검색) 거르지 않는다.
+ */
+export async function searchText(q: string, view: View, near?: readonly LatLng[]): Promise<PlaceInfo[]> {
   // 첨부 간사이 패키지(역·명소)에서 이름이 맞는 곳을 먼저 보여준다 (사용자 결정 2026-12-08, Google 0회).
   const kansai = await loadKansaiPlaces()
   // 내장 좌표가 30일을 넘은 후보는 Google 검색이 저장해 둔 30일 좌표 캐시(L1→L2)에서 새 좌표를 찾는다.
@@ -220,7 +224,9 @@ export async function searchText(q: string, view: View): Promise<PlaceInfo[]> {
   if (fresh.length) remember(fresh)
   const local = found.map(p => { const hit = cache.get(p.id); return typeof hit === 'object' ? hit : p })
   // 첨부 데이터에 있으면 그것만 보여준다. 없을 때만 Google 로 찾는다(간사이 밖 숙소·지명 등).
-  return local.length ? local : searchGoogleText(q, view)
+  if (local.length) return local
+  const list = await searchGoogleText(q, view)
+  return nearTrip(list, near)
 }
 async function searchGoogleText(q: string, view: View): Promise<PlaceInfo[]> {
   // 빈 검색어·1글자는 Google 이 400을 주거나 결과 품질이 낮아 요청하지 않는다 (최소 2자).

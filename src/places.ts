@@ -19,7 +19,8 @@ import { catOf, catOfTypes, placeDisplayName, cuisineLabelOf, cuisineOf, distanc
 import { noteDbServed, noteDeduped, usageQuotaDead, withGoogleUsage } from './googleUsage'
 import { sharedRequest, type CacheEntry } from './lib/requestCache'
 import { loadPlaceCoords, rememberPlaceCoords } from './lib/placeCoordCache'
-import { hydrateSeeds, type PlaceSeed } from './lib/placeHydration'
+import { hydrateSeeds, minimalPlaceInfo, type PlaceSeed } from './lib/placeHydration'
+import { getSupabase } from './lib/supabase/client'
 import { coordFresh, loadKansaiPlaces, matchKansaiPlaces, searchKansaiPlaces } from './kansaiPlaces'
 import type { PlaceCoord } from './lib/placeCoord'
 export type { PlaceSeed } from './lib/placeHydration'
@@ -213,7 +214,10 @@ export async function searchText(q: string, view: View): Promise<PlaceInfo[]> {
   const now = Date.now()
   const expired = matchKansaiPlaces(kansai, q).filter(x => !coordFresh(x, now)).slice(0, 20).map(x => x.p)
   const refreshed = expired.length ? await loadPlaceCoords(expired, now).catch(() => new Map<string, PlaceCoord>()) : new Map<string, PlaceCoord>()
-  const found = searchKansaiPlaces(kansai, q, 8, now, id => refreshed.get(id))
+  // PINLOG DB 카탈로그(discovery_places, OSM 기반·만료 없음)도 이름으로 찾는다. 로그인하지 않았거나 실패하면 빈 결과.
+  const [found0, catalog] = [searchKansaiPlaces(kansai, q, 8, now, id => refreshed.get(id)), await searchCatalogByName(q)]
+  const seen = new Set(found0.map(p => p.name))
+  const found = [...found0, ...catalog.filter(p => !seen.has(p.name))]
   // 이미 받은 실제 Google 정보는 덮어쓰지 않고 그 정보를 그대로 쓴다. 빈 캐시만 채운다.
   const fresh = found.filter(p => typeof cache.get(p.id) !== 'object')
   if (fresh.length) remember(fresh)
@@ -228,6 +232,38 @@ export async function searchText(q: string, view: View): Promise<PlaceInfo[]> {
   }
   const ids = new Set(local.map(p => p.id))
   return [...local, ...google.filter(p => !ids.has(p.id))]
+}
+const KIND_CAT: Record<string, Cat> = { food: 'restaurant', cafe: 'cafe', dessert: 'cafe', sight: 'sight', shopping: 'shopping' }
+const CITY_WORDS: Record<string, string> = { osaka: '오사카大阪osaka', kyoto: '교토京都kyoto', nara: '나라奈良nara' }
+const normName = (s: string) => s.normalize('NFKC').replace(/[\s·・()\-]/g, '').toLowerCase()
+/**
+ * PINLOG 저장 장소(discovery_places) 이름 검색. 가장 긴 단어로 DB에서 최대 40곳을 받고,
+ * 나머지 단어는 이름·도시·지역에 모두 있어야 남긴다. ID 는 '이 지역 찾기'와 같은 `pinlog-<key>`.
+ */
+async function searchCatalogByName(q: string): Promise<PlaceInfo[]> {
+  const words = q.split(/\s+/).map(w => w.replace(/[,()%*_\\]/g, '')).filter(w => w.length >= 2)
+  const longest = [...words].sort((a, b) => b.length - a.length)[0]
+  if (!longest) return []
+  try {
+    const db = getSupabase()
+    // discovery_places 는 로그인 사용자만 읽는다(RLS). 세션 확인은 로컬 저장소만 봐서 네트워크 요청이 없다.
+    if (!(await db.auth.getSession()).data.session) return []
+    const { data, error } = await db.from('discovery_places')
+      .select('place_key,city,kind,name_ko,name_ja,area,tag,lat,lng')
+      .or(`name_ko.ilike.%${longest}%,name_ja.ilike.%${longest}%`).limit(40)
+    if (error || !data) return []
+    const keys = words.map(normName)
+    return data.flatMap(row => {
+      const place = `${normName(row.name_ko)}|${normName(row.name_ja ?? '')}|${CITY_WORDS[row.city] ?? ''}|${normName(row.area)}`
+      if (!keys.every(k => place.includes(k))) return []
+      const cat = KIND_CAT[row.kind]
+      const info = minimalPlaceInfo({ id: 'pinlog-' + row.place_key.replace(/[^a-z0-9-]/gi, '-'), name: row.name_ko,
+        address: [row.area, row.tag].filter(Boolean).join(' · '), lat: row.lat, lng: row.lng, ...(cat ? { cat } : {}), country: 'JP', area: row.area })
+      return info ? [{ ...info, ...(row.name_ja ? { nativeName: row.name_ja } : {}) }] : []
+    }).slice(0, 8)
+  } catch {
+    return []
+  }
 }
 async function searchGoogleText(q: string, view: View): Promise<PlaceInfo[]> {
   // 빈 검색어·1글자는 Google 이 400을 주거나 결과 품질이 낮아 요청하지 않는다 (최소 2자).

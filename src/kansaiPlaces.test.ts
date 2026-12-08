@@ -36,6 +36,14 @@ test('완전 일치가 먼저 오고, 1글자·무관 검색은 빈 결과, 30�
   assert.deepEqual(searchKansaiPlaces(list, '오사카역', 8, Date.parse('2027-02-01T00:00:00Z')), [])
 })
 
+test('단어 순서가 달라도·도시 이름이 붙어도 찾는다 (교토 요도바시)', () => {
+  const hit = searchKansaiPlaces(list, '교토 요도바시', 8, AT)
+  assert.equal(hit[0]?.name, '요도바시 카메라 멀티미디어 교토')
+  assert.ok(!hit.some(p => p.name.includes('우메다')))
+  // 도시 이름만으로는 그 도시 전체를 돌려주지 않는다
+  assert.deepEqual(searchKansaiPlaces(list, '교토 오사카', 8, AT), [])
+})
+
 test('만료된 내장 좌표는 Google 검색이 갱신한 30일 좌표 캐시 값으로 다시 쓴다', () => {
   const later = Date.parse('2027-02-01T00:00:00Z')
   const station = list.find(x => x.ko === '오사카역')!

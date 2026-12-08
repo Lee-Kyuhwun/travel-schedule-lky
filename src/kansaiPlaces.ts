@@ -29,14 +29,25 @@ function catOfKansai(x: KansaiPlace): Cat | undefined {
   return 'sight'
 }
 
-/** 이름이 맞는 항목 (완전 일치 > 앞부분 일치 > 포함, 같으면 짧은 이름 먼저). 좌표 만료와 무관. */
+const CITY_WORDS: Record<string, string> = { osaka: '오사카大阪osaka', kyoto: '교토京都kyoto', nara: '나라奈良nara' }
+
+/**
+ * 이름이 맞는 항목 (완전 일치 > 앞부분 일치 > 포함 > 단어별 일치, 같으면 짧은 이름 먼저). 좌표 만료와 무관.
+ * 단어별 일치: "교토 요도바시"처럼 순서가 다르거나 도시·지역 이름이 붙어도, 모든 단어가 이름·도시·지역에 있고
+ * 그중 하나 이상이 이름에 있으면 찾는다.
+ */
 export function matchKansaiPlaces(list: readonly KansaiPlace[], q: string): KansaiPlace[] {
   const key = norm(q)
   if (key.length < 2) return []
+  const words = q.split(/\s+/).map(norm).filter(Boolean)
   const scored: [number, KansaiPlace][] = []
   for (const x of list) {
     const names = [norm(x.ko), norm(x.ja)]
-    const score = names.some(n => n === key) ? 3 : names.some(n => n.startsWith(key)) ? 2 : names.some(n => n.includes(key)) ? 1 : 0
+    let score = names.some(n => n === key) ? 4 : names.some(n => n.startsWith(key)) ? 3 : names.some(n => n.includes(key)) ? 2 : 0
+    if (!score && words.length > 1) {
+      const place = `${names.join('|')}|${CITY_WORDS[x.city] ?? ''}|${norm(x.area)}`
+      if (words.every(w => place.includes(w)) && words.some(w => w.length >= 2 && names.some(n => n.includes(w)))) score = 1
+    }
     if (score) scored.push([score, x])
   }
   return scored.sort((a, b) => b[0] - a[0] || a[1].ko.length - b[1].ko.length).map(([, x]) => x)

@@ -183,3 +183,11 @@ sources: [src/kansaiPlaces.ts, src/kansaiPlaces.json, scripts/import-kansai-plac
 - `ratingLabel`(`src/logic.ts`): Google 평점이 있으면 그대로, 없고 타베로그 점수가 있으면 `타베로그 ★ 4.03 · 리뷰 752개`(출처 표기). `hasRating`으로 '평점 없음' 회색 스타일 판단(Explore·LinkImport·Sheet·PlaceDetail).
 - 새로고침 뒤 일정 장소(스냅샷)는 점수가 없으므로 `seedPlaces`가 내장 데이터(`tabelogOf`)로 다시 붙인다.
 - 검증: 단위 테스트 2건, 로컬에서 하시모토야 검색 목록·상세, 새로고침 뒤 일정 장소 상세 모두 `타베로그 ★ 4.03 · 리뷰 752개` 확인. Google 평점 정렬(`sortResults`)에는 타베로그 점수를 쓰지 않는다.
+
+## 마커를 누르면 그 마커로 지도 이동 (2026-12-08)
+- 이전에는 선택한 위치가 화면 밖일 때만 `panTo` 했고, 그 밖에는 카드가 잘리지 않을 만큼만 `popupShift` 로 밀었다. 그래서 마커가 화면 구석에 남았고, 지도는 엉뚱한 곳으로 조금씩 움직였다.
+- 변경 후: 선택이 바뀌면 항상 그 마커로 `panTo` 한다.
+  - Google 지도: `src/GoogleMap.tsx`
+  - Leaflet 대체 지도: `src/FallbackMap.tsx`(이전에는 이동이 없었다)
+- 카드 맞춤(`popupShift`)은 지도가 멈춘 뒤(`idle`)에 한 번 더 실행되므로 그대로 둔다.
+- MAP LOCK 보호 파일이다. 사용자 요청으로 수정했고 `npm run map:lock` 으로 지문을 갱신했다.

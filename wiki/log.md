@@ -1217,3 +1217,7 @@ append-only. 항상 맨 아래에 추가한다. 형식은 [SCHEMA](SCHEMA.md#log
 - `src/OptimizeDialog.tsx`: 세 모드를 모두 계산해 버튼에 거리·시간, 같으면 안내. `.opt-mode.on small` 명도 대비 수정 → [동선 최적화](concepts/itinerary-optimization.md)
 - 첨부 맛집 "평점 없음" 원인(검색 데이터에 타베로그 점수 없음) 수정: `src/kansaiPlaces.json`·`scripts/import-kansai-places.mjs`·`ratingLabel`·`seedPlaces` → [지도 장소 카드·검색](features/map-place-card-and-search.md)
 - 검증: `npm run check` 통과 327·실패 2(기존), axe 390·1280 0건, 로컬 브라우저 확인.
+
+## [2026-12-08] ingest | 마커를 누르면 그 마커 위치로 지도 이동
+- 파일: `src/GoogleMap.tsx`(항상 `panTo`), `src/FallbackMap.tsx`(선택 시 `panTo` 추가), `scripts/map-lock.json`
+- 기존 실패 E2E 2건(이번 변경을 빼도 실패): `map-saved-nearby`(.map-peek color-contrast), `db-first-getplace`:193

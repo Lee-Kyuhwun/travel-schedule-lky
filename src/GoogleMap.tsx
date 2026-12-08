@@ -277,8 +277,8 @@ function MapCanvas(props: MapProps) {
     const p = pins.find(p => p.id === selectedId) ?? results.find(r => r.id === selectedResultId)
     // 지도 객체
     const m = map.current
-    // 선택 위치가 화면 밖이면 부드럽게 이동
-    if (p && m && !m.getBounds()?.contains(p)) m.panTo(p)
+    // 누른 마커(선택 위치)를 지도 가운데로 부드럽게 옮긴다(사용자 요청 2026-12-08). 카드는 그 위에 뜬다.
+    if (p && m) m.panTo(p)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedId, selectedResultId])
 

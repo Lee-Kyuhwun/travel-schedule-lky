@@ -67,6 +67,12 @@ export default function FallbackMap(props: Props) {
     stays?.forEach(s => add([s.lat, s.lng], stayHtml(s.id === selectedStayId), `숙소 · ${s.name}`, s.id === selectedStayId ? 1100 : 600, onStay ? () => onStay(s.id) : undefined))
     pins.forEach(p => add([p.lat, p.lng], pinHtml(p, p.id === selectedId), `${p.day + 1}일차 ${p.n}. ${p.name}`, p.id === selectedId ? 1000 : 100, () => latest.current.onPin(p.id)))
   }, [pins, results, stays, selectedId, selectedResultId, selectedStayId])
+  // 누른 마커를 지도 가운데로 옮긴다(Google 지도와 같은 동작).
+  useEffect(() => {
+    const p = pins.find(p => p.id === selectedId) ?? results.find(r => r.id === selectedResultId)
+    if (p) map.current?.panTo([p.lat, p.lng])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedId, selectedResultId])
 
   // 여행·일차가 바뀌면(fitKey) 일정 핀·숙소(없으면 검색 결과)에 맞춘다. Google 지도와 같은 단일 줌 15·최대 16.
   useEffect(() => {

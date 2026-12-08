@@ -1258,3 +1258,11 @@ append-only. 항상 맨 아래에 추가한다. 형식은 [SCHEMA](SCHEMA.md#log
 - `GourmetTabs` 지도에서 보기(`GourmetMap` 재사용) → [맛집 패키지](features/kansai-gourmet-package.md)
 - 결과: check 331 통과, kansai-gourmet·gourmet-list E2E 8건 통과
 - 기존 실패(변경 전에도 실패): award-filters, broadcast-food
+
+## [2026-12-09] ingest | 추천 API 리전 이전 후 운영 재측정
+- bf838b9 배포 후 `x-vercel-id: icn1::icn1` 확인
+- `/api/v1/discovery` 측정
+  - 오사카: 5.9~7.8s → 1.2~1.3s (콜드 스타트 첫 호출 2.8s)
+  - 교토: 4.2~6.1s → 0.96~1.2s
+- 남은 시간은 evidence·places 조회가 대부분이다 (`Server-Timing`).
+- 기록: `docs/PORTFOLIO_DECISIONS.md` §5

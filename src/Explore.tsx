@@ -14,7 +14,7 @@
 // 평점·리뷰는 Google 이 준 값만 표시하고, 없는 값은 만들지 않는다.
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import {
-  addDays, catOf, cityTravelResults, ratingLabel, sortResults, uid,
+  addDays, catOf, cityTravelResults, hasRating, ratingLabel, sortResults, uid,
   type AppState, type Cat, type PlaceInfo,
 } from './logic'
 import { entryName, remember, searchNearby, searchPopular, searchText, usePlaces, infoOf, placeQuotaDead, retry, searchErrorMessage, type Entry, PLACE_QUOTA_MESSAGE } from './places'
@@ -498,7 +498,7 @@ function CityPlace({ place: p, trips, saved, onSave, onAdd, onOpen, entry }: {
         {p.name !== ko && <small className="pd-native">{p.name}</small>}
         {p.cuisineLabel && <small className="pcard-cuisine">{p.cuisineLabel}</small>}
         <small>{catOf(p.cat)?.label ?? '장소'} · {p.address}</small>
-        <small className={'rating' + (p.rating == null ? ' none' : '')}>{ratingLabel(p)}</small>
+        <small className={'rating' + (hasRating(p) ? '' : ' none')}>{ratingLabel(p)}</small>
         {p.openNow !== undefined && <small className={'popen ' + (p.openNow ? 'on' : 'off')}>{p.openNow ? '영업 중' : '영업 종료'}</small>}
       </button>
       {entry === 'error' && (placeQuotaDead()

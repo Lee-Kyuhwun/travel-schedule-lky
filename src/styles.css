@@ -1083,6 +1083,10 @@ input, select, textarea { background: var(--color-bg); border-color: var(--line-
 .opt-mode.on { border-color: var(--accent); background: var(--accent-ghost); }
 .opt-mode b { font-size: var(--fs-sm); }
 .opt-mode small { font-size: var(--fs-xs); line-height: 1.35; }
+/* 버튼마다 그 기준의 계산 결과. 선택된 카드의 설명은 연한 배경 위 명도 대비를 위해 본문색 (axe color-contrast). */
+.opt-mode.on small { color: var(--text); }
+.opt-mode-result { color: var(--accent-deep); font-size: var(--fs-xs); font-style: normal; font-weight: 700; }
+.opt-same { padding: var(--s-2) var(--s-3); border-radius: var(--r-md); background: var(--inset); color: var(--text); font-size: var(--fs-xs); }
 .opt-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-2); }
 .opt-check { display: flex; align-items: center; gap: var(--s-2); grid-column: 1 / -1; min-height: 40px; font-size: var(--fs-xs); color: var(--muted); }
 .opt-check span { min-width: 0; overflow-wrap: anywhere; }

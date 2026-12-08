@@ -52,7 +52,10 @@ if (gourmetDir) {
   for (const x of read(gourmetDir, 'kansai_restaurants_all.json').restaurants) {
     if (!num(x.lat) || !num(x.lng)) continue
     const ok = add({ id: `gourmet_${x.id}`, p: `pinlog-kansai-gourmet-${x.id}`, ko: x.nameKr?.trim(), ja: x.nameJp?.trim(), city: x.city,
-      area: x.area ?? '', c: '음식점', sc: x.category ?? '', lat: x.lat, lng: x.lng }, /^[a-z0-9-]{3,80}$/.test(x.id))
+      area: x.area ?? '', c: '음식점', sc: x.category ?? '', lat: x.lat, lng: x.lng,
+      // 타베로그 점수·리뷰 수·매장 URL (첨부 자료 값, Google 평점 아님) → 검색 결과·상세에 '타베로그 ★' 로 표시
+      ...(num(x.tabelogScore) ? { ts: x.tabelogScore } : {}), ...(num(x.tabelogReviews) ? { tr: x.tabelogReviews } : {}),
+      ...(/^https:\/\/tabelog\.com\//.test(x.tabelogUrl ?? '') ? { tu: x.tabelogUrl } : {}) }, /^[a-z0-9-]{3,80}$/.test(x.id))
     if (ok) counts.gourmet++
   }
 }

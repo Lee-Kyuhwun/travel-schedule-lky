@@ -109,6 +109,8 @@ export type PlaceInfo = {
   id: string; name: string; address: string; lat: number; lng: number
   // cat/rating/ratingCount는 "?" 선택 필드 = null 가능
   cat?: Cat; rating?: number; ratingCount?: number
+  // 첨부 간사이 맛집 자료의 타베로그 점수·리뷰 수 (Google 평점이 아니므로 따로 둔다). 없으면 생략.
+  tabelogScore?: number; tabelogReviews?: number
   // cuisine: 음식점·카페·술집·빵집일 때만 채우는 세부 음식 종류 (아이콘 선택에 쓴다)
   cuisine?: Cuisine
   /** Google types·이름에서 확인된 음식 종류의 한국어 표시. 확인 불가면 넣지 않는다. */
@@ -372,11 +374,15 @@ export function cityTravelResults(list: PlaceInfo[]): PlaceInfo[] {
     return true
   })
 }
-/** 항상 출처(Google)를 표기. */
-// ratingLabel: 평점 표시 문자열 ("평점 없음" 또는 "Google ★ 4.5 · 평가 N개")
+/** 항상 출처(Google·타베로그)를 표기. Google 평점이 없고 첨부 자료의 타베로그 점수가 있으면 그것을 쓴다. */
+// ratingLabel: 평점 표시 문자열 ("평점 없음" / "Google ★ 4.5 · 평가 N개" / "타베로그 ★ 3.85 · 리뷰 N개")
 export const ratingLabel = (p: PlaceInfo) =>
   // == null 은 null/undefined 모두 검사, 삼항연산자 사용, toLocaleString = 천단위 콤마
-  p.rating == null ? '평점 없음' : `Google ★ ${p.rating.toFixed(1)} · 평가 ${(p.ratingCount ?? 0).toLocaleString('ko-KR')}개`
+  p.rating != null ? `Google ★ ${p.rating.toFixed(1)} · 평가 ${(p.ratingCount ?? 0).toLocaleString('ko-KR')}개`
+    : p.tabelogScore != null ? `타베로그 ★ ${p.tabelogScore.toFixed(2)}${p.tabelogReviews != null ? ` · 리뷰 ${p.tabelogReviews.toLocaleString('ko-KR')}개` : ''}`
+      : '평점 없음'
+/** 표시할 평점(Google 또는 타베로그)이 있는지. '평점 없음' 회색 스타일 판단용. */
+export const hasRating = (p: PlaceInfo) => p.rating != null || p.tabelogScore != null
 /** 장소의 일본어 이름·지역. 구글 상세에서 확인했을 때만 채워진다. */
 export type NativeName = { name?: string; area?: string }
 /**

@@ -10,7 +10,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import type { ParsedMapsLink } from './lib/mapsLink'
-import { catOf, fmtDay, fmtDist, distance, ratingLabel, type PlaceInfo, type Trip } from './logic'
+import { catOf, fmtDay, fmtDist, distance, hasRating, ratingLabel, type PlaceInfo, type Trip } from './logic'
 import { resolveMapsLink } from './mapsLinkClient'
 import { PlaceDetail } from './PlaceDetail'
 
@@ -181,7 +181,7 @@ export function LinkImport({ trip, day, search, add, initialUrl, onInitialConsum
                 <button type="button" className="pick-row" onClick={() => pick(p, ui.hint)}>
                   <b>{p.name}</b>
                   <small>{candidateLine(p, ui.hint?.lat != null && ui.hint.lng != null ? { lat: ui.hint.lat, lng: ui.hint.lng } : ui.hint?.center)}</small>
-                  <small className={'rating' + (p.rating == null ? ' none' : '')}>{ratingLabel(p)}</small>
+                  <small className={'rating' + (hasRating(p) ? '' : ' none')}>{ratingLabel(p)}</small>
                 </button>
               </li>
             ))}

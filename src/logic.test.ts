@@ -520,3 +520,10 @@ test('evenOut: 뭉친 점을 순위로 그림 전체에 펼치되 좌우·상하
   assert.deepEqual(out.map(p => Math.round(p[0])), [16, 112, 208, 304])
   assert.deepEqual(out.map(p => Math.round(p[1])), [16, 62, 108, 154])
 })
+
+test('ratingLabel: Google 평점이 없으면 첨부 타베로그 점수를 출처와 함께 쓴다', () => {
+  const base = { id: 'x', name: 'x', address: '', lat: 0, lng: 0, source: 'google' as const }
+  assert.equal(ratingLabel({ ...base, tabelogScore: 4.03, tabelogReviews: 752 }), '타베로그 ★ 4.03 · 리뷰 752개')
+  assert.equal(ratingLabel({ ...base, rating: 4.5, ratingCount: 10, tabelogScore: 3.5 }), 'Google ★ 4.5 · 평가 10개')
+  assert.equal(ratingLabel(base), '평점 없음')
+})

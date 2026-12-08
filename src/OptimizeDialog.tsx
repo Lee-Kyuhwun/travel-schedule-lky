@@ -118,26 +118,31 @@ export function Optimizer({ day, date, items, coord, info, nameOf, lodging, onCl
   // 렌더 중 상태 조정(React 공식 패턴)으로 직전 순서를 기억한다 — ref 를 렌더 중에 바꾸지 않는다.
   const [replay, setReplay] = useState(0)
 
-  const result = useMemo(() => {
+  // 세 기준을 모두 계산해 버튼마다 결과(거리·시간)를 보여 준다. 직선거리 추정에서는 가까운 순서가 곧 빠른 순서라
+  // 세 결과가 같은 일정이 많아 "버튼이 동작하지 않는다"로 보였다 → 같으면 같다고 알린다. 계산은 순수 함수·ms 단위.
+  const byMode = useMemo(() => {
     if (placeCount < 2) return null
     const start = fromLodging && lodging ? { lat: lodging.lat, lng: lodging.lng } : null
     const end = returnLodging && lodging ? { lat: lodging.lat, lng: lodging.lng } : null
-    return optimizeItinerary({
+    return MODES.map(m => optimizeItinerary({
       items,
       coord,
       info,
       name: nameOf,
       lockedIds: [...fixed],
       settings: {
-        mode,
+        mode: m.id,
         transport,
         route: returnLodging && fromLodging ? 'roundTrip' : 'open',
         ...(start ? { start } : {}),
         ...(end ? { end } : {}),
         seed: 20261128,
       },
-    })
-  }, [items, coord, info, nameOf, fixed, mode, transport, fromLodging, returnLodging, lodging, placeCount])
+    }))
+  }, [items, coord, info, nameOf, fixed, transport, fromLodging, returnLodging, lodging, placeCount])
+  const result = byMode?.[MODES.findIndex(m => m.id === mode)] ?? null
+  const keyOf = (r: NonNullable<typeof result>) => r.steps.map(s => s.itemId).join('|')
+  const allSame = !!byMode && byMode.every(r => keyOf(r) === keyOf(byMode[0]))
 
   const ids = result?.steps.map(s => s.itemId) ?? []
   const orderKey = ids.join('|')
@@ -177,12 +182,17 @@ export function Optimizer({ day, date, items, coord, info, nameOf, lodging, onCl
         <div className="opt-body">
           <div className="opt-settings">
             <div className="opt-modes" role="group" aria-label="최적화 모드">
-              {MODES.map(m => (
-                <button key={m.id} type="button" className={'opt-mode' + (mode === m.id ? ' on' : '')} aria-pressed={mode === m.id} onClick={() => setMode(m.id)}>
-                  <b>{m.label}</b><small>{m.desc}</small>
-                </button>
-              ))}
+              {MODES.map((m, i) => {
+                const r = byMode?.[i]
+                return (
+                  <button key={m.id} type="button" className={'opt-mode' + (mode === m.id ? ' on' : '')} aria-pressed={mode === m.id} onClick={() => setMode(m.id)}>
+                    <b>{m.label}</b><small>{m.desc}</small>
+                    {r && <em className="opt-mode-result">{fmtDist(r.after.distanceMeters)} · {duration(r.after.travelMinutes)}</em>}
+                  </button>
+                )
+              })}
             </div>
+            {allSame && <p className="opt-same" role="status">이 일정은 세 기준의 최적 순서가 같아요. 가까운 순서가 곧 빠른 순서라서예요. 이동 수단이나 숙소 출발·고정을 바꾸면 달라질 수 있어요.</p>}
             <p className="hint">체류·대기·식사·영업시간은 계산하지 않고, 장소 순서만 바꿉니다.</p>
 
             <div className="opt-grid">

@@ -12,7 +12,7 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react'
 // import: ./logic 모듈에서 유틸 함수와 타입(=DTO/interface)을 가져옴 (Java의 import static + 클래스)
 import {
-  addDays, CATS, catOf, fmtDay, placeUrl, ratingLabel, saveToVault, stayDayIndexes, tabelogLink, uid,
+  addDays, CATS, catOf, fmtDay, placeUrl, hasRating, ratingLabel, saveToVault, stayDayIndexes, tabelogLink, uid,
   type AppState, type Cat, type Collection, type Flight, type Item, type PlaceInfo, type PlaceRef, type ShopItem, type Stay, type Trip,
 } from './logic'
 // import: 장소 캐시 모듈의 조회 함수와 Entry 타입
@@ -363,7 +363,7 @@ function PlaceResultCard({ c, id, selected, onSelect, inVault, picking, picked, 
         {!p && saved && <small>{catOf(saved.cat)?.label ?? '저장한 장소'}{saved.address ? ` · ${saved.address}` : ''}</small>}
         {/* 평점 라벨 (평점이 없으면 'none' 클래스) */}
         {/* 저장 데이터만으로 만든 카드(minimal)는 Google 평점을 조회하지 않았으므로 '평점 없음'을 쓰지 않는다 */}
-        {p && !(p.minimal && p.rating == null) && <small className={'rating' + (p.rating == null ? ' none' : '')}>{ratingLabel(p)}</small>}
+        {p && !(p.minimal && !hasRating(p)) && <small className={'rating' + (hasRating(p) ? '' : ' none')}>{ratingLabel(p)}</small>}
         {/* 현재 영업 여부 (검색 시점의 Google 값) */}
         {p?.openNow !== undefined && <small className={'popen ' + (p.openNow ? 'on' : 'off')}>{p.openNow ? '영업 중' : '영업 종료'}</small>}
         {/* Gemini 후기 요약: 목록에서도 무엇을 하는 집인지 보여준다 (한국어만) */}
@@ -1017,7 +1017,7 @@ function StayForm({ c, editId }: { c: Ctx; editId?: string }) {
                 {/* 클릭하면 해당 숙소 선택, 선택된 것은 'on' 클래스 */}
                 <button type="button" className={'pick-row' + (p.id === placeId ? ' on' : '')} aria-pressed={p.id === placeId} onClick={() => setPlaceId(p.id)}>
                   {/* 이름·주소·평점 표시 */}
-                  <b>{p.name}</b><small>{p.address}</small><small className={'rating' + (p.rating == null ? ' none' : '')}>{ratingLabel(p)}</small>
+                  <b>{p.name}</b><small>{p.address}</small><small className={'rating' + (hasRating(p) ? '' : ' none')}>{ratingLabel(p)}</small>
                 </button>
               </li>
             ))}

@@ -175,3 +175,11 @@ sources: [src/kansaiPlaces.ts, src/kansaiPlaces.json, scripts/import-kansai-plac
 - 30일이 지난 Google 좌표 항목(명소·거점)은 `이 지역 찾기`에 나오지 않는다(이름 검색은 좌표 캐시 갱신 시 나옴).
 - `이 지역 찾기` 버튼: 마커 카드가 열려 있어도 지도를 움직이면 보인다(`!detail` 대신 `!full`). 대체 지도는 빈 곳을 눌러 카드를 닫을 수 없어 버튼이 계속 숨었다.
 - 검증: `npm run check` 실패 2(기존)만, 단위 테스트 `kansaiInView` 추가, E2E `map-auth-failure`·`map-saved-nearby`(desktop) 새 동작으로 고쳐 통과, `map-google` 통과. 로컬 Google 지도에서 오사카 `이 지역 맛집 찾기`·`라멘` 검색이 첨부 데이터만 보여 주는 것 확인. 운영 대체 지도·모바일 프로젝트 E2E는 미검증.
+
+## 2026-12-08 첨부 맛집 타베로그 점수 표시
+
+- 증상: 첨부 맛집(`pinlog-kansai-gourmet-*`) 검색 결과·상세가 "평점 없음". 원인: `src/kansaiPlaces.json` 맛집 행에 타베로그 점수가 없고 `ratingLabel`은 Google 평점만 봤다.
+- `src/kansaiPlaces.json` 맛집 541곳에 `ts`(타베로그 점수)·`tr`(리뷰 수)·`tu`(매장 URL)를 같은 원본(`src/kansaiGourmet.json`)에서 붙였고, `scripts/import-kansai-places.mjs`도 같은 값을 만든다. `PlaceInfo.tabelogScore/tabelogReviews` 추가.
+- `ratingLabel`(`src/logic.ts`): Google 평점이 있으면 그대로, 없고 타베로그 점수가 있으면 `타베로그 ★ 4.03 · 리뷰 752개`(출처 표기). `hasRating`으로 '평점 없음' 회색 스타일 판단(Explore·LinkImport·Sheet·PlaceDetail).
+- 새로고침 뒤 일정 장소(스냅샷)는 점수가 없으므로 `seedPlaces`가 내장 데이터(`tabelogOf`)로 다시 붙인다.
+- 검증: 단위 테스트 2건, 로컬에서 하시모토야 검색 목록·상세, 새로고침 뒤 일정 장소 상세 모두 `타베로그 ★ 4.03 · 리뷰 752개` 확인. Google 평점 정렬(`sortResults`)에는 타베로그 점수를 쓰지 않는다.

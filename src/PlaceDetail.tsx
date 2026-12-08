@@ -12,7 +12,7 @@
 // 지도 카드·보관함·여행 탐색에서 같은 모양을 쓰도록 한 곳에 모았다.
 // 사진은 Google Places 사진 URL 을 그대로 쓰고(저장하지 않음), 출처(작성자)를 사진마다 표기한다.
 import { useEffect, useRef, useState } from 'react'
-import { catOf, placeUrl, poiCuisineOf, ratingLabel, tabelogLink, type PlaceInfo } from './logic'
+import { catOf, placeUrl, poiCuisineOf, hasRating, ratingLabel, tabelogLink, type PlaceInfo } from './logic'
 import { I, Icon, iconOf } from './Cover'
 import { MoreButton, SectionTitle } from './ui'
 import { findKansaiPhoto, loadKansaiPhotos, photoCredit, type KansaiPhoto } from './kansaiPhotos'
@@ -246,7 +246,7 @@ export function PlaceDetail({ place: p, alias, kansaiPhotoPath, saved, onToggleS
           <span className="pd-rating">
             {p.rating != null
               ? <small className="rating"><span className="pd-star" aria-hidden="true">★</span> {p.rating.toFixed(1)} <span className="pd-count">({(p.ratingCount ?? 0).toLocaleString('ko-KR')}) · Google</span></small>
-              : <small className="rating none">{ratingLabel(p)}</small>}
+              : <small className={'rating' + (hasRating(p) ? '' : ' none')}>{ratingLabel(p)}</small>}
             <small className="pd-meta">{[p.cuisineLabel ?? cat, p.area].filter(Boolean).join(' · ')}</small>
             {priceLabel && <small className="pd-price">{priceLabel}</small>}
           </span>

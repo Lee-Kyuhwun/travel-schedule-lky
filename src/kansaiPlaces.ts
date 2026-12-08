@@ -11,6 +11,8 @@ export type KansaiPlace = {
   id: string; p: string; ko: string; ja: string; city: string; area: string
   /** d: Google 좌표 확인일. 맛집(타베로그·OSM 좌표)처럼 Google 좌표가 아니면 없다(만료 없음). */
   c: string; sc: string; lat: number; lng: number; d?: string
+  /** 맛집만: 타베로그 점수·리뷰 수·매장 URL (첨부 자료 값). */
+  ts?: number; tr?: number; tu?: string
 }
 
 /** Google Maps Platform Service Specific Terms: Places 위도·경도는 최대 30일 캐시. */
@@ -84,7 +86,14 @@ function infoOf(x: KansaiPlace, c: Coord): PlaceInfo {
     id: x.p, name: x.ko, address: [x.area, x.sc].filter(Boolean).join(' · '), lat: c.lat, lng: c.lng,
     ...(cat ? { cat } : {}), source: 'google', country: 'JP', area: x.area, nativeName: x.ja, minimal: true,
     ...(food ? poiCuisineOf({ name: x.ko + ' ' + x.sc, native: x.ja }) : {}),
+    ...(x.ts != null ? { tabelogScore: x.ts } : {}), ...(x.tr != null ? { tabelogReviews: x.tr } : {}), ...(x.tu ? { tabelogUrl: x.tu } : {}),
   }
+}
+
+/** 저장된 일정 장소(새로고침 뒤 스냅샷)에도 타베로그 점수 등을 다시 붙이기 위한 조회. */
+export function tabelogOf(list: readonly KansaiPlace[], placeId: string): Pick<PlaceInfo, 'tabelogScore' | 'tabelogReviews' | 'tabelogUrl'> | null {
+  const x = list.find(r => r.p === placeId)
+  return x?.ts != null ? { tabelogScore: x.ts, ...(x.tr != null ? { tabelogReviews: x.tr } : {}), ...(x.tu ? { tabelogUrl: x.tu } : {}) } : null
 }
 
 type Box = { north: number; south: number; east: number; west: number }

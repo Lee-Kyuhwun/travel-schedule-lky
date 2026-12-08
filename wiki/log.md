@@ -1212,3 +1212,8 @@ append-only. 항상 맨 아래에 추가한다. 형식은 [SCHEMA](SCHEMA.md#log
 - `src/logic.ts` `evenOut`(순위 펼치기)·`spreadPoints`(겹침 밀어내기)를 `src/OptimizeDialog.tsx` `RouteMotion`에 적용. 그림 높이 170.
 - 검증: `npm run check` 통과 325·실패 2(기존), 390·1280px 스크린샷 확인. → [동선 최적화](concepts/itinerary-optimization.md)
 - 후속: `.opt-preview` 세로 flex 로 경로 목록·안내 겹침 수정 (`src/styles.css`).
+
+## [2026-12-08] ingest | 최적화 모드별 결과 표시, 첨부 맛집 타베로그 점수 표시
+- `src/OptimizeDialog.tsx`: 세 모드를 모두 계산해 버튼에 거리·시간, 같으면 안내. `.opt-mode.on small` 명도 대비 수정 → [동선 최적화](concepts/itinerary-optimization.md)
+- 첨부 맛집 "평점 없음" 원인(검색 데이터에 타베로그 점수 없음) 수정: `src/kansaiPlaces.json`·`scripts/import-kansai-places.mjs`·`ratingLabel`·`seedPlaces` → [지도 장소 카드·검색](features/map-place-card-and-search.md)
+- 검증: `npm run check` 통과 327·실패 2(기존), axe 390·1280 0건, 로컬 브라우저 확인.

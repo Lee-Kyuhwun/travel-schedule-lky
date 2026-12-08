@@ -20,7 +20,7 @@ import { noteDbServed, noteDeduped, usageQuotaDead, withGoogleUsage } from './go
 import { sharedRequest, type CacheEntry } from './lib/requestCache'
 import { loadPlaceCoords, rememberPlaceCoords } from './lib/placeCoordCache'
 import { hydrateSeeds, type PlaceSeed } from './lib/placeHydration'
-import { coordFresh, loadKansaiPlaces, matchKansaiPlaces, searchKansaiPlaces } from './kansaiPlaces'
+import { coordFresh, loadKansaiPlaces, matchKansaiPlaces, searchKansaiPlaces, tabelogOf } from './kansaiPlaces'
 import type { PlaceCoord } from './lib/placeCoord'
 export type { PlaceSeed } from './lib/placeHydration'
 import { dedupeKey, isQuotaLike, quotaBlockUntil, SEARCH_CACHE_MS, SEARCH_MIN_CHARS } from './usageLimits'
@@ -497,6 +497,16 @@ export function seedPlaces(seeds: readonly PlaceSeed[]): void {
     failedIds.delete(p.id)
     served++
   }
+  // 첨부 맛집이면 스냅샷에 없는 타베로그 점수를 내장 데이터에서 다시 붙인다(새로고침 뒤 '평점 없음' 방지).
+  const gourmet = found.filter(p => p.id.startsWith('pinlog-kansai-gourmet-')).map(p => p.id)
+  if (gourmet.length) void loadKansaiPlaces().then(list => {
+    let hit = false
+    for (const id of gourmet) {
+      const p = cache.get(id), t = tabelogOf(list, id)
+      if (t && typeof p === 'object' && p.tabelogScore == null) { cache.set(id, { ...p, ...t }); hit = true }
+    }
+    if (hit) bump()
+  })
   if (!served) return
   // 예전 구조라면 GetPlace 가 필요했을 장소를 DB·자체 데이터로 채운 횟수 (모니터링용).
   noteDbServed(served)

@@ -80,3 +80,12 @@ test('이 지역 찾기: 지도 영역 안 같은 카테고리의 첨부 데이�
   const ramen = kansaiInView(list, 'restaurant', { north: 35.1, south: 34.5, east: 136, west: 135.3 }, AT, 2000).find(p => p.address.includes('라멘'))
   assert.equal(ramen?.cuisine, 'ramen')
 })
+
+test('맛집은 타베로그 점수·리뷰 수·매장 URL 을 결과에 싣는다 (평점 없음 방지)', () => {
+  const [p] = searchKansaiPlaces(list, '하시모토야', 1, AT)
+  assert.equal(p.tabelogScore, 4.03)
+  assert.equal(p.tabelogReviews, 752)
+  assert.match(p.tabelogUrl ?? '', /^https:\/\/tabelog\.com\//)
+  assert.equal(list.filter(x => x.p.startsWith('pinlog-kansai-gourmet-') && x.ts == null).length, 0)
+  assert.ok(list.every(x => x.p.startsWith('pinlog-kansai-gourmet-') || x.ts == null))
+})

@@ -1189,3 +1189,8 @@ append-only. 항상 맨 아래에 추가한다. 형식은 [SCHEMA](SCHEMA.md#log
 - 증상: Google 한도 중 `교토 요도바시` 검색 실패. 내장 데이터에 `요도바시 카메라 멀티미디어 교토`가 있으나 검색어 전체를 붙여 비교해 못 찾았다.
 - `src/kansaiPlaces.ts` `matchKansaiPlaces`: 단어별 일치(도시·지역 포함). `src/places.ts` `searchCatalogByName`: 로그인 시 `discovery_places` 이름 검색을 Google 앞에 붙인다.
 - 검증: `npm run check` 통과 321·실패 2(기존 SQL 누락), `src/kansaiPlaces.test.ts`에 단어별 일치 테스트, 로컬 비로그인 `교토 요도바시` 1건 확인. 로그인 상태의 DB 카탈로그 검색은 로컬 DB가 비어 있어 미검증. → [지도 장소 카드·검색](features/map-place-card-and-search.md)
+
+## [2026-12-08] ingest | 첨부 맛집·탐닉 장소를 내장 검색에 추가
+- 증상: 첨부 맛집·탐닉 가게가 Google 한도 중 검색되지 않았다(사진·카드만 있고 검색 데이터에 없었다).
+- `scripts/import-kansai-places.mjs`가 명소·거점·맛집·탐닉 세 패키지를 받아 `src/kansaiPlaces.json` 1,409곳을 만든다. 맛집은 타베로그·OSM 좌표라 만료 없음(`d` 없음, `pinlog-kansai-gourmet-<id>`), 탐닉은 Google 좌표라 2027-01-03 만료. `src/kansaiPlaces.ts`: 음식 분류, `d` 없는 항목은 만료 없음, 단어별 점수를 이름 일치 수로 정렬.
+- 검증: `npm run check` 통과 322·실패 2(기존 SQL 누락), 로컬에서 `하시모토야` 검색(사진·타베로그 링크) → 일정 추가 → 새로고침 후 이름 유지. 새로고침 후 비로그인 지도 핀 위치는 미검증. → [지도 장소 카드·검색](features/map-place-card-and-search.md)

@@ -7,9 +7,13 @@ const list = JSON.parse(readFileSync(new URL('./kansaiPlaces.json', import.meta.
 // 검색 테스트는 데이터 확인일 기준 시각으로 고정한다 (실제 날짜와 무관하게 동작 검증).
 const AT = Date.parse('2026-12-09T00:00:00Z')
 
-test('내장 간사이 데이터: 732곳, ID 중복 없음, 좌표 유효, Google 평점·영어 이름 없음', () => {
-  assert.equal(list.length, 732)
+test('내장 간사이 데이터: 명소·거점·맛집·탐닉 1,409곳, ID·Place ID 중복 없음, 좌표 유효, Google 평점·영어 이름 없음', () => {
+  assert.equal(list.length, 1409)
   assert.equal(new Set(list.map(x => x.id)).size, list.length)
+  assert.equal(new Set(list.map(x => x.p)).size, list.length)
+  // 맛집은 타베로그·OSM 좌표라 만료일(d)이 없고, Google 좌표(명소·거점·탐닉)는 모두 확인일이 있다
+  assert.equal(list.filter(x => x.id.startsWith('gourmet_')).every(x => !x.d && x.p.startsWith('pinlog-')), true)
+  assert.equal(list.filter(x => !x.id.startsWith('gourmet_')).every(x => !!x.d), true)
   assert.ok(list.every(x => x.lat > 33 && x.lat < 36 && x.lng > 134 && x.lng < 137))
   assert.ok(list.every(x => !('r' in x) && !('n' in x) && !('en' in x)))
 })
@@ -38,10 +42,20 @@ test('완전 일치가 먼저 오고, 1글자·무관 검색은 빈 결과, 30�
 
 test('단어 순서가 달라도·도시 이름이 붙어도 찾는다 (교토 요도바시)', () => {
   const hit = searchKansaiPlaces(list, '교토 요도바시', 8, AT)
-  assert.equal(hit[0]?.name, '요도바시 카메라 멀티미디어 교토')
+  // 이름에 '교토 요도바시'가 그대로 있는 탐닉 가게(사시스 교토 요도바시점)도 함께 나온다
+  assert.ok(hit.some(p => p.name === '요도바시 카메라 멀티미디어 교토'))
   assert.ok(!hit.some(p => p.name.includes('우메다')))
   // 도시 이름만으로는 그 도시 전체를 돌려주지 않는다
   assert.deepEqual(searchKansaiPlaces(list, '교토 오사카', 8, AT), [])
+})
+
+test('맛집·탐닉도 이름으로 찾고 음식 카테고리를 붙인다. 맛집 좌표는 만료되지 않는다', () => {
+  const gourmet = searchKansaiPlaces(list, '하시모토야', 8, AT)
+  assert.equal(gourmet[0]?.id, 'pinlog-kansai-gourmet-osaka-hashimotoya')
+  assert.equal(gourmet[0]?.cat, 'restaurant')
+  assert.equal(searchKansaiPlaces(list, '하시모토야', 8, Date.parse('2030-01-01T00:00:00Z'))[0]?.id, 'pinlog-kansai-gourmet-osaka-hashimotoya')
+  const tamnik = searchKansaiPlaces(list, '와규 료테이 분고', 8, AT)
+  assert.equal(tamnik[0]?.id, 'ChIJY4asrzoJAWAR2IXEH8vruGk')
 })
 
 test('만료된 내장 좌표는 Google 검색이 갱신한 30일 좌표 캐시 값으로 다시 쓴다', () => {

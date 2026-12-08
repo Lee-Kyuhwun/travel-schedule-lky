@@ -9,20 +9,22 @@ import type { Cat, PlaceInfo } from './logic.ts'
 
 export type KansaiPlace = {
   id: string; p: string; ko: string; ja: string; city: string; area: string
-  c: string; sc: string; lat: number; lng: number; d: string
+  /** d: Google 좌표 확인일. 맛집(타베로그·OSM 좌표)처럼 Google 좌표가 아니면 없다(만료 없음). */
+  c: string; sc: string; lat: number; lng: number; d?: string
 }
 
 /** Google Maps Platform Service Specific Terms: Places 위도·경도는 최대 30일 캐시. */
 export const COORD_TTL_DAYS = 30
 /** 확인일로부터 30일이 지나지 않았으면 true. */
 export const coordFresh = (x: Pick<KansaiPlace, 'd'>, now = Date.now()) =>
-  now - Date.parse(x.d + 'T00:00:00Z') < COORD_TTL_DAYS * 864e5
+  !x.d || now - Date.parse(x.d + 'T00:00:00Z') < COORD_TTL_DAYS * 864e5
 
 const norm = (s: string) => s.normalize('NFKC').replace(/[\s·・()\-]/g, '').toLowerCase()
 
 /** 패키지 분류 → 앱 카테고리. 역·행정처럼 맞는 카테고리가 없으면 넣지 않는다. */
 function catOfKansai(x: KansaiPlace): Cat | undefined {
   if (x.sc === '공항·터미널') return 'airport'
+  if (x.c === '음식점') return /베이커리|빵/.test(x.sc) ? 'bakery' : /카페|디저트|스위츠/.test(x.sc) ? 'cafe' : /이자카야|주점/.test(x.sc) ? 'bar' : 'restaurant'
   if (x.c === '카페') return 'cafe'
   if (/쇼핑|시장/.test(x.c)) return 'shopping'
   if (/교통|행정/.test(x.c)) return undefined
@@ -46,7 +48,9 @@ export function matchKansaiPlaces(list: readonly KansaiPlace[], q: string): Kans
     let score = names.some(n => n === key) ? 4 : names.some(n => n.startsWith(key)) ? 3 : names.some(n => n.includes(key)) ? 2 : 0
     if (!score && words.length > 1) {
       const place = `${names.join('|')}|${CITY_WORDS[x.city] ?? ''}|${norm(x.area)}`
-      if (words.every(w => place.includes(w)) && words.some(w => w.length >= 2 && names.some(n => n.includes(w)))) score = 1
+      // 이름에 들어간 단어가 많을수록 위로 (도시·지역으로만 맞은 단어보다 이름 일치가 정확하다)
+      const inName = words.filter(w => w.length >= 2 && names.some(n => n.includes(w))).length
+      if (inName && words.every(w => place.includes(w))) score = inName / (words.length + 1)
     }
     if (score) scored.push([score, x])
   }

@@ -20,6 +20,7 @@ import { noteDbServed, noteDeduped, usageQuotaDead, withGoogleUsage } from './go
 import { sharedRequest, type CacheEntry } from './lib/requestCache'
 import { loadPlaceCoords, rememberPlaceCoords } from './lib/placeCoordCache'
 import { hydrateSeeds, type PlaceSeed } from './lib/placeHydration'
+import { loadKansaiPlaces, searchKansaiPlaces } from './kansaiPlaces'
 export type { PlaceSeed } from './lib/placeHydration'
 import { dedupeKey, isQuotaLike, quotaBlockUntil, SEARCH_CACHE_MS, SEARCH_MIN_CHARS } from './usageLimits'
 
@@ -205,6 +206,24 @@ const infos = (places: google.maps.places.Place[]) => {
 const searchCache = new Map<string, CacheEntry<PlaceInfo[]>>()
 // searchText: 키워드 검색 (async = CompletableFuture 반환, 지도 범위에 가중치)
 export async function searchText(q: string, view: View): Promise<PlaceInfo[]> {
+  // 첨부 간사이 패키지(역·명소)에서 이름이 맞는 곳을 먼저 보여준다 (사용자 결정 2026-12-08, Google 0회).
+  const found = searchKansaiPlaces(await loadKansaiPlaces(), q)
+  // 이미 받은 실제 Google 정보는 덮어쓰지 않고 그 정보를 그대로 쓴다. 빈 캐시만 채운다.
+  const fresh = found.filter(p => typeof cache.get(p.id) !== 'object')
+  if (fresh.length) remember(fresh)
+  const local = found.map(p => { const hit = cache.get(p.id); return typeof hit === 'object' ? hit : p })
+  let google: PlaceInfo[]
+  try {
+    google = await searchGoogleText(q, view)
+  } catch (e) {
+    // Google 이 한도·오류로 실패해도 내장 데이터로 찾은 곳이 있으면 그 결과를 보여준다.
+    if (local.length) return local
+    throw e
+  }
+  const ids = new Set(local.map(p => p.id))
+  return [...local, ...google.filter(p => !ids.has(p.id))]
+}
+async function searchGoogleText(q: string, view: View): Promise<PlaceInfo[]> {
   // 빈 검색어·1글자는 Google 이 400을 주거나 결과 품질이 낮아 요청하지 않는다 (최소 2자).
   const text = q.trim()
   if (text.length < SEARCH_MIN_CHARS) return []

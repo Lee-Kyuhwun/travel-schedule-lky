@@ -735,8 +735,10 @@ export function Editor({ trip, state, update, onBack, onEditTrip, initialScreen 
   // 검색 실행 (async = CompletableFuture 를 반환하는 비동기 메서드)
   const run = async (query: Query) => {
     // 현재 지도 영역
-    const v = view.current
-    // 지도가 아직 없으면 에러 상태를 표시하고 종료
+    // 텍스트 검색은 지도 없이도 된다: 지도가 없으면(Google 실패·좌표 없음) 위치 가중치 없는 전 세계 범위로 찾는다.
+    // (폭 360°라 searchText 가 locationBias 를 넣지 않는다. 내장 간사이 데이터는 위치와 무관하다.)
+    const v = view.current ?? (query.kind === 'text' ? { center: { lat: 0, lng: 0 }, radius: 50_000, bounds: { north: 90, south: -90, east: 180, west: -180 } } : null)
+    // 지도가 아직 없으면 에러 상태를 표시하고 종료 (주변 검색은 지도 영역이 필요하다)
     if (!v) { setExplore({ status: 'error', title: '', items: [], message: '지도가 아직 준비되지 않았어요.' }); openSheet({ type: 'add', tab: 'place' }); return }
     const my = ++req.current // 더 새로운 요청이 생기면 이전 응답은 모두 무효(stale)가 된다
     // 재시도를 위해 마지막 질의와 그때의 지도 영역 저장

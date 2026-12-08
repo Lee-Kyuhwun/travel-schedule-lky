@@ -1,0 +1,37 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { readFileSync } from 'node:fs'
+import { COORD_TTL_DAYS, coordFresh, searchKansaiPlaces, type KansaiPlace } from './kansaiPlaces.ts'
+
+const list = JSON.parse(readFileSync(new URL('./kansaiPlaces.json', import.meta.url), 'utf8')) as KansaiPlace[]
+// 검색 테스트는 데이터 확인일 기준 시각으로 고정한다 (실제 날짜와 무관하게 동작 검증).
+const AT = Date.parse('2026-12-09T00:00:00Z')
+
+test('내장 간사이 데이터: 732곳, ID 중복 없음, 좌표 유효, Google 평점·영어 이름 없음', () => {
+  assert.equal(list.length, 732)
+  assert.equal(new Set(list.map(x => x.id)).size, list.length)
+  assert.ok(list.every(x => x.lat > 33 && x.lat < 36 && x.lng > 134 && x.lng < 137))
+  assert.ok(list.every(x => !('r' in x) && !('n' in x) && !('en' in x)))
+})
+
+// Google 약관: 좌표는 최대 30일. 이 테스트가 실패하면 scripts/import-kansai-places.mjs 로 갱신하거나 데이터를 지운다.
+test(`내장 간사이 좌표는 확인일로부터 ${COORD_TTL_DAYS}일 이내 (Google 약관)`, () => {
+  const stale = list.filter(x => !coordFresh(x))
+  assert.deepEqual([...new Set(stale.map(x => x.d))], [])
+})
+
+test('나라역 검색: 한국어·일본어 이름으로 역을 찾고 역은 카테고리 없음', () => {
+  const ko = searchKansaiPlaces(list, '나라역', 8, AT)
+  assert.ok(ko.some(p => p.name === '긴테쓰나라역'))
+  assert.ok(ko.every(p => p.minimal && p.country === 'JP' && p.rating === undefined))
+  const ja = searchKansaiPlaces(list, '近鉄奈良駅', 8, AT)
+  assert.equal(ja[0].name, '긴테쓰나라역')
+  assert.equal(ja[0].cat, undefined)
+})
+
+test('완전 일치가 먼저 오고, 1글자·무관 검색은 빈 결과, 30일 지난 좌표는 제외', () => {
+  assert.equal(searchKansaiPlaces(list, '오사카역', 8, AT)[0].name, '오사카역')
+  assert.deepEqual(searchKansaiPlaces(list, '역', 8, AT), [])
+  assert.deepEqual(searchKansaiPlaces(list, '존재하지않는장소xyz', 8, AT), [])
+  assert.deepEqual(searchKansaiPlaces(list, '오사카역', 8, Date.parse('2027-02-01T00:00:00Z')), [])
+})

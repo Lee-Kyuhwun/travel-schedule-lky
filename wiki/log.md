@@ -1163,3 +1163,14 @@ append-only. 항상 맨 아래에 추가한다. 형식은 [SCHEMA](SCHEMA.md#log
 - `src/logic.ts` `closedOnWeekday`·`weekdayOf`, `src/places.ts` `useOpeningPeriods`, `src/Editor.tsx`: 이미 불러온 Google 정규 영업시간(`openingPeriods`)에 그 날 요일 영업 구간이 없으면 일정 카드에 "M/D(요일) 휴무일일 수 있어요"를 표시한다. 새 Google 호출은 없고, 상세를 불러오지 않은 장소·OSM 원문 영업시간·공휴일 특별 휴무는 판단하지 않는다(미확인).
 - 테스트: `src/logic.test.ts`. `npm run check`의 실패 2건(`src/convini.test.ts`, `supabase/manual/*.sql` 없음)은 SQL 미포함 결정에 따른 기존 문제다.
 - 이 PC 클론에서 `core.autocrlf=true` 때문에 CRLF로 체크아웃되어 `map:check` 지문·ECC 검사가 실패했다. 저장소 로컬 `core.autocrlf=false`로 바꾸고 다시 받아 해결했다.
+
+## [2026-12-08] ingest | 내장 간사이 장소 검색(역·거점 162 + 명소 570)
+- 첨부 패키지 `kansai_general_places_package.zip`을 `scripts/import-kansai-places.mjs`로 `src/kansaiPlaces.json`(732곳)과 `public/kansai/places/`(사진 150장), `src/kansaiPhotos.json`(1,407개)으로 넣었다.
+- `src/kansaiPlaces.ts` `searchKansaiPlaces`, `src/places.ts` `searchText`: 내장 결과를 먼저, Google 결과를 뒤에 붙이고 Google 실패 시 내장 결과만 보여준다. `src/Editor.tsx`: 지도 없이도 텍스트 검색 실행.
+- 사용자 결정: Google 콘텐츠 영구 저장(약관 위험 수용) → [issues](issues.md), [지도 장소 카드·검색](features/map-place-card-and-search.md).
+- 검증: `npm run check` 통과 318·실패 2(기존 SQL 누락), 로컬 브라우저에서 Google 키 없이 `나라역` 검색·추가·새로고침 확인. 운영 배포 후 확인은 미검증.
+
+## [2026-12-08] ingest | 내장 간사이 장소 데이터 Google 약관 준수로 축소
+- 사용자 요청으로 역·거점 사진 150장(`public/kansai/places/`)과 사진 색인 항목, Google 평점·리뷰 수·영어 이름을 지웠다. `src/kansaiPhotos.json`은 e7d0772와 같다.
+- `src/kansaiPlaces.ts` `coordFresh`: 좌표 확인일+30일이 지나면 검색에서 제외. `src/kansaiPlaces.test.ts`가 만료 시 실패한다. `scripts/import-kansai-places.mjs`는 사진을 복사하지 않는다.
+- 검증: `npm run check` 통과 319·실패 2(기존 SQL 누락), 로컬에서 `나라역` 검색 4건(사진·평점 없음). 운영 배포 확인은 미검증. → [지도 장소 카드·검색](features/map-place-card-and-search.md), [issues](issues.md)

@@ -1,11 +1,20 @@
 ---
 title: 지도 장소 카드·검색
 type: feature
-updated: 2026-12-07
-sources: [1fed483, 6173ae3, src/Editor.tsx, src/lib/nearbyAlternatives.ts, src/app/api/v1/nearby-pois/route.ts, tests/e2e/map-saved-nearby.spec.ts, src/Sheet.tsx, src/SearchControls.tsx, src/places.ts, src/PlaceDetail.tsx, src/Explore.tsx, src/logic.ts, src/logic.test.ts, src/googleUsage.ts, src/lib/requestCache.ts, src/styles.css, README.md]
+updated: 2026-12-08
+sources: [src/kansaiPlaces.ts, src/kansaiPlaces.json, scripts/import-kansai-places.mjs, 1fed483, 6173ae3, src/Editor.tsx, src/lib/nearbyAlternatives.ts, src/app/api/v1/nearby-pois/route.ts, tests/e2e/map-saved-nearby.spec.ts, src/Sheet.tsx, src/SearchControls.tsx, src/places.ts, src/PlaceDetail.tsx, src/Explore.tsx, src/logic.ts, src/logic.test.ts, src/googleUsage.ts, src/lib/requestCache.ts, src/styles.css, README.md]
 ---
 
 # 지도 장소 카드·검색
+
+## 2026-12-08 내장 간사이 장소 검색
+
+- 텍스트 검색(`searchText`, `src/places.ts`)은 먼저 내장 간사이 데이터(명소 570 + 역·거점 162 = 732곳, `src/kansaiPlaces.json`)에서 한·일·영 이름이 맞는 곳을 최대 8곳 찾아 맨 위에 둔다(완전 일치 > 앞부분 > 포함). 그 뒤에 Google 결과를 Place ID 중복 없이 붙인다. Google이 한도·오류로 실패해도 내장 결과가 있으면 그것만 보여준다.
+- 결과 ID는 패키지의 Google Place ID라 일정·보관함 저장 형식이 기존과 같다. 이미 받은 실제 Google 정보가 캐시에 있으면 덮어쓰지 않는다.
+- 지도가 없을 때(Google 실패·핀 없음)도 텍스트 검색은 위치 가중치 없는 범위로 실행한다(`Editor.run`). 주변 검색은 여전히 지도 영역이 필요하다.
+- 갱신: 30일 안에 새 패키지를 받으면 `node scripts/import-kansai-places.mjs <압축 푼 폴더>`를 다시 실행한다.
+- Google 약관 준수(2026-12-08 사용자 결정 변경): 패키지의 Google 평점·리뷰 수·영어 이름·사진은 넣지 않는다. 저장은 Place ID(영구 허용)와 패키지의 한/일 이름·지역·분류, 좌표와 확인일(`d`)뿐이다. 좌표는 약관상 최대 30일이라 `coordFresh`가 확인일+30일이 지난 항목을 검색에서 빼고, `src/kansaiPlaces.test.ts`가 그때부터 실패해 갱신·삭제를 알린다(명소 2026-12-03 확인분은 2027-01-02 만료). 지도 표시(Maps JavaScript) Demo Key 한도는 이 데이터로 해결되지 않는다.
+- 검증: `src/kansaiPlaces.test.ts`, 로컬에서 Google 키 없이 `나라역` 검색 4건 → 긴테쓰나라역 일정 추가 → 새로고침 후 이름 유지.
 
 2026-12-07부터 탐색 결과와 마커 미리보기는 장소별 첨부 사진이 있으면 로컬 사진을, 없으면 종류 아이콘을 표시한다. [첨부 간사이 맛집 목록](kansai-gourmet-package.md#2026-12-07-첨부-장소-사진-연결).
 

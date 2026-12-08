@@ -1174,3 +1174,8 @@ append-only. 항상 맨 아래에 추가한다. 형식은 [SCHEMA](SCHEMA.md#log
 - 사용자 요청으로 역·거점 사진 150장(`public/kansai/places/`)과 사진 색인 항목, Google 평점·리뷰 수·영어 이름을 지웠다. `src/kansaiPhotos.json`은 e7d0772와 같다.
 - `src/kansaiPlaces.ts` `coordFresh`: 좌표 확인일+30일이 지나면 검색에서 제외. `src/kansaiPlaces.test.ts`가 만료 시 실패한다. `scripts/import-kansai-places.mjs`는 사진을 복사하지 않는다.
 - 검증: `npm run check` 통과 319·실패 2(기존 SQL 누락), 로컬에서 `나라역` 검색 4건(사진·평점 없음). 운영 배포 확인은 미검증. → [지도 장소 카드·검색](features/map-place-card-and-search.md), [issues](issues.md)
+
+## [2026-12-08] ingest | 사진 포함 커밋 이력 제거
+- 사용자 요청으로 d9f7a24(사진·평점 포함)와 937287b를 f24be27 하나로 합쳐 `main`에 `--force-with-lease`로 push했다. `git log --all -- public/kansai/places` 결과 없음.
+- 사용자가 좌표를 직접 수집했다고 했으나 패키지 README가 Google Places 좌표라고 밝혀 30일 만료를 유지하기로 했다(사용자 선택).
+- GitHub가 참조 없는 커밋을 보관하는 기간, Vercel의 이전 배포(사진 포함 빌드)는 미확인. → [issues](issues.md)

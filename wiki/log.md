@@ -1194,3 +1194,16 @@ append-only. 항상 맨 아래에 추가한다. 형식은 [SCHEMA](SCHEMA.md#log
 - 증상: 첨부 맛집·탐닉 가게가 Google 한도 중 검색되지 않았다(사진·카드만 있고 검색 데이터에 없었다).
 - `scripts/import-kansai-places.mjs`가 명소·거점·맛집·탐닉 세 패키지를 받아 `src/kansaiPlaces.json` 1,409곳을 만든다. 맛집은 타베로그·OSM 좌표라 만료 없음(`d` 없음, `pinlog-kansai-gourmet-<id>`), 탐닉은 Google 좌표라 2027-01-03 만료. `src/kansaiPlaces.ts`: 음식 분류, `d` 없는 항목은 만료 없음, 단어별 점수를 이름 일치 수로 정렬.
 - 검증: `npm run check` 통과 322·실패 2(기존 SQL 누락), 로컬에서 `하시모토야` 검색(사진·타베로그 링크) → 일정 추가 → 새로고침 후 이름 유지. 새로고침 후 비로그인 지도 핀 위치는 미검증. → [지도 장소 카드·검색](features/map-place-card-and-search.md)
+
+## [2026-12-08] ingest | 선택 가게 이름 입력란 제거
+- 사용자 요청으로 `src/Sheet.tsx` 장소 추가 폼·일정 수정 시트, `src/Explore.tsx` 일정 추가 폼의 `가게 이름 (선택)`/`가게 별칭 (선택)` 입력란 삭제. 자동 이름 저장(`entryName`)·기존 별칭 보존은 유지.
+- 검증: `npm run check` 실패 2(기존 쇼핑 SQL·사진 누락)만, 로컬 일정 수정 시트에서 입력란 없음 확인. → [지도 장소 카드·검색](features/map-place-card-and-search.md)
+
+## [2026-12-08] ingest | 검색·이 지역 찾기를 첨부 데이터로 제한, 찾기 버튼 복구
+- 사용자 결정으로 OSM `discovery_places`(일본어 가게) 대신 `src/kansaiPlaces.json`만 카테고리·이름 검색에 쓴다(`kansaiInView`, `searchText`). Google 텍스트 검색은 첨부 데이터에 없을 때만.
+- `이 지역 찾기` 버튼이 마커 카드가 열려 있으면 숨던 조건을 바꿨다(`src/Editor.tsx`).
+- 검증: `npm run check` 실패 2(기존), E2E map-auth-failure·map-saved-nearby·map-google(desktop) 통과. → [지도 장소 카드·검색](features/map-place-card-and-search.md)
+
+## [2026-12-08] ingest | 동선 최적화 동선 변화 애니메이션
+- `src/OptimizeDialog.tsx`에 기존(점선)·새(실선) 동선 SVG 그림과 목록 행 이동 애니메이션, `다시 보기`를 추가. `src/styles.css` `.opt-motion*`·`.opt-route` 최소 높이 수정.
+- 검증: `npm run check` 실패 2(기존), 임시 E2E로 1280px axe 0건. 390px에서 기존 명도 대비 위반 1건 발견(미수정). → [동선 최적화](concepts/itinerary-optimization.md)

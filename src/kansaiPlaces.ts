@@ -5,7 +5,7 @@
  * Google 좌표는 최대 30일 보관 가능 → 확인일(d)부터 COORD_TTL_DAYS 가 지난 항목은 검색에 쓰지 않는다.
  * 데이터는 scripts/import-kansai-places.mjs 가 만든 src/kansaiPlaces.json 이며 처음 검색할 때만 동적 import 한다.
  */
-import type { Cat, PlaceInfo } from './logic.ts'
+import { poiCuisineOf, type Cat, type PlaceInfo } from './logic.ts'
 
 export type KansaiPlace = {
   id: string; p: string; ko: string; ja: string; city: string; area: string
@@ -70,14 +70,33 @@ export function searchKansaiPlaces(list: readonly KansaiPlace[], q: string, limi
   for (const x of matchKansaiPlaces(list, q)) {
     const c = coordFresh(x, now) ? x : refreshed(x.p)
     if (!c) continue
-    const cat = catOfKansai(x)
-    out.push({
-      id: x.p, name: x.ko, address: [x.area, x.sc].filter(Boolean).join(' · '), lat: c.lat, lng: c.lng,
-      ...(cat ? { cat } : {}), source: 'google', country: 'JP', area: x.area, nativeName: x.ja, minimal: true,
-    })
+    out.push(infoOf(x, c))
     if (out.length === limit) break
   }
   return out
+}
+
+/** 지도·목록용 최소 PlaceInfo. 음식이면 이름·소분류로 음식 종류 아이콘을 붙인다. */
+function infoOf(x: KansaiPlace, c: Coord): PlaceInfo {
+  const cat = catOfKansai(x)
+  const food = cat === 'restaurant' || cat === 'cafe' || cat === 'bar' || cat === 'bakery'
+  return {
+    id: x.p, name: x.ko, address: [x.area, x.sc].filter(Boolean).join(' · '), lat: c.lat, lng: c.lng,
+    ...(cat ? { cat } : {}), source: 'google', country: 'JP', area: x.area, nativeName: x.ja, minimal: true,
+    ...(food ? poiCuisineOf({ name: x.ko + ' ' + x.sc, native: x.ja }) : {}),
+  }
+}
+
+type Box = { north: number; south: number; east: number; west: number }
+/**
+ * 지도 영역 안의 같은 카테고리 장소 (사용자 결정 2026-12-08: '이 지역 찾기'는 첨부 데이터만).
+ * 좌표가 만료된 항목은 뺀다. limit 를 넘으면 고르게 건너뛰어 화면 전체에 퍼지게 한다.
+ */
+export function kansaiInView(list: readonly KansaiPlace[], cat: Cat, b: Box, now = Date.now(), limit = 60): PlaceInfo[] {
+  const hit = list.filter(x => catOfKansai(x) === cat && coordFresh(x, now)
+    && x.lat <= b.north && x.lat >= b.south && x.lng <= b.east && x.lng >= b.west)
+  const step = Math.ceil(hit.length / limit)
+  return hit.filter((_, i) => i % step === 0).map(x => infoOf(x, x))
 }
 
 let loading: Promise<KansaiPlace[]> | null = null

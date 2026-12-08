@@ -327,3 +327,5 @@ sources: [README.md, docs/database.md, src/, src/discoverySocial.ts, src/SnsTren
 
 - [ ] (2026-12-07) 대체 지도(OSM) 모드 모바일에서 'Google 지도 대신 OpenStreetMap' 안내가 마커 위 미리보기 카드를 가린다(안내 닫기로 해소). 보관함 지도(`Vault.tsx`)·여행 탐색(`Explore.tsx`)은 아직 예전 상세 패널을 쓴다.
 - [ ] (2026-12-07) E2E `flow.spec.ts`(보관함에 저장 버튼·장소 탐색 버튼)와 `design-rich.spec.ts`(믿고 가는 맛집 링크·발견 API 폴백 문구·rich-convini 스크린샷) 8건이 기존 코드에서도 실패한다. 원인 미확인.
+
+- [ ] (2026-12-08) 동선 최적화 모달 390px에서 선택된 모드 카드 설명(`.opt-mode.on small`, `src/styles.css:1081-1083`)이 axe color-contrast 위반 1건. 동선 애니메이션 작업 중 발견, 미수정.

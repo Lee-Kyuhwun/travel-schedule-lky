@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { readFileSync } from 'node:fs'
-import { COORD_TTL_DAYS, coordFresh, searchKansaiPlaces, type KansaiPlace } from './kansaiPlaces.ts'
+import { COORD_TTL_DAYS, coordFresh, kansaiInView, searchKansaiPlaces, type KansaiPlace } from './kansaiPlaces.ts'
 
 const list = JSON.parse(readFileSync(new URL('./kansaiPlaces.json', import.meta.url), 'utf8')) as KansaiPlace[]
 // 검색 테스트는 데이터 확인일 기준 시각으로 고정한다 (실제 날짜와 무관하게 동작 검증).
@@ -64,4 +64,19 @@ test('만료된 내장 좌표는 Google 검색이 갱신한 30일 좌표 캐시 
   const hit = searchKansaiPlaces(list, '오사카역', 8, later, id => (id === station.p ? { lat: 34.7, lng: 135.49 } : null))
   assert.equal(hit.length, 1)
   assert.deepEqual([hit[0].id, hit[0].lat, hit[0].lng], [station.p, 34.7, 135.49])
+})
+
+test('이 지역 찾기: 지도 영역 안 같은 카테고리의 첨부 데이터만, 최대 개수 안에서 고르게', () => {
+  const nara = { north: 34.69, south: 34.68, east: 135.84, west: 135.82 }
+  const food = kansaiInView(list, 'restaurant', nara, AT)
+  assert.ok(food.length > 0)
+  assert.ok(food.every(p => p.cat === 'restaurant' && p.lat <= nara.north && p.lat >= nara.south && p.lng <= nara.east && p.lng >= nara.west))
+  // 타베로그 맛집(만료 없음)이 들어 있고 음식 종류 아이콘을 붙인다
+  assert.ok(food.some(p => p.id.startsWith('pinlog-kansai-gourmet-')))
+  const osaka = { north: 34.75, south: 34.6, east: 135.6, west: 135.4 }
+  const many = kansaiInView(list, 'restaurant', osaka, AT, 10)
+  assert.ok(many.length <= 10 && many.length > 0)
+  assert.equal(kansaiInView(list, 'restaurant', { north: 0, south: -1, east: 1, west: 0 }, AT).length, 0)
+  const ramen = kansaiInView(list, 'restaurant', { north: 35.1, south: 34.5, east: 136, west: 135.3 }, AT, 2000).find(p => p.address.includes('라멘'))
+  assert.equal(ramen?.cuisine, 'ramen')
 })

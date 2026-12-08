@@ -1,5 +1,5 @@
 /**
- * @file map-saved-nearby.spec.ts — 지도 카테고리·'이 지역 찾기'는 Google 대신 저장 장소(DB)만 보여준다
+ * @file map-saved-nearby.spec.ts — 지도 카테고리·'이 지역 찾기'는 Google·OSM DB 대신 첨부 간사이 데이터만 보여준다 (2026-12-08)
  *
  * Google SDK 는 실제 키를 쓰지 않는 스텁(지도 idle 때 난바 주변 영역을 알려 준다).
  * Places 주변 검색(searchNearby) 이 호출되면 실패로 기록한다.
@@ -9,7 +9,7 @@ import { expect, test } from '@playwright/test'
 
 const PASSWORD = 'e2e-saved-nearby-1234'
 
-test('카테고리 검색이 /api/v1/nearby-pois?cat= 의 저장 장소만 보여주고 Google 주변 검색을 하지 않는다', async ({ page }, info) => {
+test('카테고리 검색이 첨부 간사이 데이터만 보여주고 Google 주변 검색·nearby-pois 조회를 하지 않는다', async ({ page }, info) => {
   // 난바(34.6655, 135.5013) 주변 약 2km 영역
   await page.addInitScript(() => {
     ;(window as Window & { __placesCalls?: string[] }).__placesCalls = []
@@ -62,9 +62,9 @@ test('카테고리 검색이 /api/v1/nearby-pois?cat= 의 저장 장소만 보�
 
   // 모바일은 검색 컨트롤이 '탐색' 화면에 있다.
   if (info.project.name === 'mobile') await page.getByRole('navigation', { name: '여행 메뉴' }).getByRole('button', { name: '탐색', exact: true }).click()
-  // ① '이 지역 찾기' 버튼(지도 idle 뒤 표시) → 저장 장소 조회
+  // ① '이 지역 찾기' 버튼(지도 idle 뒤 표시) → 첨부 데이터(난바 맛집)
   await page.locator('.map-find').click()
-  await expect.poll(() => pois.find(url => url.includes('cat=')) ?? '').toMatch(/cat=\w+/)
+  await expect(page.getByText('이 지역 저장된 맛집').first()).toBeVisible()
   // DB 결과에는 첨부 장소 사진 또는 종류 아이콘 타일이 표시된다.
   const firstResult = page.locator('.pcard').first()
   await expect(firstResult.locator('.tile, .pd-pick-tile').first()).toBeVisible()
@@ -72,16 +72,8 @@ test('카테고리 검색이 /api/v1/nearby-pois?cat= 의 저장 장소만 보�
   await page.screenshot({ path: test.info().outputPath('db-results-photos.png') })
   // ② 카테고리 칩 → 카페 저장 장소
   await page.getByRole('group', { name: '카테고리' }).first().getByRole('button', { name: /카페/ }).click()
-  await expect.poll(() => pois.find(url => url.includes('cat=cafe')) ?? '').toContain('cat=cafe')
   const hint = page.getByText('PINLOG에 저장한 장소 · 지도 화면 전체에서 고르게')
   await expect(hint).toBeVisible()
-  // 결과가 화면 중심 한 구역에 몰리지 않고 지도 영역 3×3 칸 대부분에 퍼진다.
-  const box = { north: 34.675, south: 34.656, east: 135.512, west: 135.490 }
-  const res = await page.request.get(`/api/v1/nearby-pois?${new URLSearchParams({ ...Object.fromEntries(Object.entries(box).map(([k, v]) => [k, String(v)])), cat: 'restaurant', limit: '60' })}`)
-  const { items } = await res.json() as { items: { lat: number; lng: number }[] }
-  expect(items.length).toBe(60)
-  const cells = new Set(items.map(p => `${Math.min(2, Math.floor((p.lat - box.south) / (box.north - box.south) * 3))}:${Math.min(2, Math.floor((p.lng - box.west) / (box.east - box.west) * 3))}`))
-  expect(cells.size).toBeGreaterThanOrEqual(8)
   await expect(page.getByText('이 지역 저장된 카페').first()).toBeVisible()
   // 결과를 고르면 마커 바로 위에 작은 카드가 뜨고, 지도 왼쪽 끝에서 잘리면 지도를 밀어 카드를 보이게 한다.
   await page.locator('.pcard .pcard-main').first().click()
@@ -118,4 +110,5 @@ test('카테고리 검색이 /api/v1/nearby-pois?cat= 의 저장 장소만 보�
     await expect(page.locator('.e-list .row .card b').first()).toHaveText(name)
   }
   expect(await page.evaluate(() => (window as Window & { __placesCalls?: string[] }).__placesCalls)).toEqual([])
+  expect(pois.filter(url => url.includes('cat='))).toEqual([])
 })

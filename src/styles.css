@@ -1118,7 +1118,31 @@ input, select, textarea { background: var(--color-bg); border-color: var(--line-
 .opt-estimate { padding: var(--s-2); border-left: 3px solid var(--accent); background: var(--accent-ghost); color: var(--muted); font-size: var(--fs-xs); }
 .opt-estimate b { color: var(--accent-deep); }
 
-.opt-route { display: grid; gap: 0; border: 1px solid var(--line); border-radius: var(--r-md); overflow: hidden; }
+/* 동선 변화 애니메이션 (OptimizeDialog RouteMotion): 사용자 요청 2026-12-08. 기존=점선 회색, 새 순서=액션 색 실선.
+   선이 1.2초에 걸쳐 그려지고 번호 점이 방문 순서대로 나타난다. 목록 행은 직전 순서 자리에서 미끄러진다.
+   prefers-reduced-motion 이면 전역 규칙이 애니메이션을 즉시 끝낸다. */
+.opt-motion-head { display: flex; align-items: center; justify-content: space-between; font-size: var(--fs-xs); }
+.opt-motion { display: grid; gap: var(--s-1); margin: 0; padding: var(--s-2); border: 1px solid var(--line); border-radius: var(--r-md); background: var(--inset); }
+.opt-motion svg { display: block; width: 100%; height: auto; max-height: 180px; }
+.opt-motion-before { fill: none; stroke: var(--line-strong); stroke-width: 2; stroke-dasharray: 4 5; stroke-linecap: round; stroke-linejoin: round; }
+.opt-motion-after { fill: none; stroke: var(--accent); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: opt-draw 1.2s var(--ease) forwards; }
+.opt-motion-home { fill: var(--text); }
+.opt-motion-dot { opacity: 0; transform-box: fill-box; transform-origin: center; animation: opt-dot var(--dur-slow) var(--ease) forwards; }
+.opt-motion-dot circle { fill: var(--color-bg); stroke: var(--accent); stroke-width: 2; }
+.opt-motion-dot.moved circle { fill: var(--accent); }
+.opt-motion-dot text { fill: var(--accent-deep); font-size: 10px; font-weight: 800; text-anchor: middle; dominant-baseline: central; }
+.opt-motion-dot.moved text { fill: var(--color-bg); }
+.opt-motion figcaption { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; color: var(--muted); font-size: 11px; }
+.opt-key { display: inline-block; width: 14px; height: 0; border-top: 2px dashed var(--line-strong); }
+.opt-key.after { border-top: 3px solid var(--accent); }
+.opt-key.moved { width: 10px; height: 10px; border: 0; border-radius: 50%; background: var(--accent); }
+.opt-was { color: var(--muted); font-weight: 600; }
+.opt-route li.opt-moving { position: relative; z-index: 1; background: var(--bg); animation: opt-move 600ms var(--ease) both; }
+@keyframes opt-draw { to { stroke-dashoffset: 0; } }
+@keyframes opt-dot { from { opacity: 0; transform: scale(0.4); } to { opacity: 1; transform: scale(1); } }
+@keyframes opt-move { from { transform: translateY(calc(var(--from) * 100%)); background: var(--accent-ghost); } }
+/* overflow:hidden 이면 그리드 행의 최소 높이가 0이 되어 미리보기 칸이 좁을 때 목록이 납작해진다 → 내용 높이를 지킨다. */
+.opt-route { display: grid; gap: 0; min-height: min-content; border: 1px solid var(--line); border-radius: var(--r-md); overflow: hidden; }
 .opt-route li { display: flex; align-items: center; gap: var(--s-2); padding: var(--s-2) var(--s-3); border-bottom: 1px solid var(--line); }
 .opt-route li:last-child { border-bottom: 0; }
 .opt-num { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--accent-ghost); color: var(--accent-deep); font-size: 11px; font-weight: 800; flex: none; }

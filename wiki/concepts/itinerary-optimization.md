@@ -565,3 +565,14 @@ Java의 `double[][]` 대신 `Float64Array`를 1차원으로 펼쳐 `mask * k + l
 - [Google Routes 개요](https://developers.google.com/maps/documentation/routes)
 - [TSPTW 정확해 연구](https://pubsonline.informs.org/doi/10.1287/opre.43.2.367)
 - [TSPTW state-space relaxations](https://pubsonline.informs.org/doi/10.1287/ijoc.1110.0456)
+
+## 2026-12-08 동선 변화 애니메이션 (사용자 요청)
+
+- 사용자 요청: 옵션마다 스팟이 기존과 달리 어떻게 움직이는지 애니메이션으로 보여 달라.
+- `src/OptimizeDialog.tsx` `RouteMotion`: 미리보기에 작은 SVG 그림을 둔다. 기존 순서는 회색 점선, 새 순서는 액션 색 실선이 1.2초에 걸쳐 그려지고 번호 점이 방문 순서대로 나타난다. 순서가 바뀐 곳은 채운 점. 지도 타일·외부 API 없이 위경도를 직사각형 투영(경도 cos(위도) 보정)으로 그린다.
+- 축척은 장소들로만 맞춘다. 멀리 있는 숙소까지 포함하면 장소가 한 점으로 뭉쳐서, 숙소(검은 사각형)는 테두리에 붙여 방향만 보인다.
+- 목록 행: 직전 순서 자리에서 새 자리로 600ms 미끄러진다(`--from` 행 수 × 100% translateY). 처음 열 때는 현재 일정 순서에서 출발, 모드를 바꾸면 직전 결과 순서에서 출발한다. 순서가 같으면 다시 재생하지 않는다. 이름 옆에 `기존 N번`을 표시. `다시 보기` 버튼으로 현재 일정 순서부터 재생.
+- 직전 순서는 렌더 중 상태 조정(useState) 으로 기억한다. `design:check`가 `style={obj}`를 금지하므로 `style={{ '--from': n } as CSSProperties}` 형태만 쓴다.
+- 함정: `.opt-route`는 `overflow: hidden`이라 그리드 행 최소 높이가 0이 되어, 미리보기 칸이 좁으면 목록이 납작해졌다 → `min-height: min-content`.
+- 접근성: SVG `role="img"`·요약 `aria-label`. `prefers-reduced-motion`은 전역 규칙이 애니메이션을 즉시 끝내 최종 상태(선·점 표시)로 보인다.
+- 검증: `npm run check` 실패 2(기존 쇼핑 자료), 임시 E2E로 1280px axe 위반 0·가로 넘침 없음, 순서가 바뀐 7행 이동 확인(스크린샷). 390px axe는 기존 `.opt-mode.on small` 명도 대비 위반 1건(이번 변경과 무관, 미수정). 실기기·실제 운영 일정은 미검증.

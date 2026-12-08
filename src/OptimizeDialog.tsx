@@ -8,7 +8,7 @@
  * 적용: 사용자가 버튼을 누르기 전에는 Editor의 실제 일정 상태를 바꾸지 않는다.
  */
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { Icon, I, CAT_ICON } from './Cover'
 import { catOf, fmtDist, type Item, type LatLng, type PlaceInfo } from './logic'
 import { optimizeItinerary, type OptimizeMode, type TransportMode } from './optimizer'
@@ -43,6 +43,50 @@ function duration(minutes: number) {
   return h ? `${h}시간${m ? ` ${m}분` : ''}` : `${m}분`
 }
 
+/**
+ * 기존 순서(점선)와 새 순서(실선)를 같은 축척의 작은 지도 그림으로 겹쳐 보여 준다.
+ * 새 동선은 선이 그려지면서 번호 점이 방문 순서대로 나타난다. 모드·설정이 바뀌거나 '다시 보기'를 누르면 다시 재생한다.
+ * 위경도를 직사각형 투영(경도에 cos(위도) 보정)으로만 그리므로 지도 타일·외부 API 를 쓰지 않는다.
+ */
+function RouteMotion({ before, after, start, roundTrip, play }: {
+  before: LatLng[]; after: { p: LatLng; moved: boolean }[]; start: LatLng | null; roundTrip: boolean; play: string
+}) {
+  const W = 320, H = 150, PAD = 14
+  // 축척은 장소들로만 맞춘다. 멀리 있는 숙소(공항 근처 등)까지 넣으면 장소가 한 점으로 뭉친다 → 숙소는 테두리에 붙여 방향만 보인다.
+  const all = before
+  const k = Math.cos((all.reduce((a, p) => a + p.lat, 0) / all.length) * Math.PI / 180)
+  const xs = all.map(p => p.lng * k), ys = all.map(p => p.lat)
+  const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]
+  const scale = Math.min((W - PAD * 2) / (x1 - x0 || 1e-9), (H - PAD * 2) / (y1 - y0 || 1e-9))
+  // 가운데 정렬: 남는 폭·높이를 반으로 나눠 여백에 더한다
+  const ox = (W - (x1 - x0) * scale) / 2, oy = (H - (y1 - y0) * scale) / 2
+  const clamp = (v: number, max: number) => Math.min(max - 6, Math.max(6, v))
+  const xy = (p: LatLng) => [clamp(ox + (p.lng * k - x0) * scale, W), clamp(H - oy - (p.lat - y0) * scale, H)] as const
+  const line = (ps: LatLng[]) => ps.map(p => xy(p).join(',')).join(' ')
+  const head = start ? [start] : []
+  const tail = start && roundTrip ? [start] : []
+  const n = after.length
+  return (
+    <figure className="opt-motion">
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`기존 동선(점선)과 새 동선(실선) 비교, 장소 ${n}곳`}>
+        <polyline className="opt-motion-before" points={line([...head, ...before, ...tail])} />
+        <polyline key={play} className="opt-motion-after" pathLength={1} points={line([...head, ...after.map(a => a.p), ...tail])} />
+        {start && <rect className="opt-motion-home" x={xy(start)[0] - 6} y={xy(start)[1] - 6} width={12} height={12} rx={3} />}
+        {after.map((a, i) => {
+          const [x, y] = xy(a.p)
+          return (
+            <g key={play + i} className={'opt-motion-dot' + (a.moved ? ' moved' : '')} style={{ animationDelay: `${(i + 1) / (n + 1) * 1.2}s` }}>
+              <circle cx={x} cy={y} r={9} />
+              <text x={x} y={y}>{i + 1}</text>
+            </g>
+          )
+        })}
+      </svg>
+      <figcaption><span className="opt-key before" />기존 순서 <span className="opt-key after" />새 순서 <span className="opt-key moved" />순서가 바뀐 곳</figcaption>
+    </figure>
+  )
+}
+
 const pctLabel = (v: number | null) => (v == null ? '—' : `${v > 0 ? '−' : v < 0 ? '+' : ''}${Math.abs(v)}%`)
 
 export function Optimizer({ day, date, items, coord, info, nameOf, lodging, onClose, onApply }: Props) {
@@ -63,6 +107,9 @@ export function Optimizer({ day, date, items, coord, info, nameOf, lodging, onCl
 
   const placeItems = items.filter(it => it.kind === 'place' && coord(it))
   const placeCount = placeItems.length
+  // 애니메이션: 목록 행이 직전 순서 자리에서 새 자리로 미끄러진다. 처음에는 현재 일정 순서에서 출발한다.
+  // 렌더 중 상태 조정(React 공식 패턴)으로 직전 순서를 기억한다 — ref 를 렌더 중에 바꾸지 않는다.
+  const [replay, setReplay] = useState(0)
 
   const result = useMemo(() => {
     if (placeCount < 2) return null
@@ -84,6 +131,15 @@ export function Optimizer({ day, date, items, coord, info, nameOf, lodging, onCl
       },
     })
   }, [items, coord, info, nameOf, fixed, mode, transport, fromLodging, returnLodging, lodging, placeCount])
+
+  const ids = result?.steps.map(s => s.itemId) ?? []
+  const orderKey = ids.join('|')
+  const [anim, setAnim] = useState(() => ({ key: '', from: placeItems.map(it => it.id), shown: placeItems.map(it => it.id) }))
+  if (result && orderKey !== anim.key) setAnim({ key: orderKey, from: anim.shown, shown: ids })
+  const original = placeItems.map(it => it.id)
+  const byId = new Map(placeItems.map(it => [it.id, coord(it)!]))
+  // 순서가 바뀌거나 다시 보기를 누를 때만 재생한다 (같은 순서면 모드를 바꿔도 행이 움직이지 않는다)
+  const play = `${orderKey}-${replay}`
 
   const apply = () => {
     if (!result) return
@@ -188,14 +244,26 @@ export function Optimizer({ day, date, items, coord, info, nameOf, lodging, onCl
                     : <>제공된 거리 행렬을 사용했어요. 출발지·도착지 방향별 값을 그대로 계산합니다.</>}
                 </p>
 
+                <div className="opt-motion-head">
+                  <b>동선 변화</b>
+                  <button type="button" className="link" onClick={() => { setReplay(r => r + 1); setAnim(a => ({ ...a, from: original })) }}>다시 보기</button>
+                </div>
+                <RouteMotion
+                  before={original.map(id => byId.get(id)!)}
+                  after={ids.map((id, i) => ({ p: byId.get(id)!, moved: original.indexOf(id) !== i }))}
+                  start={fromLodging && lodging ? lodging : null} roundTrip={fromLodging && returnLodging} play={play} />
+
                 <ol className="opt-route">
                   {result.steps.map((s, i) => {
                     const incoming = s.legFromPrevious
+                    const from = anim.from.indexOf(s.itemId)
+                    const was = original.indexOf(s.itemId)
                     return (
-                      <li key={s.itemId}>
+                      <li key={s.itemId + play} className={from >= 0 && from !== i ? 'opt-moving' : undefined}
+                        style={{ '--from': from >= 0 ? from - i : 0 } as CSSProperties}>
                         <span className={'opt-num' + (s.fixed ? ' fixed' : '')}>{i + 1}</span>
                         <span className="opt-route-main">
-                          <b>{s.name}</b>
+                          <b>{s.name}{was >= 0 && was !== i && <span className="opt-was"> · 기존 {was + 1}번</span>}</b>
                           <small>
                             {incoming
                               ? `${fmtDist(incoming.distanceMeters)} · ${duration(incoming.durationMinutes)}${incoming.estimated ? ' 추정' : ' 제공'}`

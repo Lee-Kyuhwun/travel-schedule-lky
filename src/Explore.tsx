@@ -548,9 +548,6 @@ function CityPlace({ place: p, trips, saved, onSave, onAdd, onOpen, entry }: {
               </select>
             </label>
           </div>
-          <label className="field"><span>가게 별칭 (선택)</span>
-            <input value={alias} onChange={e => setAlias(e.target.value)} maxLength={80} placeholder="장소 이름 자동 표시" />
-          </label>
           <div className="form-actions">
             <button type="button" className="btn" onClick={() => setAdding(false)}>취소</button>
             <button className="btn primary">이 일차에 추가</button>

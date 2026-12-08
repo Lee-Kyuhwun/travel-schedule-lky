@@ -12,15 +12,14 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 // 도메인 로직 유틸 함수/상수와 타입들 (Java의 static 유틸 + DTO import)
 import {
-  CATS, DAY_COLORS, addDays, catOf, closedOnWeekday, weekdayOf, dayCount, dirUrl, distance, fmtDay, fmtDist, fmtPeriod, legs, moveItemsToDay, poiCuisineOf, routeLength, saveToVault, stayDayIndexes, suggestOrder, uid,
+  DAY_COLORS, addDays, catOf, closedOnWeekday, weekdayOf, dayCount, dirUrl, distance, fmtDay, fmtDist, fmtPeriod, legs, moveItemsToDay, routeLength, saveToVault, stayDayIndexes, suggestOrder, uid,
   type AppState, type Cat, type Item, type LatLng, type PlaceInfo, type Stop, type Trip, type View,
 } from './logic'
 // 장소 정보 조회/캐시/검색 관련 함수들 (서비스 계층과 유사)
 import { MORE_PAGES, ensure, ensurePlaceNames, entryName, infoOf, ownPlaceSeeds, placeQuotaDead, remember, retryFailed, seedPlaces, searchErrorMessage, searchMore, searchNearby, searchText, useOpeningPeriods, usePlaces, type MoreQuery, type PlaceSeed } from './places'
 import { curatedSpotForId } from './lib/curatedPlace'
 // 지도 '이 지역 찾기'는 Google 대신 저장 장소(DB)만 조회한다
-import { loadSavedInView, type NearbyPoi } from './lib/nearbyAlternatives'
-import { minimalPlaceInfo } from './lib/placeHydration'
+import { kansaiInView, loadKansaiPlaces } from './kansaiPlaces'
 import { citiesOfTrip } from './curation'
 import { cachedPlaceCoord, loadPlaceCoords } from './lib/placeCoordCache'
 import type { PlaceCoord } from './lib/placeCoord'
@@ -121,18 +120,6 @@ function viewAround(list: PlaceInfo[], fallback: View): View {
 }
 
 // 여행 편집 화면 컴포넌트. props 를 구조분해로 받음
-/**
- * 저장 장소(DB) → 지도·목록용 최소 PlaceInfo. id 는 추천 카드와 같은 `pinlog-<key>` 라
- * 일정·보관함에 넣어도 Google 상세를 조회하지 않고 저장된 이름·좌표로 표시된다.
- */
-function savedPlaceInfos(list: readonly NearbyPoi[], cat: Cat): PlaceInfo[] {
-  return list.flatMap(poi => {
-    const info = minimalPlaceInfo({ id: 'pinlog-' + poi.key.replace(/[^a-z0-9-]/gi, '-'), name: poi.name, address: [poi.area, poi.tag].filter(Boolean).join(' · '), lat: poi.lat, lng: poi.lng, cat, country: 'JP', area: poi.area })
-    // 음식 카테고리면 DB cuisine·상호명으로 음식 종류 아이콘·라벨을 붙인다(사진이 없는 저장 장소용).
-    return info ? [CATS.find(c => c.id === cat)?.food ? { ...info, ...poiCuisineOf(poi) } : info] : []
-  })
-}
-
 export function Editor({ trip, state, update, onBack, onEditTrip, initialScreen = 'plan', initialShoppingSheet = false, showPlace, onShowPlaceDone, initialShare, onShareDone }: Props) {
   // 일차 수
   const n = trip.days.length
@@ -759,10 +746,12 @@ export function Editor({ trip, state, update, onBack, onEditTrip, initialScreen 
     // 예외 처리 시작 (try-catch)
     try {
       // 질의 종류별로 비동기 검색 (await = 완료까지 대기), 주변 검색은 정렬
-      // 주변(카테고리) 검색은 Google 대신 PINLOG 에 저장한 장소(discovery_places)만, 지도 화면 전체에 고르게 보여준다.
-      const list = query.kind === 'text' ? await searchText(query.q, v) : savedPlaceInfos(await loadSavedInView(query.cat, v.bounds), query.cat)
+      // 주변(카테고리) 검색은 Google·OSM 대신 첨부 간사이 데이터만, 지도 화면 전체에 고르게 보여준다 (사용자 결정 2026-12-08).
+      const list = query.kind === 'text' ? await searchText(query.q, v) : kansaiInView(await loadKansaiPlaces(), query.cat, v.bounds)
       // 그 사이 새 요청이 있었다면 이 응답은 버림
       if (my !== req.current) return
+      // 첨부 데이터만 나왔으면 Google '더 불러오기'를 쓰지 않는다.
+      if (list.every(p => p.minimal)) setMore('done')
       // 텍스트 검색은 결과 주변을, 주변 검색은 지도 영역을 칸으로 나눠 더 불러온다
       lastView.current = query.kind === 'text' ? viewAround(list, v) : v
       // 결과를 장소 캐시에 기억
@@ -979,8 +968,9 @@ export function Editor({ trip, state, update, onBack, onEditTrip, initialScreen 
           {/* 지도 이동 요청의 좌표를 찾지 못했을 때 잘못된 위치로 이동하지 않고 알린다. */}
           {focusNote && <p className="map-note" role="alert">{focusNote} <button type="button" className="link" onClick={() => setFocusNote('')}>닫기</button></p>}
         </div>
-        {/* 지도가 움직였고 로딩 중이 아니면 이 지역 재검색 버튼 표시 (상세 카드가 열리면 자리 양보) */}
-        {moved && !detail && explore.status !== 'loading' && (
+        {/* 지도가 움직였고 로딩 중이 아니면 이 지역 재검색 버튼 표시. 마커 카드는 마커 옆에 떠서 겹치지 않으므로
+            카드가 열려 있어도 보인다(대체 지도는 빈 곳을 눌러 카드를 닫을 수 없어 버튼이 계속 숨던 문제). 전체 상세에서는 숨김. */}
+        {moved && !full && explore.status !== 'loading' && (
           <button type="button" className="map-find" onClick={() => void run({ kind: 'nearby', cat })}><Icon d={I.search} size={14} />이 지역 {catOf(cat)!.find} 찾기</button>
         )}
         {/* '자세히 보기': 지도 위에 덮는 전체 화면 상세 (사진 갤러리·근처 추천·기본정보·길찾기·일차 선택) */}

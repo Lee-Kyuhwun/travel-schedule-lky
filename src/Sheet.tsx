@@ -464,8 +464,6 @@ function PlaceResultCard({ c, id, selected, onSelect, inVault, picking, picked, 
           {/* 2열 그리드 */}
           {/* 날짜 선택 (범위 초과 방지) */}
           <Field label="날짜"><DaySelect trip={c.trip} value={Math.min(day, c.trip.days.length - 1)} onChange={setDay} /></Field>
-          {/* 사용자 별칭: Google 상세가 없어도 일정에서 알아볼 수 있게 한다 */}
-          <Field label="가게 이름 (선택)"><input value={alias} onChange={ev => setAlias(ev.target.value)} maxLength={80} placeholder="장소 이름 자동 표시" /></Field>
           {/* 메모 입력 필드 */}
           <Field label="메모 (선택)"><input value={memo} onChange={ev => setMemo(ev.target.value)} placeholder="예약 번호, 주문할 메뉴 등" /></Field>
           {/* 폼 버튼 영역 */}
@@ -1093,8 +1091,8 @@ function StayForm({ c, editId }: { c: Ctx; editId?: string }) {
 function ItemEdit({ c, day, id, close }: { c: Ctx; day: number; id: string; close: () => void }) {
   // 해당 일차에서 id가 같은 항목을 찾음 (Stream.filter().findFirst())
   const item = c.trip.days[day]?.find(x => x.id === id)
-  // 별칭 상태: 장소 항목일 때만 값 사용 (삼항 + ??로 null 대체)
-  const [alias, setAlias] = useState(item?.kind === 'place' ? item.alias ?? '' : '')
+  // 별칭: 입력란을 없앴으므로 저장된 값을 그대로 쓴다 (장소 항목일 때만)
+  const alias = item?.kind === 'place' ? item.alias ?? '' : ''
   // 메모 상태: 장소면 memo, 메모 항목이면 text
   const [memo, setMemo] = useState(item ? (item.kind === 'place' ? item.memo ?? '' : item.text) : '')
   // 방문 시간/체류 시간: 동선 최적화에서 Hard Constraint(시간)와 체류 기본값으로 쓰인다.
@@ -1184,8 +1182,6 @@ function ItemEdit({ c, day, id, close }: { c: Ctx; day: number; id: string; clos
               ? <p className="hint">Google 상세 정보는 지금 표시할 수 없어요. 별칭과 메모는 그대로 저장할 수 있어요.</p>
               : <p className="error">장소 정보를 불러오지 못했어요. 메모와 시간은 그대로 있어요. <button type="button" className="link" onClick={() => retry(item.placeId)}>다시 시도</button></p>)}
           </div>
-          {/* 별칭 입력 */}
-          <Field label="가게 이름 (선택)"><input value={alias} onChange={ev => setAlias(ev.target.value)} maxLength={80} placeholder="장소 이름 자동 표시" /></Field>
           {/* 방문 시간·체류: 입력한 시간은 최적화에서 절대 순서를 바꾸지 않는 고정 일정이 된다. */}
           <div className="field-row">
             <Field label="방문 시간 (선택)"><input type="time" value={time} onChange={ev => setTime(ev.target.value)} /></Field>

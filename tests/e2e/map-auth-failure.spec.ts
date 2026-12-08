@@ -39,25 +39,15 @@ test('대체 지도에서 카테고리 검색 결과 핀이 보이는 영역 안
   }, DESIGN_STATE)
   await page.route('**/maps.googleapis.com/**', route => route.abort())
   await page.route(/tile\.openstreetmap\.org/, route => route.abort())
-  // 저장 장소 API 스텁: 요청 영역의 중앙 근처에 카페 3곳을 돌려준다(영역이 맞으면 핀이 화면 안에 있다).
-  const boxes: Record<string, number>[] = []
-  await page.route('**/api/v1/nearby-pois*', route => {
-    const q = new URL(route.request().url()).searchParams
-    const box = Object.fromEntries(['north', 'south', 'east', 'west'].map(k => [k, Number(q.get(k))]))
-    boxes.push(box)
-    const lat = (box.north + box.south) / 2, lng = (box.east + box.west) / 2
-    return route.fulfill({ json: { items: [0, 1, 2].map(i => ({ key: `e2e-cafe-${i}`, name: `대체 지도 카페 ${i}`, kind: 'cafe', tag: '카페', area: '테스트', lat: lat + i * 0.001, lng: lng + i * 0.001 })) } })
-  })
   await page.goto(`/design-fixture#/trip/${DESIGN_TRIP_ID}/plan`)
   await expect(page.locator('.map-fallback .pin').first()).toBeVisible()
   // 안내가 지도를 가리지 않게 닫고, 모바일은 검색 컨트롤이 '탐색' 화면에 있다.
   await page.getByRole('button', { name: '안내 닫기' }).click()
   if (info.project.name === 'mobile') await page.getByRole('navigation', { name: '여행 메뉴' }).getByRole('button', { name: '탐색', exact: true }).click()
   await page.getByRole('group', { name: '카테고리' }).first().getByRole('button', { name: /카페/ }).click()
-  await expect.poll(() => boxes.length).toBeGreaterThan(0)
-  // 요청 영역이 대체 지도에 실제로 보이는 영역과 같다(중앙이 지도 안).
+  // 첨부 간사이 데이터 중 대체 지도에 보이는 영역 안의 카페만 핀으로 뜬다 (nearby-pois 조회 없음).
   const pins = page.locator('.map-fallback .rpin')
-  await expect(pins).toHaveCount(3)
+  await expect(pins.first()).toBeVisible()
   const map = await page.locator('.map-fallback').boundingBox()
   for (const pin of await pins.all()) {
     const b = await pin.boundingBox()
